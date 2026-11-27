@@ -29,6 +29,10 @@ object BuildInfo {
     val secretSchema: String = "cord.kasane.compose${if (isNightly) ".nightly" else ""}.session"
     /** `~/.local/opt/<installDirName>` and the tarball/package base name. */
     val installDirName: String = if (isNightly) "kasane-nightly" else "kasane-compose"
+    /** Sentry ingestion DSN baked at build time via `-PkasaneSentryDsn`; empty = uploader off.
+     *  `KASANE_SENTRY_DSN` env overrides at runtime. */
+    val sentryDsn: String = props.getProperty("sentryDsn", "")
+
     /** Suffix for the .desktop file: `cord.kasane.desktop.nightly.desktop` on nightly. */
     val nightlySuffix: String = if (isNightly) ".nightly" else ""
 

@@ -37,7 +37,6 @@ internal object HomeComposer {
         remote: List<CatalogShelf>,
         topPlayed: List<Track>,
         recent: List<Track>,
-        liked: List<Track>,
         local: Boolean = true,
     ): List<DesktopHomeSection> {
         val shown = mutableSetOf<String>()
@@ -54,7 +53,6 @@ internal object HomeComposer {
         if (leadShelf >= 0) picks += remoteShelves[leadShelf].items.distinctBy { it.kind to it.id }.take(PAGE_SIZE)
         if (local) {
             picks += topPlayed.map { it.asItem() }
-            picks += liked.map { it.asItem() }
         }
         val quick = picks.distinctBy { it.kind to it.id }.take(MAX_QUICK_PICKS)
         val quickSection = if (quick.count { it.track() != null } >= MIN_ROW_ITEMS) {

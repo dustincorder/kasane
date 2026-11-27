@@ -34,8 +34,8 @@ sealed interface HomeSection {
 
 /**
  * Builds Home from what is available, in a stable order, without repeating a song across sections.
- * Quick picks come first (YouTube Music's personalised picks topped up with what this device plays most and
- * the favourites), then recently played, then the rest of the YouTube Music feed with the local radio and
+ * Quick picks come first (YouTube Music's personalised picks topped up with what this device plays most),
+ * then recently played, then the rest of the YouTube Music feed with the local radio and
  * saved-music sections slotted between remote shelves. Sections too small to be useful are dropped.
  * With [local] false (a mood chip is active) only the remote feed for that mood is shown.
  */
@@ -50,7 +50,6 @@ internal object HomeComposer {
         history: List<HistoryEntity>,
         saved: List<Track>,
         offlineOnly: Boolean,
-        favorites: List<Track> = emptyList(),
         local: Boolean = true,
     ): List<HomeSection> {
         val shown = mutableSetOf<String>()
@@ -68,9 +67,8 @@ internal object HomeComposer {
         val picks = mutableListOf<CatalogItem>()
         if (leadShelf >= 0) picks += remoteShelves[leadShelf].items.distinctBy { it.kind to it.id }.take(PAGE_SIZE)
         if (local) {
-            // Habits first (played more than once), then favourites; a single play is not yet a preference.
+            // Habits count only after a second play; a single play is not yet a preference.
             picks += topPlayed.filter { it.plays >= 2 }.map(PlayStat::track).map { it.asItem() }
-            picks += favorites.map { it.asItem() }
         }
         val quick = picks.distinctBy { it.kind to it.id }.take(MAX_QUICK_PICKS)
         val quickSection = if (quick.count { it.track() != null } >= MIN_ROW_ITEMS) {

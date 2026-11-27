@@ -3,6 +3,7 @@ package cord.kasane.desktop.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -49,14 +51,20 @@ fun OnboardingScreen(app: DesktopApp, onDone: () -> Unit) {
     var step by remember { mutableIntStateOf(0) }
     val accountState by app.account.state.collectAsState()
     val signInPhase by app.account.signInPhase.collectAsState()
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxHeight()
-            .padding(horizontal = 28.dp, vertical = 32.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Scaled interfaces shrink the dp viewport: below ~480dp height the column scrolls.
+        val short = maxHeight < 480.dp
+        Column(
+            Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxHeight()
+                .padding(horizontal = 28.dp, vertical = if (short) 16.dp else 32.dp)
+                .then(if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+        ) {
             when (step) {
                 0 -> WelcomeStep(accountState, signInPhase, onSignIn = { app.account.signIn() },
                     // Signed-in users just continue — only an unsigned guest pins the guest mode.
-                    onContinue = { if (accountState !is AccountState.SignedIn) app.account.chooseGuest(); step = 1 })
-                else -> SetupStep(app, onDone)
+                    onContinue = { if (accountState !is AccountState.SignedIn) app.account.chooseGuest(); step = 1 },
+                    compact = short)
+                else -> SetupStep(app, onDone, compact = short)
             }
         }
     }
@@ -74,15 +82,15 @@ fun OnboardingSplash() {
 }
 
 @Composable
-private fun ColumnScope.WelcomeStep(state: AccountState, phase: cord.kasane.music.auth.SignInPhase?, onSignIn: () -> Unit, onContinue: () -> Unit) {
-    Spacer(Modifier.weight(1f))
+private fun ColumnScope.WelcomeStep(state: AccountState, phase: cord.kasane.music.auth.SignInPhase?, onSignIn: () -> Unit, onContinue: () -> Unit, compact: Boolean = false) {
+    if (compact) Spacer(Modifier.height(16.dp)) else Spacer(Modifier.weight(1f))
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Text("Kasane", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Text("Your YouTube Music, offline-first.", style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
     }
-    Spacer(Modifier.weight(1f))
+    if (compact) Spacer(Modifier.height(24.dp)) else Spacer(Modifier.weight(1f))
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         when (state) {
             AccountState.SigningIn -> {
@@ -112,12 +120,13 @@ private fun ColumnScope.WelcomeStep(state: AccountState, phase: cord.kasane.musi
 }
 
 @Composable
-private fun ColumnScope.SetupStep(app: DesktopApp, onDone: () -> Unit) {
+private fun ColumnScope.SetupStep(app: DesktopApp, onDone: () -> Unit, compact: Boolean = false) {
     val prefs by app.settings.prefs.collectAsState()
     Text("Set up Kasane", style = MaterialTheme.typography.headlineSmall)
     Text("Everything here is also in Settings.", style = MaterialTheme.typography.bodySmallMuted,
         modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    // In compact mode the whole column scrolls, so the list wraps its content instead of weighting.
+    Column((if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f)).verticalScroll(rememberScrollState())) {
         SetupToggle("Work offline", "No requests to YouTube Music; saved music and history stay available",
             prefs.offlineOnly) { app.settings.update { p -> p.copy(offlineOnly = it) } }
         SetupToggle("Cache songs you play", "Replayed tracks stay available offline",

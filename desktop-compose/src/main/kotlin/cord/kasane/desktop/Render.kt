@@ -46,7 +46,9 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     var mode by mutableStateOf(ThemeMode.DARK)
     var seed by mutableStateOf(Color(0xFF4F8BE8))
 
-    val scene = ImageComposeScene((1320 * scale).toInt(), (860 * scale).toInt(), Density(1f)) {
+    // The canvas stays 1320x860 px while the scale goes to the density: the dp viewport
+    // shrinks to 1320/scale, so renders show the same layout a scaled user actually sees.
+    val scene = ImageComposeScene(1320, 860, Density(1f)) {
         KasaneTheme(mode, seed, loader) { ScaledDensity(detected = scale, user = 1f) { KasaneWindow(app, nav) } }
     }
     var t = 0L
@@ -123,7 +125,6 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     seed = AccentPresets.first { it.first == "Teal" }.second
     nav.tab = Tab.SETTINGS; shot("16-teal-settings", 1_500)
     seed = Color(0xFF4F8BE8)
-    scene.close()
 
     // Narrow window (760x600)
     nav.nowPlaying = false
@@ -159,5 +160,36 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     settleScene(ultrawide, 2_000)
     ultrawide.render(3_000_000_000L).encodeToData(EncodedImageFormat.PNG)?.let { File(out, "17-ultrawide-search.png").writeBytes(it.bytes) }
     ultrawide.close()
+
+    // Diagnostics section in the real window: seed a pending crash + a log on the render
+    // root so the "previous run crashed" row and the bundle preview have real content.
+    // (Standalone second ImageComposeScenes encode unreliably headless — these shots stay
+    // in the main scene.)
+    app.diagnostics.logsDir.mkdirs()
+    File(app.diagnostics.logsDir, "kasane.log").writeText(
+        "INFO  playback  queue started (12 tracks)\nWARN  catalog  slow response 850ms\n")
+    app.diagnostics.crashesDir.mkdirs()
+    File(app.diagnostics.crashesDir, "crash-1700000000000-abcd1234.json").writeText(
+        """{"id":"abcd1234","timestampMs":1700000000000,"threadName":"render-demo","exceptionClass":"java.lang.IllegalStateException","message":"demo crash for render","stacktrace":"\tat cord.kasane.demo.Crasher.boom(Crasher.kt:1)"}""")
+    app.settings.update { it.copy(diagnosticsEnabled = true) }
+    nav.tab = Tab.SETTINGS
+    settle(600)
+    // Scroll the settings column to the bottom — diagnostics sits above About.
+    scene.sendPointerEvent(PointerEventType.Move, position = Offset(600f * scale.toFloat(), 400f * scale.toFloat()))
+    repeat(40) {
+        scene.sendPointerEvent(PointerEventType.Scroll, position = Offset(600f * scale.toFloat(), 400f * scale.toFloat()), scrollDelta = Offset(0f, 4f))
+        settle(60)
+    }
+    shot("18-diagnostics", 1_000)
+    // Nightly only: open the bundle preview list, then the first entry's redacted content.
+    if (cord.kasane.desktop.BuildInfo.isNightly) {
+        scene.sendPointerEvent(PointerEventType.Press, position = Offset(360f * scale.toFloat(), 430f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        scene.sendPointerEvent(PointerEventType.Release, position = Offset(360f * scale.toFloat(), 430f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+        shot("18b-diagnostics-preview", 800)
+        scene.sendPointerEvent(PointerEventType.Press, position = Offset(660f * scale.toFloat(), 400f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        scene.sendPointerEvent(PointerEventType.Release, position = Offset(660f * scale.toFloat(), 400f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+        shot("18c-diagnostics-preview-entry", 800)
+    }
+    scene.close()
     0
 }

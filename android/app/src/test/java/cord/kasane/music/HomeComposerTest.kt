@@ -31,15 +31,15 @@ class HomeComposerTest {
         val top = listOf(stat("a", 9), stat("x", 5), stat("y", 4), stat("z", 3))
         val history = listOf(play("b", 10), play("q", 9), play("r", 8), play("s", 7))
         val saved = listOf(Track("x", "Song x", "A"), Track("t", "Song t", "A"), Track("u", "Song u", "A"))
-        val ids = songIds(HomeComposer.build(remote, top, history, saved, offlineOnly = false, favorites = listOf(Track("e", "Song e", "A"))))
+        val ids = songIds(HomeComposer.build(remote, top, history, saved, offlineOnly = false))
         assertEquals("duplicates: $ids", ids.size, ids.toSet().size)
     }
 
-    @Test fun quickPicksStartWithYoutubeMusicThenHabitsThenFavorites() {
+    @Test fun quickPicksStartWithYoutubeMusicThenHabits() {
         val remote = listOf(CatalogShelf("Quick picks", listOf("a", "b", "c").map(::song)))
         val top = listOf(stat("t1", 6), stat("t2", 4), stat("once", 1))
-        val picks = HomeComposer.build(remote, top, emptyList(), emptyList(), false, favorites = listOf(Track("f1", "Fav", "A"))).first() as HomeSection.QuickPicks
-        assertEquals(listOf("a", "b", "c", "t1", "t2", "f1"), picks.tracks.map { it.id })
+        val picks = HomeComposer.build(remote, top, emptyList(), emptyList(), false).first() as HomeSection.QuickPicks
+        assertEquals(listOf("a", "b", "c", "t1", "t2"), picks.tracks.map { it.id })
         assertTrue("single plays are not habits", "once" !in picks.tracks.map { it.id })
         val many = HomeComposer.build(listOf(CatalogShelf("Quick picks", (1..30).map { song("s$it") })), emptyList(), emptyList(), emptyList(), false).first() as HomeSection.QuickPicks
         assertEquals(HomeComposer.PAGE_SIZE, many.tracks.size)

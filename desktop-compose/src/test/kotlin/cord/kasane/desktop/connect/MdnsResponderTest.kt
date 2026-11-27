@@ -18,15 +18,33 @@ class MdnsResponderTest {
 
     @Test fun plainPtrQuestionParses() {
         val q = query("_kasane._tcp.local", qtype = 12)
-        assertEquals(listOf("_kasane._tcp.local" to 12), MdnsResponder.questions(q, q.size))
+        assertEquals(
+            listOf(MdnsResponder.Question("_kasane._tcp.local", 12, unicast = false)),
+            MdnsResponder.questions(q, q.size),
+        )
     }
 
     @Test fun quBitIsMaskedOffTheType() {
         // Android NSD sends QU queries — PTR arrives as 0x800C, not 0x000C (RFC 6762 §5.4).
         val q = query("_kasane._tcp.local", qtype = 0x800C)
-        assertEquals(listOf("_kasane._tcp.local" to 12), MdnsResponder.questions(q, q.size))
+        assertEquals(
+            listOf(MdnsResponder.Question("_kasane._tcp.local", 12, unicast = true)),
+            MdnsResponder.questions(q, q.size),
+        )
         val any = query("_kasane._tcp.local", qtype = 0x80FF)
-        assertEquals(listOf("_kasane._tcp.local" to 255), MdnsResponder.questions(any, any.size))
+        assertEquals(
+            listOf(MdnsResponder.Question("_kasane._tcp.local", 255, unicast = true)),
+            MdnsResponder.questions(any, any.size),
+        )
+    }
+
+    @Test fun quBitOnQclassAlsoRequestsUnicast() {
+        // RFC 6762 §5.4: the unicast-response bit lives on qclass for conforming queriers.
+        val q = query("_kasane._tcp.local", qtype = 12, qclass = 0x8001)
+        assertEquals(
+            listOf(MdnsResponder.Question("_kasane._tcp.local", 12, unicast = true)),
+            MdnsResponder.questions(q, q.size),
+        )
     }
 
     @Test fun responsesAreIgnored() {

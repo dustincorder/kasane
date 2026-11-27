@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.VolumeDown
@@ -524,7 +526,10 @@ fun QueueList(
 fun QueuePanel(state: PlayerState, controls: PlayerControls, actions: Actions, onClose: () -> Unit) {
     Row(Modifier.fillMaxHeight()) {
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(368.dp).fillMaxHeight()) {
+        // 45% of the window, capped — on a scaled-down viewport a fixed panel would squeeze the content away.
+        BoxWithConstraints {
+            val panelWidth = (maxWidth * 0.45f).coerceIn(240.dp, 368.dp)
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(panelWidth).fillMaxHeight()) {
             QueueList(
                 state = state,
                 controls = controls,
@@ -536,6 +541,7 @@ fun QueuePanel(state: PlayerState, controls: PlayerControls, actions: Actions, o
                     }
                 },
             )
+            }
         }
     }
 }
@@ -609,17 +615,23 @@ fun NowPlaying(
                         }
                     }
                     if (track == null) return@Column
+                    // Scaled interfaces shrink the dp viewport: below ~600dp height the body
+                    // scrolls instead of pushing the transport out of reach.
+                    val short = this@BoxWithConstraints.maxHeight - 48.dp < 560.dp
                     val art = minOf(
                         this@BoxWithConstraints.maxHeight - 252.dp,
                         if (wide) this@BoxWithConstraints.maxWidth * 0.36f else this@BoxWithConstraints.maxWidth - 64.dp,
-                    ).coerceIn(220.dp, 400.dp)
-                    val contentWidth = art.coerceAtLeast(320.dp)
+                    ).coerceIn(if (short) 120.dp else 220.dp, 400.dp)
+                    val contentWidth = minOf(
+                        art.coerceAtLeast(if (short) 200.dp else 320.dp),
+                        this@BoxWithConstraints.maxWidth - 48.dp,
+                    )
 
-                    Spacer(Modifier.weight(1f))
-                    Artwork(track.thumbnailUri, contentWidth, MaterialTheme.shapes.large)
-                    Spacer(Modifier.height(24.dp))
+                    val body: @Composable () -> Unit = {
+                        Artwork(track.thumbnailUri, contentWidth, MaterialTheme.shapes.large)
+                        Spacer(Modifier.height(24.dp))
 
-                    Column(Modifier.width(contentWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.width(contentWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         val links = actions.linksFor(track.id)
                         TrackMenu(track, actions) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -693,8 +705,22 @@ fun NowPlaying(
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             TransportButtons(state, controls, playSize = 60.dp, large = true)
                         }
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
+                    if (short) {
+                        Column(
+                            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            body()
+                            Spacer(Modifier.height(24.dp))
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                        body()
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
                 if (wide) {
                     Spacer(Modifier.width(24.dp))

@@ -7,13 +7,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -166,6 +171,9 @@ fun SettingsScreen(
                         "browse:FEmusic_history")
                 } }) { Text("Clear") } },
                 dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep") } })
+            SettingsSection("Diagnostics") {
+                DiagnosticsSection(app)
+            }
         }
         SettingsDestination.ABOUT -> SettingsSubScreen("About", { destination = null }) {
             SettingsSection("Kasane") { UpdateSection(app.updates) }
@@ -214,6 +222,146 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
                     modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) })
             }
         }
+    }
+}
+
+/**
+ * Opt-in P4 diagnostics UI: three independent toggles (all default off), manual export via a
+ * share sheet that works without the opt-in, a one-off send when the build can upload, and a
+ * nightly preview of the exact bundle contents (post-redaction). No internal paths or statuses.
+ */
+@Composable
+private fun DiagnosticsSection(app: KasaneApplication) {
+    val diag by app.diagnostics.uiState.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var previewOpen by remember { mutableStateOf(false) }
+
+    if (diag.pendingCrashes > 0) {
+        ListItem(
+            headlineContent = { Text("Kasane closed unexpectedly last time", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = { Text("A crash report is saved on this device — send it or include it in an export.",
+                style = MaterialTheme.typography.bodySmallMuted) },
+            leadingContent = { Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error) },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        )
+    }
+
+    SettingsSwitchRow(
+        title = "Share diagnostics",
+        summary = "Keep crash details and technical logs on this device so you can share them when something goes wrong",
+        checked = diag.diagnosticsEnabled,
+    ) { app.diagnostics.setDiagnosticsEnabled(it) }
+
+    SettingsSwitchRow(
+        title = "Send crash reports",
+        summary = if (diag.diagnosticsEnabled) "Automatically send saved reports after Kasane crashes"
+            else "Turn on Share diagnostics first",
+        checked = diag.crashReportsEnabled,
+        enabled = diag.diagnosticsEnabled,
+    ) { app.diagnostics.setCrashReportsEnabled(it) }
+
+    SettingsSwitchRow(
+        title = "Usage analytics",
+        summary = "Anonymous usage statistics — nothing is collected yet; the choice is saved for when it exists",
+        checked = diag.analyticsEnabled,
+    ) { app.diagnostics.setAnalyticsEnabled(it) }
+
+    ListItem(
+        headlineContent = { Text("Export diagnostics", style = MaterialTheme.typography.titleSmall) },
+        supportingContent = { Text("Logs, crash reports and settings as a zip — personal data is removed",
+            style = MaterialTheme.typography.bodySmallMuted) },
+        leadingContent = { Icon(Icons.Outlined.FileDownload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        modifier = Modifier.clickable(onClickLabel = "Export diagnostics") {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.startActivity(android.content.Intent.createChooser(
+                        app.diagnostics.exportShareIntent(), "Share diagnostics"))
+                }
+            }
+        },
+    )
+
+    if (diag.diagnosticsEnabled && diag.dsnConfigured) {
+        ListItem(
+            headlineContent = { Text("Send diagnostics", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = { Text("Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmallMuted) },
+            leadingContent = { Icon(Icons.Outlined.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            modifier = Modifier.clickable(onClickLabel = "Send diagnostics") {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
+            },
+        )
+    }
+
+    if (cord.kasane.music.BuildConfig.UPDATE_CHANNEL == "nightly") {
+        ListItem(
+            headlineContent = { Text("Preview bundle contents", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = { Text("See exactly what an exported bundle contains — sensitive data already removed",
+                style = MaterialTheme.typography.bodySmallMuted) },
+            leadingContent = { Icon(Icons.Outlined.FindInPage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            modifier = Modifier.clickable(onClickLabel = "Preview bundle contents") { previewOpen = true },
+        )
+    }
+
+    ListItem(
+        headlineContent = { Text("Delete local diagnostics", style = MaterialTheme.typography.titleSmall) },
+        supportingContent = { Text("Remove every log and crash report stored on this device",
+            style = MaterialTheme.typography.bodySmallMuted) },
+        leadingContent = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        modifier = Modifier.clickable(onClickLabel = "Delete local diagnostics") { app.diagnostics.deleteAll() },
+    )
+
+    if (previewOpen) BundlePreviewDialog(app) { previewOpen = false }
+}
+
+/** Nightly: the exact file list of a diagnostics bundle; tapping an entry shows its redacted content. */
+@Composable
+private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
+    var entry by remember { mutableStateOf<String?>(null) }
+    val files = remember { app.diagnostics.bundlePreview() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Diagnostics bundle") },
+        text = {
+            Column(Modifier.height(320.dp).fillMaxWidth()) {
+                Text("Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
+                    style = MaterialTheme.typography.bodySmallMuted)
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()) {
+                    items(files.size) { i ->
+                        val f = files[i]
+                        ListItem(
+                            headlineContent = { Text(f.name, style = MaterialTheme.typography.bodyMedium) },
+                            supportingContent = {
+                                Text(if (f.sizeBytes >= 0) cord.kasane.music.offline.OfflinePolicy.formatBytes(f.sizeBytes)
+                                    else "generated at export", style = MaterialTheme.typography.bodySmallMuted)
+                            },
+                            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                            modifier = Modifier.clickable { entry = f.name },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+    entry?.let { name ->
+        AlertDialog(
+            onDismissRequest = { entry = null },
+            title = { Text(name, style = MaterialTheme.typography.titleSmall) },
+            text = {
+                Text(app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
+                    style = MaterialTheme.typography.bodySmallMuted,
+                    modifier = Modifier.height(320.dp).fillMaxWidth().verticalScroll(rememberScrollState()))
+            },
+            confirmButton = { TextButton(onClick = { entry = null }) { Text("Back") } },
+        )
     }
 }
 

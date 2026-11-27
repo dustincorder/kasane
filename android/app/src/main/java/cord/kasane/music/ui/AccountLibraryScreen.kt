@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.runtime.*
@@ -28,7 +27,7 @@ import cord.kasane.ui.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val YtmLikedSongs = CatalogItem("VLLM", CatalogKind.PLAYLIST, "Liked Songs", "YouTube Music")
+private val YtmLikedSongs = CatalogItem(cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID, CatalogKind.PLAYLIST, "Liked songs", "YouTube Music")
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,10 +84,11 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.primary)
             error?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)); TextButton(onClick = { revision++ }) { Text("Retry") } }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
+            // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.
             val entries = buildList {
-                addAll(serverEntries)
                 if (page != null && selected == AccountCollection.PLAYLISTS &&
                     serverEntries.none { it.kind == CatalogKind.PLAYLIST && it.id == YtmLikedSongs.id }) add(YtmLikedSongs)
+                addAll(serverEntries)
             }.distinctBy { it.kind to it.id }
             if (!loading && error == null && entries.isEmpty()) Text("No saved items in this collection.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             LazyColumn(state = androidx.compose.foundation.lazy.rememberLazyListState(), modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -100,14 +100,15 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                         Modifier.fillMaxWidth().clickable { onOpen(item) }.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        if (item.artwork.isNullOrBlank() && item.id == YtmLikedSongs.id) {
+                            cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
+                        } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                             if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
-                            else Icon(if (item.id == YtmLikedSongs.id) Icons.Default.Favorite else Icons.Default.LibraryMusic,
-                                contentDescription = null, tint = if (item.id == YtmLikedSongs.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            else Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Column(Modifier.weight(1f).padding(start = 14.dp)) {
                             Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                            Text(if (item.id == YtmLikedSongs.id) "Playlist · YouTube Music" else item.subtitle.ifBlank { item.kind.label },
+                            Text(item.subtitle.ifBlank { item.kind.label },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1)
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

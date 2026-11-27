@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 /**
  * Adapter over the shared [CloudLikes] core: YouTube Music ratings as the single source of
  * truth — no local favorites. The shared class owns the memo, permits and rollback logic; this
- * wrapper binds the current [session] into every call, keeps Track hints for surfaces that list
- * liked songs, and can rebuild the core on sign-out. Guest sessions expose no like actions.
+ * wrapper binds the current [session] into every call and can rebuild the core on sign-out.
+ * Guest sessions expose no like actions.
  */
 class DesktopLikes(
     scope: CoroutineScope,
@@ -39,9 +39,6 @@ class DesktopLikes(
     val pending = mutablePending.asStateFlow()
     private val mutableErrors = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val errors = mutableErrors.asSharedFlow()
-    /** Last seen Track for a rated id, so surfaces that list liked songs can add a fresh like. */
-    private val trackHints = mutableMapOf<String, Track>()
-    fun trackHint(id: String): Track? = trackHints[id]
 
     @Volatile private var impl: CloudLikes = newImpl()
     private var mirrorJob: Job? = attach(impl)
@@ -67,21 +64,16 @@ class DesktopLikes(
         impl.refresh(id, force)
     }
 
-    /** Marks playlist rows as liked without refetching; keeps Track hints for future inserts. */
-    fun seedLiked(tracks: List<Track>) {
-        tracks.forEach { trackHints[it.id] = it }
-        impl.seedLiked(tracks.map { it.id })
-    }
+    /** Marks ids as liked without refetching — used for rows of the VLLM playlist. */
+    fun seedLiked(ids: List<String>) = impl.seedLiked(ids)
 
     fun toggle(track: Track) {
         if (session() == null) return
-        trackHints[track.id] = track
         impl.toggle(track.id)
     }
 
     fun toggleDislike(track: Track) {
         if (session() == null) return
-        trackHints[track.id] = track
         impl.toggleDislike(track.id)
     }
 
@@ -91,7 +83,6 @@ class DesktopLikes(
         impl.close()
         mutableStates.value = emptyMap()
         mutablePending.value = emptySet()
-        trackHints.clear()
         impl = newImpl()
         mirrorJob = attach(impl)
     }

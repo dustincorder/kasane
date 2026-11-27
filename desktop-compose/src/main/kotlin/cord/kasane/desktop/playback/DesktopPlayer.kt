@@ -81,7 +81,10 @@ class DesktopPlayer(
         scope.launch {
             engine.status.collect { s ->
                 _state.update { it.copy(
-                    positionSec = s.positionSec, durationSec = if (s.durationSec > 0) s.durationSec else it.durationSec,
+                    // An idle engine reports positionSec=0: keep the player's own — it may be
+                    // a restored position waiting for the user to press play.
+                    positionSec = if (s.idle) it.positionSec else s.positionSec,
+                    durationSec = if (s.durationSec > 0) s.durationSec else it.durationSec,
                     isPlaying = !s.paused && !s.idle, isLoading = it.isLoading && s.idle || s.buffering,
                     volume = (s.volume / 100.0).toFloat())
                 }
@@ -340,5 +343,27 @@ class DesktopPlayer(
         _state.update { it.copy(queue = queue, index = index.coerceIn(0, queue.lastIndex), shuffle = shuffle, repeat = repeat, error = null) }
         refreshedFor = null
         loadCurrent(positionSec, play)
+    }
+
+    /**
+     * Startup restore: the saved queue, position and modes land in state without resolving
+     * media — offline-safe, so the restored Now Playing shows before any network is ready.
+     * Playback stays paused; [toggle] then reloads the current track from [positionSec].
+     */
+    fun restore(queue: List<Track>, index: Int, positionSec: Double, shuffle: Boolean, repeat: RepeatMode, volume: Float) {
+        radioContext = null
+        unshuffled = null
+        _state.update {
+            it.copy(
+                queue = queue,
+                index = index.coerceIn(-1, queue.lastIndex),
+                positionSec = positionSec.coerceAtLeast(0.0),
+                durationSec = queue.getOrNull(index)?.durationSeconds ?: 0.0,
+                isPlaying = false, isLoading = false,
+                volume = volume.coerceIn(0f, 1f),
+                shuffle = shuffle, repeat = repeat, error = null,
+            )
+        }
+        engine.setVolume(volume.coerceIn(0f, 1f) * 100.0)
     }
 }

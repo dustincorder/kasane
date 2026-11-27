@@ -63,8 +63,13 @@ class KasaneApplication : Application() {
     lateinit var updates: cord.kasane.music.update.AndroidUpdates
         private set
 
+    lateinit var diagnostics: cord.kasane.music.diagnostics.AndroidDiagnostics
+        private set
+
     override fun onCreate() {
         super.onCreate()
+        // First: the uncaught handler must exist before any component can crash.
+        cord.kasane.music.diagnostics.AndroidDiagnostics.installEarly(this)
         settings = cord.kasane.music.settings.AppSettings(this)
         searchHistory = cord.kasane.music.settings.SearchHistory(this)
 
@@ -80,9 +85,10 @@ class KasaneApplication : Application() {
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .addInterceptor(cord.kasane.music.offline.OfflineGateInterceptor { settings.offlineOnly.value })
             .build()
+        diagnostics = cord.kasane.music.diagnostics.AndroidDiagnostics(this, settings, httpClient, applicationScope)
         ytProvider = YouTubeMusicProvider(
             client = httpClient,
-            playerDiagnostic = { if (BuildConfig.DEBUG) android.util.Log.d("KasanePlayback", it) },
+            playerDiagnostic = { cord.kasane.music.diagnostics.DiagLog.d("playback", it) },
             accountSession = { accountRepository.session() },
             verificationRuntime = cord.kasane.music.provider.verification.WebViewVerificationRuntime(applicationContext),
         )

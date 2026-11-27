@@ -13,13 +13,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DownloadDone
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +61,7 @@ import cord.kasane.ui.components.KasaneSlider
 import cord.kasane.ui.screens.AppearanceSection
 import cord.kasane.ui.screens.SettingsSection
 import cord.kasane.ui.settings.AccentSource
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val CachePresetsMb = listOf(512, 1024, 2048, 4096, 8192)
@@ -263,6 +273,12 @@ fun SettingsScreen(
 
             SectionRule()
 
+            SettingsSection("Privacy & diagnostics") {
+                DiagnosticsSection(app)
+            }
+
+            SectionRule()
+
             SettingsSection("About") {
                 val updateState by app.updates.state.collectAsState()
                 ListItem(
@@ -295,7 +311,7 @@ private fun SectionRule() {
 }
 
 @Composable
-private fun SettingSwitch(title: String, supporting: String, checked: Boolean, onToggle: () -> Unit) {
+private fun SettingSwitch(title: String, supporting: String, checked: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
     ListItem(
         headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
         supportingContent = {
@@ -305,10 +321,199 @@ private fun SettingSwitch(title: String, supporting: String, checked: Boolean, o
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        trailingContent = { Switch(checked, onCheckedChange = { onToggle() }) },
+        trailingContent = { Switch(checked, onCheckedChange = { if (enabled) onToggle() }, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onToggle),
+        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(enabled = enabled, onClick = onToggle),
     )
+}
+
+/**
+ * Opt-in P4 diagnostics UI: three independent toggles (all default off), manual export that
+ * works without the opt-in, one-off send when the build can upload, and a nightly preview of
+ * the exact bundle contents (post-redaction). No internal paths, DSN or statuses in copy.
+ */
+@Composable
+internal fun DiagnosticsSection(app: DesktopApp) {
+    val diag by app.diagnostics.uiState.collectAsState()
+    val scope = rememberCoroutineScope()
+    var previewOpen by remember { mutableStateOf(false) }
+
+    if (diag.pendingCrashes > 0) {
+        ListItem(
+            headlineContent = { Text("Kasane quit unexpectedly last time", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = {
+                Text(
+                    "A crash report is saved on this device — send it or include it in an export.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingContent = {
+                Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error)
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+
+    SettingSwitch(
+        title = "Share diagnostics",
+        supporting = "Keep crash details and technical logs on this device so you can share them when something goes wrong",
+        checked = diag.diagnosticsEnabled,
+    ) { app.diagnostics.setDiagnosticsEnabled(!diag.diagnosticsEnabled) }
+
+    SettingSwitch(
+        title = "Send crash reports",
+        supporting = if (diag.diagnosticsEnabled) "Automatically send saved reports after Kasane crashes"
+            else "Turn on Share diagnostics first",
+        checked = diag.crashReportsEnabled,
+        enabled = diag.diagnosticsEnabled,
+    ) { app.diagnostics.setCrashReportsEnabled(!diag.crashReportsEnabled) }
+
+    SettingSwitch(
+        title = "Usage analytics",
+        supporting = "Anonymous usage statistics — nothing is collected yet; the choice is saved for when it exists",
+        checked = diag.analyticsEnabled,
+    ) { app.diagnostics.setAnalyticsEnabled(!diag.analyticsEnabled) }
+
+    ListItem(
+        headlineContent = { Text("Export diagnostics", style = MaterialTheme.typography.titleSmall) },
+        supportingContent = {
+            Text(
+                "Logs, crash reports and settings as a zip — personal data is removed",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingContent = {
+            Icon(Icons.Outlined.FileDownload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val dest = java.io.File(System.getProperty("user.home"), "Downloads")
+                    .takeIf { it.isDirectory } ?: cord.kasane.desktop.dataDir
+                val zip = runCatching { app.diagnostics.exportBundle(dest) }.getOrNull()
+                app.player.notify(if (zip != null) "Diagnostics bundle saved to ${dest.name}" else "Could not export diagnostics")
+            }
+        },
+    )
+
+    if (diag.diagnosticsEnabled && diag.dsnConfigured) {
+        ListItem(
+            headlineContent = { Text("Send diagnostics", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = {
+                Text(
+                    "Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingContent = {
+                Icon(Icons.Outlined.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
+            },
+        )
+    }
+
+    if (cord.kasane.desktop.BuildInfo.isNightly) {
+        ListItem(
+            headlineContent = { Text("Preview bundle contents", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = {
+                Text(
+                    "See exactly what an exported bundle contains — sensitive data already removed",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingContent = {
+                Icon(Icons.Outlined.FindInPage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            trailingContent = {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { previewOpen = true },
+        )
+    }
+
+    ListItem(
+        headlineContent = { Text("Delete local diagnostics", style = MaterialTheme.typography.titleSmall) },
+        supportingContent = {
+            Text(
+                "Remove every log and crash report stored on this device",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingContent = {
+            Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
+            app.diagnostics.deleteAll()
+            app.player.notify("Local diagnostics deleted")
+        },
+    )
+
+    if (previewOpen) {
+        BundlePreviewDialog(app) { previewOpen = false }
+    }
+}
+
+/** Nightly: the exact file list of a diagnostics bundle; tapping an entry shows its redacted content. */
+@Composable
+private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
+    var entry by remember { mutableStateOf<String?>(null) }
+    val files = remember { app.diagnostics.bundlePreview() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Diagnostics bundle") },
+        text = {
+            Column(Modifier.height(320.dp).width(420.dp)) {
+                Text(
+                    "Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                LazyColumn(Modifier.fillMaxWidth()) {
+                    items(files) { f ->
+                        ListItem(
+                            headlineContent = { Text(f.name, style = MaterialTheme.typography.bodyMedium) },
+                            supportingContent = {
+                                Text(
+                                    if (f.sizeBytes >= 0) DesktopOffline.formatBytes(f.sizeBytes) else "generated at export",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clip(MaterialTheme.shapes.small)
+                                .clickable { entry = f.name },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+    entry?.let { name ->
+        AlertDialog(
+            onDismissRequest = { entry = null },
+            title = { Text(name, style = MaterialTheme.typography.titleSmall) },
+            text = {
+                Text(
+                    app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.height(320.dp).width(420.dp).verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = { TextButton(onClick = { entry = null }) { Text("Back") } },
+        )
+    }
 }
 
 /** Interface scale: a multiplier over the detected display scale, applied to the whole window through the density. */
@@ -332,7 +537,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
             KasaneSlider(
                 value = value,
                 onValueChange = { value = ((it * 20).roundToInt() / 20f) },
-                valueRange = 0.75f..2.5f,
+                valueRange = cord.kasane.desktop.MIN_UI_SCALE..cord.kasane.desktop.MAX_UI_SCALE,
                 onValueChangeFinished = { app.settings.update { it.copy(uiScale = value) } },
                 modifier = Modifier.weight(1f),
             )

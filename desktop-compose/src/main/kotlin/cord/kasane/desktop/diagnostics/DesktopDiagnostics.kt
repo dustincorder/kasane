@@ -1,0 +1,182 @@
+package cord.kasane.desktop.diagnostics
+
+import cord.kasane.desktop.BuildInfo
+import cord.kasane.desktop.DesktopSettings
+import cord.kasane.music.diagnostics.CrashHandler
+import cord.kasane.music.diagnostics.CrashStore
+import cord.kasane.music.diagnostics.DiagLog
+import cord.kasane.music.diagnostics.DiagnosticsBundle
+import cord.kasane.music.diagnostics.DiagnosticsInfo
+import cord.kasane.music.diagnostics.Redactor
+import cord.kasane.music.diagnostics.RotatingFileLogSink
+import cord.kasane.music.diagnostics.SentryClient
+import cord.kasane.music.diagnostics.SentryDsn
+import cord.kasane.music.diagnostics.StdErrSink
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** One entry of the bundle preview shown before export/send (nightly P4 extra). */
+data class BundleFilePreview(val name: String, val sizeBytes: Long)
+
+/** State the Settings screen binds to; the UI itself is @designer's. */
+data class DiagnosticsUiState(
+    val diagnosticsEnabled: Boolean = false,
+    /** Auto-upload of captured crash reports; only meaningful when [diagnosticsEnabled]. */
+    val crashReportsEnabled: Boolean = false,
+    /** P4 analytics toggle — persisted now, nothing reads it yet. */
+    val analyticsEnabled: Boolean = false,
+    /** Crash records captured but not yet exported/sent (≈ "crashed last run" after restart). */
+    val pendingCrashes: Int = 0,
+    /** A usable Sentry DSN is baked into this build or `KASANE_SENTRY_DSN` env. */
+    val dsnConfigured: Boolean = false,
+    /** Result of the last manual "send crash reports" action, human-readable. */
+    val lastSendResult: String? = null,
+)
+
+/**
+ * Desktop wiring for the shared diagnostics module: rotating file log + crash capture under
+ * the `diagnosticsEnabled` opt-in, bundle export, Sentry envelope upload. With the opt-in
+ * off the file sink is detached and the uploader never runs — zero network, zero files.
+ * Nightly keeps its own tree because `root` is already the per-channel data dir.
+ */
+class DesktopDiagnostics(
+    private val root: File,
+    private val settings: DesktopSettings,
+    private val http: OkHttpClient,
+    scope: CoroutineScope,
+    /** Test seam: a mock-server DSN; production resolves env/build-config. */
+    internal val injectedDsn: SentryDsn? = null,
+    /** Test seam: override env/build-config DSN resolution (`{ null }` = definitely no DSN). */
+    internal val dsnFallback: () -> SentryDsn? = {
+        SentryDsn.parse(
+            System.getenv("KASANE_SENTRY_DSN")?.takeIf { it.isNotBlank() } ?: BuildInfo.sentryDsn)
+    },
+) {
+    val logsDir = File(root, "logs")
+    val crashesDir = File(root, "crashes")
+    val info = DiagnosticsInfo(
+        appName = BuildInfo.appName, version = BuildInfo.version, channel = BuildInfo.channel,
+        platform = "desktop",
+        osName = System.getProperty("os.name") ?: "unknown",
+        osVersion = System.getProperty("os.version") ?: "unknown",
+    )
+    private val store = CrashStore(crashesDir)
+    private val sink = RotatingFileLogSink(logsDir)
+    private val dsn = injectedDsn ?: dsnFallback()
+
+    private val _uiState = MutableStateFlow(DiagnosticsUiState())
+    val uiState: StateFlow<DiagnosticsUiState> = _uiState.asStateFlow()
+
+    init {
+        DiagLog.install(StdErrSink)
+        scope.launch {
+            settings.prefs.collect { p ->
+                enabled.set(p.diagnosticsEnabled)
+                if (p.diagnosticsEnabled) DiagLog.install(sink) else DiagLog.uninstall(sink)
+                refresh(p.diagnosticsEnabled, p.crashReportsEnabled, p.analyticsEnabled)
+            }
+        }
+        installCrashHandler()
+        val p = settings.prefs.value
+        if (p.diagnosticsEnabled && p.crashReportsEnabled) sendPending()
+    }
+
+    private fun refresh(diag: Boolean, crashReports: Boolean, analytics: Boolean) {
+        _uiState.value = DiagnosticsUiState(diag, crashReports, analytics, store.pendingCount(), dsn != null,
+            _uiState.value.lastSendResult)
+    }
+
+    fun setDiagnosticsEnabled(on: Boolean) = settings.update { it.copy(diagnosticsEnabled = on) }
+    fun setCrashReportsEnabled(on: Boolean) = settings.update { it.copy(crashReportsEnabled = on) }
+    fun setAnalyticsEnabled(on: Boolean) = settings.update { it.copy(analyticsEnabled = on) }
+
+    /** Wipes every local diagnostic artifact: log files, crash records (pending and sent).
+     *  Sends are synchronous, so there is no upload queue beyond files on disk. */
+    fun deleteAll() {
+        store.deleteAll()
+        logsDir.listFiles { f -> f.name.startsWith("kasane.log") }?.forEach { it.delete() }
+        refresh(settings.prefs.value.diagnosticsEnabled, settings.prefs.value.crashReportsEnabled,
+            settings.prefs.value.analyticsEnabled)
+    }
+
+    /** `diagnostics-<ts>.zip` next to the data dir; every text entry is redacted on write. */
+    fun exportBundle(destDir: File): File {
+        val dest = File(destDir, "diagnostics-${System.currentTimeMillis()}.zip")
+        return DiagnosticsBundle.export(dest, info, logsDir, crashesDir, File(root, "settings.json"))
+    }
+
+    /** Files the bundle would contain right now — for the pre-send preview UI. */
+    fun bundlePreview(): List<BundleFilePreview> = buildList {
+        logsDir.listFiles { f -> f.isFile && f.name.endsWith(".log") }?.sortedBy { it.name }
+            ?.forEach { add(BundleFilePreview("logs/${it.name}", it.length())) }
+        crashesDir.listFiles { f -> f.isFile && (f.name.endsWith(".json") || f.name.endsWith(".sent")) }?.sortedBy { it.name }
+            ?.forEach { add(BundleFilePreview("crashes/${it.name}", it.length())) }
+        File(root, "settings.json").takeIf { it.isFile }
+            ?.let { add(BundleFilePreview("settings-redacted.json", it.length())) }
+        add(BundleFilePreview("manifest.json", -1))
+    }
+
+    /** Redacted content of one previewed entry — what the tester sees is exactly what ships. */
+    fun previewEntry(name: String): String? {
+        val file = when {
+            name.startsWith("logs/") -> File(logsDir, name.removePrefix("logs/"))
+            name.startsWith("crashes/") -> File(crashesDir, name.removePrefix("crashes/"))
+            name == "settings-redacted.json" -> File(root, "settings.json")
+            else -> null
+        }?.takeIf { it.isFile } ?: return null
+        return Redactor.redact(file.readText())
+    }
+
+    /** Upload pending crash records to Sentry when the opt-in is on and a DSN exists. */
+    fun sendPending() {
+        if (!settings.prefs.value.diagnosticsEnabled) return
+        val client = dsn?.let { SentryClient(http, it) }
+            ?: run { _uiState.value = _uiState.value.copy(lastSendResult = "no DSN configured"); return }
+        var sent = 0
+        for (crash in store.pending()) {
+            // Consent is re-read per record: toggling diagnostics off mid-flight drops the
+            // rest of the queue on the spot — no retry, no further outbound calls.
+            if (!settings.prefs.value.diagnosticsEnabled) break
+            if (client.send(crash)) { store.markSent(crash.id); sent++ }
+        }
+        _uiState.value = _uiState.value.copy(
+            pendingCrashes = store.pendingCount(),
+            lastSendResult = "sent $sent crash report(s)",
+        )
+    }
+
+    private fun installCrashHandler() {
+        enabled.set(settings.prefs.value.diagnosticsEnabled)
+        CrashHandler.install(CrashStore(crashesDir), info, enabled::get)
+    }
+
+    companion object {
+        /** Live gate the early handler reads before `DesktopApp` exists. */
+        private val enabled = AtomicBoolean(false)
+
+        /**
+         * Call from `main()` before `runUi`: installs the uncaught-exception handler so even a
+         * crash during Compose application init lands a crash file. Reads `settings.json`
+         * directly; `DesktopDiagnostics` keeps the gate in sync with the flow afterwards.
+         */
+        fun installEarly(root: File) {
+            val prefs = runCatching { DesktopSettings(File(root, "settings.json")).prefs.value }.getOrNull()
+            enabled.set(prefs?.diagnosticsEnabled == true)
+            val info = DiagnosticsInfo(
+                appName = BuildInfo.appName, version = BuildInfo.version, channel = BuildInfo.channel,
+                platform = "desktop",
+                osName = System.getProperty("os.name") ?: "unknown",
+                osVersion = System.getProperty("os.version") ?: "unknown",
+            )
+            CrashHandler.install(CrashStore(File(root, "crashes")), info, enabled::get)
+            // Nightly testers get verbose logs — same rule the Android client applies.
+            if (BuildInfo.isNightly) DiagLog.minLevel = cord.kasane.music.diagnostics.DiagLevel.DEBUG
+        }
+    }
+}

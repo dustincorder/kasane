@@ -46,8 +46,10 @@ class MdnsResponder(
             repeat(3) { i -> if (running) send(response(ttlScale = 1)); Thread.sleep(1000L shl i) }
             // §Discovery: keep announcing — a browser that joined late or lost its cache must
             // still find us, and the SRV/A TTLs (120 s) need refreshing before they expire.
+            // 30 s gives a 4x margin: three announces can be lost to multicast drop before
+            // a resolver's records actually expire.
             while (running) {
-                Thread.sleep(60_000)
+                Thread.sleep(30_000)
                 if (running) send(response(ttlScale = 1)).onFailure { if (DEBUG) System.err.println("mdns: announce failed $it") }
             }
         }
@@ -57,18 +59,29 @@ class MdnsResponder(
         val buf = java.nio.ByteBuffer.allocate(9000)
         while (running) {
             buf.clear()
-            try { channel.receive(buf) } catch (_: Exception) { if (!running) break else continue }
+            val src = try { channel.receive(buf) } catch (_: Exception) { if (!running) break else continue }
             buf.flip()
             val data = ByteArray(buf.remaining()).also { buf.get(it) }
             val questions = runCatching { questions(data, data.size) }.getOrNull() ?: continue
-            val wanted = questions.any { (name, type) ->
-                val n = name.lowercase()
-                (n == service && (type == PTR || type == ANY)) ||
-                    (n == instanceName.lowercase() && (type == SRV || type == TXT || type == ANY)) ||
-                    (n == hostName.lowercase() && (type == A || type == ANY))
+            var unicast = false
+            val wanted = questions.any { q ->
+                val n = q.name.lowercase()
+                val hit = (n == service && (q.type == PTR || q.type == ANY)) ||
+                    (n == instanceName.lowercase() && (q.type == SRV || q.type == TXT || q.type == ANY)) ||
+                    (n == hostName.lowercase() && (q.type == A || q.type == ANY))
+                if (hit && q.unicast) unicast = true
+                hit
             }
-            if (DEBUG) System.err.println("mdns: query ${questions} wanted=$wanted")
-            if (wanted) send(response(ttlScale = 1)).onFailure { if (DEBUG) System.err.println("mdns: send failed $it") }
+            if (DEBUG) System.err.println("mdns: query ${questions} wanted=$wanted unicast=$unicast from=$src")
+            if (wanted) {
+                val bytes = response(ttlScale = 1)
+                // RFC 6762 §5.4: a question with the unicast-response bit gets a unicast answer —
+                // multicast answers to Android's QU queries are the records that get dropped.
+                runCatching {
+                    if (unicast && src is InetSocketAddress) channel.send(java.nio.ByteBuffer.wrap(bytes), src)
+                    else channel.send(java.nio.ByteBuffer.wrap(bytes), InetSocketAddress(group, 5353))
+                }.onFailure { if (DEBUG) System.err.println("mdns: send failed $it") }
+            }
         }
     }
 
@@ -114,23 +127,27 @@ class MdnsResponder(
         runCatching { channel.close() }
     }
 
+    data class Question(val name: String, val type: Int, val unicast: Boolean)
+
     companion object {
         private val DEBUG = System.getenv("KASANE_MDNS_DEBUG") == "1"
         const val A = 1; const val PTR = 12; const val TXT = 16; const val SRV = 33; const val ANY = 255
 
         /** Questions of a query (flags QR=0), names decompressed. Responses are ignored. */
-        fun questions(data: ByteArray, length: Int): List<Pair<String, Int>> {
+        fun questions(data: ByteArray, length: Int): List<Question> {
             if (length < 12 || data[2].toInt() and 0x80 != 0) return emptyList()
             val count = (data[4].toInt() and 0xFF shl 8) or (data[5].toInt() and 0xFF)
             var pos = 12
             return List(count) {
                 val (name, next) = readName(data, length, pos)
                 if (next + 4 > length) throw IllegalArgumentException("truncated")
-                // Android's NSD asks QU questions — the top bit is a flag, not part of the type
-                // (RFC 6762 §5.4); without the mask a 0x800C query never matches PTR(12).
-                val type = ((data[next].toInt() and 0xFF shl 8) or (data[next + 1].toInt() and 0xFF)) and 0x7FFF
+                // Android's NSD asks QU questions: the unicast-response request travels in the top
+                // bit — RFC 6762 §5.4 puts it on qclass, but Android also sets it on qtype, so
+                // a 0x800C PTR arrives. Mask the type, remember the flag either way.
+                val rawType = (data[next].toInt() and 0xFF shl 8) or (data[next + 1].toInt() and 0xFF)
+                val rawClass = (data[next + 2].toInt() and 0xFF shl 8) or (data[next + 3].toInt() and 0xFF)
                 pos = next + 4
-                name to type
+                Question(name, rawType and 0x7FFF, (rawType or rawClass) and 0x8000 != 0)
             }
         }
 

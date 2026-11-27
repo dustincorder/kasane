@@ -1,0 +1,9 @@
+# Public hostname comes from .env (GLITCHTIP_HOST). Caddy obtains and renews
+# the certificate automatically — A/AAAA for the host must point at this
+# server and ports 80/443 must be reachable from the internet.
+
+{$GLITCHTIP_HOST}
+
+encode zstd gzip
+
+reverse_proxy app:8000

@@ -109,11 +109,12 @@ A Connect group has **at most one performer** — the device whose speakers play
 - **mDNS service** `_kasane._tcp.local.`: the instance name is the device name, and the port is the server port.
 - **TXT records:** `id=<deviceId>`, `platform=android|linux`, `proto=1`, `fp=<first 16 hex chars of fingerprint>`.
   - They are hints for listing and matching only. Trust is decided by the full TLS fingerprint.
-- **Announcements:** at least 2 unsolicited announcements on start (RFC 6762 §8.3), re-announced **every 60 s** while discoverable and once more on any address/interface change. Presence is symmetric: a device that browses MUST also keep announcing, or peers that join later never learn it exists.
-- **Queries:** responders MUST mask the qtype's high bit (`0x8000`, the unicast-response "QU" flag, RFC 6762 §5.4) before matching question types — Android NSD always sends QU questions, so a responder comparing raw qtypes never answers them. Replies are sent multicast regardless of the flag.
+- **Announcements:** at least 2 unsolicited announcements on start (RFC 6762 §8.3), re-announced **every 30 s** while discoverable and once more on any address/interface change. The SRV/A TTL is 120 s, so up to three announcements can be dropped before a resolver's records expire. Presence is symmetric: a device that browses MUST also keep announcing, or peers that join later never learn it exists.
+- **Queries:** responders MUST mask the qtype's high bit (`0x8000`, the unicast-response "QU" flag, RFC 6762 §5.4) before matching question types — Android NSD always sends QU questions, so a responder comparing raw qtypes never answers them. When a matching question requests a unicast response (the flag on either qtype or qclass), the responder SHOULD answer unicast to the querier's address; multicast answers to QU questions are what gets dropped on busy Wi-Fi.
 - **Online status:** a device counts as online if it was resolved within the last 120 s or is currently connected. Devices ignore their own `id`.
 - **Manual entry:** `host[:port]` is persisted as an extra endpoint for that device after its first successful `hello`.
-- **Reconnect:** a controller connected to a trusted device reconnects with backoff of 1, 2, 4 … 30 s. A fresh mDNS resolve of that device triggers an immediate reconnect attempt.
+- **Reconnect:** a controller connected to a trusted device reconnects with backoff of 1, 2, 4 … 30 s, dialling the last resolved address or a persisted pairing endpoint — mDNS silence does not stop reconnection. A fresh mDNS resolve of that device clears the backoff and triggers an immediate reconnect attempt.
+- **State publishing:** pushes are coalesced to at most one every 250 ms; bursts (position ticks) collapse into a single frame carrying the freshest snapshot, and an idle publisher still refreshes every ~500 ms.
 
 ## Implementation notes (v1 deployments)
 - **Admission control:** a server accepts at most 2 unauthenticated inbound connections per source IP and 4 unauthenticated connections in total; unauthenticated connections that send nothing for 20 s are closed, so unauthenticated peers cannot starve paired devices.

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,20 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** YouTube Music's system "Liked songs" playlist id (browse id VLLM, playlist LM). */
+const val LIKED_SONGS_PLAYLIST_ID = "VLLM"
+
+/**
+ * Tile for the system "Liked songs" playlist: it has no server cover of its own, so it gets a
+ * heart on the accent container — same marker YouTube Music itself uses — instead of a generic note.
+ */
+@Composable
+fun LikedSongsArtwork(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp)) {
+    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.Favorite, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize(0.42f))
     }
 }
 

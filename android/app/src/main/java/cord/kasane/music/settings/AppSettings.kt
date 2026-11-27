@@ -63,6 +63,19 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     /** Radio fill for single songs and continuation after collections. */
     val autoplayFlow: StateFlow<Boolean> = autoplay.asStateFlow()
 
+    private val diagnostics = MutableStateFlow(prefs.getBoolean(DIAGNOSTICS_ENABLED, false))
+    private val crashReports = MutableStateFlow(prefs.getBoolean(CRASH_REPORTS_ENABLED, false))
+    private val analytics = MutableStateFlow(prefs.getBoolean(ANALYTICS_ENABLED, false))
+    /** Diagnostics opt-in: file logging + crash capture + uploads. Default OFF — nothing is collected until enabled. */
+    val diagnosticsEnabled: StateFlow<Boolean> = diagnostics.asStateFlow()
+    /** Auto-upload of captured crash reports; only meaningful when diagnostics are on. */
+    val crashReportsEnabled: StateFlow<Boolean> = crashReports.asStateFlow()
+    /** P4 analytics opt-in — persisted now, nothing reads it yet. */
+    val analyticsEnabled: StateFlow<Boolean> = analytics.asStateFlow()
+    fun setDiagnosticsEnabled(value: Boolean) { prefs.edit().putBoolean(DIAGNOSTICS_ENABLED, value).apply(); diagnostics.value = value }
+    fun setCrashReportsEnabled(value: Boolean) { prefs.edit().putBoolean(CRASH_REPORTS_ENABLED, value).apply(); crashReports.value = value }
+    fun setAnalyticsEnabled(value: Boolean) { prefs.edit().putBoolean(ANALYTICS_ENABLED, value).apply(); analytics.value = value }
+
     fun setThemeMode(value: ThemeMode) { prefs.edit().putString(THEME_MODE, value.key).apply(); mode.value = value }
     fun setAccentSource(value: AccentSource) { prefs.edit().putString(ACCENT_SOURCE, value.key).remove(DYNAMIC_COLOR).apply(); accent.value = value }
     fun setAccentColor(argb: Int) {
@@ -120,5 +133,9 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val AUTOPLAY = "autoplay"
         private const val SESSION_MODE = "sessionMode"
         private const val LAST_UPDATE_CHECK_MS = "lastUpdateCheckMs"
+        /** Public: the early crash handler reads this key before AppSettings exists. */
+        const val DIAGNOSTICS_ENABLED = "diagnosticsEnabled"
+        private const val CRASH_REPORTS_ENABLED = "crashReportsEnabled"
+        private const val ANALYTICS_ENABLED = "analyticsEnabled"
     }
 }

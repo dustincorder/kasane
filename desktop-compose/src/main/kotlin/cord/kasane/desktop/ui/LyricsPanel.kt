@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,10 +102,15 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
 
     Row(Modifier.fillMaxHeight()) {
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(400.dp).fillMaxHeight()) {
+        // 45% of the window, capped — same adaptive rule as the queue panel.
+        BoxWithConstraints {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.width((maxWidth * 0.45f).coerceIn(260.dp, 400.dp)).fillMaxHeight(),
+            ) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -112,6 +119,16 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                         Text(shown?.let { "${it.title} — ${it.artist}" } ?: "", style = MaterialTheme.typography.titleSmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.Close, "Close lyrics", modifier = Modifier.size(20.dp))
+                    }
+                }
+                // Controls on their own row — on a narrow panel they would squeeze the title otherwise.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     val ready = panel as? PanelState.Ready
                     if (ready != null && ready.document.hasTiming) {
                         Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small) {
@@ -119,20 +136,21 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                                 TextButton(onClick = {
                                     val t = shown ?: return@TextButton
                                     scope.launch { app.lyrics.adjustOffset(t.id, -250); refreshTick++ }
-                                }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                    modifier = Modifier.size(width = 48.dp, height = 32.dp)) {
-                                    Text("−0.25s", style = MaterialTheme.typography.labelMedium)
+                                }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.size(width = 56.dp, height = 32.dp)) {
+                                    Text("−0.25s", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                                 }
                                 TextButton(onClick = {
                                     val t = shown ?: return@TextButton
                                     scope.launch { app.lyrics.adjustOffset(t.id, 250); refreshTick++ }
-                                }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                    modifier = Modifier.size(width = 48.dp, height = 32.dp)) {
-                                    Text("+0.25s", style = MaterialTheme.typography.labelMedium)
+                                }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    modifier = Modifier.size(width = 56.dp, height = 32.dp)) {
+                                    Text("+0.25s", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
                     }
+                    Spacer(Modifier.weight(1f))
                     FilledTonalButton(onClick = {
                         val t = shown ?: return@FilledTonalButton
                         sourcesOpen = !sourcesOpen
@@ -147,9 +165,6 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         modifier = Modifier.size(width = 76.dp, height = 32.dp)) {
                         Text("Sources", style = MaterialTheme.typography.labelMedium)
-                    }
-                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Close, "Close lyrics", modifier = Modifier.size(20.dp))
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -224,6 +239,7 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                         onSeek = if (synced) ({ targetMs -> controls.seek(targetMs / 1000.0) }) else null)
                 }
             }
+        }
         }
     }
 }

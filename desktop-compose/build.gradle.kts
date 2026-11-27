@@ -31,6 +31,7 @@ dependencies {
     implementation("net.java.dev.jna:jna:5.14.0")
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 val packagingJdk = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
@@ -44,15 +45,21 @@ val kasaneVersion = "0.2.1-alpha"
 val kasanePackage = if (isNightly) "kasane-nightly" else "kasane-compose"
 
 /** Bakes channel/version into `kasane-build.properties` on the runtime classpath. */
+// Crash-report ingestion: `-PkasaneSentryDsn=https://<key>@<host>/<project>` or
+// KASANE_SENTRY_DSN env. Empty bakes an empty DSN → the uploader stays disabled.
+val kasaneSentryDsn = (project.findProperty("kasaneSentryDsn") as? String)
+    ?: System.getenv("KASANE_SENTRY_DSN") ?: ""
+
 val generateBuildInfo = tasks.register("generateBuildInfo") {
     inputs.property("channel", kasaneChannel)
     inputs.property("version", kasaneVersion)
     inputs.property("package", kasanePackage)
+    inputs.property("sentryDsn", kasaneSentryDsn)
     val outDir = layout.buildDirectory.dir("generated/buildInfo/resources")
     outputs.dir(outDir)
     doLast {
         File(outDir.get().asFile, "kasane-build.properties").writeText(
-            "channel=$kasaneChannel\nversion=$kasaneVersion\npackage=$kasanePackage\n"
+            "channel=$kasaneChannel\nversion=$kasaneVersion\npackage=$kasanePackage\nsentryDsn=$kasaneSentryDsn\n"
         )
     }
 }

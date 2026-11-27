@@ -43,6 +43,26 @@ class ScaleTest {
         assertEquals(2.5f, stepScale(2.5f, +1))
     }
 
+    @Test
+    fun corruptScaleIsClamped() {
+        assertEquals(4.0f, effectiveMultiplier(1f, 1.0, 100f), 1e-6f)
+        assertEquals(1f, effectiveMultiplier(1f, 1.0, Float.NaN), 1e-6f)
+        assertEquals(0.5f, effectiveMultiplier(1f, 0.1, 1f), 1e-6f)
+        assertEquals(0.75f, Preferences(uiScale = -3f).sanitized().uiScale)
+        assertEquals(2.5f, Preferences(uiScale = 99f).sanitized().uiScale)
+        assertEquals(1f, Preferences(uiScale = Float.NaN).sanitized().uiScale)
+        assertEquals(1.95f, Preferences(uiScale = 1.95f).sanitized().uiScale)
+    }
+
+    @Test
+    fun envOverrideParsesOnlySaneValues() {
+        assertEquals(1.0f, cord.kasane.desktop.ui.envUiScale(mapOf("KASANE_UI_SCALE" to "1")))
+        assertEquals(0.75f, cord.kasane.desktop.ui.envUiScale(mapOf("KASANE_UI_SCALE" to "0.75")))
+        assertEquals(null, cord.kasane.desktop.ui.envUiScale(mapOf("KASANE_UI_SCALE" to "nan")))
+        assertEquals(null, cord.kasane.desktop.ui.envUiScale(mapOf("KASANE_UI_SCALE" to "-1")))
+        assertEquals(null, cord.kasane.desktop.ui.envUiScale(emptyMap()))
+    }
+
     /** What the user sees: layout boxes and text actually measure scale x dp in rendered pixels. */
     @Test
     fun renderedSizesFollowTheScale() {

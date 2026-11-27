@@ -110,6 +110,9 @@ jobs:
       KASANE_KEYSTORE_PASSWORD: ${{ secrets.KASANE_KEYSTORE_PASSWORD }}
       KASANE_KEY_ALIAS: ${{ secrets.KASANE_KEY_ALIAS }}
       KASANE_KEY_PASSWORD: ${{ secrets.KASANE_KEY_PASSWORD }}
+      # Optional crash-reporting DSN -> gradle property `kasaneSentryDsn`.
+      # Unset secret -> empty property -> telemetry off; the build never fails.
+      ORG_GRADLE_PROJECT_kasaneSentryDsn: ${{ secrets.KASANE_SENTRY_DSN }}
     outputs:
       signed: ${{ steps.sign.outputs.signed }}
     steps:
@@ -219,6 +222,8 @@ jobs:
     needs: [prepare, verify]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'linux'
+    env:
+      ORG_GRADLE_PROJECT_kasaneSentryDsn: ${{ secrets.KASANE_SENTRY_DSN }}
     defaults:
       run:
         working-directory: android
@@ -277,6 +282,8 @@ jobs:
     needs: [prepare, verify]
     runs-on: windows-latest
     if: github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'windows'
+    env:
+      ORG_GRADLE_PROJECT_kasaneSentryDsn: ${{ secrets.KASANE_SENTRY_DSN }}
     defaults:
       run:
         working-directory: android

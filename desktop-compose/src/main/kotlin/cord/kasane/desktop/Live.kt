@@ -5,6 +5,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.io.path.createTempDirectory
 
 /**
@@ -19,6 +21,7 @@ fun runLive(args: List<String>): Int {
     val app = DesktopApp(audioOutput = "null", root = root)
     val connect = app.connect ?: run { println("connect failed: ${app.connectError}"); return 1 }
     println("live: this device ${connect.identity.deviceName} id=${connect.identity.deviceId} port=${connect.manager.port} accept=$accept")
+    app.scope.launch { app.account.state.collect { println("account: ${it::class.simpleName}${(it as? cord.kasane.music.auth.AccountState.SignedIn)?.identity?.name?.let { n -> " $n" } ?: ""}") } }
     app.scope.launch {
         var last = ""
         connect.manager.devices.collect { list ->
@@ -65,6 +68,19 @@ fun runLive(args: List<String>): Int {
                         app.player.playTrack(t); println("search: playing ${t.title} — ${t.artist}")
                     }
                     "state" -> println("state: ${app.player.state.value.let { "${it.current?.title} playing=${it.isPlaying} pos=${it.positionSec}" }}")
+                    "playlist" -> {
+                        // Drains every continuation page — e.g. "playlist VLLM" counts the real liked-songs size.
+                        var cont: String? = null; var n = 0; var pages = 0; var firstTitle = ""
+                        if (parts.getOrNull(2) == "--dump") java.io.File("/tmp/playlist-dump-${parts[1]}.json").writeText(
+                            app.catalog.request("browse", buildJsonObject { put("browseId", parts[1]) }, app.account.session()).toString())
+                        do {
+                            val p = app.catalog.playlist(parts[1], cont)
+                            if (firstTitle.isEmpty()) firstTitle = "${p.title} / ${p.subtitle}"
+                            n += p.shelves.flatMap { it.items }.mapNotNull { it.track() }.distinctBy { it.id }.size
+                            cont = p.continuation?.takeUnless { it == cont }; pages++
+                        } while (cont != null && pages < 60)
+                        println("playlist: ${parts[1]} \"$firstTitle\" pages=$pages tracks~$n continuationLeft=${cont != null}")
+                    }
                     "cmd" -> {
                         val rest = parts.getOrNull(2)?.split(' ', limit = 2)
                         val args2 = rest?.getOrNull(1)?.let { json.parseToJsonElement(it) as JsonObject } ?: JsonObject(emptyMap())

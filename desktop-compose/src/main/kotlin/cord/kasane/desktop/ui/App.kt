@@ -127,7 +127,10 @@ fun runUi() = application {
         app.mpris.start()
     }
     val systemScale = remember { SystemScale.detect() }
-    val initial = remember { initialWindowSize(systemScale * app.settings.prefs.value.uiScale) }
+    // KASANE_UI_SCALE is the last-resort override: it replaces the stored preference, so a window
+    // that cannot open with the saved scale can be launched without editing the config file.
+    val forcedScale = remember { envUiScale() }
+    val initial = remember { initialWindowSize(systemScale * (forcedScale ?: app.settings.prefs.value.uiScale)) }
     val window = rememberWindowState(size = initial)
     Window(onCloseRequest = { app.close(); exitApplication() }, state = window, title = cord.kasane.desktop.BuildInfo.appName,
         icon = painterResource("kasane.png"), onKeyEvent = { e ->
@@ -151,10 +154,17 @@ fun runUi() = application {
         val artwork = remember { DesktopArtworkLoader(app.http) }
         val seed = if (prefs.accentSource == AccentSource.MANUAL) Color(prefs.accent) else FallbackSeed
         KasaneTheme(prefs.theme, seed, artwork) {
-            ScaledDensity(systemScale, prefs.uiScale) {
+            ScaledDensity(systemScale, forcedScale ?: prefs.uiScale) {
                 val density = LocalDensity.current
                 androidx.compose.runtime.LaunchedEffect(density.density) {
-                    this@Window.window.minimumSize = java.awt.Dimension((MIN_WIDTH_DP * density.density).toInt(), (MIN_HEIGHT_DP * density.density).toInt())
+                    // The minimum must never exceed the usable screen — a WM handed min > screen
+                    // may place the window off-screen or refuse it outright.
+                    val bounds = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
+                    val minW = (MIN_WIDTH_DP * density.density).toInt()
+                    val minH = (MIN_HEIGHT_DP * density.density).toInt()
+                    this@Window.window.minimumSize = if (bounds != null) {
+                        java.awt.Dimension(minW.coerceAtMost(bounds.width), minH.coerceAtMost(bounds.height))
+                    } else java.awt.Dimension(minW, minH)
                 }
                 androidx.compose.runtime.LaunchedEffect(Unit) { app.mpris.onRaise = { this@Window.window.toFront() } }
                 KasaneWindow(app, nav)
@@ -167,17 +177,29 @@ const val MIN_WIDTH_DP = 720
 const val MIN_HEIGHT_DP = 520
 
 /** 10 % steps between 75 % and 250 %, for Ctrl +/-. */
-fun stepScale(current: Float, direction: Int): Float = ((current * 100).toInt() / 5 * 5 + direction * 10).coerceIn(75, 250) / 100f
+fun stepScale(current: Float, direction: Int): Float =
+    ((current * 100).toInt() / 5 * 5 + direction * 10).coerceIn(
+        (cord.kasane.desktop.MIN_UI_SCALE * 100).toInt(),
+        (cord.kasane.desktop.MAX_UI_SCALE * 100).toInt(),
+    ) / 100f
+
+/** Emergency user-scale override for setups that crash before the settings UI can be reached. */
+fun envUiScale(env: Map<String, String> = System.getenv()): Float? =
+    env["KASANE_UI_SCALE"]?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
 
 /** About 1320x860 dp, never more than 90 % of the screen, so a scaled UI still opens fully on screen. */
 private fun initialWindowSize(effective: Double): DpSize {
-    val screen = java.awt.Toolkit.getDefaultToolkit().screenSize
+    val screen = runCatching { java.awt.Toolkit.getDefaultToolkit().screenSize }.getOrNull() ?: java.awt.Dimension(1280, 800)
     val awt = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX }.getOrDefault(1.0)
+        .let { if (it.isFinite() && it > 0.01) it else 1.0 }
     // Window sizes are in AWT units; the UI draws at awt * effective-if-not-already-applied.
-    val density = if (awt > 1.01) awt else effective
+    val density = (if (awt > 1.01) awt else effective).let { if (it.isFinite() && it > 0.01) it else 1.0 }
     val w = minOf(1320.0 * density, screen.width * 0.9) / awt
     val h = minOf(860.0 * density, screen.height * 0.9) / awt
-    return DpSize(w.dp, h.dp)
+    return DpSize(
+        (if (w.isFinite()) w else 1280.0).coerceAtLeast(240.0).dp,
+        (if (h.isFinite()) h else 800.0).coerceAtLeast(240.0).dp,
+    )
 }
 
 @Composable
@@ -208,6 +230,10 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         launch { playlistPicker.messages.collect { app.player.notify(it) } }
         launch { app.likes.errors.collect { app.player.notify(it) } }
+        // One-time notice when a previous run left a captured crash behind.
+        if (app.diagnostics.uiState.value.pendingCrashes > 0) {
+            app.player.notify("Kasane quit unexpectedly last time — a crash report is saved in Settings")
+        }
     }
     val actions = remember(likeStates, likePending, trackLinks, offlineRecords, remoteName) {
         object : Actions {

@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -106,6 +107,7 @@ import cord.kasane.music.provider.AccountCollection
 import cord.kasane.music.provider.CatalogJsonParser
 import cord.kasane.music.provider.PlaylistDestination
 import cord.kasane.ui.components.KasaneChoiceChip
+import cord.kasane.ui.components.LikedSongsArtwork
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -151,7 +153,6 @@ fun <T> LoadContent(load: Load<T>, retry: () -> Unit, content: @Composable (T) -
 @Composable
 fun HomeScreen(app: DesktopApp, actions: Actions, onMore: (String) -> Unit) {
     val history by app.library.history.collectAsState()
-    val likedTracks by app.likedSongs.tracks.collectAsState()
     val currentId = app.player.state.collectAsState().value.current?.id
     val accountState by app.account.state.collectAsState()
     val signedIn = accountState is AccountState.SignedIn
@@ -160,8 +161,8 @@ fun HomeScreen(app: DesktopApp, actions: Actions, onMore: (String) -> Unit) {
         chip?.let { app.catalog.homeFiltered(app.account.session(), it) } ?: app.catalog.home(app.account.session())
     }
     LoadContent(load, retry) { page ->
-        val sections = remember(page, history, likedTracks, chip) {
-            HomeComposer.build(page.shelves, app.library.topPlayed(), app.library.recentTracks(24), likedTracks, local = chip == null)
+        val sections = remember(page, history, chip) {
+            HomeComposer.build(page.shelves, app.library.topPlayed(), app.library.recentTracks(24), local = chip == null)
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
@@ -354,7 +355,7 @@ fun SearchScreen(
             )
 
             if (!prefs.offlineOnly) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CatalogKind.entries.forEach { k ->
                         KasaneChoiceChip(
                             label = k.label,
@@ -522,7 +523,11 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.artwork, 52.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else MaterialTheme.shapes.small)
+        if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
+            LikedSongsArtwork(Modifier.size(52.dp), MaterialTheme.shapes.small)
+        } else {
+            Artwork(item.artwork, 52.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else MaterialTheme.shapes.small)
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -590,8 +595,8 @@ fun LibraryScreen(app: DesktopApp, actions: Actions, tab: Int, onTab: (Int) -> U
     }
 }
 
-/** The account's own "Liked songs" playlist, prepended to Playlists like on Android. */
-internal val YtmLikedSongs = CatalogItem("VLLM", CatalogKind.PLAYLIST, "Liked songs", "YouTube Music")
+/** The account's own "Liked songs" playlist, pinned first inside Playlists like on Android. */
+internal val YtmLikedSongs = CatalogItem(cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID, CatalogKind.PLAYLIST, "Liked songs", "YouTube Music")
 /**
  * Listening history: the signed-in YouTube Music feed already arrives grouped into day shelves and
  * includes mixes; the guest session shows this run's local plays grouped by day, memory-only.
@@ -725,42 +730,10 @@ private fun AccountCollectionList(app: DesktopApp, actions: Actions, collection:
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(items, key = { it.kind.name + it.id }) { item ->
-                    if (item.id == YtmLikedSongs.id && item.artwork.isNullOrBlank()) {
-                        LikedSongsTile { actions.open(item) }
-                    } else {
-                        CatalogCard(item, actions, width = 160.dp)
-                    }
+                    CatalogCard(item, actions, width = 160.dp)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun LikedSongsTile(onClick: () -> Unit) {
-    val hover = remember { MutableInteractionSource() }
-    val hovered by hover.collectIsHoveredAsState()
-    Column(
-        Modifier
-            .width(160.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
-            .hoverable(hover)
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.size(144.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Favorite, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(48.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Liked songs", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Playlist · YouTube Music", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -769,7 +742,11 @@ private fun LikedSongsTile(onClick: () -> Unit) {
 fun BrowseScreen(app: DesktopApp, item: CatalogItem, actions: Actions, onMore: (String) -> Unit) {
     val current by app.player.state.collectAsState()
     val (load, retry) = rememberLoad(item.id) {
-        if (item.kind == CatalogKind.PLAYLIST) app.catalog.playlist(item.id, null) else app.catalog.browse(item.id, null)
+        val page = if (item.kind == CatalogKind.PLAYLIST) app.catalog.playlist(item.id, null) else app.catalog.browse(item.id, null)
+        // Rows of the system liked-songs playlist are ratings by definition — seed them so
+        // hearts render without a per-track lookup.
+        if (item.id == YtmLikedSongs.id) app.likes.seedLiked(page.shelves.flatMap { it.items }.mapNotNull { it.track()?.id })
+        page
     }
     LoadContent(load, retry) { page -> BrowseContent(app, item, page, actions, current.current?.id, onMore) }
 }
@@ -796,6 +773,9 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
     var bulkPlaylist by remember { mutableStateOf<List<PlaylistDestination>?>(null) }
 
     val albumCover = if (item.kind == CatalogKind.ALBUM) firstPage.artwork ?: item.artwork else null
+    // The system liked-songs playlist ships no cover — the heart tile stands in wherever a header would show one.
+    val likedPlaceholder = item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID &&
+        (firstPage.artwork ?: item.artwork).isNullOrBlank()
     val tracks = remember(firstPage, extraPages, albumCover) {
         (listOf(firstPage) + extraPages)
             .flatMap { p -> p.shelves.flatMap { it.items } }
@@ -812,6 +792,7 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
         scope.launch {
             try {
                 val next = app.catalog.playlist(item.id, cont)
+                if (item.id == YtmLikedSongs.id) app.likes.seedLiked(next.shelves.flatMap { it.items }.mapNotNull { it.track()?.id })
                 extraPages = extraPages + next
                 continuation = next.continuation?.takeUnless { it == cont }
             } catch (e: CancellationException) { throw e
@@ -1021,7 +1002,8 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
                         .padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Artwork(firstPage.artwork ?: item.artwork, 220.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
+                    if (likedPlaceholder) LikedSongsArtwork(Modifier.size(220.dp), MaterialTheme.shapes.large)
+                    else Artwork(firstPage.artwork ?: item.artwork, 220.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
                     metadataBlock()
                     headerActions()
                 }
@@ -1043,7 +1025,8 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
                 item {
                     Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Artwork(firstPage.artwork ?: item.artwork, 168.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
+                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(168.dp), MaterialTheme.shapes.large)
+                            else Artwork(firstPage.artwork ?: item.artwork, 168.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
                             Box(Modifier.weight(1f)) { metadataBlock() }
                         }
                         headerActions()

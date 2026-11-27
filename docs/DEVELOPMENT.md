@@ -47,7 +47,13 @@ scripts/verify.sh kotlin     # cd android && ./gradlew :shared:jvmTest :desktop:
 | `KASANE_ARTWORK_LIVE=1`, `KASANE_LIVE_FIXTURE_DIR=<dir>` | обложки; захват фикстур |
 
 Headless-режимы Compose desktop (сеть, mpv без звука): `./gradlew :desktop:run --args="--smoke"`,
-`--connect-smoke`, `--render DIR`. Инструментальные тесты Android — только
+`--connect-smoke`, `--playback-smoke` (persistence: play → имитация kill → restore-проверка),
+`--render DIR`. Масштаб UI: `--reset-scale` сбрасывает сохранённый масштаб в 100 %,
+env `KASANE_UI_SCALE` временно заменяет его без записи. Диагностика: `--diag-smoke crash <root>`
+(принудительный uncaught → `crashes/crash-*.json`) и `--diag-smoke export <root> <dir>`
+(pending-детект + экспорт zip). Sentry DSN печётся `-PkasaneSentryDsn=...` или env
+`KASANE_SENTRY_DSN` (для Android — `BuildConfig.SENTRY_DSN`, debug-сборки без DSN); пустой DSN →
+uploader выключен. Инструментальные тесты Android — только
 `./gradlew kasaneApi35DebugAndroidTest` на управляемом эмуляторе.
 
 MPRIS2-проверка: `dbus-run-session -- ./gradlew :desktop:run --args="--mpris [сек] [videoId]"` держит

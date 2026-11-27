@@ -16,6 +16,7 @@ Workflow `.github/workflows/release.yml` подписывает APK в CI, ма�
 | `KASANE_NIGHTLY_KEYSTORE_PASSWORD` | storePassword | вместе с nightly-keystore |
 | `KASANE_NIGHTLY_KEY_ALIAS` | keyAlias | вместе с nightly-keystore |
 | `KASANE_NIGHTLY_KEY_PASSWORD` | keyPassword | вместе с nightly-keystore |
+| `KASANE_SENTRY_DSN` | DSN Sentry/GlitchTip для crash-отчётов | опционально; пробрасывается во все Gradle-джобы как `ORG_GRADLE_PROJECT_kasaneSentryDsn` → свойство `kasaneSentryDsn`. Не задан → телеметрии нет, сборка не ломается. Источник DSN: `docs/self-hosted-diagnostics.md` |
 
 ## Подпись nightly — приоритет
 

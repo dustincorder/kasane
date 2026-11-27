@@ -24,6 +24,7 @@ import java.io.IOException
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private lateinit var player: ExoPlayer
+    private lateinit var persistence: AndroidPlaybackPersistence
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var historyRecordedForWindow = false
     private var radioJob: Job? = null
@@ -202,6 +203,14 @@ class PlaybackService : MediaSessionService() {
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) fillRadio()
             }
         })
+        // Restore the last session's queue/index/position/modes before the session exposes the
+        // player: setMediaItems without prepare() renders instantly and stays offline-safe —
+        // kasane:// items resolve on play (AndroidPlaybackPersistence).
+        persistence = AndroidPlaybackPersistence(
+            player, JsonPlaybackStateStore(java.io.File(filesDir, "playback.json")), scope)
+        persistence.restore()
+        persistence.start()
+
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
@@ -253,6 +262,9 @@ class PlaybackService : MediaSessionService() {
         if (!player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) stopSelf()
     }
     override fun onDestroy() {
+        // Final synchronous write before the player and scope go away — a task-removal or a
+        // clean stop loses nothing; a killed process loses at most the periodic window.
+        if (::persistence.isInitialized) { persistence.flush(); persistence.close() }
         scope.cancel()
         mediaSession?.let { it.player.release(); it.release() }
         mediaSession = null

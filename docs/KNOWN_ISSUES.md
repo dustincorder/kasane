@@ -74,6 +74,40 @@
   (SRV/A TTL — 120 с) и перебиндинг JmDNS+responder при смене LAN-интерфейса/адреса
   (`DesktopConnect` — poll-цикл проверяет `lanAddress()`). Проверка: `C:MdnsResponderTest`
   (QU-запрос → PTR/ANY), приём чужих анонсов не тронут.
+- ~~**KI-41. Connect: реконнект гейтился на свежести mDNS-записи; анонсы реже TTL.**~~
+  P0-стабильность (симптомы: «Pixel периодически не видит ПК», задержки state PC→Android).
+  (a) `reconnectLoop` пропускал устройства с `lastResolve == 0` — NSD `Lost` (флапает при
+  потере multicast-ответов на TTL-экспайре) навсегда останавливал переподключение, хотя
+  адрес известен. Теперь диалится последний resolved-адрес и `trust.endpoints` независимо
+  от mDNS, с backoff 1,2,4…30 с по протоколу; свежий resolve сбрасывает backoff.
+  (b) `MdnsResponder`: announce 60 с при SRV/A TTL=120 с выдерживал только одну потерю
+  пакета → 30 с (выдерживает три); QU-вопросам теперь отвечается unicast'ом на адрес
+  спрашивающего (RFC 6762 §5.4) — multicast-ответы на QU и есть то, что теряется.
+  (c) `publisher()` пушил на каждый property-тик mpv (~10-20 Гц): при стойле сокета канал
+  (128 кадров) наполнялся устаревшими позициями и свежее событие ждало очереди секундами →
+  пуши сливаются ≤1/250 мс с последним snapshot'ом. (d) `TCP_NODELAY` на обеих сторонах.
+  Проверка: `C:MdnsResponderTest`, `:shared:jvmTest`, `:desktop:test`, `--connect-smoke`
+  (snapshot 3 мс, события 7–633 мс на loopback — цель <1 с).
+- **KI-42. Краш при масштабе UI 195 %** (по репорту; под Xvfb не воспроизводится — нужен
+  реальный KWin/GL). Закрыт класс дефектов в контуре масштаба: (a) `uiScale` не валидировался —
+  значение вне 0.75–2.5 (ручная правка/повреждение settings.json) или NaN доходило до
+  `Density()` → переполнение геометрии layout/окна; теперь `Preferences.sanitized()` на чтении
+  и записи (`MIN_UI_SCALE`/`MAX_UI_SCALE`) + последний барьер в `effectiveMultiplier`
+  (кламп 0.5–4.0, NaN→1). (b) `window.minimumSize = MIN_dp × density` мог превысить экран —
+  кламп к `maximumWindowBounds`. (c) `initialWindowSize` — защита от вырожденного
+  GraphicsTransform/screenSize (NaN/0 → конечные размеры). Сброс без правки конфига:
+  флаг `--reset-scale` (переписывает uiScale=1) и env `KASANE_UI_SCALE` (оверрайд значения
+  без записи). Проверка: `C:ScaleTest` (клампы, env-парсинг), Xvfb-прогоны на 75/195/200 %
+  и corrupt=99 (файл самолечится при первой записи), `--render 1.95` — 23 кадра.
+  Не проверено: живой дисплей с GL — воспроизведение на реальной сессии KDE.
+- ~~**KI-43. Nightly-десктоп не включает verbose-логирование диагностики.**~~ Исправлено:
+  `DesktopDiagnostics.installEarly` теперь ставит `DiagLevel.DEBUG` при `BuildInfo.isNightly`
+  — паритет с `AndroidDiagnostics.installEarly`.
+- **KI-44. `--render`: вторая и последующие `ImageComposeScene` в одном процессе молча
+  отдают `encodeToData()=null`.** Часть кадров (narrow/ultrawide/отдельные сцены) не
+  пишется вообще — видно давно, на 150 % однажды отрендерились. Диагностические кадры
+  поэтому сделаны в главной сцене (скролл+клики по живому UI). Причина не локализована
+  (подозрение на общий Skia-контекст после первой сцены). Найдено при P4 (#77).
 - ~~**KI-33. Transfer между устройствами шёл вне арбитра.**~~ `DesktopRemote.transferTo`
   переведён на нормативные команды протокола: `manager.transferTo` (`takeover` → ack → локальная
   пауза, без двойного воспроизведения), `manager.claimPerformer()` (`yield` на активного +

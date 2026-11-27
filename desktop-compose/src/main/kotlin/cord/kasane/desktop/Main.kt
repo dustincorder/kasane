@@ -9,9 +9,20 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--render") exitDesktop(runRender(java.io.File(args.getOrElse(1) { "/tmp/kasane-render" }), args.getOrNull(2)?.toDoubleOrNull() ?: 1.0))
     if (args.firstOrNull() == "--live") exitDesktop(runLive(args.drop(1)))
     if (args.firstOrNull() == "--play") exitDesktop(runPlay(args.drop(1)))
+    if (args.firstOrNull() == "--playback-smoke") exitDesktop(runPlaybackSmoke())
+    if (args.firstOrNull() == "--diag-smoke") exitDesktop(runDiagSmoke(args.drop(1)))
     if (args.firstOrNull() == "--idle") exitDesktop(runIdle(args.getOrElse(1) { "60" }.toIntOrNull() ?: 60))
     if (args.firstOrNull() == "--mpris") exitDesktop(runMpris(args.getOrElse(1) { "60" }.toIntOrNull() ?: 60, args.getOrNull(2)))
     if (args.firstOrNull() == "--smoke") exitDesktop(runSmoke(args.drop(1).joinToString(" ").ifBlank { "Daft Punk Around the World" }))
+    if (args.firstOrNull() == "--reset-scale") {
+        // Restore a launchable scale when a stored value crashes the app before Settings can open.
+        cord.kasane.desktop.DesktopSettings(java.io.File(cord.kasane.desktop.dataDir, "settings.json"))
+            .update { it.copy(uiScale = 1f) }
+        println("uiScale reset to 100% in ${cord.kasane.desktop.dataDir}/settings.json")
+    }
+    // Crash capture before the Compose app exists: the handler writes a crash file under
+    // <dataDir>/crashes whenever the diagnostics opt-in is on (seeded from settings.json).
+    cord.kasane.desktop.diagnostics.DesktopDiagnostics.installEarly(dataDir)
     runUi()
     exitDesktop(0)
 }

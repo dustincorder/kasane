@@ -82,6 +82,7 @@ class ConnectTls(private val identity: ConnectIdentity) {
     fun clientSocket(): SSLSocket {
         val socket = context.socketFactory.createSocket() as SSLSocket
         socket.enabledProtocols = arrayOf("TLSv1.3")
+        socket.tcpNoDelay = true
         return socket
     }
 

@@ -63,5 +63,9 @@ fun ScaledDensity(detected: Double, user: Float, content: @Composable () -> Unit
     CompositionLocalProvider(LocalDensity provides density, content = content)
 }
 
-fun effectiveMultiplier(baseDensity: Float, detected: Double, user: Float): Float =
-    (if (baseDensity > 1.01f) 1.0 else detected).toFloat() * user
+fun effectiveMultiplier(baseDensity: Float, detected: Double, user: Float): Float {
+    val multiplier = (if (baseDensity > 1.01f) 1.0 else detected).toFloat() * user
+    // A non-finite or absurd multiplier would produce a broken Density and crash layout —
+    // clamp to the supported scale range (0.5–4.0) as the last line of defence.
+    return if (multiplier.isFinite()) multiplier.coerceIn(0.5f, 4.0f) else 1f
+}

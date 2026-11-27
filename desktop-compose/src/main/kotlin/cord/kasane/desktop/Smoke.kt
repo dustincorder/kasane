@@ -64,6 +64,44 @@ fun runIdle(seconds: Int): Int {
     return 0
 }
 
+/**
+ * `--playback-smoke`: real persistence round-trip on one data dir. Phase A plays a track,
+ * flips modes/volume and exits WITHOUT close() — as a kill would, relying on the periodic
+ * writer. Phase B builds a fresh DesktopApp on the same root and checks the restored state.
+ */
+fun runPlaybackSmoke(): Int {
+    val root = kotlin.io.path.createTempDirectory("kasane-persist").toFile()
+    val a = DesktopApp(audioOutput = "null", root = root, autoStartConnect = false)
+    var b: DesktopApp? = null
+    try {
+        runBlocking {
+            val t = a.catalog.search("Daft Punk Around the World", CatalogKind.SONG, null).tracks.first()
+            a.player.playTrack(t)
+            withTimeout(30_000) { a.player.state.first { it.isPlaying && it.positionSec > 3 } }
+            a.player.setVolume(0.45f)
+            a.player.toggleShuffle()
+            a.player.cycleRepeat()
+            delay(3_000) // let the periodic writer land — no close() here, as a kill leaves it
+        }
+        val saved = a.playbackPersistence.let { cord.kasane.music.playback.JsonPlaybackStateStore(java.io.File(root, "playback.json")).read() }
+            ?: error("playback.json was not written")
+        println("persisted: idx=${saved.index} pos=${"%.1f".format(saved.positionMs / 1000.0)} vol=${saved.volume} shuffle=${saved.shuffle} repeat=${saved.repeat} queue=${saved.queue.size}")
+        b = DesktopApp(audioOutput = "null", root = root, autoStartConnect = false)
+        val s = b!!.player.state.value
+        val posDelta = s.positionSec - saved.positionMs / 1000.0
+        println("restored: idx=${s.index} pos=${"%.1f".format(s.positionSec)} vol=${s.volume} shuffle=${s.shuffle} repeat=${s.repeat} queue=${s.queue.size} playing=${s.isPlaying} err=${s.error}")
+        val ok = s.queue.map { it.id } == saved.queue.map { it.id } &&
+            s.index == saved.index && posDelta >= -1.0 && posDelta < 10.0 &&
+            s.shuffle == saved.shuffle && s.repeat.name.lowercase() == saved.repeat &&
+            kotlin.math.abs(s.volume - saved.volume) < 0.05 && !s.isPlaying
+        println(if (ok) "restore OK" else "restore MISMATCH")
+        return if (ok) 0 else 1
+    } finally {
+        runCatching { a.close() }
+        runCatching { b?.close() }
+    }
+}
+
 /** `--play QUERY... SECONDS`: play the first song result headless and print the position every 5 s. */
 fun runPlay(args: List<String>): Int = DesktopApp(audioOutput = "null", root = kotlin.io.path.createTempDirectory("kasane-play").toFile(), autoStartConnect = false).use { app ->
     val seconds = args.last().toIntOrNull() ?: 60

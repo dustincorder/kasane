@@ -78,6 +78,7 @@ import cord.kasane.music.model.CatalogShelf
 import cord.kasane.music.model.Track
 import cord.kasane.music.provider.CloudLikeState
 import cord.kasane.music.provider.TrackLinks
+import cord.kasane.ui.components.LikedSongsArtwork
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -448,11 +449,15 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp) {
             horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Box {
-                Artwork(
-                    item.artwork,
-                    width - 16.dp,
-                    if (isArtist) CircleShape else MaterialTheme.shapes.medium,
-                )
+                if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
+                    LikedSongsArtwork(Modifier.size(width - 16.dp), MaterialTheme.shapes.medium)
+                } else {
+                    Artwork(
+                        item.artwork,
+                        width - 16.dp,
+                        if (isArtist) CircleShape else MaterialTheme.shapes.medium,
+                    )
+                }
                 if (hovered && !isArtist) {
                     FilledIconButton(
                         onClick = { if (track != null) actions.play(track) else actions.open(item) },

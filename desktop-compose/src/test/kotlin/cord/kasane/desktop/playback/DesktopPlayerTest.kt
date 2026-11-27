@@ -393,4 +393,47 @@ class DesktopPlayerTest {
         assertNull(r.player.state.value.error)
         r.done()
     }
+
+    /** Startup restore: the saved queue lands paused at its position without a resolve; play reloads from there. */
+    @Test fun restoreKeepsSavedPositionWhileIdle() = runTest {
+        val r = rig()
+        r.player.restore(tracks("t", 3), 1, 42.5, shuffle = true, repeat = RepeatMode.ONE, volume = 0.6f)
+        val s = r.player.state.value
+        assertEquals(listOf("t1", "t2", "t3"), s.queue.map { it.id })
+        assertEquals(1, s.index)
+        assertEquals(42.5, s.positionSec)
+        assertEquals(true, s.shuffle)
+        assertEquals(RepeatMode.ONE, s.repeat)
+        assertEquals(0.6f, s.volume)
+        assertEquals(false, s.isPlaying)
+        assertEquals(emptyList(), r.engine.loads)
+        // An idle engine status tick (here from setVolume) must not clobber the restored position.
+        r.engine.setVolume(50.0)
+        assertEquals(42.5, r.player.state.value.positionSec)
+        r.player.toggle()
+        assertEquals("fake://t2", r.engine.loads.single().url)
+        assertEquals(42.5, r.engine.loads.single().startSec)
+        r.done()
+    }
+
+    /** End to end: a stored snapshot restores into the player, and flush() writes the live state back. */
+    @Test fun persistenceRestoresAndFlushes() = runTest {
+        val store = cord.kasane.music.playback.JsonPlaybackStateStore(
+            java.io.File(createTempDirectory("pb").toFile(), "playback.json"))
+        store.write(cord.kasane.music.playback.PersistedPlaybackState(
+            queue = tracks("t", 3), index = 1, positionMs = 42_100,
+            volume = 0.4f, shuffle = true, repeat = "all"))
+        val r = rig()
+        val p = PlaybackPersistence(r.player, store, r.scope)
+        assertEquals("t2", r.player.state.value.current?.id)
+        assertEquals(42.1, r.player.state.value.positionSec, 0.001)
+        assertEquals(RepeatMode.ALL, r.player.state.value.repeat)
+        r.player.playIndex(2)
+        p.flush()
+        val back = store.read()!!
+        assertEquals(2, back.index)
+        assertEquals(listOf("t1", "t2", "t3"), back.queue.map { it.id })
+        assertTrue(back.wasPlaying)
+        r.done()
+    }
 }

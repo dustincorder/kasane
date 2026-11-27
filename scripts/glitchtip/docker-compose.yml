@@ -1,0 +1,126 @@
+# GlitchTip for Kasane — Sentry-compatible error ingest.
+#
+# GlitchTip 7 runs a single process: HTTP, the task queue and the scheduler all
+# live inside `app` — upstream removed the separate worker role
+# (`bin/run-worker.sh` refuses to start). To scale, add replicas of `app`;
+# do NOT create a `worker` service.
+#
+# TLS is handled by Caddy: it issues and renews the certificate for
+# GLITCHTIP_HOST automatically — keep ports 80/443 open and DNS pointed here.
+
+# No top-level `version:` — obsolete in Compose v2 (warns) and the file uses no
+# v1-only constructs; legacy docker-compose v1 is not a supported provider for
+# this stack anyway (see install.sh engine detection). Project name is passed
+# as `-p kasane-glitchtip` by install.sh/upgrade.sh, not via `name:` (unknown
+# to v1).
+#
+# Image pinning: postgres is pinned to a full major.minor tag — postgres:18
+# images moved the data mount to /var/lib/postgresql and refuse the layout we
+# mount. The others float on major/minor intentionally:
+#   caddy:2          — rolling minor, config surface is stable
+#   valkey/valkey:9  — rolling minor, protocol-compatible
+#   glitchtip:7.0    — pinned minor; bump via GLITCHTIP_TAG after reading the
+#                      release notes (migrations run at app start)
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+  VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379}
+  SECRET_KEY: ${SECRET_KEY}
+  EMAIL_URL: ${EMAIL_URL:-consolemail://}
+  GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-${GLITCHTIP_DOMAIN}}
+  ENABLE_USER_REGISTRATION: ${ENABLE_USER_REGISTRATION:-False}
+  ENABLE_ORGANIZATION_CREATION: ${ENABLE_ORGANIZATION_CREATION:-True}
+  ENABLE_ADMIN: "False"
+  ENABLE_OPENAPI: "False"
+  GLITCHTIP_ENABLE_DUCKDB: "False"
+
+x-app-healthcheck: &app-healthcheck
+  test: ["CMD-SHELL", "python3 /code/healthcheck.py"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+
+services:
+  postgres:
+    # Pinned to 17: postgres:18+ images changed the data layout and expect the
+    # volume at /var/lib/postgresql (pg_ctlcluster-style) instead of
+    # /var/lib/postgresql/data — the 17.x line keeps the classic layout and is
+    # supported by GlitchTip (requires PostgreSQL 14+).
+    image: postgres:17
+    # GlitchTip's partitioned tables take far more locks than the default
+    # budget of 64. https://glitchtip.com/documentation/install
+    command: -c max_locks_per_transaction=512
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    restart: unless-stopped
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Valkey is the queue/cache backend — a Redis-protocol drop-in; upstream's
+  # recommended image. Remove it and set VALKEY_URL="" to run Postgres-only
+  # (fits ~256–512 MB RAM; slower).
+  valkey:
+    image: valkey/valkey:9
+    restart: unless-stopped
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: glitchtip/glitchtip:${GLITCHTIP_TAG:-7.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    # Loopback-only publish. In the default mode Caddy is the public entry
+    # point; with --host-proxy the host's own nginx proxies here instead.
+    # GLITCHTIP_BIND sets host:port — default 127.0.0.1:8765.
+    ports:
+      - "${GLITCHTIP_BIND:-127.0.0.1:8765}:8000"
+    environment: *app-env
+    volumes:
+      - uploads:/code/uploads
+    healthcheck: *app-healthcheck
+    restart: unless-stopped
+
+  # TLS terminator — only in the `tls` profile (install.sh runs
+  # `compose --profile tls up -d` by default). With --host-proxy the host's own
+  # nginx terminates TLS and this service never starts — no need to edit it out.
+  caddy:
+    image: caddy:2
+    profiles:
+      - tls
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      GLITCHTIP_HOST: ${GLITCHTIP_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  valkey-data:
+  uploads:
+  caddy-data:
+  caddy-config:

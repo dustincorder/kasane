@@ -45,6 +45,8 @@ class DesktopApp(
         cord.kasane.desktop.auth.SecretServiceStore(BuildInfo.secretSchema).takeIf { it.probe() != cord.kasane.desktop.auth.SecretServiceStore.Availability.UNAVAILABLE }
     }.getOrNull()
     val settings = DesktopSettings(File(root, "settings.json"))
+    /** Diagnostics opt-in wiring: file log, crash store, bundle export, Sentry upload. */
+    val diagnostics = cord.kasane.desktop.diagnostics.DesktopDiagnostics(root, settings, http, scope)
     val account = cord.kasane.desktop.auth.DesktopAccount(scope, sessionStore,
         validate = { session -> catalog.identity(session) },
         modeStore = settings.sessionModeStore)
@@ -53,8 +55,6 @@ class DesktopApp(
     val library = LocalLibrary(File(root, "library.json"))
     val likes = cord.kasane.desktop.library.DesktopLikes(scope, { account.session() },
         read = catalog::likeState, write = catalog::setLikedFor, writeDislike = catalog::setDislikedFor)
-    val likedSongs = cord.kasane.desktop.library.LikedSongs(scope, likes,
-        loadPage = { continuation -> catalog.playlist("LM", continuation) }, enabled = { account.session() != null })
     val engine = MpvEngine(audioOutput)
     val mpvVersion: String = runCatching {
         ProcessBuilder("mpv", "--version").start().inputStream.bufferedReader().readLine()?.split(' ')?.getOrNull(1)
@@ -97,6 +97,9 @@ class DesktopApp(
                     http.newCall(okhttp3.Request.Builder().url(url).get().build()).execute().close() } }
             }
         })
+    /** Saved queue/position/modes survive restarts; restores into `player` at construction. */
+    val playbackPersistence = cord.kasane.desktop.playback.PlaybackPersistence(
+        player, cord.kasane.music.playback.JsonPlaybackStateStore(File(root, "playback.json")), scope)
     /** MPRIS2 endpoint (media keys, KDE applet); started by the UI process, inert elsewhere. */
     val mpris = cord.kasane.desktop.mpris.MprisServer(player, scope)
     /** Same Connect core as Android; null when it could not start (reported in Settings). */
@@ -114,14 +117,11 @@ class DesktopApp(
         scope.launch {
             account.state.collect { state ->
                 when (state) {
-                    is cord.kasane.music.auth.AccountState.SignedIn -> {
+                    is cord.kasane.music.auth.AccountState.SignedIn ->
                         library.setAccount(state.identity.channelId ?: state.identity.name)
-                        likedSongs.refresh()
-                    }
                     is cord.kasane.music.auth.AccountState.Guest,
                     is cord.kasane.music.auth.AccountState.Expired -> {
                         library.setAccount(null)
-                        likedSongs.clear()
                         likes.clear()
                     }
                     else -> Unit
@@ -137,6 +137,7 @@ class DesktopApp(
     }
 
     override fun close() {
+        runCatching { playbackPersistence.flush() }
         connect?.stop()
         mpris.close()
         verifier.close()

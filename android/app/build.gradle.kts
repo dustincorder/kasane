@@ -16,6 +16,13 @@ android {
         targetSdk = 35
         versionCode = 5
         versionName = "0.2.1-alpha"
+        // Crash-upload DSN baked into the build only when explicitly provided:
+        // `-PkasaneSentryDsn=…` or `KASANE_SENTRY_DSN` env. Absent → "" → uploader off.
+        // Debug builds ship without it unless someone sets it on purpose.
+        val sentryDsn = providers.gradleProperty("kasaneSentryDsn").orNull
+            ?: System.getenv("KASANE_SENTRY_DSN").orEmpty()
+        buildConfigField("String", "SENTRY_DSN",
+            "\"${sentryDsn.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = if (providers.gradleProperty("kasaneCacheProbe").orNull == "true")
             "cord.kasane.music.CatalogCacheInstrumentation"
         else if (providers.gradleProperty("kasanePlaylistProbe").orNull == "true")

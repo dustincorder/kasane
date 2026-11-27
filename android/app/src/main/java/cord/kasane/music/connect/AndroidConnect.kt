@@ -1,6 +1,10 @@
 package cord.kasane.music.connect
 
 import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.os.Build
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
@@ -11,6 +15,7 @@ import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.util.Date
 import javax.security.auth.x500.X500Principal
+import kotlinx.coroutines.launch
 
 // v1 keys only allowed SHA-256 digests; Conscrypt signs the TLS handshake with
 // NONEwithECDSA over a precomputed hash, so they could never complete TLS.
@@ -80,20 +85,42 @@ object AndroidConnect {
         )
         ConnectLog.warn = { tag, t -> android.util.Log.w("KasaneConnect", tag, t) }
         val manager = ConnectManager(config)
-        return ConnectService(context, manager, identity)
+        return ConnectService(applicationContext = context.applicationContext, manager = manager,
+            identity = identity, scope = scope)
     }
 }
 
-/** Owns the ConnectManager, mDNS advertisement and discovery on Android. */
+/**
+ * Owns the ConnectManager, mDNS advertisement/discovery and the foreground service that keeps
+ * the peer alive while the app is backgrounded. A default-network callback restarts mDNS on
+ * network changes: Android silently drops the browse and the registered record across Wi-Fi
+ * flaps, which leaves the device invisible and its sessions dead until the app is restarted.
+ */
 class ConnectService(
-    context: Context,
+    private val applicationContext: Context,
     val manager: ConnectManager,
     identity: ConnectIdentity,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    discovery: ServiceDiscovery? = null,
 ) {
-    private val discovery = NsdDiscovery(context) { id, name, platform, host, port ->
-        manager.onServiceDiscovered(id, name, platform, host, port)
-    }.also { d ->
-        d.lost = { id, host, port -> manager.onServiceLost(id, host, port) }
+    private val discovery: ServiceDiscovery = discovery ?: NsdDiscovery(
+        applicationContext,
+        { id, name, platform, host, port -> manager.onServiceDiscovered(id, name, platform, host, port) },
+        scope,
+    )
+
+    init {
+        this.discovery.lost = { id, host, port -> manager.onServiceLost(id, host, port) }
+    }
+
+    private val connectivity =
+        applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var rediscoveryJob: kotlinx.coroutines.Job? = null
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = scheduleRediscovery()
+        // Interface/address reassignment on the same network: the mDNS record and browse are stale.
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) =
+            scheduleRediscovery()
     }
 
     private val name = identity.deviceName
@@ -107,13 +134,42 @@ class ConnectService(
 
     fun start() {
         manager.start()
+        startForegroundService()
         discovery.register(name, manager.port, txt)
         discovery.discover()
+        connectivity.registerDefaultNetworkCallback(networkCallback)
     }
 
     fun stop() {
+        rediscoveryJob?.cancel()
+        runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         discovery.stopDiscovery()
         discovery.stopRegister()
         manager.stop()
+        stopForegroundService()
+    }
+
+    /** Network flap coalescing: several callbacks arrive for one real change. */
+    private fun scheduleRediscovery() {
+        rediscoveryJob?.cancel()
+        rediscoveryJob = scope.launch {
+            kotlinx.coroutines.delay(REDISCOVERY_DEBOUNCE_MS)
+            runCatching { discovery.restart() }
+        }
+    }
+
+    // A foreground service exempts the process from doze/app-standby network suspension;
+    // without it the Connect peer vanishes whenever the UI is backgrounded long enough.
+    private fun startForegroundService() = runCatching {
+        androidx.core.content.ContextCompat.startForegroundService(applicationContext,
+            Intent(applicationContext, ConnectForegroundService::class.java))
+    }
+
+    private fun stopForegroundService() = runCatching {
+        applicationContext.stopService(Intent(applicationContext, ConnectForegroundService::class.java))
+    }
+
+    private companion object {
+        const val REDISCOVERY_DEBOUNCE_MS = 1_000L
     }
 }

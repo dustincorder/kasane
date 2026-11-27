@@ -314,6 +314,11 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
     var destinationPick by remember(item.id) { mutableStateOf<List<cord.kasane.music.provider.PlaylistDestination>?>(null) }
     val scope = rememberCoroutineScope()
     val accountPlaylist = item.kind == CatalogKind.PLAYLIST && accountSession != null
+    val cloud = cord.kasane.music.ui.components.LocalCloudLikes.current
+    // Liked Songs is a regular playlist page; every page it shows also seeds the like-state hints.
+    LaunchedEffect(page, cloud, item.id) {
+        if (item.id.removePrefix("VL") == "LM") cloud?.seedLiked(page?.tracks?.map { it.id }.orEmpty())
+    }
     LaunchedEffect(cachedCatalog, cacheScope, item.id) {
         cachedCatalog?.playlistChanges?.collect { change ->
             if (item.kind == CatalogKind.PLAYLIST && change.scope == cacheScope && item.id.removePrefix("VL") == change.playlistId) revision++
@@ -503,8 +508,12 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 var more by remember { mutableStateOf(false) }
                 var sortSheet by remember { mutableStateOf(false) }
                 val artwork: @Composable (Modifier) -> Unit = { m ->
-                    TrackArtwork(page?.artwork ?: item.artwork, m.aspectRatio(1f), minPixels = 800,
-                        shape = if (item.kind == CatalogKind.ARTIST) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.medium)
+                    val art = page?.artwork ?: item.artwork
+                    val shape = if (item.kind == CatalogKind.ARTIST) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.medium
+                    // The system liked-songs playlist ships no cover — the shared heart tile stands in.
+                    if (art.isNullOrBlank() && item.id.removePrefix("VL") == "LM")
+                        cord.kasane.ui.components.LikedSongsArtwork(m.aspectRatio(1f), shape)
+                    else TrackArtwork(art, m.aspectRatio(1f), minPixels = 800, shape = shape)
                 }
                 val info: @Composable (Boolean) -> Unit = { start ->
                     val align = if (start) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center
@@ -631,7 +640,10 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 TextButton(onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
             }
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
-                Text("No available items in this collection.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+                Text(
+                    if (item.id.removePrefix("VL") == "LM") "Songs you like on YouTube Music appear here."
+                    else "No available items in this collection.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             }
             // The find bar lives with the list it filters, not with the header buttons.
             if (findOpen) item(key = "find") {

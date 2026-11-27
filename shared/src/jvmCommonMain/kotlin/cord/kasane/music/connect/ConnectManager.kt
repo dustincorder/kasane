@@ -37,7 +37,10 @@ private const val MAX_PAIR_FAILURES = 3
 private const val PAIR_FAILURE_WINDOW_MS = 600_000L
 private const val PAIR_COOLDOWN_MS = 300_000L
 private const val AUTH_IDLE_MS = 20_000L
-private const val RECONNECT_INTERVAL_MS = 5_000L
+private const val RECONNECT_TICK_MS = 1_000L
+private const val RECONNECT_MAX_BACKOFF_MS = 30_000L
+private const val PUBLISH_MIN_INTERVAL_MS = 250L
+private const val PUBLISH_IDLE_MS = 500L
 private const val MAX_UNAUTH_PER_IP = 2
 private const val MAX_UNAUTH_TOTAL = 4
 private const val CONNECT_TIMEOUT_MS = 10_000L
@@ -180,19 +183,37 @@ class ConnectManager(private val config: ConnectConfig) {
         scope.launch { reconnectLoop() }
     }
 
-    /** Keep sessions to online paired devices alive; one attempt per device at a time. */
+    /** Per-device reconnect backoff (protocol §Reconnect): failures count → next attempt time. */
+    private val reconnectFails = ConcurrentHashMap<String, Int>()
+    private val nextReconnectAt = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Keep sessions to paired devices alive. Dials the last resolved address (or a persisted
+     * pairing endpoint) even while mDNS is silent — NSD Lost events flap on multicast drop
+     * although the device is still reachable. Backoff is 1, 2, 4 … capped at 30 s; a fresh
+     * resolve clears it for an immediate attempt.
+     */
     private suspend fun reconnectLoop() {
         val inflight = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
         while (running) {
-            delay(RECONNECT_INTERVAL_MS)
+            delay(RECONNECT_TICK_MS)
+            val now = System.currentTimeMillis()
             for (id in wanted.toList()) {
                 if (sessions[id]?.closed == false || !inflight.add(id)) continue
-                val entry = entries[id]
-                // NSD reports a lost service explicitly (lastResolve = 0); it does not re-resolve.
-                val online = entry != null && entry.lastResolve > 0
-                if (!online) { inflight.remove(id); continue }
+                val dialable = entries[id]?.addr != null || trust.get(id)?.endpoints?.isNotEmpty() == true
+                if (!dialable || now < (nextReconnectAt[id] ?: 0)) { inflight.remove(id); continue }
                 scope.launch {
-                    try { runCatching { connect(id) } } finally { inflight.remove(id) }
+                    try {
+                        if (runCatching { connect(id) }.isSuccess) {
+                            reconnectFails.remove(id)
+                            nextReconnectAt.remove(id)
+                        } else {
+                            val n = (reconnectFails[id] ?: 0) + 1
+                            reconnectFails[id] = n
+                            nextReconnectAt[id] = System.currentTimeMillis() +
+                                (1_000L shl (n - 1).coerceAtMost(5)).coerceAtMost(RECONNECT_MAX_BACKOFF_MS)
+                        }
+                    } finally { inflight.remove(id) }
                 }
             }
             refreshDevices()
@@ -218,6 +239,7 @@ class ConnectManager(private val config: ConnectConfig) {
                 if (running) delay(100) else break
                 continue
             }
+            socket.tcpNoDelay = true
             val ip = socket.inetAddress?.hostAddress ?: "?"
             // Admission control: cap unauthenticated peers so they cannot
             // starve paired devices.
@@ -276,6 +298,7 @@ class ConnectManager(private val config: ConnectConfig) {
 
     private fun onSessionClosed(session: Session) {
         inbound.remove(session)
+        expectedBySession.remove(session)
         if (!session.closed) {
             session.closed = true
             session.dead.complete(Unit)
@@ -645,9 +668,18 @@ class ConnectManager(private val config: ConnectConfig) {
     private suspend fun publisher() {
         var changed = adapter.changed.value
         while (running) {
-            withTimeoutOrNull(500) { adapter.changed.first { it != changed } }
+            withTimeoutOrNull(PUBLISH_IDLE_MS) { adapter.changed.first { it != changed } }
             changed = adapter.changed.value
             publishOnce()
+            // Coalesce bursts (position ticks land several times a second): absorb changes
+            // for the window so they ship as one frame with the freshest state — a stalled
+            // socket then buffers real backlog, not seconds of stale positions.
+            val deadline = System.currentTimeMillis() + PUBLISH_MIN_INTERVAL_MS
+            while (System.currentTimeMillis() < deadline) {
+                val left = deadline - System.currentTimeMillis()
+                if (withTimeoutOrNull(left) { adapter.changed.first { it != changed } } == null) break
+                changed = adapter.changed.value
+            }
         }
     }
 
@@ -716,11 +748,25 @@ class ConnectManager(private val config: ConnectConfig) {
             it.id == target || it.addr?.substringBefore(':') == target ||
                 it.addr == target
         }
-        val wantId = if (entry != null) entry.id else null
+        val wantId = if (entry != null) entry.id else target.takeIf { trust.get(it) != null }
         if (wantId == null) validateManualTarget(target)
         wantId?.let { id -> sessions[id]?.let { if (!it.closed) return it } }
-        val addr = entry?.addr ?: target.withDefaultPort()
-        return dial(addr, wantId)
+        // The resolved address wins; when it fails or mDNS has gone silent, fall back to
+        // the endpoints pinned at pairing — NSD silence does not mean the device moved.
+        val candidates = buildList {
+            entry?.addr?.let(::add)
+            trust.get(wantId ?: target)?.endpoints?.asReversed()?.forEach(::add)
+            if (isEmpty() || wantId == null) add(target.withDefaultPort())
+        }.distinct()
+        var lastError: Exception = ConnectException("no known address for $target")
+        for (addr in candidates) {
+            try {
+                return dial(addr, wantId)
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError
     }
 
     private fun String.withDefaultPort(): String =
@@ -1033,7 +1079,10 @@ class ConnectManager(private val config: ConnectConfig) {
             lastResolve = System.currentTimeMillis()
         }
         // Paired devices connect on their own as soon as they appear, so this
-        // device always knows what they are playing.
+        // device always knows what they are playing. A fresh resolve also
+        // cancels any reconnect backoff (protocol §Reconnect).
+        reconnectFails.remove(id)
+        nextReconnectAt.remove(id)
         if (trust.get(id) != null) wanted.add(id)
         if (wanted.contains(id) && sessions[id]?.closed != false) {
             scope.launch {
