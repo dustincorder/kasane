@@ -78,8 +78,25 @@ fun HomeScreen(
     sessionMood: SessionMood? = null,
     onOpenMood: (() -> Unit)? = null,
     onResetMood: (() -> Unit)? = null,
+    hasMore: Boolean = false,
+    loadingMore: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
 ) {
     val ptrState = rememberPullToRefreshState()
+    val listState = rememberLazyListState()
+    val nearBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val total = info.totalItemsCount
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && lastVisible >= total - 3
+        }
+    }
+    LaunchedEffect(nearBottom, hasMore, loadingMore, sections.size) {
+        if (nearBottom && hasMore && !loadingMore && onLoadMore != null) {
+            onLoadMore()
+        }
+    }
     PullToRefreshBox(isRefreshing = refreshing, state = ptrState, onRefresh = actions.refresh, modifier = Modifier.fillMaxSize(),
         // The app bar and mood chips sit at the top of the list, so the spinner starts below them.
         indicator = {
@@ -87,7 +104,7 @@ fun HomeScreen(
                 isRefreshing = refreshing, state = ptrState,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 112.dp))
         }) {
-        LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "header") {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp),
@@ -161,6 +178,13 @@ fun HomeScreen(
                         is HomeSection.RadioSeeds -> Shelf(section.title) {
                             items(section.seeds, key = { it.id }) { RadioCard(it) { actions.startRadio(it) } }
                         }
+                    }
+                }
+            }
+            if (loadingMore) {
+                item(key = "home-loading-more") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     }
                 }
             }

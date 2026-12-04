@@ -71,4 +71,23 @@ class SharedOnlineCatalogTest {
             assertTrue(server.takeRequest().path.orEmpty().contains("like/dislike"))
         }
     }
+    @Test fun homeContinuationSendsTokenWithAccountContextAndParsesNextShelves() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Forgotten favorites"}]}}},"contents":[{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Track A"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"vid00000001"}}}}]}}],"continuations":[{"nextContinuationData":{"continuation":"home-token-3"}}]}}}"""
+            ))
+            val page = catalog(server).homeContinuation(account, "home-token-2")
+            assertEquals(1, page.shelves.size)
+            assertEquals("Forgotten favorites", page.shelves.single().title)
+            assertEquals("home-token-3", page.continuation)
+            val req = server.takeRequest()
+            assertTrue(req.path.orEmpty().contains("browse"))
+            assertEquals("home-token-2", req.requestUrl?.queryParameter("continuation"))
+            assertEquals("home-token-2", req.requestUrl?.queryParameter("ctoken"))
+            assertEquals(account.cookie, req.getHeader("Cookie"))
+            val body = Json.parseToJsonElement(req.body.readUtf8()).jsonObject
+            assertNull(body["browseId"])
+            assertNull(body["continuation"])
+        }
+    }
 }

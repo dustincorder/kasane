@@ -12,13 +12,23 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import cord.kasane.ui.components.ArtworkLoader
 import cord.kasane.ui.components.LocalArtworkLoader
+import cord.kasane.ui.settings.MonetStyle
 import cord.kasane.ui.settings.ThemeMode
 import cord.kasane.ui.theme.KasaneMaterialTheme
 import cord.kasane.ui.theme.seedColorScheme
 
-/** The shared Kasane theme with the desktop's colour source (the user's accent; the built-in seed for Automatic). */
+/** The shared Kasane theme with the desktop's colour source (channel default, matugen wallpaper, or manual accent). */
 @Composable
-fun KasaneTheme(mode: ThemeMode, seed: Color, artwork: ArtworkLoader, dynamicAccents: Boolean = true, content: @Composable () -> Unit) {
+fun KasaneTheme(
+    mode: ThemeMode,
+    seed: Color,
+    artwork: ArtworkLoader,
+    dynamicAccents: Boolean = false,
+    monetStyle: MonetStyle = MonetStyle.VIBRANT,
+    tintSurfaces: Boolean = false,
+    pureBlack: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val systemDark = isSystemInDarkTheme()
     // The portal value is state rather than a one-shot read: the watcher republishes it when the
     // desktop mode flips, so a system theme switch repaints the app without a restart.
@@ -41,18 +51,14 @@ fun KasaneTheme(mode: ThemeMode, seed: Color, artwork: ArtworkLoader, dynamicAcc
             if (dynamicAccents) Matugen.detect(dark) else null
         }
     }.value
-    val baseScheme = remember(dark, seed) { seedColorScheme(seed, dark) }
-    val scheme = remember(baseScheme, matugenAccents) {
-        val a = matugenAccents ?: return@remember baseScheme
-        // Design system: dynamic colour recolours the accent roles only — surfaces stay as they are.
-        baseScheme.copy(
-            primary = a.primary, onPrimary = a.onPrimary,
-            primaryContainer = a.primaryContainer, onPrimaryContainer = a.onPrimaryContainer,
-            secondary = a.secondary, onSecondary = a.onSecondary,
-            secondaryContainer = a.secondaryContainer, onSecondaryContainer = a.onSecondaryContainer,
-            tertiary = a.tertiary, onTertiary = a.onTertiary,
-            tertiaryContainer = a.tertiaryContainer, onTertiaryContainer = a.onTertiaryContainer,
-            inversePrimary = a.inversePrimary,
+    val effectiveSeed = matugenAccents?.primary ?: seed
+    val scheme = remember(dark, effectiveSeed, monetStyle, tintSurfaces, pureBlack) {
+        seedColorScheme(
+            seed = effectiveSeed,
+            dark = dark,
+            monetStyle = monetStyle,
+            neutralSurfaces = !tintSurfaces,
+            pureBlack = pureBlack,
         )
     }
     val contextMenu = remember(scheme) {

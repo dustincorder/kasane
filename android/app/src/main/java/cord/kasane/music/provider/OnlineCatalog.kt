@@ -40,6 +40,7 @@ class OnlineCatalog(
     override suspend fun search(query: String, kind: CatalogKind, continuation: String?) = native { shared.search(query, kind, continuation) }
     override suspend fun browse(id: String, continuation: String?) = native { shared.browse(id, continuation) }
     override suspend fun home(account: AccountSession?) = native { shared.home(account) }
+    suspend fun homeContinuation(account: AccountSession?, continuation: String) = native { shared.homeContinuation(account, continuation) }
     suspend fun homeFiltered(account: AccountSession?, params: String) = native { shared.homeFiltered(account, params) }
     suspend fun suggestions(query: String): List<String> = shared.suggestions(query)
     suspend fun loadTrackLinks(videoId: String) = native { shared.loadTrackLinks(videoId) }

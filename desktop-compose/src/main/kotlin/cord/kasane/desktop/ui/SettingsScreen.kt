@@ -174,14 +174,24 @@ fun SettingsScreen(
         }
 
         SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }) {
+            val isNightly = cord.kasane.desktop.BuildInfo.isNightly
+            val brandName = if (isNightly) "Nightly Blue" else "Teto Red"
             AppearanceSection(
                 mode = prefs.theme,
                 source = prefs.accentSource,
                 accent = Color(prefs.accent),
-                automaticHint = "Automatic uses Kasane Blue. Choose a preset or custom hue to personalize.",
+                automaticHint = "$brandName is the default for this channel. Switch to Wallpaper (matugen) or pick a custom Monet palette.",
                 onMode = { m -> app.settings.update { it.copy(theme = m) } },
                 onAuto = { app.settings.update { it.copy(accentSource = AccentSource.AUTO) } },
                 onAccent = { c -> app.settings.update { it.copy(accentSource = AccentSource.MANUAL, accent = c.toArgb().toLong() and 0xFFFFFFFFL) } },
+                onBrand = { app.settings.update { it.copy(accentSource = AccentSource.BRAND) } },
+                brandLabel = brandName,
+                monetStyle = prefs.monetStyle,
+                onMonetStyle = { s -> app.settings.update { it.copy(monetStyle = s) } },
+                tintSurfaces = prefs.tintSurfaces,
+                onTintSurfaces = { v -> app.settings.update { it.copy(tintSurfaces = v) } },
+                pureBlack = prefs.pureBlack,
+                onPureBlack = { v -> app.settings.update { it.copy(pureBlack = v) } },
                 extra = { ScaleControl(app, prefs.uiScale) },
             )
         }
@@ -374,8 +384,12 @@ private fun SettingsRootList(
         SettingsGroup.GENERAL to (signedIn?.identity?.name ?: "Guest"),
         SettingsGroup.APPEARANCE to run {
             val mode = prefs.theme.name.lowercase().replaceFirstChar { it.uppercase() }
-            val accent = if (prefs.accentSource == AccentSource.AUTO) "automatic accent" else "custom accent"
-            "$mode · $accent"
+            val accent = when (prefs.accentSource) {
+                AccentSource.BRAND -> if (cord.kasane.desktop.BuildInfo.isNightly) "Nightly Blue" else "Teto Red"
+                AccentSource.AUTO -> "wallpaper accent"
+                AccentSource.MANUAL -> "custom accent"
+            }
+            "$mode · $accent · ${prefs.monetStyle.label}"
         },
         SettingsGroup.STORAGE to "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
         SettingsGroup.SCROBBLING to when (scrobbleService) {

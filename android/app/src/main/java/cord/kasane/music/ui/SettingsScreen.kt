@@ -118,9 +118,24 @@ fun SettingsScreen(
             val mode by app.settings.themeMode.collectAsState()
             val source by app.settings.accentSource.collectAsState()
             val accent by app.settings.accentColor.collectAsState()
-            AppearanceSection(mode, source, androidx.compose.ui.graphics.Color(accent),
-                onMode = app.settings::setThemeMode, onAuto = { app.settings.setAccentSource(AccentSource.AUTO) },
-                onAccent = { app.settings.setAccentColor(it.toArgb()) })
+            val monetStyle by app.settings.monetStyle.collectAsState()
+            val tintSurfaces by app.settings.tintSurfaces.collectAsState()
+            val pureBlack by app.settings.pureBlack.collectAsState()
+            AppearanceSection(
+                mode = mode,
+                source = source,
+                accent = androidx.compose.ui.graphics.Color(accent),
+                onMode = app.settings::setThemeMode,
+                onAuto = { app.settings.setAccentSource(AccentSource.AUTO) },
+                onAccent = { app.settings.setAccentColor(it.toArgb()) },
+                onBrand = { app.settings.setAccentSource(AccentSource.BRAND) },
+                monetStyle = monetStyle,
+                onMonetStyle = app.settings::setMonetStyle,
+                tintSurfaces = tintSurfaces,
+                onTintSurfaces = app.settings::setTintSurfaces,
+                pureBlack = pureBlack,
+                onPureBlack = app.settings::setPureBlack,
+            )
         }
         SettingsDestination.PLAYBACK -> SettingsSubScreen("Playback", { destination = null }) {
             val autoplay by app.settings.autoplayFlow.collectAsState()
@@ -222,7 +237,13 @@ fun SettingsScreen(
             appearanceSummary = run {
                 val mode by app.settings.themeMode.collectAsState()
                 val source by app.settings.accentSource.collectAsState()
-                "${mode.name.lowercase().replaceFirstChar { it.uppercase() }} · ${if (source == AccentSource.AUTO) "automatic accent" else "custom accent"}"
+                val monetStyle by app.settings.monetStyle.collectAsState()
+                val accentLabel = when (source) {
+                    AccentSource.BRAND -> if (isAndroidNightlyChannel) "Nightly Blue" else "Teto Red"
+                    AccentSource.AUTO -> "wallpaper accent"
+                    AccentSource.MANUAL -> "custom accent"
+                }
+                "${mode.name.lowercase().replaceFirstChar { it.uppercase() }} · $accentLabel · ${monetStyle.label}"
             },
             storageSummary = run {
                 val usage by app.offline.usage.collectAsState()

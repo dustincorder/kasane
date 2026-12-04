@@ -50,6 +50,10 @@ class InnerTubeClient(
     allowLocalTestOrigin: Boolean = false,
 ) {
     companion object { const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024 }
+    // Ephemeral in-memory visitor context required by YouTube Music for stateful browse continuations
+    // (FEmusic_home, playlists). Strictly RAM-only; guest and account contexts never mix.
+    @kotlin.concurrent.Volatile private var guestVisitorData: String? = null
+    @kotlin.concurrent.Volatile private var fallbackAccountVisitor: Pair<String, String>? = null
     init {
         val loopback = Regex("http://(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):([0-9]{1,5})/").matchEntire(baseUrl)
         val testPort = loopback?.groupValues?.get(1)?.toIntOrNull()
@@ -63,8 +67,18 @@ class InnerTubeClient(
         require(endpoint.matches(Regex("[a-zA-Z_/]+")))
         require(clientVersion.matches(Regex("[0-9.]{3,40}")))
         val origin = "https://music.youtube.com"
+        val accountScopeKey = account?.let { "${it.authUser}:${it.channelId.orEmpty()}:${it.delegatedSessionId.orEmpty()}" }
+        val activeVisitor = if (account != null) {
+            account.visitorData?.takeIf { it.isNotBlank() }
+                ?: fallbackAccountVisitor?.takeIf { it.first == accountScopeKey }?.second
+        } else {
+            guestVisitorData
+        }
         val context = buildJsonObject {
-            put("client", buildJsonObject { put("clientName", "WEB_REMIX"); put("clientVersion", clientVersion); put("hl", "en"); put("gl", "US") })
+            put("client", buildJsonObject {
+                put("clientName", "WEB_REMIX"); put("clientVersion", clientVersion); put("hl", "en"); put("gl", "US")
+                activeVisitor?.let { put("visitorData", it) }
+            })
             account?.delegatedSessionId?.takeIf { it.isNotBlank() }?.let { delegated ->
                 put("user", buildJsonObject { put("onBehalfOfUser", delegated) })
             }
@@ -78,6 +92,7 @@ class InnerTubeClient(
         }
         val headers = mutableMapOf("Origin" to origin, "Referer" to "$origin/",
             "X-Youtube-Client-Name" to "67", "X-Youtube-Client-Version" to clientVersion, "User-Agent" to "Mozilla/5.0")
+        activeVisitor?.let { headers["X-Goog-Visitor-Id"] = it }
         if (account != null) {
             val cookies = account.cookie.split(';').mapNotNull { value ->
                 val pair = value.trim().split('=', limit = 2)
@@ -91,7 +106,6 @@ class InnerTubeClient(
             headers["Cookie"] = account.cookie
             headers["Authorization"] = "SAPISIDHASH ${time}_$hash"
             headers["X-Goog-AuthUser"] = account.authUser.toString()
-            account.visitorData?.let { headers["X-Goog-Visitor-Id"] = it }
             account.channelId?.let { headers["X-Goog-PageId"] = it }
         }
         if (headers.values.any { value -> value.any { it.code !in 32..126 } })
@@ -116,6 +130,12 @@ class InnerTubeClient(
         if (root.containsKey("error")) throw CatalogFailure(CatalogFailureReason.API_ERROR)
         if (account != null && CatalogJsonParser.objects(root, "mainAppWebResponseContext").any { it.optBoolean("loggedOut") })
             throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED)
+        val returnedVisitor = root.optJsonObject("responseContext")?.optString("visitorData")
+            ?.takeIf { it.isNotBlank() && it.length <= 512 && it.all { ch -> ch.code in 33..126 } }
+        if (returnedVisitor != null) {
+            if (account == null) guestVisitorData = returnedVisitor
+            else if (account.visitorData.isNullOrBlank() && accountScopeKey != null) fallbackAccountVisitor = accountScopeKey to returnedVisitor
+        }
         root
     }
 }

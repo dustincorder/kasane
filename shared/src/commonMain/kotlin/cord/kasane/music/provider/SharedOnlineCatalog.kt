@@ -34,6 +34,11 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
     override suspend fun home(account: AccountSession?): CatalogPage = withContext(Dispatchers.Default) {
         CatalogJsonParser.page(request("browse", buildJsonObject { put("browseId", "FEmusic_home") }, account))
     }
+    /** Next batch of Home shelves (standard or chip-filtered) via InnerTube's continuation token. */
+    suspend fun homeContinuation(account: AccountSession?, continuation: String): CatalogPage = withContext(Dispatchers.Default) {
+        require(continuation.isNotBlank())
+        CatalogJsonParser.page(request("browse", buildJsonObject { put("continuation", continuation) }, account))
+    }
     /** Home filtered by a mood/activity chip. The response is a full Home feed for that mood. */
     suspend fun homeFiltered(account: AccountSession?, params: String): CatalogPage = withContext(Dispatchers.Default) {
         require(params.isNotBlank())

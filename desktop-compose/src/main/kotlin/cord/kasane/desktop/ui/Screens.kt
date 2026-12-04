@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -80,6 +81,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -209,11 +211,61 @@ fun HomeScreen(
         return
     }
     LoadContent(l, retry) { page ->
-        val sections = remember(page, history, chip, savedTracks) {
-            HomeComposer.build(page.shelves, app.library.topPlayed(), app.library.recentTracks(24),
+        var extraShelves by remember(page) { mutableStateOf<List<CatalogShelf>>(emptyList()) }
+        var nextContinuation by remember(page) { mutableStateOf(page.continuation) }
+        var loadingMore by remember(page) { mutableStateOf(false) }
+        val seenTokens = remember(page) { mutableSetOf<String>() }
+        var pagesFetched by remember(page) { mutableIntStateOf(0) }
+        val listState = rememberLazyListState()
+
+        suspend fun loadNextBatch() {
+            val token = nextContinuation ?: return
+            if (loadingMore || pagesFetched >= 10 || !seenTokens.add(token)) return
+            loadingMore = true
+            try {
+                val morePage = app.catalog.homeContinuation(app.account.session(), token)
+                if (morePage.shelves.isNotEmpty()) {
+                    extraShelves = extraShelves + morePage.shelves
+                }
+                pagesFetched++
+                nextContinuation = morePage.continuation?.takeIf { it !in seenTokens && morePage.shelves.isNotEmpty() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                nextContinuation = null
+            } finally {
+                loadingMore = false
+            }
+        }
+
+        // YouTube Music's initial FEmusic_home response only carries ~3 shelves + a continuation token.
+        // Prefetch the second batch immediately so Home feels rich on arrival, then continue on scroll.
+        LaunchedEffect(page) {
+            if (page.shelves.size <= 5 && page.continuation != null) {
+                loadNextBatch()
+            }
+        }
+
+        val nearBottom by remember {
+            derivedStateOf {
+                val info = listState.layoutInfo
+                val total = info.totalItemsCount
+                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+                total > 0 && lastVisible >= total - 3
+            }
+        }
+        LaunchedEffect(nearBottom, nextContinuation, extraShelves.size) {
+            if (nearBottom && nextContinuation != null && !loadingMore) {
+                loadNextBatch()
+            }
+        }
+
+        val allRemoteShelves = remember(page.shelves, extraShelves) { page.shelves + extraShelves }
+        val sections = remember(allRemoteShelves, history, chip, savedTracks) {
+            HomeComposer.build(allRemoteShelves, app.library.topPlayed(), app.library.recentTracks(24),
                 saved = savedTracks, local = chip == null)
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
@@ -234,9 +286,12 @@ fun HomeScreen(
                 }
             }
             if (page.chips.isNotEmpty()) item {
+                val chipRowState = rememberLazyListState()
                 LazyRow(
+                    state = chipRowState,
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalCarouselScroll(chipRowState),
                 ) {
                     items(page.chips) { c ->
                         KasaneChoiceChip(
@@ -250,7 +305,14 @@ fun HomeScreen(
             sections.forEach { section ->
                 item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
             }
-            if (page.shelves.isEmpty() && sections.isEmpty()) {
+            if (loadingMore) {
+                item(key = "home-loading-more") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    }
+                }
+            }
+            if (allRemoteShelves.isEmpty() && sections.isEmpty()) {
                 item {
                     KasaneEmptyState(
                         icon = Icons.Outlined.LibraryMusic,
@@ -269,7 +331,7 @@ fun HomeScreen(
 @Composable
 private fun HomeSectionBlock(section: DesktopHomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
     when (section) {
-        is DesktopHomeSection.QuickPicks -> ShelfRow(CatalogShelf(section.title, section.items), actions, onMore)
+        is DesktopHomeSection.QuickPicks -> QuickPicksGridSection(section.title, section.items, actions, currentId, section.more, onMore)
         is DesktopHomeSection.Cards -> ShelfRow(CatalogShelf(section.title, section.items, section.more), actions, onMore)
         is DesktopHomeSection.TrackRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
         is DesktopHomeSection.RecentTracks -> TrackShelf(section.title, section.tracks, actions)
@@ -430,7 +492,11 @@ private fun OfflineHome(
     }
 }
 
-/** A dense song shelf: numbered track rows split into two columns, capped to comfortable reading width. */
+/**
+ * Dense song shelf matching YouTube Music desktop ("Song mixes" / "Similar to…"):
+ * 4 tracks per vertical column inside a horizontally paged `LazyRow` (3 columns = 12 tracks
+ * visible on wide desktops, 2 columns on medium windows) with `<` / `>` header buttons.
+ */
 @Composable
 private fun TrackRowsSection(
     title: String,
@@ -440,29 +506,44 @@ private fun TrackRowsSection(
     more: String?,
     onMore: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (more != null) TextButton(onClick = { onMore(more) }) { Text("See all") }
-        }
-        Spacer(Modifier.height(6.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            if (maxWidth >= 760.dp && tracks.size >= 4) {
-                val half = (tracks.size + 1) / 2
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    tracks.chunked(half).forEachIndexed { col, part ->
-                        Column(Modifier.weight(1f)) {
-                            part.forEachIndexed { i, t ->
-                                val index = col * half + i
-                                TrackRow(t, actions, index = index, current = currentId == t.id, onPlay = { actions.playList(tracks, index) })
-                            }
+    val listState = rememberLazyListState()
+    val columns = remember(tracks) { tracks.chunked(4) }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        DesktopShelfHeader(
+            title = title,
+            listState = listState,
+            actionLabel = if (more != null) "See all" else null,
+            onAction = if (more != null) ({ onMore(more) }) else null,
+        )
+        Spacer(Modifier.height(8.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val visibleCols = when {
+                maxWidth >= 1080.dp && columns.size >= 3 -> 3
+                maxWidth >= 680.dp && columns.size >= 2 -> 2
+                else -> 1
+            }
+            val gap = 16.dp
+            val horizontalPad = 48.dp
+            val colWidth = ((maxWidth - horizontalPad - gap * (visibleCols - 1)) / visibleCols).coerceIn(260.dp, 460.dp)
+
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                modifier = Modifier.horizontalCarouselScroll(listState),
+            ) {
+                itemsIndexed(columns, key = { colIdx, col -> "trcol:$colIdx:${col.first().id}" }) { colIdx, col ->
+                    Column(Modifier.width(colWidth)) {
+                        col.forEachIndexed { rowIdx, t ->
+                            val globalIdx = colIdx * 4 + rowIdx
+                            TrackRow(
+                                track = t,
+                                actions = actions,
+                                current = currentId == t.id,
+                                onPlay = { actions.playList(tracks, globalIdx) },
+                            )
                         }
-                    }
-                }
-            } else {
-                Column(Modifier.fillMaxWidth()) {
-                    tracks.forEachIndexed { index, t ->
-                        TrackRow(t, actions, index = index, current = currentId == t.id, onPlay = { actions.playList(tracks, index) })
                     }
                 }
             }
@@ -473,10 +554,16 @@ private fun TrackRowsSection(
 /** Radio seeds from listening habits; each card starts a fresh YouTube Music radio like on Android. */
 @Composable
 private fun RadioSeedsRow(section: DesktopHomeSection.RadioSeeds, actions: Actions) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(section.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
-        Spacer(Modifier.height(6.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val listState = rememberLazyListState()
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        DesktopShelfHeader(title = section.title, listState = listState)
+        Spacer(Modifier.height(10.dp))
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.horizontalCarouselScroll(listState),
+        ) {
             items(section.seeds, key = { "seed:" + it.id }) { seed ->
                 val hover = remember { MutableInteractionSource() }
                 val hovered by hover.collectIsHoveredAsState()

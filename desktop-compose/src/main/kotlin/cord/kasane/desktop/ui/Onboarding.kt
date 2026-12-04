@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -25,8 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import cord.kasane.desktop.BuildInfo
 import cord.kasane.desktop.DesktopApp
 import cord.kasane.music.auth.AccountState
 import cord.kasane.ui.components.KasaneBrandSplash
@@ -36,9 +38,8 @@ import cord.kasane.ui.components.KasaneOnboardingToggle
 import cord.kasane.ui.theme.bodySmallMuted
 
 /**
- * First-run flow, ported from Android: welcome (sign-in or guest) → essentials
- * (autocache, cache limit, metadata enrichment). Every toggle writes a live setting;
- * all of it stays editable in Settings. Desktop has no metered-data toggle.
+ * First-run flow: welcome (sign-in or guest, paired with channel-matched Kasane Teto art) →
+ * dedicated setup screen (offline mode, autocache + limit, MusicBrainz metadata enrichment).
  */
 @Composable
 fun OnboardingScreen(app: DesktopApp, onDone: () -> Unit) {
@@ -46,10 +47,12 @@ fun OnboardingScreen(app: DesktopApp, onDone: () -> Unit) {
     val accountState by app.account.state.collectAsState()
     val signInPhase by app.account.signInPhase.collectAsState()
     val prefs by app.settings.prefs.collectAsState()
+    val heroRes = if (BuildInfo.isNightly) "onboarding-teto-nightly.png" else "onboarding-teto.png"
 
     KasaneOnboardingScaffold(
         step = step,
         onBackToWelcome = { step = 0 },
+        heroPainter = painterResource(heroRes),
         welcomeActions = {
             WelcomeActions(
                 state = accountState,
@@ -123,7 +126,7 @@ private fun ColumnScope.WelcomeActions(
     onCancelSignIn: () -> Unit,
     onContinue: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         when (state) {
             AccountState.SigningIn -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -144,7 +147,7 @@ private fun ColumnScope.WelcomeActions(
             else -> {
                 Button(
                     onClick = onSignIn,
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text("Sign in to YouTube Music")
@@ -152,15 +155,14 @@ private fun ColumnScope.WelcomeActions(
                 Spacer(Modifier.height(10.dp))
                 FilledTonalButton(
                     onClick = onContinue,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                 ) {
                     Text(if (state is AccountState.SignedIn) "Continue" else "Continue as a guest")
                 }
                 Text(
-                    "You can connect or switch accounts anytime from your profile.",
+                    "You can connect or switch accounts anytime in Profile.",
                     style = MaterialTheme.typography.bodySmallMuted,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }

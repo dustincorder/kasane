@@ -3,13 +3,15 @@ package cord.kasane.music.ui
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import cord.kasane.music.R
 import cord.kasane.music.auth.AccountState
 import cord.kasane.music.settings.AppSettings
 import cord.kasane.music.ui.theme.*
@@ -20,9 +22,9 @@ import cord.kasane.ui.components.KasaneOnboardingToggle
 import cord.kasane.ui.theme.*
 
 /**
- * First-run flow: welcome (sign-in or guest) → essentials (autocache, limit, mobile
- * downloads, metadata, history). Every toggle writes a live setting — nothing is reset,
- * existing users see their current values. All of it stays editable in Settings.
+ * First-run flow: welcome (sign-in or guest, paired with channel-matched Kasane Teto art:
+ * red Teto on main/stable, blue Teto on `nightlyRelease` via `src/nightly/res`) →
+ * dedicated setup screen (offline mode, autocache + limit, Wi-Fi downloads, metadata, history).
  */
 @Composable
 fun OnboardingScreen(
@@ -44,6 +46,7 @@ fun OnboardingScreen(
     KasaneOnboardingScaffold(
         step = step,
         onBackToWelcome = { step = 0 },
+        heroPainter = painterResource(R.drawable.onboarding_teto),
         modifier = Modifier.systemBarsPadding(),
         welcomeActions = {
             WelcomeStepActions(
@@ -125,7 +128,7 @@ private fun ColumnScope.WelcomeStepActions(
     onSignIn: () -> Unit,
     onContinue: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         when (state) {
             AccountState.SigningIn -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -143,7 +146,7 @@ private fun ColumnScope.WelcomeStepActions(
             else -> {
                 Button(
                     onClick = onSignIn,
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text("Sign in to YouTube Music")
@@ -151,15 +154,14 @@ private fun ColumnScope.WelcomeStepActions(
                 Spacer(Modifier.height(10.dp))
                 FilledTonalButton(
                     onClick = onContinue,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                 ) {
                     Text(if (state is AccountState.SignedIn) "Continue" else "Continue as a guest")
                 }
                 Text(
-                    "You can connect or switch accounts anytime from your profile.",
+                    "You can connect or switch accounts anytime in Profile.",
                     style = MaterialTheme.typography.bodySmallMuted,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
@@ -180,6 +182,7 @@ fun OnboardingPreview() {
         KasaneOnboardingScaffold(
             step = 0,
             onBackToWelcome = null,
+            heroPainter = painterResource(R.drawable.onboarding_teto),
             welcomeActions = { WelcomeStepActions(AccountState.Guest, null, {}, {}) },
             setupControls = {},
             onFinish = {},

@@ -135,4 +135,25 @@ class InnerTubeTransportTest {
         api.request("search", buildJsonObject { put("query", "private-query") }, account)
         Unit
     }
+    @Test fun guestContinuationCarriesEphemeralVisitorDataWithoutMixingIntoAccountRequests() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"responseContext":{"visitorData":"guest-ephemeral-v1"}}"""))
+            server.enqueue(MockResponse().setBody("{}"))
+            server.enqueue(MockResponse().setBody("{}"))
+            val api = client(server)
+            api.request("browse", buildJsonObject { put("browseId", "FEmusic_home") })
+            api.request("browse", buildJsonObject { put("continuation", "tok-2") })
+            val noVisitorAccount = AccountSession("SAPISID=fixture-secret", 0, "UCother", null, null, null)
+            api.request("browse", buildJsonObject { put("browseId", "FEmusic_home") }, noVisitorAccount)
+
+            val first = server.takeRequest()
+            val second = server.takeRequest()
+            val third = server.takeRequest()
+            assertNull(first.getHeader("X-Goog-Visitor-Id"))
+            assertEquals("guest-ephemeral-v1", second.getHeader("X-Goog-Visitor-Id"))
+            val secondBody = Json.parseToJsonElement(second.body.readUtf8()).jsonObject
+            assertEquals("guest-ephemeral-v1", secondBody["context"]!!.jsonObject["client"]!!.jsonObject["visitorData"]!!.jsonPrimitive.content)
+            assertNull(third.getHeader("X-Goog-Visitor-Id"), "Account request must not inherit guest visitorData")
+        }
+    }
 }

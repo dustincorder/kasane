@@ -13,22 +13,28 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import cord.kasane.ui.components.KasaneChoiceChip
 import cord.kasane.ui.components.KasaneSlider
 import cord.kasane.ui.settings.AccentSource
+import cord.kasane.ui.settings.MonetStyle
 import cord.kasane.ui.settings.ThemeMode
 import cord.kasane.ui.theme.AccentPresets
 import cord.kasane.ui.theme.bodySmallMuted
@@ -69,9 +76,8 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
 }
 
 /**
- * Theme mode, colour source and accent. [automaticHint] says what "Automatic" means on this platform
- * (wallpaper colours on Android 12+, the built-in palette elsewhere); [extra] adds platform-only rows such as
- * the desktop interface scale.
+ * Theme mode, colour source, Monet palette engine controls, and accent customization.
+ * Shared across Android and Compose Desktop.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -83,12 +89,21 @@ fun AppearanceSection(
     onMode: (ThemeMode) -> Unit,
     onAuto: () -> Unit,
     onAccent: (Color) -> Unit,
+    onBrand: (() -> Unit)? = null,
+    brandLabel: String = "Kasane default",
+    monetStyle: MonetStyle = MonetStyle.VIBRANT,
+    onMonetStyle: ((MonetStyle) -> Unit)? = null,
+    tintSurfaces: Boolean = false,
+    onTintSurfaces: ((Boolean) -> Unit)? = null,
+    pureBlack: Boolean = false,
+    onPureBlack: ((Boolean) -> Unit)? = null,
     showSectionHeader: Boolean = true,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val body: @Composable ColumnScope.() -> Unit = {
         val isPresetMatch = source == AccentSource.MANUAL && AccentPresets.any { it.second.toArgbInt() == accent.toArgbInt() }
         var customOpen by remember { mutableStateOf(source == AccentSource.MANUAL && !isPresetMatch) }
+        val colors = MaterialTheme.colorScheme
 
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -113,7 +128,17 @@ fun AppearanceSection(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (onPureBlack != null && mode != ThemeMode.LIGHT) {
+                ListItem(
+                    headlineContent = { Text("Pure black background", style = MaterialTheme.typography.titleSmall) },
+                    supportingContent = { Text("True #000000 canvas in dark mode for OLED screens", style = MaterialTheme.typography.bodySmallMuted) },
+                    trailingContent = { Switch(checked = pureBlack, onCheckedChange = onPureBlack) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(horizontal = 0.dp),
+                )
+            }
+
+            HorizontalDivider(color = colors.outlineVariant)
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -123,12 +148,23 @@ fun AppearanceSection(
                     }
                 }
 
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    if (onBrand != null) {
+                        KasaneChoiceChip(
+                            label = brandLabel,
+                            selected = source == AccentSource.BRAND,
+                            onClick = {
+                                customOpen = false
+                                onBrand()
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Palette, null, Modifier.size(16.dp)) },
+                        )
+                    }
                     KasaneChoiceChip(
-                        label = "Automatic",
+                        label = "Wallpaper",
                         selected = source == AccentSource.AUTO,
                         onClick = {
                             customOpen = false
@@ -142,7 +178,7 @@ fun AppearanceSection(
                         onClick = {
                             val next = !customOpen
                             customOpen = next
-                            if (next && source == AccentSource.AUTO) {
+                            if (next && source != AccentSource.MANUAL) {
                                 onAccent(accent)
                             }
                         },
@@ -160,8 +196,8 @@ fun AppearanceSection(
                             Modifier
                                 .size(38.dp)
                                 .then(
-                                    if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape).padding(3.dp)
-                                    else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    if (selected) Modifier.border(2.dp, colors.onSurface, CircleShape).padding(3.dp)
+                                    else Modifier.border(1.dp, colors.outlineVariant, CircleShape)
                                 )
                                 .clip(CircleShape)
                                 .background(color)
@@ -186,34 +222,115 @@ fun AppearanceSection(
 
                 if (customOpen || (source == AccentSource.MANUAL && !isPresetMatch)) {
                     var hue by remember(source) { mutableFloatStateOf(hueOf(accent)) }
+                    var sat by remember(source) { mutableFloatStateOf(saturationOf(accent).coerceIn(0.20f, 0.95f)) }
+                    val customPreview = Color.hsv(hue, sat, 0.88f)
+                    Column(
+                        modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(customPreview)
+                                    .border(1.dp, colors.outlineVariant, CircleShape),
+                            )
+                            Text("Hue", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                            KasaneSlider(
+                                value = hue,
+                                onValueChange = {
+                                    hue = it
+                                    onAccent(Color.hsv(hue, sat, 0.88f))
+                                },
+                                valueRange = 0f..359f,
+                                activeColor = customPreview,
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "Accent hue" },
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Spacer(Modifier.size(28.dp))
+                            Text("Chroma", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                            KasaneSlider(
+                                value = sat,
+                                onValueChange = {
+                                    sat = it
+                                    onAccent(Color.hsv(hue, sat, 0.88f))
+                                },
+                                valueRange = 0.20f..0.95f,
+                                activeColor = customPreview,
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "Accent chroma" },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (onMonetStyle != null) {
+                HorizontalDivider(color = colors.outlineVariant)
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(
-                            Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color.hsv(hue, 0.62f, 0.86f))
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                        )
-                        KasaneSlider(
-                            value = hue,
-                            onValueChange = {
-                                hue = it
-                                onAccent(Color.hsv(it, 0.62f, 0.86f))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Monet palette style", style = MaterialTheme.typography.titleSmall)
+                            Text(monetStyle.summary, style = MaterialTheme.typography.bodySmallMuted)
+                        }
+                        // Live active palette swatch pill
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.dp, colors.outlineVariant, RoundedCornerShape(10.dp))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(colors.primary, colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer).forEach { swatch ->
+                                Box(Modifier.size(16.dp).clip(RoundedCornerShape(5.dp)).background(swatch))
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MonetStyle.entries.forEach { item ->
+                            KasaneChoiceChip(
+                                label = item.label,
+                                selected = monetStyle == item,
+                                onClick = { onMonetStyle(item) },
+                            )
+                        }
+                    }
+
+                    if (onTintSurfaces != null) {
+                        Spacer(Modifier.height(2.dp))
+                        ListItem(
+                            headlineContent = { Text("Tint surfaces with accent", style = MaterialTheme.typography.titleSmall) },
+                            supportingContent = {
+                                Text(
+                                    "Blend a subtle Monet tint into backgrounds and bars instead of neutral charcoal",
+                                    style = MaterialTheme.typography.bodySmallMuted,
+                                )
                             },
-                            valueRange = 0f..359f,
-                            activeColor = Color.hsv(hue, 0.62f, 0.86f),
-                            modifier = Modifier.weight(1f).semantics { contentDescription = "Accent hue" },
+                            trailingContent = { Switch(checked = tintSurfaces, onCheckedChange = onTintSurfaces) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         )
                     }
                 }
             }
 
             if (extra != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = colors.outlineVariant)
                 extra.invoke(this)
             }
         }
@@ -259,4 +376,10 @@ internal fun hueOf(color: Color): Float {
     if (d == 0f) return 0f
     val h = when (hi) { r -> ((g - b) / d) % 6f; g -> (b - r) / d + 2f; else -> (r - g) / d + 4f } * 60f
     return if (h < 0) h + 360f else h
+}
+
+internal fun saturationOf(color: Color): Float {
+    val r = color.red; val g = color.green; val b = color.blue
+    val hi = max(r, max(g, b)); val lo = min(r, min(g, b))
+    return if (hi == 0f) 0f else (hi - lo) / hi
 }

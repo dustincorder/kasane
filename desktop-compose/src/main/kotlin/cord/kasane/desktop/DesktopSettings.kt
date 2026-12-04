@@ -1,6 +1,7 @@
 package cord.kasane.desktop
 
 import cord.kasane.ui.settings.AccentSource
+import cord.kasane.ui.settings.MonetStyle
 import cord.kasane.ui.settings.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,8 +13,11 @@ import java.io.File
 @Serializable
 data class Preferences(
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val accentSource: AccentSource = AccentSource.AUTO,
-    val accent: Long = 0xFF4F8BE8,
+    val accentSource: AccentSource = AccentSource.BRAND,
+    val accent: Long = 0xFFDF2B52,
+    val monetStyle: MonetStyle = MonetStyle.VIBRANT,
+    val tintSurfaces: Boolean = false,
+    val pureBlack: Boolean = false,
     /** Multiplier on top of the detected system scale; 1.0 = follow the system. */
     val uiScale: Float = 1f,
     val connectEnabled: Boolean = true,

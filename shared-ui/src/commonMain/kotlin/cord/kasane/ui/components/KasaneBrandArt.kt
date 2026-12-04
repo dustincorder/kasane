@@ -1,9 +1,9 @@
 package cord.kasane.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,21 +17,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +36,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -48,27 +44,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private enum class RibbonTone { SHADOW, BODY, HIGHLIGHT }
 
@@ -96,7 +92,7 @@ private val SPIRAL_LAYERS = listOf(
     SpiralLayer(120.959f, 59.793f, "M1.041 64.207C5.041 44.207 59.041 18.207 124.041 6.207C180.041 -4.793 235.041 -0.793 257.041 15.207C272.041 26.207 269.041 43.207 258.041 55.207C236.041 80.207 174.041 98.207 115.041 106.207C60.041 113.207 13.041 105.207 3.041 85.207C0.041 78.207 -0.959 71.207 1.041 64.207ZM16.041 65.207C10.041 80.207 43.041 95.207 89.041 93.207C146.041 92.207 218.041 72.207 244.041 51.207C265.041 34.207 256.041 21.207 231.041 15.207C197.041 7.207 155.041 10.207 117.041 18.207C66.041 29.207 25.041 50.207 16.041 65.207Z", RibbonTone.BODY, evenOdd = true),
 )
 
-private class ParsedSpiral(val layers: List< Triple<Path, Float, Float> >, val tones: List<RibbonTone>)
+private class ParsedSpiral(val layers: List<Triple<Path, Float, Float>>, val tones: List<RibbonTone>)
 
 private fun rememberParsedSpiral(): ParsedSpiral {
     val layers = ArrayList<Triple<Path, Float, Float>>(SPIRAL_LAYERS.size)
@@ -153,196 +149,41 @@ fun KasaneSpiralMark(modifier: Modifier = Modifier) {
 }
 
 /**
- * Original vector hero emblem inspired by Kasane Teto: twin spiral drills flanking studio
- * headphones over a tonal acoustic disc, painted strictly from Material 3 theme tokens.
- */
-@Composable
-fun KasaneTetoHeroArt(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val parsed = remember { rememberParsedSpiral() }
-    val stageFill = colors.surfaceContainerHigh
-    val stageRing = colors.outlineVariant
-    val bandColor = colors.onSurface.copy(alpha = 0.90f)
-    val padShell = colors.surfaceContainerHighest
-    val shadow = lerp(colors.surfaceContainerHighest, colors.primary, 0.35f)
-    val body = lerp(colors.primaryContainer, colors.primary, 0.74f)
-    val highlight = colors.primary
-    val accentSoft = colors.primaryContainer
-
-    Canvas(modifier) {
-        val vw = 300f
-        val vh = 216f
-        val s = minOf(size.width / vw, size.height / vh)
-        val ox = (size.width - vw * s) / 2f
-        val oy = (size.height - vh * s) / 2f
-
-        withTransform({
-            translate(ox, oy)
-            scale(s, s, Offset.Zero)
-        }) {
-            val cx = vw / 2f
-            val cy = 108f
-
-            // Tonal vinyl / acoustic stage rings (crisp geometry, no glows).
-            drawCircle(color = stageFill, radius = 88f, center = Offset(cx, cy))
-            drawCircle(color = stageRing, radius = 88f, center = Offset(cx, cy), style = Stroke(width = 1.5f))
-            drawCircle(color = stageRing.copy(alpha = 0.55f), radius = 68f, center = Offset(cx, cy), style = Stroke(width = 1f))
-            drawCircle(color = accentSoft.copy(alpha = 0.55f), radius = 44f, center = Offset(cx, cy))
-
-            // Subtle radial acoustic ticks around the outer ring.
-            for (i in 0 until 24) {
-                val angle = (i * 15.0) * PI / 180.0
-                val innerR = if (i % 3 == 0) 76f else 80f
-                val outerR = 84f
-                drawLine(
-                    color = if (i % 6 == 0) highlight.copy(alpha = 0.55f) else stageRing.copy(alpha = 0.65f),
-                    start = Offset(cx + cos(angle).toFloat() * innerR, cy + sin(angle).toFloat() * innerR),
-                    end = Offset(cx + cos(angle).toFloat() * outerR, cy + sin(angle).toFloat() * outerR),
-                    strokeWidth = if (i % 3 == 0) 1.8f else 1.1f,
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            // Left twin-drill (mirrored spiral ribbon anchored below the left earcup).
-            withTransform({
-                translate(68f, 74f)
-                rotate(14f, pivot = Offset.Zero)
-                scale(-0.27f, 0.27f, pivot = Offset.Zero)
-                translate(-256f, -68f)
-            }) {
-                drawSpiralRibbon(parsed, shadow, body, highlight)
-            }
-
-            // Right twin-drill (spiral ribbon anchored below the right earcup).
-            withTransform({
-                translate(232f, 74f)
-                rotate(-14f, pivot = Offset.Zero)
-                scale(0.27f, 0.27f, pivot = Offset.Zero)
-                translate(-256f, -68f)
-            }) {
-                drawSpiralRibbon(parsed, shadow, body, highlight)
-            }
-
-            // Studio headphone arch + inner cushion band.
-            drawArc(
-                color = bandColor,
-                startAngle = 194f,
-                sweepAngle = 152f,
-                useCenter = false,
-                topLeft = Offset(cx - 58f, 34f),
-                size = Size(116f, 108f),
-                style = Stroke(width = 7.5f, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = highlight,
-                startAngle = 212f,
-                sweepAngle = 116f,
-                useCenter = false,
-                topLeft = Offset(cx - 50f, 42f),
-                size = Size(100f, 92f),
-                style = Stroke(width = 2.8f, cap = StrokeCap.Round),
-            )
-
-            // Signature twin-crest ahoge motif atop the headband.
-            val ahoge = Path().apply {
-                moveTo(cx - 4f, 34f)
-                cubicTo(cx - 14f, 16f, cx + 4f, 8f, cx + 15f, 15f)
-                cubicTo(cx + 6f, 17f, cx + 2f, 25f, cx + 3f, 34f)
-                close()
-            }
-            drawPath(ahoge, color = highlight)
-
-            // Left & right angled studio earcups with accent trim.
-            fun drawEarcup(x: Float, tilt: Float) {
-                withTransform({
-                    translate(x, 92f)
-                    rotate(tilt, Offset.Zero)
-                }) {
-                    drawRoundRect(
-                        color = padShell,
-                        topLeft = Offset(-13f, -24f),
-                        size = Size(26f, 48f),
-                        cornerRadius = CornerRadius(10f, 10f),
-                    )
-                    drawRoundRect(
-                        color = bandColor,
-                        topLeft = Offset(-13f, -24f),
-                        size = Size(26f, 48f),
-                        cornerRadius = CornerRadius(10f, 10f),
-                        style = Stroke(width = 2.2f),
-                    )
-                    drawLine(
-                        color = highlight,
-                        start = Offset(0f, -13f),
-                        end = Offset(0f, 13f),
-                        strokeWidth = 3.2f,
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-            drawEarcup(cx - 56f, 8f)
-            drawEarcup(cx + 56f, -8f)
-
-            // Center 5-bar musical pulse inside the acoustic disc.
-            val barHeights = floatArrayOf(14f, 28f, 40f, 24f, 14f)
-            val barSpacing = 10.5f
-            barHeights.forEachIndexed { idx, bh ->
-                val bx = cx + (idx - 2) * barSpacing
-                drawLine(
-                    color = if (idx == 2) highlight else bandColor.copy(alpha = 0.82f),
-                    start = Offset(bx, cy - bh / 2f + 4f),
-                    end = Offset(bx, cy + bh / 2f + 4f),
-                    strokeWidth = 4.2f,
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Shared expressive empty / error / offline state block with a tonal emblem tile, clear copy
- * and optional primary + secondary recovery actions.
+ * Shared expressive empty/error state with tonal icon badge, clear hierarchy, and optional CTA(s).
  */
 @Composable
 fun KasaneEmptyState(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
     compact: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val pad = if (compact) PaddingValues(horizontal = 24.dp, vertical = 28.dp)
+    else PaddingValues(horizontal = 32.dp, vertical = 48.dp)
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = if (compact) 28.dp else 44.dp),
+        modifier = modifier.fillMaxWidth().padding(pad),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Box(
+        Surface(
+            color = colors.surfaceContainerHigh,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier
-                .size(if (compact) 56.dp else 68.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.surfaceContainerLow)
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(20.dp)),
-            contentAlignment = Alignment.Center,
+                .size(if (compact) 48.dp else 56.dp)
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(if (compact) 36.dp else 44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.primaryContainer.copy(alpha = 0.65f)),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = colors.primary,
-                    modifier = Modifier.size(if (compact) 20.dp else 24.dp),
+                    modifier = Modifier.size(if (compact) 22.dp else 26.dp),
                 )
             }
         }
@@ -380,7 +221,7 @@ fun KasaneEmptyState(
                     }
                 }
                 if (secondaryActionLabel != null && onSecondaryAction != null) {
-                    androidx.compose.material3.OutlinedButton(
+                    OutlinedButton(
                         onClick = onSecondaryAction,
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.height(40.dp),
@@ -394,9 +235,11 @@ fun KasaneEmptyState(
 }
 
 /**
- * Shared responsive onboarding shell used by both Compose Desktop and Android:
- * two-pane showcase + step card on wide windows (≥ 820 dp), compact scrollable stack on phones
- * and high-UI-scale viewports.
+ * Shared two-step onboarding shell for Compose Desktop and Android:
+ * - Zero card-in-card borders; clean editorial typography directly on `colors.background`.
+ * - Channel-matched Kasane Teto illustration (`heroPainter`: red Teto on stable, blue Teto on nightly)
+ *   with smooth vertical alpha dissolve (`BlendMode.DstIn`) on wide desktops and vertical/portrait screens.
+ * - Adapts seamlessly across 2K/1080p desktops, vertical phones/monitors, and short/high-scale viewports.
  */
 @Composable
 fun KasaneOnboardingScaffold(
@@ -405,92 +248,132 @@ fun KasaneOnboardingScaffold(
     welcomeActions: @Composable ColumnScope.() -> Unit,
     setupControls: @Composable ColumnScope.() -> Unit,
     onFinish: () -> Unit,
+    heroPainter: Painter? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize().background(colors.background),
-        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .clipToBounds(),
     ) {
         val wide = maxWidth >= 820.dp && maxHeight >= 500.dp
+        val short = maxHeight < 520.dp
+        val artAlpha = if (step == 0) 0.94f else 0.16f
+
         if (wide) {
-            Row(
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 940.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = 580.dp)
-                    .padding(horizontal = 32.dp, vertical = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .align(Alignment.Center)
+                    .widthIn(max = 1220.dp)
+                    .fillMaxSize(),
             ) {
-                OnboardingHeroShowcase(
-                    compact = false,
-                    modifier = Modifier.weight(1.05f).fillMaxHeight(),
-                )
-                Surface(
-                    color = colors.surfaceContainerLow,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .border(1.dp, colors.outlineVariant, RoundedCornerShape(24.dp)),
-                ) {
-                    Column(
+                if (heroPainter != null) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 28.dp, vertical = 24.dp),
-                    ) {
-                        OnboardingStepBar(step = step, onBack = if (step > 0) onBackToWelcome else null)
-                        Spacer(Modifier.height(16.dp))
-                        if (step == 0) {
-                            Text(
-                                "Connect your music",
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                            Text(
-                                "Choose how you want to listen on this device.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                            Spacer(Modifier.height(18.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OnboardingModeOptionCard(
-                                    icon = Icons.Outlined.AccountCircle,
-                                    title = "YouTube Music account",
-                                    subtitle = "Syncs your liked songs, cloud playlists, albums, and personal mixes.",
-                                )
-                                OnboardingModeOptionCard(
-                                    icon = Icons.Outlined.Explore,
-                                    title = "Guest mode",
-                                    subtitle = "Stream, search, save songs offline, and use Kasane Connect without signing in.",
+                            .align(Alignment.BottomEnd)
+                            .fillMaxWidth(0.50f)
+                            .fillMaxHeight(0.95f)
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.0f to Color.White,
+                                        0.70f to Color.White,
+                                        0.99f to Color.Transparent,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
                                 )
                             }
-                            Spacer(Modifier.weight(1f))
-                            welcomeActions()
-                        } else {
+                            .alpha(artAlpha),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Image(
+                            painter = heroPainter,
+                            contentDescription = null,
+                            contentScale = ContentScale.FillHeight,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxHeight(1.12f).padding(end = 24.dp),
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(420.dp)
+                            .alpha(0.12f),
+                    ) {
+                        KasaneSpiralMark(Modifier.fillMaxSize())
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxWidth(0.58f)
+                        .fillMaxHeight()
+                        .padding(start = 64.dp, end = 24.dp, top = 32.dp, bottom = 32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (step == 0) {
+                        Column(Modifier.widthIn(max = 440.dp)) {
+                            KasaneSpiralMark(Modifier.size(60.dp))
+                            Spacer(Modifier.height(22.dp))
                             Text(
-                                "Set up Kasane",
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                                "Kasane",
+                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                                color = colors.onSurface,
                             )
                             Text(
-                                "Pick how Kasane caches songs and metadata. You can change any of this later in Settings.",
+                                "Your YouTube Music, offline-first.",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
+                            )
+                            Column(Modifier.widthIn(max = 350.dp)) {
+                                welcomeActions()
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 520.dp)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (onBackToWelcome != null) {
+                                    IconButton(onClick = onBackToWelcome, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Text(
+                                    "Set up Kasane",
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                            Text(
+                                "Everything here stays adjustable in Settings.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                                modifier = Modifier.padding(start = if (onBackToWelcome != null) 42.dp else 0.dp, top = 2.dp, bottom = 16.dp),
                             )
+                            HorizontalDivider(color = colors.outlineVariant)
                             Column(
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .weight(1f, fill = false)
                                     .verticalScroll(rememberScrollState()),
                             ) {
                                 setupControls()
                             }
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(24.dp))
                             Button(
                                 onClick = onFinish,
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 48.dp),
                             ) {
                                 Text("Start listening")
                             }
@@ -499,85 +382,109 @@ fun KasaneOnboardingScaffold(
                 }
             }
         } else {
-            val ultraShort = maxHeight < 520.dp
+            // Vertical / portrait / compact single-column layout
             if (step == 0) {
+                if (!short && heroPainter != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.68f)
+                            .offset(x = 34.dp, y = 8.dp)
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0.0f to Color.White,
+                                        0.48f to Color.White,
+                                        0.94f to Color.Transparent,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                            .alpha(artAlpha),
+                        contentAlignment = Alignment.TopEnd,
+                    ) {
+                        Image(
+                            painter = heroPainter,
+                            contentDescription = null,
+                            contentScale = ContentScale.FillWidth,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(0.78f),
+                        )
+                    }
+                }
+
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 520.dp)
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = 460.dp)
                         .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = if (ultraShort) 12.dp else 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(horizontal = 28.dp, vertical = if (short) 14.dp else 28.dp),
                 ) {
-                    OnboardingStepBar(step = step, onBack = null)
-                    Spacer(Modifier.height(if (ultraShort) 8.dp else 14.dp))
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.Center,
+                        verticalArrangement = if (short) Arrangement.Center else Arrangement.Bottom,
                     ) {
-                        OnboardingHeroShowcase(
-                            compact = true,
-                            modifier = Modifier.fillMaxWidth(),
+                        KasaneSpiralMark(Modifier.size(if (short) 38.dp else 44.dp))
+                        Spacer(Modifier.height(if (short) 8.dp else 12.dp))
+                        Text(
+                            "Kasane",
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            "Your YouTube Music, offline-first.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp, bottom = if (short) 14.dp else 24.dp),
                         )
                     }
-                    Spacer(Modifier.height(if (ultraShort) 10.dp else 16.dp))
-                    Surface(
-                        color = colors.surfaceContainerLow,
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, colors.outlineVariant, RoundedCornerShape(20.dp)),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = if (ultraShort) 12.dp else 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            welcomeActions()
-                        }
-                    }
+                    welcomeActions()
                 }
             } else {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 520.dp)
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 480.dp)
                         .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = if (ultraShort) 16.dp else 28.dp),
+                        .padding(horizontal = 24.dp, vertical = if (short) 14.dp else 24.dp),
                 ) {
-                    OnboardingStepBar(step = step, onBack = onBackToWelcome)
-                    Spacer(Modifier.height(if (ultraShort) 10.dp else 16.dp))
-                    Text(
-                        "Set up Kasane",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onBackToWelcome != null) {
+                            IconButton(onClick = onBackToWelcome, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(
+                            "Set up Kasane",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                     Text(
                         "Everything here stays adjustable in Settings.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        modifier = Modifier.padding(start = if (onBackToWelcome != null) 40.dp else 0.dp, bottom = 14.dp),
                     )
-                    Surface(
-                        color = colors.surfaceContainerLow,
-                        shape = RoundedCornerShape(20.dp),
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .border(1.dp, colors.outlineVariant, RoundedCornerShape(20.dp)),
+                            .verticalScroll(rememberScrollState()),
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 6.dp),
-                        ) {
-                            setupControls()
-                        }
+                        setupControls()
                     }
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = onFinish,
-                        shape = MaterialTheme.shapes.small,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Text("Start listening")
@@ -585,151 +492,6 @@ fun KasaneOnboardingScaffold(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun OnboardingModeOptionCard(icon: ImageVector, title: String, subtitle: String) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.surfaceContainer)
-            .border(1.dp, colors.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = colors.primary,
-            modifier = Modifier.padding(top = 2.dp).size(20.dp),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun OnboardingStepBar(step: Int, onBack: (() -> Unit)?) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
-            }
-        }
-        Text(
-            text = if (step == 0) "Step 1 of 2 · Welcome" else "Step 2 of 2 · Setup",
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(2) { idx ->
-                Box(
-                    modifier = Modifier
-                        .size(width = if (idx == step) 22.dp else 8.dp, height = 6.dp)
-                        .clip(CircleShape)
-                        .background(if (idx <= step) colors.primary else colors.outlineVariant),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnboardingHeroShowcase(compact: Boolean, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        color = colors.surfaceContainerLow,
-        shape = RoundedCornerShape(if (compact) 20.dp else 24.dp),
-        modifier = modifier.border(1.dp, colors.outlineVariant, RoundedCornerShape(if (compact) 20.dp else 24.dp)),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = if (compact) 20.dp else 28.dp, vertical = if (compact) 20.dp else 26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                KasaneTetoHeroArt(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (compact) 148.dp else 188.dp),
-                )
-                Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        "Kasane",
-                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onSurface,
-                    )
-                    Surface(
-                        color = colors.primaryContainer,
-                        shape = RoundedCornerShape(6.dp),
-                    ) {
-                        Text(
-                            "カサネ",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-                Text(
-                    "Your YouTube Music, offline-first.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = if (compact) 16.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HorizontalDivider(color = colors.outlineVariant)
-                HeroFeatureLine(Icons.Outlined.DownloadDone, "Offline library & smart stream cache")
-                HeroFeatureLine(Icons.Outlined.Lyrics, "Word-by-word synced lyrics")
-                HeroFeatureLine(Icons.Outlined.Devices, "Seamless handoff with Kasane Connect")
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroFeatureLine(icon: ImageVector, label: String) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.primaryContainer.copy(alpha = 0.6f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurface,
-        )
     }
 }
 
@@ -781,9 +543,6 @@ fun KasaneOnboardingToggle(
             },
             trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.small)
-                .clickable(onClickLabel = title) { onChange(!checked) },
         )
     }
 }

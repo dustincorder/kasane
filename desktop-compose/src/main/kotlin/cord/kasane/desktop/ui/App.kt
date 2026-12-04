@@ -186,8 +186,17 @@ fun runUi() = application {
             }
         }
         val artwork = remember { DesktopArtworkLoader(app.http) }
-        val seed = if (prefs.accentSource == AccentSource.MANUAL) Color(prefs.accent) else FallbackSeed
-        KasaneTheme(prefs.theme, seed, artwork, dynamicAccents = prefs.accentSource == AccentSource.AUTO) {
+        val channelSeed = cord.kasane.ui.theme.channelDefaultSeed(cord.kasane.desktop.BuildInfo.isNightly)
+        val seed = if (prefs.accentSource == AccentSource.MANUAL) Color(prefs.accent) else channelSeed
+        KasaneTheme(
+            mode = prefs.theme,
+            seed = seed,
+            artwork = artwork,
+            dynamicAccents = prefs.accentSource == AccentSource.AUTO,
+            monetStyle = prefs.monetStyle,
+            tintSurfaces = prefs.tintSurfaces,
+            pureBlack = prefs.pureBlack,
+        ) {
             ScaledDensity(systemScale, forcedScale ?: prefs.uiScale) {
                 val density = LocalDensity.current
                 androidx.compose.runtime.LaunchedEffect(density.density) {

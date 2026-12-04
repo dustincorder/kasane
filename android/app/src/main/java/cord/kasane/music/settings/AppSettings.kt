@@ -12,6 +12,7 @@ enum class StorageLocation(val key: String) {
 
 typealias ThemeMode = cord.kasane.ui.settings.ThemeMode
 typealias AccentSource = cord.kasane.ui.settings.AccentSource
+typealias MonetStyle = cord.kasane.ui.settings.MonetStyle
 
 /** Device-local preferences. Nothing here is synced or exported with account data. */
 class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
@@ -23,6 +24,9 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         if (prefs.contains(DYNAMIC_COLOR) && !prefs.getBoolean(DYNAMIC_COLOR, true)) AccentSource.MANUAL
         else AccentSource.fromKey(prefs.getString(ACCENT_SOURCE, null)))
     private val accentArgb = MutableStateFlow(prefs.getInt(ACCENT_COLOR, DEFAULT_ACCENT))
+    private val monet = MutableStateFlow(MonetStyle.fromKey(prefs.getString(MONET_STYLE, null)))
+    private val surfaceTint = MutableStateFlow(prefs.getBoolean(TINT_SURFACES, false))
+    private val amoled = MutableStateFlow(prefs.getBoolean(PURE_BLACK, false))
     private val offline = MutableStateFlow(prefs.getBoolean(OFFLINE_ONLY, false))
     private val cacheOn = MutableStateFlow(prefs.getBoolean(CACHE_ENABLED, true))
     private val cacheLimit = MutableStateFlow(prefs.getInt(CACHE_LIMIT_MB, DEFAULT_CACHE_MB).coerceIn(MIN_CACHE_MB, MAX_CACHE_MB))
@@ -41,6 +45,9 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     val themeMode: StateFlow<ThemeMode> = mode.asStateFlow()
     val accentSource: StateFlow<AccentSource> = accent.asStateFlow()
     val accentColor: StateFlow<Int> = accentArgb.asStateFlow()
+    val monetStyle: StateFlow<MonetStyle> = monet.asStateFlow()
+    val tintSurfaces: StateFlow<Boolean> = surfaceTint.asStateFlow()
+    val pureBlack: StateFlow<Boolean> = amoled.asStateFlow()
     val offlineOnly: StateFlow<Boolean> = offline.asStateFlow()
     val cacheEnabled: StateFlow<Boolean> = cacheOn.asStateFlow()
     val cacheLimitMb: StateFlow<Int> = cacheLimit.asStateFlow()
@@ -112,6 +119,9 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         prefs.edit().putInt(ACCENT_COLOR, argb).putString(ACCENT_SOURCE, AccentSource.MANUAL.key).remove(DYNAMIC_COLOR).apply()
         accentArgb.value = argb; accent.value = AccentSource.MANUAL
     }
+    fun setMonetStyle(value: MonetStyle) { prefs.edit().putString(MONET_STYLE, value.key).apply(); monet.value = value }
+    fun setTintSurfaces(value: Boolean) { prefs.edit().putBoolean(TINT_SURFACES, value).apply(); surfaceTint.value = value }
+    fun setPureBlack(value: Boolean) { prefs.edit().putBoolean(PURE_BLACK, value).apply(); amoled.value = value }
     fun setOfflineOnly(value: Boolean) { prefs.edit().putBoolean(OFFLINE_ONLY, value).apply(); offline.value = value }
     fun setCacheEnabled(value: Boolean) { prefs.edit().putBoolean(CACHE_ENABLED, value).apply(); cacheOn.value = value }
     fun setCacheLimitMb(value: Int) {
@@ -141,7 +151,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     fun setSessionMode(mode: cord.kasane.music.auth.SessionMode) = write(mode)
 
     companion object {
-        const val DEFAULT_ACCENT = 0xFF4F8BE8.toInt()
+        const val DEFAULT_ACCENT = 0xFFDF2B52.toInt()
         const val DEFAULT_CACHE_MB = 1024
         const val MIN_CACHE_MB = 128
         const val MAX_CACHE_MB = 65536
@@ -149,6 +159,9 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val THEME_MODE = "themeMode"
         private const val ACCENT_SOURCE = "accentSource"
         private const val ACCENT_COLOR = "accentColor"
+        private const val MONET_STYLE = "monetStyle"
+        private const val TINT_SURFACES = "tintSurfaces"
+        private const val PURE_BLACK = "pureBlack"
         private const val OFFLINE_ONLY = "offlineOnly"
         private const val CACHE_ENABLED = "cacheEnabled"
         private const val CACHE_LIMIT_MB = "cacheLimitMb"

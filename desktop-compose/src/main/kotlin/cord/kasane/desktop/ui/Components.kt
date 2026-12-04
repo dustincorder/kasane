@@ -1,8 +1,13 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -29,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.onPointerEvent
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
@@ -57,6 +64,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,10 +77,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -628,48 +638,327 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
     if (track != null) TrackMenu(track, actions, content = body) else body()
 }
 
+/**
+ * Shared header for desktop horizontal shelves: bold title on the left, optional "See all" pill
+ * and `<` / `>` carousel paging buttons on the right (matching YouTube Music desktop ergonomics).
+ */
+@Composable
+fun DesktopShelfHeader(
+    title: String,
+    listState: LazyListState,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val canBack = listState.canScrollBackward
+    val canFwd = listState.canScrollForward
+    val showArrows = canBack || canFwd
+
+    fun pageBy(direction: Float) {
+        val viewportPx = listState.layoutInfo.viewportSize.width.takeIf { it > 0 } ?: 720
+        scope.launch {
+            listState.animateScrollBy(
+                value = viewportPx * 0.82f * direction,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (actionLabel != null && onAction != null) {
+            OutlinedButton(
+                onClick = onAction,
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                border = BorderStroke(1.dp, colors.outlineVariant),
+                modifier = Modifier.height(32.dp),
+            ) {
+                Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+            }
+        }
+        if (showArrows) {
+            CarouselStepButton(
+                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = "Previous items",
+                enabled = canBack,
+                onClick = { pageBy(-1f) },
+            )
+            CarouselStepButton(
+                icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Next items",
+                enabled = canFwd,
+                onClick = { pageBy(+1f) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CarouselStepButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(
+                when {
+                    !enabled -> Color.Transparent
+                    hovered -> colors.surfaceContainerHigh
+                    else -> colors.surfaceContainerLow
+                }
+            )
+            .border(
+                1.dp,
+                if (enabled) colors.outlineVariant else colors.outlineVariant.copy(alpha = 0.38f),
+                CircleShape,
+            )
+            .hoverable(hover)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.35f),
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/**
+ * Touchpad horizontal scroll (`scrollDelta.x`) + `Shift + mouse wheel` (`scrollDelta.y`) for carousels,
+ * while letting plain vertical mouse wheel scroll the Home page naturally.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun Modifier.horizontalCarouselScroll(listState: LazyListState): Modifier {
+    val scope = rememberCoroutineScope()
+    return this.onPointerEvent(PointerEventType.Scroll) { event ->
+        val change = event.changes.firstOrNull() ?: return@onPointerEvent
+        val horizDelta = when {
+            change.scrollDelta.x != 0f -> change.scrollDelta.x
+            event.keyboardModifiers.isShiftPressed && change.scrollDelta.y != 0f -> change.scrollDelta.y
+            else -> 0f
+        }
+        if (horizDelta == 0f) return@onPointerEvent
+        val canMove = if (horizDelta > 0f) listState.canScrollForward else listState.canScrollBackward
+        if (!canMove) return@onPointerEvent
+        scope.launch { listState.scroll { scrollBy(horizDelta * 168f) } }
+        change.consume()
+    }
+}
+
 /** [playTracks] makes song cards queue the whole collection in shelf order instead of one track. */
 @OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun ShelfRow(shelf: CatalogShelf, actions: Actions, onMore: ((String) -> Unit)? = null, playTracks: List<Track>? = null, onShowAll: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(shelf.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            val more = shelf.moreBrowseId
-            if (more != null && onMore != null) {
-                TextButton(onClick = { onMore(more) }) { Text("See all") }
-            } else if (onShowAll != null) {
-                TextButton(onClick = onShowAll) { Text("Show all") }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        // Desktop shelves scroll with the mouse wheel: the wheel emits vertical deltas, so they are
-        // redirected into the row's horizontal position — otherwise a shelf wider than the window
-        // is unreachable without a touchpad.
-        val listState = rememberLazyListState()
-        val wheelScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val more = shelf.moreBrowseId
+    val actionLabel = when {
+        more != null && onMore != null -> "See all"
+        onShowAll != null -> "Show all"
+        else -> null
+    }
+    val actionClick: (() -> Unit)? = when {
+        more != null && onMore != null -> ({ onMore(more) })
+        onShowAll != null -> onShowAll
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        DesktopShelfHeader(
+            title = shelf.title,
+            listState = listState,
+            actionLabel = actionLabel,
+            onAction = actionClick,
+        )
+        Spacer(Modifier.height(10.dp))
         LazyRow(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
-                val change = event.changes.firstOrNull() ?: return@onPointerEvent
-                val delta = change.scrollDelta.y
-                if (delta == 0f) return@onPointerEvent
-                // One wheel notch arrives as roughly ±1; scale it to a card-sized step. The event is
-                // consumed only when the row can actually move that way, so at the end of a shelf the
-                // wheel falls through to the page's vertical scroll.
-                val canMove = if (delta > 0f) listState.canScrollForward else listState.canScrollBackward
-                if (!canMove) return@onPointerEvent
-                wheelScope.launch { listState.scroll { scrollBy(delta * 168f) } }
-                change.consume()
-            },
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.horizontalCarouselScroll(listState),
         ) {
             itemsIndexed(shelf.items, key = { _, it -> it.kind.name + it.id }) { index, item ->
                 CatalogCard(item, actions, onTrackPlay = playTracks?.let { list -> { actions.playList(list, index) } })
             }
         }
     }
+}
+
+/**
+ * Dense 2-row horizontal cover grid for Home's lead Quick Picks / Listen Again shelf:
+ * large square artwork tiles with bottom title scrim, hover play button, right-click/overflow
+ * track menu, and `<` / `>` carousel paging.
+ */
+@Composable
+fun QuickPicksGridSection(
+    title: String,
+    items: List<CatalogItem>,
+    actions: Actions,
+    currentId: String?,
+    more: String? = null,
+    onMore: ((String) -> Unit)? = null,
+) {
+    val listState = rememberLazyListState()
+    val allTracks = remember(items) { items.mapNotNull { it.track() } }
+    val rowsPerColumn = if (items.size >= 6) 2 else 1
+    val columns = remember(items, rowsPerColumn) { items.chunked(rowsPerColumn) }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        DesktopShelfHeader(
+            title = title,
+            listState = listState,
+            actionLabel = if (more != null && onMore != null) "See all" else null,
+            onAction = if (more != null && onMore != null) ({ onMore(more) }) else null,
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.horizontalCarouselScroll(listState),
+        ) {
+            itemsIndexed(columns, key = { colIdx, col -> "qpcol:$colIdx:${col.first().id}" }) { _, col ->
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    col.forEach { item ->
+                        QuickPickCoverTile(
+                            item = item,
+                            playing = item.track()?.id == currentId && currentId != null,
+                            actions = actions,
+                            onPlayTrack = item.track()?.let { track ->
+                                val idx = allTracks.indexOfFirst { it.id == track.id }
+                                ({ if (idx >= 0) actions.playList(allTracks, idx) else actions.play(track) })
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickPickCoverTile(
+    item: CatalogItem,
+    playing: Boolean,
+    actions: Actions,
+    onPlayTrack: (() -> Unit)?,
+) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val colors = MaterialTheme.colorScheme
+    val track = item.track()
+    val tileSize = 168.dp
+    val shape = MaterialTheme.shapes.medium
+
+    val tileBody: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(tileSize)
+                .clip(shape)
+                .then(
+                    if (playing) Modifier.border(2.dp, colors.primary, shape)
+                    else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), shape)
+                )
+                .hoverable(hover)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable { if (onPlayTrack != null) onPlayTrack() else actions.open(item) },
+        ) {
+            Artwork(item.artwork, tileSize, shape)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.48f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = if (hovered) 0.86f else 0.76f),
+                        )
+                    ),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = if (hovered) 48.dp else 10.dp, bottom = 9.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (track == null) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                if (item.subtitle.isNotBlank()) {
+                    Text(
+                        item.displaySubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.74f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (hovered) {
+                FilledIconButton(
+                    onClick = { if (onPlayTrack != null) onPlayTrack() else actions.playItem(item) },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(20.dp))
+                }
+            }
+            if (track != null) {
+                var overflowOpen by remember { mutableStateOf(false) }
+                Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                    if (hovered) {
+                        IconButton(
+                            onClick = { overflowOpen = true },
+                            modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
+                        ) {
+                            Icon(Icons.Outlined.MoreVert, "More actions", Modifier.size(16.dp), tint = Color.White)
+                        }
+                    }
+                    TrackDropdownMenu(
+                        entries = trackMenuItems(track, actions, includePlay = false),
+                        expanded = overflowOpen,
+                        onDismiss = { overflowOpen = false },
+                    )
+                }
+            }
+        }
+    }
+    if (track != null) TrackMenu(track, actions, content = tileBody) else tileBody()
 }
 
 @Composable

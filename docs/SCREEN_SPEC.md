@@ -23,12 +23,16 @@ updating the spec first. "States" = loading · empty · error · offline · deni
 **Scenarios.** Resume recent listening · pick a recommendation · browse a mood/genre chip ·
 open a shelf's full page · reach search/profile.
 
-**Hierarchy.** Top bar (app identity + avatar → Profile; Android also offline banner slot)
-→ filter chips → "Listen again" shelf (from local history) → recommendation shelves.
+**Hierarchy.** Top bar (app identity + session mood chip + avatar → Profile; Android also
+offline banner slot) → filter chips → "Listen again" / Quick picks 2-row cover grid →
+local & remote shelves, continuously paginated via `FEmusic_home` continuation tokens as
+the user scrolls so the feed does not stop at the initial 3-shelf batch.
 
 **Actions.** Primary: play a shelf item / open detail. Secondary: chip filter, refresh,
-open shelf page, avatar → Profile. Search lives on its own nav destination — no search
-icon duplicating it in the top bar.
+open shelf page ("See all"), desktop `<` / `>` carousel paging buttons on every
+horizontal shelf (Quick picks 2-row grid, 4-row paged track columns, card shelves, radio
+seeds), avatar → Profile. Search lives on its own nav destination — no search icon
+duplicating it in the top bar.
 
 **States.** Loading: shelf placeholders. Empty: "Play something — your picks appear
 here". Error: message + Retry. Offline: offline banner + saved/cached shelves only,
@@ -197,7 +201,9 @@ keystore internals · auto-retry spinners with no cancel.
 **Structure (flat M3 list, section headers + dividers — no card walls):**
 
 1. **Account** — mirrors Profile: avatar row, sign-in state and actions.
-2. **Appearance** — Theme (System/Light/Dark) · Accent (Auto/palette) · *desktop only:*
+2. **Appearance** — Theme (System/Light/Dark) · Accent (Auto / channel default / presets /
+   custom Hue + Chroma) · Monet palette style (`Vibrant` / `Tonal` / `Expressive` /
+   `Fidelity` / `Neutral`) + neutral-charcoal vs tinted surfaces toggle · *desktop only:*
    Interface scale slider + Reset + Ctrl±/Ctrl0 hint.
 3. **Playback** — Autoplay; quality/network choices *only if* they map to a user-visible
    outcome ("Download over Wi-Fi only", "High data usage" — never codec names).

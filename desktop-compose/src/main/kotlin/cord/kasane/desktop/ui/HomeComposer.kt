@@ -10,7 +10,7 @@ sealed interface DesktopHomeSection {
     val key: String
     val title: String
     /** Large cover grid: YouTube Music's personal picks topped up with local habits and likes. */
-    data class QuickPicks(override val title: String, val items: List<CatalogItem>) : DesktopHomeSection {
+    data class QuickPicks(override val title: String, val items: List<CatalogItem>, val more: String? = null) : DesktopHomeSection {
         override val key = "quick-picks"
     }
     /** A song shelf as compact rows (e.g. "Song mixes", "More like…"). */
@@ -33,8 +33,8 @@ sealed interface DesktopHomeSection {
  * across sections. [local] false (a mood chip is active) shows only the remote feed.
  */
 internal object HomeComposer {
-    const val PAGE_SIZE = 9
-    const val MAX_QUICK_PICKS = 18
+    const val PAGE_SIZE = 16
+    const val MAX_QUICK_PICKS = 24
     private const val MIN_ROW_ITEMS = 3
 
     fun build(
@@ -71,7 +71,8 @@ internal object HomeComposer {
         val quick = picks.distinctBy { it.kind to it.id }.take(MAX_QUICK_PICKS)
         val quickSection = if (quick.count { it.track() != null } >= MIN_ROW_ITEMS) {
             val title = if (leadShelf >= 0) remoteShelves[leadShelf].title.ifBlank { "Quick picks" } else "Quick picks"
-            DesktopHomeSection.QuickPicks(title, quick)
+            val more = if (leadShelf >= 0) remoteShelves[leadShelf].moreBrowseId else null
+            DesktopHomeSection.QuickPicks(title, quick, more)
         } else null
         if (quickSection != null) claim(quick.mapNotNull { it.track() })
 
@@ -148,7 +149,7 @@ internal object HomeComposer {
         if (mixed) return if (items.size >= 3) DesktopHomeSection.Cards(key, title, items, shelf.moreBrowseId) else null
         return when (dominant) {
             CatalogKind.SONG -> fresh(items.mapNotNull { it.track() }).takeIf { it.size >= MIN_ROW_ITEMS }
-                ?.let { DesktopHomeSection.TrackRows(key, title, it.take(20), shelf.moreBrowseId) }
+                ?.let { DesktopHomeSection.TrackRows(key, title, it.take(24), shelf.moreBrowseId) }
             CatalogKind.ARTIST -> items.filter { it.kind == CatalogKind.ARTIST }.takeIf { it.size >= 2 }
                 ?.let { DesktopHomeSection.Cards(key, title, it, shelf.moreBrowseId) }
             CatalogKind.VIDEO -> items.filter { it.kind == CatalogKind.VIDEO }.filter { v -> fresh(listOfNotNull(v.track())).isNotEmpty() }

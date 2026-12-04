@@ -9,21 +9,27 @@ Principles behind these tokens: `docs/UX_GUIDELINES.md` §8.
 
 | Role | Value | Use |
 |---|---|---|
-| Background / surface | `#0F1012` | App base |
+| Background / surface | `#0F1012` | App base (neutral charcoal by default; optional Monet surface tint in Settings) |
 | Surface container low/default/high | `#151619` / `#181A1E` / `#1B1D21` | Sheets, nav bar/rail, mini-player/player bar |
-| Primary (`KasaneBlue`) | `#8AB6F9` | Active track, progress, play button, selected states |
-| Primary container | `#1C2E47` | Selected chips, navigation indicator |
+| Primary (`TetoRed` on stable / `NightlyBlue` on nightly) | `#E43258` (`stable`) · `#8AB6F9` (`nightly`) | Active track, progress, play button, selected states |
+| Primary container | `#5E1226` (`stable`) · `#1C2E47` (`nightly`) | Selected chips, navigation indicator |
 | On-surface / variant | `#D9DCE2` / `#A6ACB6` | Text, metadata |
 | Outline / variant | `#3A3E45` / `#26292E` | Dividers, borders |
 | Error | Material 3 `error` role | Error text, destructive markers |
 
 Rules:
 - Always use `MaterialTheme.colorScheme` roles — never raw constants — so optional
-  dynamic accents work. Dynamic color recolours accent roles only; surfaces stay
-  charcoal for stable contrast.
-- One accent: `#8AB6F9` (or the dynamic equivalent). No secondary accent hues,
-  no per-screen brand colors.
-- Contrast ≥ WCAG AA for every text/background pair (blue-on-charcoal passes).
+  dynamic accents and Monet (`MaterialKolor`) palette styles work.
+- Channel-aware built-in default: stable builds default to saturated `Teto Red`
+  (`#D82850` seed / `#E43258` dark primary); nightly builds default to cold
+  `Nightly Blue` (`#4F8BE8` seed / `#8AB6F9` dark primary), matching each channel's
+  launcher/window icon.
+- Monet customization (`Settings → Appearance`): users can select Automatic (wallpaper
+  Material You on Android 12+ / `matugen` on Linux, falling back to the channel seed)
+  or a manual preset / custom Hue + Chroma, pick a Monet palette style (`Vibrant`,
+  `Tonal`, `Expressive`, `Fidelity`, `Neutral`), and choose whether dark surfaces stay
+  pure neutral charcoal (`#0F1012`, default) or adopt subtle Monet surface tinting.
+- One active accent family at a time. Contrast ≥ WCAG AA for every text/background pair.
 
 ## Typography
 

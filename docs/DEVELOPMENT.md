@@ -9,6 +9,14 @@ Node 26, mpv в `PATH`.
 - Rust stable; системные пакеты Tauri для Linux (WebKitGTK 4.1, librsvg, ALSA, OpenSSL).
 - Node 20+; `npm ci` в корне.
 - `mpv` 0.38+ — только для запуска Compose desktop.
+- Лимиты ресурсов сборки (`android/gradle.properties`, 2026-12-04 — машина владельца лагала
+  во время билдов): heap демона капнут 4g→2g, `org.gradle.workers.max=3` (4-core: одно ядро
+  остаётся отзывчивым для сессии), `kotlin.daemon.jvmargs=-Xmx1g`. configureondemand
+  сознательно выключен — флаки с KMP+AGP. Не раздувать без замера реальной нехватки.
+- Тестовый стенд Android: **Mi Pad 4, serial `10.10.10.82:35791`** (API 36, arm64-v8a,
+  1200x1920). Nightly ставится `adb -s 10.10.10.82:35791 install -r` — разрешён владельцем
+  для этого устройства. Pixel владельца (10.10.10.105) для тестов НЕ использовать —
+  это его основной телефон.
 - `verifier/dist/kasane-verifier.js` обязателен для сборки Android и desktop:
   `npm run build:verifier`. Без него `:app:preBuild` падает.
 

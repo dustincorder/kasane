@@ -99,12 +99,21 @@ fun runRender(out: File, scale: Double = 1.0): Int {
     val nav = Nav()
     val loader = DesktopArtworkLoader(app.http)
     var mode by mutableStateOf(ThemeMode.DARK)
-    var seed by mutableStateOf(Color(0xFF4F8BE8))
+    var seed by mutableStateOf(cord.kasane.ui.theme.channelDefaultSeed(BuildInfo.isNightly))
 
     // The canvas stays 1320x860 px while the scale goes to the density: the dp viewport
     // shrinks to 1320/scale, so renders show the same layout a scaled user actually sees.
     val scene = ImageComposeScene(1320, 860, Density(1f)) {
-        KasaneTheme(mode, seed, loader) { ScaledDensity(detected = scale, user = 1f) { KasaneWindow(app, nav) } }
+        val prefs = app.settings.prefs.value
+        KasaneTheme(
+            mode = mode,
+            seed = seed,
+            artwork = loader,
+            dynamicAccents = false,
+            monetStyle = prefs.monetStyle,
+            tintSurfaces = prefs.tintSurfaces,
+            pureBlack = prefs.pureBlack,
+        ) { ScaledDensity(detected = scale, user = 1f) { KasaneWindow(app, nav) } }
     }
     var t = 0L
     fun settle(ms: Long) {
@@ -125,6 +134,16 @@ fun runRender(out: File, scale: Double = 1.0): Int {
     shot("0-onboarding", 1_500)
     app.settings.update { it.copy(onboardingDone = true) }
     shot("1-home", 8_000)
+    // Scroll further down Home to verify infinite FEmusic_home continuation shelves + TrackRows 4-per-col pager
+    repeat(14) {
+        scene.sendPointerEvent(PointerEventType.Scroll, position = Offset(660f * scale.toFloat(), 430f * scale.toFloat()), scrollDelta = Offset(0f, 10.0f))
+        settle(140)
+    }
+    shot("1a-home-scrolled-infinite", 4_500)
+    repeat(18) {
+        scene.sendPointerEvent(PointerEventType.Scroll, position = Offset(660f * scale.toFloat(), 430f * scale.toFloat()), scrollDelta = Offset(0f, -12.0f))
+        settle(80)
+    }
 
     // Player bar: hovering the track block resolves the artist into a primary-coloured page link,
     // and a right-click opens the same track menu the rows use.
