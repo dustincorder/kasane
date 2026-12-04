@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,10 @@ fun ScrobblingSection(
     /** Persists the custom endpoint triple (url, type, token); empty url keeps the server off. */
     onSaveCustom: (url: String, type: String, token: String) -> Unit = { _, _, _ -> },
     onDisconnect: () -> Unit,
+    /** Pause/resume reporting without dropping the connection. */
+    onToggleEnabled: (Boolean) -> Unit = {},
+    /** Live API probe of the saved session; returns a user-readable verdict. */
+    onTestConnection: (suspend () -> String)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -72,9 +77,8 @@ fun ScrobblingSection(
             ScrobbleService.OFF -> Text("Plays are not reported anywhere.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ScrobbleService.LASTFM -> if (config.lastfmReady) {
-                Text("Connected to Last.fm — scrobbles go out after half the track or 4 minutes.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onDisconnect) { Text("Disconnect") }
+                ConnectedActions(config, onToggleEnabled, onTestConnection, onDisconnect,
+                    serviceName = "Last.fm", scope, busy, { busy = it })
             } else {
                 var apiKey by remember { mutableStateOf(config.lastfmApiKey) }
                 var apiSecret by remember { mutableStateOf(config.lastfmApiSecret) }
@@ -101,9 +105,8 @@ fun ScrobblingSection(
                     }) { Text(if (busy) "Signing in…" else "Sign in") }
             }
             ScrobbleService.LISTENBRAINZ -> if (config.listenBrainzReady) {
-                Text("ListenBrainz token saved — scrobbles go out after half the track or 4 minutes.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onDisconnect) { Text("Disconnect") }
+                ConnectedActions(config, onToggleEnabled, onTestConnection, onDisconnect,
+                    serviceName = "ListenBrainz", scope, busy, { busy = it })
             } else {
                 var token by remember { mutableStateOf("") }
                 Text("Paste the user token from listenbrainz.org/profile.",
@@ -147,4 +150,45 @@ fun ScrobblingSection(
         if (pendingCount > 0) Text("$pendingCount scrobbles queued — will send when the network is back.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+
+/** The honest state of a live connection: pause switch, real probe, disconnect. */
+@Composable
+private fun ConnectedActions(
+    config: ScrobbleConfig,
+    onToggleEnabled: (Boolean) -> Unit,
+    onTestConnection: (suspend () -> String)?,
+    onDisconnect: () -> Unit,
+    serviceName: String,
+    scope: kotlinx.coroutines.CoroutineScope,
+    busy: Boolean,
+    setBusy: (Boolean) -> Unit,
+) {
+    var testResult by remember { mutableStateOf<String?>(null) }
+    Text(
+        if (config.enabled) "Connected to $serviceName — scrobbles go out after half the track or 4 minutes."
+        else "Connected to $serviceName — scrobbling is paused.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Switch(
+            checked = config.enabled,
+            onCheckedChange = { onToggleEnabled(it) })
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
+        Text(if (config.enabled) "Scrobbling on" else "Scrobbling off",
+            style = MaterialTheme.typography.bodyMedium)
+    }
+    androidx.compose.foundation.layout.Row {
+        if (onTestConnection != null) {
+            TextButton(enabled = !busy, onClick = {
+                scope.launch {
+                    setBusy(true); testResult = null
+                    testResult = runCatching { onTestConnection() }.getOrElse { "Test failed to run." }
+                    setBusy(false)
+                }
+            }) { Text(if (busy) "Testing…" else "Test connection") }
+        }
+        TextButton(onClick = onDisconnect) { Text("Disconnect") }
+    }
+    testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

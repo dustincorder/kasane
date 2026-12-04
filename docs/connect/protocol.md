@@ -15,7 +15,9 @@ This file is normative. Kotlin and Rust must agree with it and with `test-vector
 - **Roles:** the TCP server is the **player**, which exposes its own local playback. The TCP client is the **controller**. Every device runs a server and can open any number of controller connections.
 
 ## Handshake
-1. Both sides send `hello` immediately: `{"type":"hello","protocol":1,"minProtocol":1,"device":{"id":"<uuid>","name":"Pixel 6 Pro","platform":"android"|"linux","app":"Kasane","appVersion":"…"}}`.
+1. Both sides send `hello` immediately: `{"type":"hello","protocol":1,"minProtocol":1,"device":{"id":"<uuid>","name":"Pixel 6 Pro","platform":"android"|"tablet"|"linux","app":"Kasane","appVersion":"…"}}`.
+`platform` is the device class for display and capability hints, not the OS alone: Android phones report `android`, Android tablets report `tablet` (smallestScreenWidthDp >= 600), desktop OSes report `linux`/`windows`/`macos`. Unknown values must be tolerated (icon fallback), never rejected.
+
 2. If the version ranges do not overlap, the side detecting it sends `error{code:"incompatible_version"}` and closes the connection.
 3. The server checks whether the client's TLS fingerprint and `device.id` match a trusted record.
    - Match: it sends `{"type":"authOk"}`.
@@ -110,7 +112,7 @@ A Connect group has **at most one performer** — the device whose speakers play
 
 ## Discovery
 - **mDNS service** `_kasane._tcp.local.`: the instance name is the device name, and the port is the server port.
-- **TXT records:** `id=<deviceId>`, `platform=android|linux`, `proto=1`, `fp=<first 16 hex chars of fingerprint>`.
+- **TXT records:** `id=<deviceId>`, `platform=android|tablet|linux`, `proto=1`, `fp=<first 16 hex chars of fingerprint>`.
   - They are hints for listing and matching only. Trust is decided by the full TLS fingerprint.
 - **Announcements:** at least 2 unsolicited announcements on start (RFC 6762 §8.3), re-announced **every 30 s** while discoverable and once more on any address/interface change. The SRV/A TTL is 120 s, so up to three announcements can be dropped before a resolver's records expire. Presence is symmetric: a device that browses MUST also keep announcing, or peers that join later never learn it exists.
 - **Queries:** responders MUST mask the qtype's high bit (`0x8000`, the unicast-response "QU" flag, RFC 6762 §5.4) before matching question types — Android NSD always sends QU questions, so a responder comparing raw qtypes never answers them. When a matching question requests a unicast response (the flag on either qtype or qclass), the responder SHOULD answer unicast to the querier's address; multicast answers to QU questions are what gets dropped on busy Wi-Fi.

@@ -53,12 +53,23 @@ class AndroidAnalysisController(
         }
     }.asCoroutineDispatcher()
 
+    /** Observability feed — wired by KasaneApplication after construction; every hook is optional. */
+    var workEvents: cord.kasane.music.backgroundwork.AndroidBackgroundWork? = null
+
     val orchestrator = AnalysisOrchestrator(
         cache = cache,
         sampleRate = AnalysisTap.TARGET_RATE,
         pauseChecks = pauseChecks,
         externalScope = CoroutineScope(workerDispatcher),
+        onResult = { _, _ -> workEvents?.jobCompleted() },
+        onFailure = { workEvents?.jobFailed() },
     )
+
+    private fun submitJob(job: AnalysisJob) {
+        if (cache.has(job.trackId)) return
+        workEvents?.jobSubmitted()
+        orchestrator.submit(job)
+    }
 
     private fun batteryLowAndUnplugged(): Boolean {
         val intent: Intent? = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -93,7 +104,7 @@ class AndroidAnalysisController(
                 if (row.cacheKey.isEmpty() || row.contentLength <= 0) continue
                 if (cache.has(row.videoId)) { skippedCached++; continue }
                 submitted++
-                orchestrator.submit(AnalysisJob(row.videoId, AnalysisPriority.BACKGROUND) { sink, isCancelled ->
+                submitJob(AnalysisJob(row.videoId, AnalysisPriority.BACKGROUND) { sink, isCancelled ->
                     decodeCached(row.cacheKey, row.contentLength, sink, isCancelled)
                         .also { ok -> android.util.Log.i("KasaneAnalysis", "decode videoId=${row.videoId} ok=$ok") }
                 })
@@ -106,7 +117,7 @@ class AndroidAnalysisController(
     /** A track entering the playback queue outranks the library scan. */
     fun prioritize(trackId: String, cacheKey: String, contentLength: Long) {
         if (cache.has(trackId) || cacheKey.isEmpty() || contentLength <= 0) return
-        orchestrator.submit(AnalysisJob(trackId, AnalysisPriority.PLAYBACK) { sink, isCancelled ->
+        submitJob(AnalysisJob(trackId, AnalysisPriority.PLAYBACK) { sink, isCancelled ->
             decodeCached(cacheKey, contentLength, sink, isCancelled)
         })
     }

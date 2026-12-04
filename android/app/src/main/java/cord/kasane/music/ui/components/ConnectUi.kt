@@ -100,7 +100,7 @@ fun ConnectSheet(
             CurrentDeviceCard(
                 name = currentDevice?.name ?: localName,
                 local = currentDevice == null,
-                platform = currentDevice?.platform ?: "android",
+                platform = currentDevice?.platform ?: localPlatform(),
                 nowPlaying = if (currentDevice == null) localTrack
                     else frame?.track?.let { t -> listOf(t.title, t.artist).filter(String::isNotBlank).joinToString(" — ") },
                 remoteVolume = frame?.volume,
@@ -108,7 +108,7 @@ fun ConnectSheet(
             )
             Spacer(Modifier.height(8.dp))
             if (currentDevice != null) {
-                DeviceListRow(localName, "This phone", "android", onClick = { remote.transferTo(null); onDismiss() })
+                DeviceListRow(localName, localDeviceLabel(), localPlatform(), onClick = { remote.transferTo(null); onDismiss() })
             }
             online.filter { it.id != current }.forEach { d ->
                 DeviceListRow(d.name, states[d.id]?.track?.title, d.platform,
@@ -127,6 +127,16 @@ fun ConnectSheet(
         }
     }
 }
+
+/** Honest label/icon for the local device: a tablet never calls itself a phone. */
+@Composable
+private fun localPlatform(): String {
+    val ctx = LocalContext.current
+    return remember(ctx) { cord.kasane.music.connect.AndroidConnect.connectPlatform(ctx) }
+}
+
+@Composable
+private fun localDeviceLabel(): String = if (localPlatform() == "tablet") "This tablet" else "This phone"
 
 @Composable
 private fun CurrentDeviceCard(
@@ -153,7 +163,7 @@ private fun CurrentDeviceCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(nowPlaying ?: if (local) "This phone" else "Ready",
+                    Text(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
                 Icon(deviceIcon(platform), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))

@@ -54,6 +54,8 @@ data class Preferences(
     val scrobbleCustomUrl: String = "",
     val scrobbleCustomType: String = "listenbrainz",
     val scrobbleCustomToken: String = "",
+    /** Master reporting switch — pausing keeps the credentials, so resuming is one tap. */
+    val scrobbleEnabled: Boolean = true,
 )
 
 /** The range the scale slider and Ctrl +/- allow. Values outside it — a hand-edited or corrupt
@@ -82,20 +84,27 @@ class DesktopSettings(private val file: File) {
         if (!tmp.renameTo(file)) file.writeText(text)
     }
 
-    /** Scrobbling settings → shared config. */
-    fun scrobbleConfig() = cord.kasane.music.scrobble.ScrobbleConfig(
-        service = cord.kasane.music.scrobble.ScrobbleService.fromKey(_prefs.value.scrobbleService),
-        lastfmApiKey = _prefs.value.lastfmApiKey,
-        lastfmApiSecret = _prefs.value.lastfmApiSecret,
-        lastfmSessionKey = _prefs.value.lastfmSessionKey,
-        listenBrainzToken = _prefs.value.listenBrainzToken,
-        customUrl = _prefs.value.scrobbleCustomUrl, customType = _prefs.value.scrobbleCustomType,
-        customToken = _prefs.value.scrobbleCustomToken)
+    /** Scrobbling settings → shared config. Prefer [scrobbleConfigOf] with the collected
+     *  `prefs` snapshot in composables — reading the flow raw subscribes nobody. */
+    fun scrobbleConfig() = scrobbleConfigOf(_prefs.value)
     fun setScrobbleConfig(config: cord.kasane.music.scrobble.ScrobbleConfig) = update {
         it.copy(scrobbleService = config.service.key, lastfmApiKey = config.lastfmApiKey,
             lastfmApiSecret = config.lastfmApiSecret, lastfmSessionKey = config.lastfmSessionKey,
             listenBrainzToken = config.listenBrainzToken, scrobbleCustomUrl = config.customUrl,
-            scrobbleCustomType = config.customType, scrobbleCustomToken = config.customToken)
+            scrobbleCustomType = config.customType, scrobbleCustomToken = config.customToken,
+            scrobbleEnabled = config.enabled)
+    }
+
+    companion object {
+        fun scrobbleConfigOf(p: Preferences) = cord.kasane.music.scrobble.ScrobbleConfig(
+            service = cord.kasane.music.scrobble.ScrobbleService.fromKey(p.scrobbleService),
+            lastfmApiKey = p.lastfmApiKey,
+            lastfmApiSecret = p.lastfmApiSecret,
+            lastfmSessionKey = p.lastfmSessionKey,
+            listenBrainzToken = p.listenBrainzToken,
+            customUrl = p.scrobbleCustomUrl, customType = p.scrobbleCustomType,
+            customToken = p.scrobbleCustomToken,
+            enabled = p.scrobbleEnabled)
     }
 
     /** Shared session-mode contract — the guest choice survives restarts. */

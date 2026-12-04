@@ -50,6 +50,7 @@ class KasaneApplication : Application() {
 
     /** Android adapter of the shared audio-analysis engine (background decode + playback tap). */
     lateinit var analysisController: cord.kasane.music.analysis.AndroidAnalysisController
+    lateinit var backgroundWork: cord.kasane.music.backgroundwork.AndroidBackgroundWork
         private set
 
     /** Listener profile + mood engine state — single binding point for UI and future recs. */
@@ -153,6 +154,10 @@ class KasaneApplication : Application() {
 
         analysisController = cord.kasane.music.analysis.AndroidAnalysisController(
             this, database.audioDao(), audioStores.saved, audioStores.temp, applicationScope)
+        backgroundWork = cord.kasane.music.backgroundwork.AndroidBackgroundWork(
+            analysisController, offline, database.trackDao(), applicationScope)
+        analysisController.workEvents = backgroundWork
+        backgroundWork.start()
         profileManager = cord.kasane.music.profile.ProfileManager(
             this, applicationScope, analysisController::analysis)
         // foreground/background pause hook — zero-dependency activity counting

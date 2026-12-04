@@ -103,7 +103,9 @@ import cord.kasane.music.provider.CloudLikeState
 import cord.kasane.music.provider.TrackLinks
 import cord.kasane.ui.components.LikedSongsArtwork
 import cord.kasane.ui.components.TrackMoodTag
+import cord.kasane.ui.components.buildCollectionMenuEntries
 import cord.kasane.ui.components.displaySubtitle
+import cord.kasane.ui.components.isCollectionMenuEligible
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -119,6 +121,18 @@ interface Actions {
     fun playList(tracks: List<Track>, index: Int = 0, shuffle: Boolean = false)
     /** Play a non-track card (playlist/album): resolves its tracks and queues them in order. */
     fun playItem(item: CatalogItem) = open(item)
+    /** Shuffle-play a playlist or album. */
+    fun shuffleItem(item: CatalogItem) = playItem(item)
+    /** Insert a playlist or album's tracks immediately after the playing track. */
+    fun playItemNext(item: CatalogItem) {}
+    /** Append a playlist or album's tracks to the end of the queue. */
+    fun addItemToQueue(item: CatalogItem) {}
+    /** Start YouTube Music radio from a playlist or album. */
+    fun startItemRadio(item: CatalogItem) {}
+    /** Download all tracks of a playlist or album for offline playback. */
+    fun saveItemOffline(item: CatalogItem) {}
+    /** Copy the canonical YouTube Music share URL of a playlist or album to clipboard. */
+    fun shareItem(item: CatalogItem) {}
     /** YouTube Music ratings; false for guests, offline and local tracks — surfaces then hide the actions. */
     val likesEnabled: Boolean
     fun likeState(id: String): CloudLikeState?
@@ -547,6 +561,63 @@ fun TrackByline(
     }
 }
 
+/** Shared menu entries for a playlist or album card/row on Desktop. */
+fun collectionMenuItems(item: CatalogItem, actions: Actions): List<MenuEntry> =
+    buildCollectionMenuEntries(
+        item = item,
+        offlineOnly = actions.offlineOnly,
+        shareLabel = "Copy link",
+        onPlay = { actions.playItem(item) },
+        onShuffle = { actions.shuffleItem(item) },
+        onPlayNext = { actions.playItemNext(item) },
+        onAddToQueue = { actions.addItemToQueue(item) },
+        onStartRadio = { actions.startItemRadio(item) },
+        onSaveOffline = { actions.saveItemOffline(item) },
+        onShare = { actions.shareItem(item) },
+    )
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun CollectionMenu(
+    item: CatalogItem,
+    actions: Actions,
+    content: @Composable () -> Unit,
+) {
+    val entries = collectionMenuItems(item, actions)
+    if (entries.isEmpty()) {
+        content()
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    var offset by remember { mutableStateOf(DpOffset.Zero) }
+    Box(
+        Modifier.pointerInput(item.kind, item.id, actions.offlineOnly) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                        val pos = event.changes.first().position
+                        event.changes.forEach { it.consume() }
+                        offset = DpOffset(pos.x.toDp(), pos.y.toDp())
+                        open = true
+                    }
+                }
+            }
+        },
+    ) {
+        content()
+        if (open) {
+            Box(Modifier.offset(x = offset.x, y = offset.y).size(0.dp)) {
+                TrackDropdownMenu(
+                    entries = entries,
+                    expanded = open,
+                    onDismiss = { open = false },
+                )
+            }
+        }
+    }
+}
+
 /** A catalog card for shelves: square for songs/albums/playlists, round for artists. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -555,6 +626,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
     val hovered by hover.collectIsHoveredAsState()
     val track = item.track()
     val isArtist = item.kind == CatalogKind.ARTIST
+    val collectionEntries = if (track == null && isCollectionMenuEligible(item)) collectionMenuItems(item, actions) else emptyList()
     val body: @Composable () -> Unit = {
         Column(
             Modifier
@@ -577,9 +649,6 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                     )
                 }
                 if (hovered && !isArtist) {
-                    // YTM pattern: hover dims the artwork and offers the corner play button. For a
-                    // song it plays the song; for a playlist/album it really queues the collection —
-                    // only the card body opens the page.
                     Box(
                         Modifier.matchParentSize()
                             .clip(if (isArtist) CircleShape else MaterialTheme.shapes.medium)
@@ -592,10 +661,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                         Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(22.dp))
                     }
                 }
-                // Overflow mirrors the right-click menu. The menu state lives outside the hover
-                // conditional: once the popup opens it covers the artwork and the card loses hover —
-                // tying the menu to `hovered` would destroy it the instant it appears.
-                if (track != null) {
+                if (track != null || collectionEntries.isNotEmpty()) {
                     var overflowOpen by remember { mutableStateOf(false) }
                     Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
                         if (hovered) {
@@ -607,7 +673,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                             }
                         }
                         TrackDropdownMenu(
-                            entries = trackMenuItems(track, actions, includePlay = false),
+                            entries = if (track != null) trackMenuItems(track, actions, includePlay = false) else collectionEntries,
                             expanded = overflowOpen,
                             onDismiss = { overflowOpen = false },
                         )
@@ -635,7 +701,11 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
             }
         }
     }
-    if (track != null) TrackMenu(track, actions, content = body) else body()
+    when {
+        track != null -> TrackMenu(track, actions, content = body)
+        collectionEntries.isNotEmpty() -> CollectionMenu(item, actions, content = body)
+        else -> body()
+    }
 }
 
 /**
@@ -938,7 +1008,8 @@ private fun QuickPickCoverTile(
                     Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(20.dp))
                 }
             }
-            if (track != null) {
+            val collectionEntries = if (track == null && isCollectionMenuEligible(item)) collectionMenuItems(item, actions) else emptyList()
+            if (track != null || collectionEntries.isNotEmpty()) {
                 var overflowOpen by remember { mutableStateOf(false) }
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                     if (hovered) {
@@ -950,7 +1021,7 @@ private fun QuickPickCoverTile(
                         }
                     }
                     TrackDropdownMenu(
-                        entries = trackMenuItems(track, actions, includePlay = false),
+                        entries = if (track != null) trackMenuItems(track, actions, includePlay = false) else collectionEntries,
                         expanded = overflowOpen,
                         onDismiss = { overflowOpen = false },
                     )
@@ -958,7 +1029,11 @@ private fun QuickPickCoverTile(
             }
         }
     }
-    if (track != null) TrackMenu(track, actions, content = tileBody) else tileBody()
+    when {
+        track != null -> TrackMenu(track, actions, content = tileBody)
+        isCollectionMenuEligible(item) -> CollectionMenu(item, actions, content = tileBody)
+        else -> tileBody()
+    }
 }
 
 @Composable

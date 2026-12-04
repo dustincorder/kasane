@@ -128,8 +128,8 @@ class Nav {
     }
 }
 
-fun runUi() = application {
-    val app = remember { DesktopApp() }
+fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
+    val app = remember { existingApp ?: DesktopApp() }
     val nav = remember { Nav() }
     androidx.compose.runtime.LaunchedEffect(Unit) { app.updates.checkOnStart() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -290,19 +290,75 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 routed({ app.player.startRadio(track) }, "playTrack", trackArgs(track))
             }
             override fun open(item: CatalogItem) { nav.stack = nav.stack + item }
-            override fun playItem(item: CatalogItem) {
-                if (app.offline.offlineOnly) { app.player.notify("Offline Only is on — pages cannot load."); return }
-                app.scope.launch {
-                    val page = runCatching {
-                        if (item.kind == CatalogKind.PLAYLIST) app.catalog.playlist(item.id, null) else app.catalog.browse(item.id, null)
-                    }.getOrNull() ?: run { app.player.notify("Could not load tracks. Check your connection."); return@launch }
-                    val tracks = page.shelves.flatMap { it.items }.mapNotNull { it.track() }.distinctBy { it.id }
-                    if (tracks.isEmpty()) { app.player.notify("Nothing to play here yet."); return@launch }
-                    val id = target
-                    if (remote == null || remoteName == null || id == null) app.player.playCollection(tracks, 0, false)
-                    else runCatching { remote.manager.handoff(id, cord.kasane.music.connect.Frame.Handoff("",
-                        tracks.map { it.toMeta() }, 0, 0, true, false, "off")) }
+            private suspend fun fetchCollection(item: CatalogItem, allPages: Boolean): Pair<cord.kasane.music.model.CatalogPage, List<Track>>? {
+                val first = runCatching {
+                    if (item.kind == CatalogKind.PLAYLIST) app.catalog.playlist(item.id, null) else app.catalog.browse(item.id, null)
+                }.getOrNull() ?: return null
+                val pages = mutableListOf(first)
+                if (allPages && item.kind == CatalogKind.PLAYLIST) {
+                    var cont = first.continuation
+                    var guard = 0
+                    while (cont != null && guard++ < 20) {
+                        val token = cont
+                        val next = runCatching { app.catalog.playlist(item.id, token) }.getOrNull() ?: break
+                        pages += next
+                        cont = next.continuation?.takeUnless { it == token }
+                    }
                 }
+                val albumArt = if (item.kind == CatalogKind.ALBUM) first.artwork ?: item.artwork else null
+                val tracks = pages.flatMap { p -> p.shelves.flatMap { it.items } }
+                    .mapNotNull { it.track() }
+                    .distinctBy { it.id }
+                    .map { t -> if (t.thumbnailUri.isNullOrBlank() && !albumArt.isNullOrBlank()) t.copy(thumbnailUri = albumArt) else t }
+                return first to tracks
+            }
+
+            private fun withCollectionTracks(item: CatalogItem, allPages: Boolean, verb: String, block: suspend (cord.kasane.music.model.CatalogPage, List<Track>) -> Unit) {
+                if (app.offline.offlineOnly) { app.player.notify("Offline Only is on — cloud collections cannot load."); return }
+                app.scope.launch {
+                    val (page, tracks) = fetchCollection(item, allPages) ?: run {
+                        app.player.notify("Could not load ${item.kind.label.removeSuffix("s").lowercase()}. Check your connection.")
+                        return@launch
+                    }
+                    if (tracks.isEmpty()) { app.player.notify("Nothing to $verb here yet."); return@launch }
+                    block(page, tracks)
+                }
+            }
+
+            override fun playItem(item: CatalogItem) = withCollectionTracks(item, allPages = false, verb = "play") { _, tracks ->
+                playList(tracks, index = 0, shuffle = false)
+            }
+            override fun shuffleItem(item: CatalogItem) = withCollectionTracks(item, allPages = false, verb = "shuffle") { _, tracks ->
+                playList(tracks, index = tracks.indices.random(), shuffle = true)
+            }
+            override fun playItemNext(item: CatalogItem) = withCollectionTracks(item, allPages = true, verb = "queue") { _, tracks ->
+                tracks.asReversed().forEach { playNext(it) }
+                app.player.notify("Playing ${tracks.size} tracks next")
+            }
+            override fun addItemToQueue(item: CatalogItem) = withCollectionTracks(item, allPages = true, verb = "queue") { _, tracks ->
+                tracks.forEach { addToQueue(it) }
+                app.player.notify("Added ${tracks.size} tracks to the queue")
+            }
+            override fun startItemRadio(item: CatalogItem) = withCollectionTracks(item, allPages = false, verb = "play") { page, tracks ->
+                val seed = page.radioVideoId?.let { id -> Track(id, page.title.ifBlank { item.title }, item.subtitle) } ?: tracks.first()
+                startRadio(seed)
+            }
+            override fun saveItemOffline(item: CatalogItem) = withCollectionTracks(item, allPages = true, verb = "save") { _, tracks ->
+                val summary = app.offline.save(tracks)
+                app.player.notify(
+                    when {
+                        summary.queued > 0 -> "Queued ${summary.queued} tracks for offline playback"
+                        summary.alreadySaved > 0 -> "Already saved on this computer"
+                        else -> "These tracks cannot be saved offline"
+                    }
+                )
+            }
+            override fun shareItem(item: CatalogItem) {
+                val link = cord.kasane.ui.components.catalogShareUrl(item) ?: return
+                runCatching {
+                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(link), null)
+                    app.player.notify("Link copied to clipboard")
+                }.onFailure { app.player.notify("Could not copy the link.") }
             }
             override fun playList(tracks: List<Track>, index: Int, shuffle: Boolean) {
                 val id = target
@@ -589,7 +645,8 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     onToggleQueue = { nav.queueOpen = !nav.queueOpen; if (nav.queueOpen) nav.lyricsOpen = false },
                     onExpand = { if (state.current != null) nav.nowPlaying = true },
                     deviceButton = { DeviceButton(app, openSettings) }, deviceLabel = remoteName?.let { "Playing on $it" },
-                    lyricsOpen = activeSidePane == SidePane.LYRICS, onToggleLyrics = { nav.lyricsOpen = !nav.lyricsOpen; nav.lyricsTrack = null; if (nav.lyricsOpen) nav.queueOpen = false })
+                    lyricsOpen = activeSidePane == SidePane.LYRICS, onToggleLyrics = { nav.lyricsOpen = !nav.lyricsOpen; nav.lyricsTrack = null; if (nav.lyricsOpen) nav.queueOpen = false },
+                    workChip = { BackgroundWorkChip(app.backgroundWork.bus) })
             }
             AnimatedVisibility(
                 nav.nowPlaying && state.current != null,
@@ -603,7 +660,24 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     onClose = { nav.nowPlaying = false },
                     deviceButton = { DeviceButton(app, openSettings) },
                     deviceLabel = remoteName?.let { "Playing on $it" },
-                    onShowLyrics = { nav.nowPlaying = false; nav.queueOpen = false; nav.lyricsTrack = null; nav.lyricsOpen = true },
+                    queueOpen = nav.queueOpen,
+                    onToggleQueue = {
+                        nav.queueOpen = !nav.queueOpen
+                        if (nav.queueOpen) nav.lyricsOpen = false
+                    },
+                    lyricsOpen = nav.lyricsOpen,
+                    onToggleLyrics = {
+                        nav.lyricsOpen = !nav.lyricsOpen
+                        nav.lyricsTrack = null
+                        if (nav.lyricsOpen) nav.queueOpen = false
+                    },
+                    lyricsContent = {
+                        LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
+                            nav.lyricsOpen = false
+                            nav.lyricsTrack = null
+                        }
+                    },
+                    workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
                     sessionMood = sessionMood,
                     onOpenMood = { nav.moodOpen = true },
                     onResetMood = app.intelligence::resetMoodToAuto,

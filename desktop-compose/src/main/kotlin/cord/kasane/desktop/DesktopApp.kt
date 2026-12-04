@@ -101,11 +101,16 @@ class DesktopApp(
             offline.localFile(track.id)?.let {
                 analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND) }
         })
+    /** Background-work observability feed (analysis + downloads) for the player-bar chip. */
+    val backgroundWork = cord.kasane.desktop.backgroundwork.DesktopBackgroundWork(analysis, offline, scope)
+
     /** GitHub Releases update checker (channel from the build variant) + download/install. */
     val updates = cord.kasane.desktop.update.DesktopUpdates(scope, http, settings, File(root, "updates"))
     val streams: cord.kasane.desktop.playback.StreamSource = cord.kasane.desktop.playback.OfflineStreamSource(selector, offline)
 
     init {
+        analysis.workEvents = backgroundWork
+        backgroundWork.start()
         // Analyze the local library in the background — the versioned cache makes repeat passes
         // nearly free. Covers pinned saves and replayable stream-cache entries alike; the
         // periodic pass picks up tracks whose cache completed after the previous scan.

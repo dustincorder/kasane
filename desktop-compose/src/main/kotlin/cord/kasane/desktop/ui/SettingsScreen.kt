@@ -176,11 +176,20 @@ fun SettingsScreen(
         SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }) {
             val isNightly = cord.kasane.desktop.BuildInfo.isNightly
             val brandName = if (isNightly) "Nightly Blue" else "Teto Red"
+            val wallpaperLabel = LocalMatugenWallpaperLabel.current
+            val hint = when {
+                prefs.accentSource == AccentSource.AUTO && wallpaperLabel != null ->
+                    "Wallpaper active: \"$wallpaperLabel\" (via matugen). Use Monet palette style below — Expressive shifts hues."
+                prefs.accentSource == AccentSource.AUTO ->
+                    "Wallpaper palette unavailable — falling back to $brandName."
+                else ->
+                    "$brandName is the default for this channel. Switch to Wallpaper (matugen) or pick a custom Monet palette."
+            }
             AppearanceSection(
                 mode = prefs.theme,
                 source = prefs.accentSource,
                 accent = Color(prefs.accent),
-                automaticHint = "$brandName is the default for this channel. Switch to Wallpaper (matugen) or pick a custom Monet palette.",
+                automaticHint = hint,
                 onMode = { m -> app.settings.update { it.copy(theme = m) } },
                 onAuto = { app.settings.update { it.copy(accentSource = AccentSource.AUTO) } },
                 onAccent = { c -> app.settings.update { it.copy(accentSource = AccentSource.MANUAL, accent = c.toArgb().toLong() and 0xFFFFFFFFL) } },
@@ -299,7 +308,7 @@ fun SettingsScreen(
 
         SettingsGroup.SCROBBLING -> SettingsSubScreen(SettingsGroup.SCROBBLING, { group = null }) {
             SettingsSection("Scrobbling") {
-                val scrobbleConfig = app.settings.scrobbleConfig()
+                val scrobbleConfig = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs)
                 var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }
                 cord.kasane.ui.screens.ScrobblingSection(
                     config = scrobbleConfig,
@@ -333,6 +342,29 @@ fun SettingsScreen(
                         app.settings.setScrobbleConfig(scrobbleConfig.copy(
                             service = cord.kasane.music.scrobble.ScrobbleService.OFF,
                             lastfmSessionKey = "", listenBrainzToken = ""))
+                    },
+                    onToggleEnabled = { enabled ->
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(enabled = enabled))
+                    },
+                    onTestConnection = when (scrobbleConfig.service) {
+                        cord.kasane.music.scrobble.ScrobbleService.LASTFM -> ({
+                            val submitter = scrobbleConfig.submitter(app.http)
+                            if (submitter !is cord.kasane.music.scrobble.LastFmScrobbler) "No saved session to test."
+                            else when (submitter.probe()) {
+                                cord.kasane.music.scrobble.LastFmScrobbler.ProbeResult.VALID ->
+                                    "Connection works — Last.fm accepted the session."
+                                cord.kasane.music.scrobble.LastFmScrobbler.ProbeResult.SESSION_INVALID ->
+                                    "Last.fm rejected the session — sign in again."
+                                cord.kasane.music.scrobble.LastFmScrobbler.ProbeResult.UNREACHABLE ->
+                                    "Last.fm is unreachable — check the network."
+                            }
+                        })
+                        cord.kasane.music.scrobble.ScrobbleService.LISTENBRAINZ -> ({
+                            if (cord.kasane.music.scrobble.ListenBrainzScrobbler.validateToken(app.http, scrobbleConfig.listenBrainzToken))
+                                "Connection works — ListenBrainz accepted the token."
+                            else "ListenBrainz rejected the token — paste a fresh one."
+                        })
+                        else -> null
                     })
             }
         }
@@ -379,7 +411,7 @@ private fun SettingsRootList(
     onOpen: (SettingsGroup) -> Unit,
 ) {
     val signedIn = account as? AccountState.SignedIn
-    val scrobbleService = app.settings.scrobbleConfig().service
+    val scrobbleService = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs).service
     val summaries = mapOf(
         SettingsGroup.GENERAL to (signedIn?.identity?.name ?: "Guest"),
         SettingsGroup.APPEARANCE to run {
@@ -401,15 +433,21 @@ private fun SettingsRootList(
         SettingsGroup.ABOUT to cord.kasane.desktop.BuildInfo.version,
     )
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
             Text(
                 "Settings",
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(start = 4.dp, bottom = 14.dp),
+                modifier = Modifier.padding(start = 4.dp),
             )
+        }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large,
@@ -456,30 +494,36 @@ private fun SettingsRootList(
                     }
                 }
             }
+            }
         }
     }
 }
 
-/** One settings group: back row on top, content in the same max-720dp column the sections had. */
+/** One settings group: pinned static back row on top, scrollable content underneath. */
 @Composable
 private fun SettingsSubScreen(group: SettingsGroup, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SubScreenHeader(group.title, onBack)
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
+            }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 

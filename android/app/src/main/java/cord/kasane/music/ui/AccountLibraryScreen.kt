@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -105,22 +106,40 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                     val track = item.track()
                     if (track != null) TrackRow(track, onClick = { onOpen(item) },
                         onAddToQueue = { onQueue(track) }, isFavorite = false, onToggleFavorite = null)
-                    else Row(
-                        Modifier.fillMaxWidth().clickable { onOpen(item) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                    ) {
-                        if (item.artwork.isNullOrBlank() && item.id == YtmLikedSongs.id) {
-                            cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
-                        } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                            if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
-                            else Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else {
+                        var menuOpen by remember { mutableStateOf(false) }
+                        val menuEntries = rememberCollectionMenuEntries(item)
+                        val gestureMod = if (menuEntries.isNotEmpty()) {
+                            Modifier.trackGestures(menuEntries, "Open ${item.title}", { onOpen(item) }, { menuOpen = true })
+                        } else {
+                            Modifier.clickable { onOpen(item) }
                         }
-                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                            Text(item.displaySubtitle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1)
+                        Box {
+                            Row(
+                                Modifier.fillMaxWidth().then(gestureMod).padding(start = 16.dp, end = if (menuEntries.isNotEmpty()) 4.dp else 16.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                if (item.artwork.isNullOrBlank() && item.id == YtmLikedSongs.id) {
+                                    cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
+                                } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
+                                    else Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                    Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                    Text(item.displaySubtitle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1)
+                                }
+                                if (menuEntries.isNotEmpty()) {
+                                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                } else {
+                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            CollectionContextMenu(item, menuOpen, { menuOpen = false })
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (page?.continuation != null && entries.size < 2000) item {

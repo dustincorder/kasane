@@ -1,6 +1,7 @@
 package cord.kasane.desktop.ui
 
 import androidx.compose.ui.graphics.Color
+import cord.kasane.ui.settings.MonetStyle
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -8,12 +9,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * matugen integration — the Linux equivalent of Android's wallpaper dynamic colors. When the user
- * runs matugen (a Material You palette generator), Kasane reads the palette it derives from the
- * current wallpaper and applies the accent roles (design-system: dynamic colour touches accents
- * only, surfaces stay charcoal). The generator runs with `--dry-run`, so no user templates are
- * rewritten — only the JSON palette is consumed; the user's own matugen config (contrast, scheme
- * type) is honoured automatically because matugen reads it itself.
+ * matugen integration — the Linux equivalent of Android's wallpaper dynamic colors.
+ * Runs `matugen image <wallpaper> --type <scheme> --json hex --dry-run` so the user's chosen
+ * [MonetStyle] (`scheme-vibrant`, `scheme-tonal-spot`, `scheme-expressive`, `scheme-fidelity`,
+ * `scheme-neutral`) produces matugen's true full palette without rewriting user templates.
  */
 object Matugen {
 
@@ -30,12 +29,26 @@ object Matugen {
         p.exitValue() == 0
     }.getOrDefault(false).also { cachedAvailability = it }
 
-    /** The accent roles Kasane recolours from a dynamic palette. */
+    /** Full accent + optional surface roles extracted from matugen, plus wallpaper metadata. */
     data class Accents(
         val primary: Color, val onPrimary: Color, val primaryContainer: Color, val onPrimaryContainer: Color,
         val secondary: Color, val onSecondary: Color, val secondaryContainer: Color, val onSecondaryContainer: Color,
         val tertiary: Color, val onTertiary: Color, val tertiaryContainer: Color, val onTertiaryContainer: Color,
         val inversePrimary: Color,
+        val background: Color? = null,
+        val onBackground: Color? = null,
+        val surface: Color? = null,
+        val onSurface: Color? = null,
+        val onSurfaceVariant: Color? = null,
+        val surfaceContainerLowest: Color? = null,
+        val surfaceContainerLow: Color? = null,
+        val surfaceContainer: Color? = null,
+        val surfaceContainerHigh: Color? = null,
+        val surfaceContainerHighest: Color? = null,
+        val outline: Color? = null,
+        val outlineVariant: Color? = null,
+        val sourceColor: Color? = null,
+        val wallpaperLabel: String? = null,
     )
 
     private fun parseHex(value: String?): Color? = runCatching {
@@ -47,32 +60,53 @@ object Matugen {
         }
     }.getOrNull()
 
+    fun schemeTypeFor(style: MonetStyle): String = when (style) {
+        MonetStyle.VIBRANT -> "scheme-vibrant"
+        MonetStyle.TONAL -> "scheme-tonal-spot"
+        MonetStyle.EXPRESSIVE -> "scheme-expressive"
+        MonetStyle.FIDELITY -> "scheme-fidelity"
+        MonetStyle.NEUTRAL -> "scheme-neutral"
+    }
+
+    /** Extracts the first existing image path from `awww query` / `swww query` multi-line output. */
+    internal fun parseDaemonQuery(output: String): String? =
+        Regex("(?m)currently displaying:\\s*image:\\s*(.+)$")
+            .findAll(output)
+            .map { it.groupValues[1].trim() }
+            .firstOrNull { it.isNotBlank() && File(it).isFile }
+
     /**
-     * The current wallpaper, best source first. awww/swww is what niri/Hyprland/sway rices use and
-     * answers directly; the plasma desktop config covers KDE sessions. KDE wallpaper packages
-     * resolve to the smallest bundled image — matugen downsamples internally, so a small source is
-     * the same palette for less work.
+     * Current wallpaper path, best source first:
+     * 1. `awww` / `swww query` (live Wayland wallpaper daemons on niri/Hyprland/sway)
+     * 2. `~/.local/share/niri/wallpapers/current.jpg` (resolved symlink target on niri setups)
+     * 3. KDE Plasma `plasma-org.kde.plasma.desktop-appletsrc`
      */
     fun wallpaperPath(): String? {
         for (daemon in listOf("awww", "swww")) {
-            runCatching {
+            val found = runCatching {
                 val p = ProcessBuilder(daemon, "query").redirectErrorStream(true).start()
                 if (!p.waitFor(1500, TimeUnit.MILLISECONDS)) {
                     p.destroyForcibly()
-                    return@runCatching
+                    return@runCatching null
                 }
                 val out = p.inputStream.bufferedReader().readText()
-                if (p.exitValue() != 0) return@runCatching
-                // awww query: "<output>: <geometry>, scale: 1, currently displaying: image: <path>"
-                val path = Regex("currently displaying: image: (.+)$").find(out)?.groupValues?.get(1)?.trim()
-                if (!path.isNullOrBlank() && File(path).isFile) return path
-            }
+                if (p.exitValue() != 0) null else parseDaemonQuery(out)
+            }.getOrNull()
+            if (found != null) return runCatching { File(found).canonicalPath }.getOrDefault(found)
         }
         val home = System.getProperty("user.home") ?: return null
+        val niriCurrent = File(home, ".local/share/niri/wallpapers/current.jpg")
+        if (niriCurrent.isFile) {
+            return runCatching { niriCurrent.canonicalPath }.getOrDefault(niriCurrent.absolutePath)
+        }
         val config = File(home, ".config/plasma-org.kde.plasma.desktop-appletsrc")
         if (!config.isFile) return null
         return plasmaWallpaper(config.readText())
     }
+
+    /** Clean human-readable wallpaper stem without exposing filesystem paths in UI. */
+    fun cleanWallpaperLabel(path: String?): String? =
+        path?.let { File(it).nameWithoutExtension.replace('_', ' ').trim().takeIf(String::isNotBlank) }
 
     /** The wallpaper entry in a plasma desktop config: user images win over distribution defaults. */
     fun selectImageEntry(configText: String): String? {
@@ -95,12 +129,17 @@ object Matugen {
             ?.absolutePath
     }
 
-    /** The fingerprint the watcher compares — the resolved wallpaper path itself. */
-    private fun wallpaperFingerprint(): String? = wallpaperPath()
+    /** Fingerprint watched for live updates: canonical wallpaper path + file mtime. */
+    private fun wallpaperFingerprint(): String? {
+        val p = wallpaperPath() ?: return null
+        val mtime = runCatching { File(p).lastModified() }.getOrDefault(0L)
+        return "$p@$mtime"
+    }
 
-    /** matugen's palette for [wallpaper] as role → color maps for both modes, or null on any failure. */
-    fun palette(wallpaper: String): Map<String, Map<String, Color>>? = runCatching {
-        val p = ProcessBuilder("matugen", "image", wallpaper, "--json", "hex", "--dry-run")
+    /** matugen's palette for [wallpaper] and [monetStyle] as mode → role → color maps, or null on failure. */
+    fun palette(wallpaper: String, monetStyle: MonetStyle = MonetStyle.TONAL): Map<String, Map<String, Color>>? = runCatching {
+        val schemeType = schemeTypeFor(monetStyle)
+        val p = ProcessBuilder("matugen", "image", wallpaper, "--type", schemeType, "--json", "hex", "--dry-run")
             .redirectErrorStream(true).start()
         if (!p.waitFor(6, TimeUnit.SECONDS)) {
             p.destroyForcibly()
@@ -108,7 +147,6 @@ object Matugen {
         }
         val text = p.inputStream.bufferedReader().readText()
         if (p.exitValue() != 0 || text.isBlank()) return null
-        // matugen emits colors.<role>.<dark|light|default>.color — invert it into mode → role → color.
         val colors = json.parseToJsonElement(text).jsonObject["colors"]?.jsonObject ?: return null
         val byMode = mutableMapOf("dark" to mutableMapOf<String, Color>(), "light" to mutableMapOf<String, Color>())
         for ((role, modes) in colors) {
@@ -121,7 +159,7 @@ object Matugen {
         byMode.mapValues { it.value.toMap() }
     }.getOrNull()
 
-    fun accents(roles: Map<String, Color>?): Accents? {
+    fun accents(roles: Map<String, Color>?, wallpaperLabel: String? = null): Accents? {
         roles ?: return null
         fun role(name: String) = roles[name]
         return Accents(
@@ -138,21 +176,32 @@ object Matugen {
             tertiaryContainer = role("tertiary_container") ?: return null,
             onTertiaryContainer = role("on_tertiary_container") ?: return null,
             inversePrimary = role("inverse_primary") ?: return null,
+            background = role("background"),
+            onBackground = role("on_background"),
+            surface = role("surface"),
+            onSurface = role("on_surface"),
+            onSurfaceVariant = role("on_surface_variant"),
+            surfaceContainerLowest = role("surface_container_lowest"),
+            surfaceContainerLow = role("surface_container_low"),
+            surfaceContainer = role("surface_container"),
+            surfaceContainerHigh = role("surface_container_high"),
+            surfaceContainerHighest = role("surface_container_highest"),
+            outline = role("outline"),
+            outlineVariant = role("outline_variant"),
+            sourceColor = role("source_color"),
+            wallpaperLabel = wallpaperLabel,
         )
     }
 
-    /** Full chain: wallpaper → matugen → accents for the given mode. Null anywhere means no dynamic color. */
-    fun detect(dark: Boolean): Accents? {
+    /** Full chain: wallpaper → matugen (`--type <monetStyle>`) → full accents + surfaces for the given mode. */
+    fun detect(dark: Boolean, monetStyle: MonetStyle = MonetStyle.VIBRANT): Accents? {
         if (!available()) return null
         val wallpaper = wallpaperPath() ?: return null
-        val palette = palette(wallpaper) ?: return null
-        return accents(palette[if (dark) "dark" else "light"])
+        val palette = palette(wallpaper, monetStyle) ?: return null
+        return accents(palette[if (dark) "dark" else "light"], cleanWallpaperLabel(wallpaper))
     }
 
-    /**
-     * Polls the wallpaper source on a daemon thread (every 4 s — a cheap daemon query, and wallpaper
-     * daemons expose no change signal) and fires when the image changes. Returns a stop function.
-     */
+    /** Polls the wallpaper source every 4 s on a daemon thread and fires when the image changes. */
     fun watchWallpaper(onChange: () -> Unit): () -> Unit {
         var running = true
         var last = wallpaperFingerprint()

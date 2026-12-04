@@ -17,8 +17,15 @@ import androidx.compose.ui.unit.dp
 import cord.kasane.music.ui.theme.*
 import cord.kasane.ui.theme.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.Track
 import cord.kasane.music.provider.CloudLikeState
+import cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID
+import cord.kasane.ui.components.LikedSongsArtwork
+import cord.kasane.ui.components.buildCollectionMenuEntries
+import cord.kasane.ui.components.displaySubtitle
+import cord.kasane.ui.components.isCollectionMenuEligible
 
 data class RatingMenuLabels(val like: String?, val dislike: String?)
 object TrackMenuPolicy {
@@ -52,6 +59,95 @@ val LocalAppNotice = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** Opens the synced-lyrics sheet for any track; null where no lyrics surface exists. */
 val LocalTrackLyrics = staticCompositionLocalOf<((Track) -> Unit)?> { null }
+
+/** Collection-level actions (playlists & albums) shared across Home, Search, Library, and detail shelves. */
+class CollectionActions(
+    val offlineOnly: Boolean,
+    val play: (CatalogItem) -> Unit,
+    val shuffle: (CatalogItem) -> Unit,
+    val playNext: ((CatalogItem) -> Unit)?,
+    val addToQueue: ((CatalogItem) -> Unit)?,
+    val startRadio: (CatalogItem) -> Unit,
+    val saveOffline: ((CatalogItem) -> Unit)?,
+)
+
+val LocalCollectionActions = staticCompositionLocalOf<CollectionActions?> { null }
+
+@Composable
+fun rememberCollectionMenuEntries(item: CatalogItem): List<MenuEntry> {
+    if (!isCollectionMenuEligible(item)) return emptyList()
+    val actions = LocalCollectionActions.current ?: return emptyList()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shared = buildCollectionMenuEntries(
+        item = item,
+        offlineOnly = actions.offlineOnly,
+        shareLabel = "Share",
+        onPlay = { actions.play(item) },
+        onShuffle = { actions.shuffle(item) },
+        onPlayNext = actions.playNext?.let { fn -> { fn(item) } },
+        onAddToQueue = actions.addToQueue?.let { fn -> { fn(item) } },
+        onStartRadio = { actions.startRadio(item) },
+        onSaveOffline = actions.saveOffline?.let { fn -> { fn(item) } },
+        onShare = { url ->
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, url)
+            }
+            context.startActivity(
+                android.content.Intent.createChooser(intent, "Share ${item.kind.label.removeSuffix("s").lowercase()}")
+            )
+        },
+    )
+    return shared.map { MenuEntry(it.label, it.enabled, it.icon, it.group, it.action) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CollectionContextMenu(
+    item: CatalogItem,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val entries = rememberCollectionMenuEntries(item)
+    if (!expanded || entries.isEmpty()) return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (item.id == LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
+                    LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
+                } else {
+                    TrackArtwork(item.artwork, Modifier.size(52.dp))
+                }
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val sub = item.displaySubtitle
+                    if (sub.isNotBlank()) {
+                        Text(sub, style = MaterialTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
+                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                group.forEach { entry ->
+                    ListItem(
+                        headlineContent = { Text(entry.label, style = MaterialTheme.typography.bodyLarge) },
+                        leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                        colors = ListItemDefaults.colors(
+                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            headlineColor = if (entry.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        ),
+                        modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() },
+                    )
+                }
+            }
+        }
+    }
+}
 
 /**
  * Single source of truth for a track's actions. The long-press menu, the trailing overflow button and the

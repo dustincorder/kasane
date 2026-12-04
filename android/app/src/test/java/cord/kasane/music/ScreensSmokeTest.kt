@@ -117,4 +117,49 @@ class ScreensSmokeTest {
         compose.onNodeWithText("Downloaded music").assertExists()
         compose.onNodeWithText("Kasane Connect").assertExists()
     }
+
+    @Config(qualifiers = "w412dp-h915dp")
+    @Test fun playlistLongPressOnHomeAndLibraryOpensCollectionContextMenu() {
+        var savedId: String? = null
+        val collectionActions = cord.kasane.music.ui.components.CollectionActions(
+            offlineOnly = false,
+            play = {},
+            shuffle = {},
+            playNext = {},
+            addToQueue = {},
+            startRadio = {},
+            saveOffline = { savedId = it.id },
+        )
+        val sections = HomeComposer.build(
+            remote = listOf(
+                cord.kasane.music.model.CatalogShelf(
+                    "Featured playlists",
+                    listOf(
+                        CatalogItem("VLPLtest1", CatalogKind.PLAYLIST, "Evening Synth", "Kasane"),
+                        CatalogItem("MPREb_test2", CatalogKind.ALBUM, "Night Drive LP", "Artist"),
+                    ),
+                ),
+            ),
+            topPlayed = emptyList(), history = emptyList(), saved = emptyList(), offlineOnly = false,
+        )
+        compose.setContent {
+            KasaneTheme(dynamicColor = false) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    cord.kasane.music.ui.components.LocalCollectionActions provides collectionActions,
+                ) {
+                    Surface { HomeScreen(sections, false, false, null, false, null, actions) }
+                }
+            }
+        }
+        compose.onNodeWithText("Evening Synth").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Play").assertExists()
+        compose.onNodeWithText("Shuffle").assertExists()
+        compose.onNodeWithText("Play next").assertExists()
+        compose.onNodeWithText("Add to queue").assertExists()
+        compose.onNodeWithText("Share").assertExists()
+        compose.onNodeWithText("Save offline").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals("VLPLtest1", savedId)
+    }
 }

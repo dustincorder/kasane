@@ -59,12 +59,24 @@ fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
             items(HomeFeedPolicy.uniqueShelfItems(shelf.items), key = { "${it.kind}:${it.id}" }) { item ->
                 val track = item.track()
                 if (track != null) TrackCard(track, 148.dp, onClick = { onOpen(item) })
-                else Column(Modifier.width(148.dp).clickable { onOpen(item) }) {
-                    TrackArtwork(item.artwork, Modifier.size(148.dp))
-                    Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                    Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall)
+                else {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    val entries = rememberCollectionMenuEntries(item)
+                    val gestureMod = if (entries.isNotEmpty()) {
+                        Modifier.trackGestures(entries, "Open ${item.title}", { onOpen(item) }, { menuOpen = true })
+                    } else {
+                        Modifier.clickable { onOpen(item) }
+                    }
+                    Box {
+                        Column(Modifier.width(148.dp).clip(MaterialTheme.shapes.medium).then(gestureMod)) {
+                            TrackArtwork(item.artwork, Modifier.size(148.dp))
+                            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                            Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        CollectionContextMenu(item, menuOpen, { menuOpen = false })
+                    }
                 }
             }
         }
@@ -298,13 +310,32 @@ private fun SearchHint(
 
 @Composable
 private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TrackArtwork(item.artwork, Modifier.size(52.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-            Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+    var menuOpen by remember { mutableStateOf(false) }
+    val entries = rememberCollectionMenuEntries(item)
+    val gestureMod = if (entries.isNotEmpty()) {
+        Modifier.trackGestures(entries, "Open ${item.title}", onClick, { menuOpen = true })
+    } else {
+        Modifier.clickable(onClick = onClick)
+    }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().then(gestureMod).padding(start = 16.dp, end = if (entries.isNotEmpty()) 4.dp else 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrackArtwork(item.artwork, Modifier.size(52.dp))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            }
+            if (entries.isNotEmpty()) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.MoreVert, "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        CollectionContextMenu(item, menuOpen, { menuOpen = false })
     }
 }
 

@@ -60,6 +60,38 @@ class LastFmScrobbler(
         }.getOrDefault(false)
     }
 
+    /**
+     * Session validity probe. Last.fm validates required parameters BEFORE auth, so an
+     * empty-params call can't tell a dead session from a live one — the probe must send
+     * syntactically valid dummy params. Auth errors then surface as 9 (dead session),
+     * 10 (bad API key) or 4 (auth failed). The success path writes a now-playing entry
+     * for a clearly-marked nonexistent track — transient by design (now-playing never
+     * enters the scrobble history and expires within minutes), and it only happens when
+     * the user explicitly asks for the test. Network failure is the third state.
+     */
+    suspend fun probe(): ProbeResult = withContext(Dispatchers.IO) {
+        val params = mapOf("method" to "track.updateNowPlaying",
+            "artist" to "Kasane connection test", "track" to "probe - not a real track")
+        val signed = params + mapOf("api_key" to apiKey, "sk" to sessionKey, "format" to "json")
+        val body = FormBody.Builder().apply {
+            signed.forEach { (k, v) -> add(k, v) }
+            add("api_sig", sign(signed - "format"))
+        }.build()
+        runCatching {
+            http.newCall(Request.Builder().url(api).post(body).build()).execute().use { r ->
+                val text = r.body?.string().orEmpty()
+                when (Regex("\"error\":(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()) {
+                    9, 10, 4 -> ProbeResult.SESSION_INVALID
+                    // lfm status ok carries no error code — the session genuinely works
+                    null -> if (text.contains("nowplaying")) ProbeResult.VALID else ProbeResult.SESSION_INVALID
+                    else -> ProbeResult.SESSION_INVALID
+                }
+            }
+        }.getOrDefault(ProbeResult.UNREACHABLE)
+    }
+
+    enum class ProbeResult { VALID, SESSION_INVALID, UNREACHABLE }
+
     /** api_sig = MD5 of sorted name+value pairs (no delimiters) + the shared secret. */
     internal fun sign(params: Map<String, String>): String {
         val material = params.toSortedMap().entries.joinToString("") { (k, v) -> k + v } + apiSecret

@@ -17,13 +17,15 @@ data class ScrobbleConfig(
     val customType: String = "listenbrainz",
     /** Token for LB-compatible servers (Maloja API key etc.); unused by the plain webhook. */
     val customToken: String = "",
+    /** Master switch for reporting, independent of the connection: credentials survive a pause. */
+    val enabled: Boolean = true,
 ) {
     val customReady: Boolean get() = customUrl.startsWith("https://") || customUrl.startsWith("http://")
     val lastfmReady: Boolean get() =
         lastfmApiKey.isNotBlank() && lastfmApiSecret.isNotBlank() && lastfmSessionKey.isNotBlank()
     val listenBrainzReady: Boolean get() = listenBrainzToken.isNotBlank()
 
-    fun submitter(http: OkHttpClient): ScrobbleSubmitter? = when (service) {
+    fun submitter(http: OkHttpClient): ScrobbleSubmitter? = if (!enabled) null else when (service) {
         ScrobbleService.LASTFM -> if (lastfmReady)
             LastFmScrobbler(http, lastfmApiKey, lastfmApiSecret, lastfmSessionKey) else null
         ScrobbleService.LISTENBRAINZ -> if (listenBrainzReady)

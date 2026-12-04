@@ -286,6 +286,69 @@ private fun KasaneContent(app: KasaneApplication) {
             cord.kasane.music.data.CatalogCache.accountScope(
                 app.accountRepository.session(), (accountState as? AccountState.SignedIn)?.identity)
         }
+        val collectionActions = remember(app, accountState, catalogScope, offlineOnly, remoteActive, remoteTarget) {
+            suspend fun loadCollection(item: CatalogItem, allPages: Boolean): Pair<cord.kasane.music.model.CatalogPage, List<Track>>? {
+                val activeSession = app.accountRepository.session().takeIf { accountState is AccountState.SignedIn }
+                val accountPlaylist = item.kind == cord.kasane.music.model.CatalogKind.PLAYLIST && activeSession != null
+                val first = runCatching {
+                    if (accountPlaylist) app.cachedCatalog.library(catalogScope, activeSession!!, cord.kasane.music.provider.AccountCollection.PLAYLISTS, item.id)
+                    else app.cachedCatalog.browse(catalogScope, item.id)
+                }.getOrNull() ?: return null
+                var combined = first
+                var guard = 0
+                while (allPages && item.kind == cord.kasane.music.model.CatalogKind.PLAYLIST && combined.continuation != null && guard++ < 20) {
+                    val token = combined.continuation ?: break
+                    val next = runCatching {
+                        if (accountPlaylist) app.cachedCatalog.library(catalogScope, activeSession!!, cord.kasane.music.provider.AccountCollection.PLAYLISTS, item.id, token)
+                        else app.cachedCatalog.browse(catalogScope, item.id, token)
+                    }.getOrNull() ?: break
+                    if (next.tracks.size <= combined.tracks.size && next.continuation == token) break
+                    combined = next
+                }
+                val cover = if (item.kind == cord.kasane.music.model.CatalogKind.ALBUM) combined.artwork ?: item.artwork else null
+                val tracks = combined.tracks.map { t -> if (t.thumbnailUri.isNullOrBlank() && !cover.isNullOrBlank()) t.copy(thumbnailUri = cover) else t }
+                return combined to tracks
+            }
+            fun runWithCollection(item: CatalogItem, allPages: Boolean, verb: String, act: (cord.kasane.music.model.CatalogPage, List<Track>) -> Unit) {
+                if (offlineOnly) { appNotice = "Offline Only is on — cloud collections cannot load."; return }
+                scope.launch {
+                    val (page, tracks) = loadCollection(item, allPages) ?: run {
+                        appNotice = "Could not load ${item.kind.label.removeSuffix("s").lowercase()}. Check your connection."
+                        return@launch
+                    }
+                    if (tracks.isEmpty()) { appNotice = "Nothing to $verb here yet."; return@launch }
+                    act(page, tracks)
+                }
+            }
+            cord.kasane.music.ui.components.CollectionActions(
+                offlineOnly = offlineOnly,
+                play = { item -> runWithCollection(item, allPages = false, verb = "play") { _, tracks -> routePlayList(tracks, false) } },
+                shuffle = { item -> runWithCollection(item, allPages = false, verb = "shuffle") { _, tracks -> routePlayList(tracks, true) } },
+                playNext = if (remoteActive) null else ({ item ->
+                    runWithCollection(item, allPages = true, verb = "queue") { _, tracks ->
+                        app.playbackManager.playAllNext(tracks)
+                        appNotice = "Playing ${tracks.size} tracks next"
+                    }
+                }),
+                addToQueue = if (remoteActive) null else ({ item ->
+                    runWithCollection(item, allPages = true, verb = "queue") { _, tracks ->
+                        app.playbackManager.addAllToQueue(tracks)
+                        appNotice = "Added ${tracks.size} tracks to the queue"
+                    }
+                }),
+                startRadio = { item ->
+                    runWithCollection(item, allPages = false, verb = "play") { page, tracks ->
+                        val seed = page.radioVideoId?.let { id -> Track(id, page.title.ifBlank { item.title }, item.subtitle) } ?: tracks.first()
+                        if (remoteActive && !seed.isLocal) remote!!.playTrack(seed) else app.playbackManager.startRadio(seed)
+                    }
+                },
+                saveOffline = { item ->
+                    runWithCollection(item, allPages = true, verb = "save") { _, tracks ->
+                        offlineActions.save(tracks)
+                    }
+                },
+            )
+        }
         LaunchedEffect(accountState) {
             if (accountState is AccountState.SignedIn) libraryOnline = true
         }
@@ -592,7 +655,8 @@ private fun KasaneContent(app: KasaneApplication) {
             cord.kasane.music.ui.components.LocalCurrentTrackId provides playbackState.currentTrack?.id,
             cord.kasane.music.ui.components.LocalTrackLyrics provides openLyrics,
             cord.kasane.music.ui.components.LocalAppNotice provides { message: String -> appNotice = message },
-            cord.kasane.music.ui.components.LocalOfflineActions provides offlineActions) {
+            cord.kasane.music.ui.components.LocalOfflineActions provides offlineActions,
+            cord.kasane.music.ui.components.LocalCollectionActions provides collectionActions) {
         Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.graphicsLayer {

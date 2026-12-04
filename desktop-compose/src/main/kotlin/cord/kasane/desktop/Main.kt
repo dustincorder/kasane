@@ -20,6 +20,8 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--probe-secrets") exitDesktop(runSecretsProbe())
     if (args.firstOrNull() == "--analyze-bench") exitDesktop(runAnalyzeBench(args.getOrElse(1) { "600" }.toIntOrNull() ?: 600))
     if (args.firstOrNull() == "--intel-smoke") exitDesktop(runIntelSmoke())
+    if (args.firstOrNull() == "--work-smoke") exitDesktop(runWorkSmoke())
+    if (args.firstOrNull() == "--work-visual") exitDesktop(runWorkVisual())
     if (args.firstOrNull() == "--idle") exitDesktop(runIdle(args.getOrElse(1) { "60" }.toIntOrNull() ?: 60))
     if (args.firstOrNull() == "--mpris") exitDesktop(runMpris(args.getOrElse(1) { "60" }.toIntOrNull() ?: 60, args.getOrNull(2)))
     if (args.firstOrNull() == "--smoke") exitDesktop(runSmoke(args.drop(1).joinToString(" ").ifBlank { "Daft Punk Around the World" }))

@@ -82,7 +82,8 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         listenBrainzToken = prefs.getString(LISTENBRAINZ_TOKEN, null).orEmpty(),
         customUrl = prefs.getString(CUSTOM_SCROBBLE_URL, null).orEmpty(),
         customType = prefs.getString(CUSTOM_SCROBBLE_TYPE, null) ?: "listenbrainz",
-        customToken = prefs.getString(CUSTOM_SCROBBLE_TOKEN, null).orEmpty())
+        customToken = prefs.getString(CUSTOM_SCROBBLE_TOKEN, null).orEmpty(),
+        enabled = prefs.getBoolean(SCROBBLE_ENABLED, true))
 
     fun setScrobbleConfig(config: cord.kasane.music.scrobble.ScrobbleConfig) {
         prefs.edit()
@@ -94,6 +95,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
             .putString(CUSTOM_SCROBBLE_URL, config.customUrl)
             .putString(CUSTOM_SCROBBLE_TYPE, config.customType)
             .putString(CUSTOM_SCROBBLE_TOKEN, config.customToken)
+            .putBoolean(SCROBBLE_ENABLED, config.enabled)
             .apply()
         scrobble.value = config
     }
@@ -185,6 +187,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val CUSTOM_SCROBBLE_TYPE = "scrobbleCustomType"
         private const val CUSTOM_SCROBBLE_TOKEN = "scrobbleCustomToken"
         private const val LASTFM_API_KEY = "lastfmApiKey"
+        private const val SCROBBLE_ENABLED = "scrobbleEnabled"
         private const val LASTFM_API_SECRET = "lastfmApiSecret"
         private const val LASTFM_SESSION_KEY = "lastfmSessionKey"
         private const val LISTENBRAINZ_TOKEN = "listenBrainzToken"

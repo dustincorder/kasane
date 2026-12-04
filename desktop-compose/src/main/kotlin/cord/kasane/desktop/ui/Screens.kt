@@ -923,34 +923,48 @@ private fun EmptyStateBlock(
 fun CatalogListRow(item: CatalogItem, actions: Actions) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
-            .hoverable(hover)
-            .clickable { actions.open(item) }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
-            LikedSongsArtwork(Modifier.size(52.dp), MaterialTheme.shapes.small)
-        } else {
-            Artwork(item.artwork, 52.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else MaterialTheme.shapes.small)
+    val entries = if (cord.kasane.ui.components.isCollectionMenuEligible(item)) collectionMenuItems(item, actions) else emptyList()
+    var menuOpen by remember { mutableStateOf(false) }
+    val rowBody: @Composable () -> Unit = {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+                .hoverable(hover)
+                .clickable { actions.open(item) }
+                .padding(start = 12.dp, end = if (entries.isNotEmpty()) 6.dp else 12.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
+                LikedSongsArtwork(Modifier.size(52.dp), MaterialTheme.shapes.small)
+            } else {
+                Artwork(item.artwork, 52.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else MaterialTheme.shapes.small)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    item.displaySubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (entries.isNotEmpty()) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Outlined.MoreVert, "More options for ${item.title}", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TrackDropdownMenu(entries = entries, expanded = menuOpen, onDismiss = { menuOpen = false })
+                }
+            } else {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                item.displaySubtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if (entries.isNotEmpty()) CollectionMenu(item, actions, content = rowBody) else rowBody()
 }
 
 @Composable
@@ -1050,8 +1064,11 @@ private fun HistoryTab(
                 }
                 items(shelf.items, key = { "r|${it.kind}|${it.id}" }) { item ->
                     val track = item.track()
-                    if (track != null) TrackRow(track, actions, current = currentId == track.id, onPlay = { actions.play(track) })
-                    else MixEntryRow(item.artwork, item.title, item.displaySubtitle) { actions.open(item) }
+                    when {
+                        track != null -> TrackRow(track, actions, current = currentId == track.id, onPlay = { actions.play(track) })
+                        cord.kasane.ui.components.isCollectionMenuEligible(item) -> CatalogListRow(item, actions)
+                        else -> MixEntryRow(item.artwork, item.title, item.displaySubtitle) { actions.open(item) }
+                    }
                 }
             }
         }
@@ -1284,49 +1301,90 @@ private fun BrowseContent(
         }
     }
 
-    val headerActions: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (tracks.isNotEmpty()) {
-                    Button(
-                        onClick = { actions.playList(displayedTracks) },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(40.dp),
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Play", maxLines = 1, softWrap = false)
-                    }
-                    FilledTonalIconButton(
-                        onClick = { actions.playList(displayedTracks, shuffle = true) },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.size(40.dp),
-                    ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+    val radioSeed = firstPage.radioVideoId?.let { id -> Track(id, firstPage.title, firstPage.title) } ?: tracks.firstOrNull()
+    val bulkEntries = buildList {
+        add(MenuEntry("Add all to queue", icon = Icons.AutoMirrored.Filled.QueueMusic, group = 0) {
+            bulk("queue") { all -> all.forEach { actions.addToQueue(it) }; "Added ${all.size} tracks to the queue." }
+        })
+        add(MenuEntry("Save all offline", icon = Icons.Outlined.Download, group = 1) {
+            bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." }
+        })
+        if (actions.likesEnabled) {
+            add(MenuEntry("Add all to playlist…", icon = Icons.AutoMirrored.Outlined.PlaylistAdd, group = 1) {
+                scope.launch {
+                    val session = app.account.session() ?: return@launch
+                    bulkPlaylist = runCatching {
+                        app.catalog.playlistDestinations(session, tracks.firstOrNull()?.id ?: return@launch)
+                    }.getOrNull()
                 }
-                val radioSeed = firstPage.radioVideoId?.let { id -> Track(id, firstPage.title, firstPage.title) } ?: tracks.firstOrNull()
-                if (radioSeed != null) {
-                    FilledTonalButton(
-                        onClick = { actions.startRadio(radioSeed) },
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(40.dp),
-                    ) {
-                        Icon(Icons.Outlined.Radio, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
+            })
+        }
+    }
+
+    @Composable
+    fun HeaderActions(stacked: Boolean) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (stacked) {
+                // Full-width Row 1: [Play (weight 1f)] [Shuffle] [Radio/Mix] — zero dead gap on the right.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (tracks.isNotEmpty()) {
+                        Button(
+                            onClick = { actions.playList(displayedTracks) },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(40.dp),
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Play", maxLines = 1, softWrap = false)
+                        }
+                        FilledTonalIconButton(
+                            onClick = { actions.playList(displayedTracks, shuffle = true) },
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.size(40.dp),
+                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                    }
+                    if (radioSeed != null) {
+                        FilledTonalButton(
+                            onClick = { actions.startRadio(radioSeed) },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = if (tracks.isEmpty()) Modifier.fillMaxWidth().height(40.dp) else Modifier.height(40.dp),
+                        ) {
+                            Icon(Icons.Outlined.Radio, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
+                // Full-width Row 2: [Save offline (weight 1f)] [Find] [Sort] [More]
                 if (tracks.isNotEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(40.dp)) {
-                            Icon(Icons.Outlined.Search, "Find in collection", Modifier.size(20.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = { bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." } },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(36.dp),
+                        ) {
+                            Icon(Icons.Outlined.Download, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save offline", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Outlined.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
-                                IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(40.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Sort, "Sort playlist", Modifier.size(20.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1344,26 +1402,77 @@ private fun BrowseContent(
                             }
                         }
                         Box {
-                            IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Outlined.MoreVert, "Collection options", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Outlined.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            val bulkEntries = buildList {
-                                add(MenuEntry("Add all to queue", icon = Icons.AutoMirrored.Filled.QueueMusic, group = 0) {
-                                    bulk("queue") { all -> all.forEach { actions.addToQueue(it) }; "Added ${all.size} tracks to the queue." }
-                                })
-                                add(MenuEntry("Save all offline", icon = Icons.Outlined.Download, group = 1) {
-                                    bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." }
-                                })
-                                if (actions.likesEnabled) {
-                                    add(MenuEntry("Add all to playlist…", icon = Icons.AutoMirrored.Outlined.PlaylistAdd, group = 1) {
-                                        scope.launch {
-                                            val session = app.account.session() ?: return@launch
-                                            bulkPlaylist = runCatching {
-                                                app.catalog.playlistDestinations(session, tracks.firstOrNull()?.id ?: return@launch)
-                                            }.getOrNull()
-                                        }
-                                    })
+                            TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
+                        }
+                    }
+                }
+            } else {
+                // Single-row compact action bar for narrow pinned top header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (tracks.isNotEmpty()) {
+                        Button(
+                            onClick = { actions.playList(displayedTracks) },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(38.dp),
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Play", maxLines = 1, softWrap = false)
+                        }
+                        FilledTonalIconButton(
+                            onClick = { actions.playList(displayedTracks, shuffle = true) },
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.size(38.dp),
+                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                    }
+                    if (radioSeed != null) {
+                        FilledTonalButton(
+                            onClick = { actions.startRadio(radioSeed) },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(38.dp),
+                        ) {
+                            Icon(Icons.Outlined.Radio, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (tracks.isNotEmpty()) {
+                        IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Outlined.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (playlist) {
+                            Box {
+                                IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                DropdownMenu(
+                                    expanded = sortMenu,
+                                    onDismissRequest = { sortMenu = false },
+                                    shape = MaterialTheme.shapes.medium,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(label) },
+                                            onClick = { sortMode = mode; sortMenu = false },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Outlined.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1448,14 +1557,16 @@ private fun BrowseContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val twoPane = maxWidth >= 1040.dp && tracks.isNotEmpty()
+        val twoPane = maxWidth >= 760.dp && tracks.isNotEmpty()
         if (twoPane) {
+            val paneWidth = (maxWidth * 0.30f).coerceIn(288.dp, 332.dp)
+            val artSize = (paneWidth - 68.dp).coerceIn(176.dp, 220.dp)
             Row(Modifier.fillMaxSize()) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier
-                        .width(332.dp)
+                        .width(paneWidth)
                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
                 ) {
@@ -1466,10 +1577,10 @@ private fun BrowseContent(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        if (likedPlaceholder) LikedSongsArtwork(Modifier.size(220.dp), MaterialTheme.shapes.large)
-                        else Artwork(firstPage.artwork ?: item.artwork, 220.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
+                        if (likedPlaceholder) LikedSongsArtwork(Modifier.size(artSize), MaterialTheme.shapes.large)
+                        else Artwork(firstPage.artwork ?: item.artwork, artSize, if (artist) CircleShape else MaterialTheme.shapes.large)
                         metadataBlock()
-                        headerActions()
+                        HeaderActions(stacked = true)
                     }
                 }
                 LazyColumn(
@@ -1498,65 +1609,66 @@ private fun BrowseContent(
                 }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 10.dp)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
-                    ) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                                if (likedPlaceholder) LikedSongsArtwork(Modifier.size(168.dp), MaterialTheme.shapes.large)
-                                else Artwork(firstPage.artwork ?: item.artwork, 168.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
-                                Box(Modifier.weight(1f)) { metadataBlock() }
+            // Static pinned header above the scrollable track list even in narrow (<760dp) desktop windows
+            Column(Modifier.fillMaxSize()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(104.dp), MaterialTheme.shapes.medium)
+                            else Artwork(firstPage.artwork ?: item.artwork, 104.dp, if (artist) CircleShape else MaterialTheme.shapes.medium)
+                            Box(Modifier.weight(1f)) { metadataBlock() }
+                        }
+                        HeaderActions(stacked = false)
+                    }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (displayedTracks.isEmpty() && carousels.isEmpty()) {
+                        item(key = "empty-collection") {
+                            when {
+                                findQuery.isNotBlank() -> KasaneEmptyState(
+                                    icon = Icons.Outlined.Search,
+                                    title = "No matching tracks",
+                                    subtitle = "Nothing in this collection matches \"$findQuery\".",
+                                    actionLabel = "Clear filter",
+                                    onAction = { findQuery = "" },
+                                    compact = true,
+                                )
+                                item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID -> KasaneEmptyState(
+                                    icon = Icons.Filled.Favorite,
+                                    title = "No liked songs yet",
+                                    subtitle = "Tap the heart on any song to collect your favorites here.",
+                                    actionLabel = if (onOpenSearch != null) "Search music" else null,
+                                    onAction = onOpenSearch,
+                                    compact = true,
+                                )
+                                else -> KasaneEmptyState(
+                                    icon = Icons.Outlined.LibraryMusic,
+                                    title = "Nothing in this collection yet",
+                                    subtitle = "Add songs from any track's menu to start building your playlist.",
+                                    actionLabel = if (onOpenSearch != null) "Search music" else null,
+                                    onAction = onOpenSearch,
+                                    compact = true,
+                                )
                             }
-                            headerActions()
                         }
                     }
-                }
-                if (displayedTracks.isEmpty() && carousels.isEmpty()) {
-                    item(key = "empty-collection") {
-                        when {
-                            findQuery.isNotBlank() -> KasaneEmptyState(
-                                icon = Icons.Outlined.Search,
-                                title = "No matching tracks",
-                                subtitle = "Nothing in this collection matches \"$findQuery\".",
-                                actionLabel = "Clear filter",
-                                onAction = { findQuery = "" },
-                                compact = true,
-                            )
-                            item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID -> KasaneEmptyState(
-                                icon = Icons.Filled.Favorite,
-                                title = "No liked songs yet",
-                                subtitle = "Tap the heart on any song to collect your favorites here.",
-                                actionLabel = if (onOpenSearch != null) "Search music" else null,
-                                onAction = onOpenSearch,
-                                compact = true,
-                            )
-                            else -> KasaneEmptyState(
-                                icon = Icons.Outlined.LibraryMusic,
-                                title = "Nothing in this collection yet",
-                                subtitle = "Add songs from any track's menu to start building your playlist.",
-                                actionLabel = if (onOpenSearch != null) "Search music" else null,
-                                onAction = onOpenSearch,
-                                compact = true,
-                            )
+                    itemsIndexed(displayedTracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
+                        Box(Modifier.padding(horizontal = 12.dp)) {
+                            TrackRow(t, actions, index = i, current = currentId == t.id, onPlay = { actions.playList(displayedTracks, i) })
                         }
                     }
-                }
-                itemsIndexed(displayedTracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
-                    Box(Modifier.padding(horizontal = 12.dp)) {
-                        TrackRow(t, actions, index = i, current = currentId == t.id, onPlay = { actions.playList(displayedTracks, i) })
+                    if (continuation != null && findQuery.isBlank() && sortMode == "default") item {
+                        LoadMoreButton(loadingMore) { loadMore() }
                     }
+                    items(carousels, key = { "c:" + it.title }) { ShelfRow(it, actions, onMore) }
                 }
-                if (continuation != null && findQuery.isBlank() && sortMode == "default") item {
-                    LoadMoreButton(loadingMore) { loadMore() }
-                }
-                items(carousels, key = { "c:" + it.title }) { ShelfRow(it, actions, onMore) }
             }
         }
     }

@@ -63,6 +63,12 @@ object AndroidConnect {
             ?.takeIf { it.isNotBlank() }
             ?: Build.MODEL
 
+    /** Form factor as announced to peers: a tablet is not a phone (docs/connect/protocol.md §hello). */
+    fun isTablet(context: Context): Boolean =
+        context.resources.configuration.smallestScreenWidthDp >= 600
+
+    fun connectPlatform(context: Context): String = if (isTablet(context)) "tablet" else "android"
+
     fun createIdentity(context: Context): ConnectIdentity =
         ConnectIdentities.load(PrefsProfileStore(context), deviceName(context)) { keyMaterial() }
 
@@ -82,7 +88,7 @@ object AndroidConnect {
             adapter = adapter,
             trustFile = java.io.File(context.noBackupFilesDir, "connect/trusted.json"),
             appVersion = appVersion,
-            platform = "android",
+            platform = connectPlatform(context),
             scope = scope,
         )
         ConnectLog.warn = { tag, t -> android.util.Log.w("KasaneConnect", tag, t) }
@@ -129,7 +135,7 @@ class ConnectService(
     private val txt = mapOf(
         "id" to identity.deviceId,
         "name" to identity.deviceName,
-        "platform" to "android",
+        "platform" to AndroidConnect.connectPlatform(applicationContext),
         "proto" to "1",
         "fp" to identity.fingerprintHex.take(16),
     )

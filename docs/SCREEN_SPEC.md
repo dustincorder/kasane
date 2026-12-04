@@ -118,10 +118,19 @@ Error: strip above controls ("Can't play · Retry/Dismiss") — never a modal th
 the transport. Remote (Connect): "Playing on <name>" chip replacing device icon;
 same controls routed to the target. No track: sheet doesn't open; PlayerBar shows
 "Nothing playing" state without dead controls.
+Background activity: while analysis or offline saves run, a small chip in the bottom
+row (left of the queue button) shows counts only ("Analyzing 3 of 12 · Saving 2") —
+no internals. Tap opens a sheet listing real work: analysis progress, per-download
+progress with percent. Empty background = chip fully hidden, never a zero-state.
+Words stay user-level: music is "analyzed", songs are "saved".
 
 **Android vs Desktop.** Android: modal bottom sheet, swipe-down dismiss, queue as
-separate sheet. Desktop: overlay panel or expanded view, queue as right-side panel
-toggleable from the bar, Esc closes, all shortcuts active.
+separate sheet. Desktop: full-window expanded stage with a balanced horizontal 2-column
+hero (large square artwork up to ~436 dp on the left + metadata/mood/seek/full-size
+transport/volume deck on the right, collapsing to a centered vertical stack on narrow
+viewports) and an independent toggleable right-side Queue / Lyrics panel — opening or
+hiding Queue or Lyrics never collapses Now Playing; Esc or the top-left minimize button
+closes Now Playing, all shortcuts active.
 
 **Forbidden.** Codec/format/bitrate labels · stream URLs · resolver names · "audio
 session" internals · queue displayed as cards · decorative visualizer that adds noise
@@ -168,8 +177,12 @@ per-track menu, save-all-offline, edit metadata (owner scope).
 Retry. Partial offline: saved badge per track (existing `OfflineBadges`), unavailable
 tracks dimmed, not removed. Large lists: virtualized — no arbitrary cap.
 
-**Android vs Desktop.** Same structure; desktop detail is two-pane at ≥1200 dp
-(header left, tracks right). Reorder: long-press drag (Android), drag handle (desktop).
+**Android vs Desktop.** Same structure; desktop detail is two-pane at ≥760 dp content
+width (static pinned header card on the left, scrollable track list on the right) and
+pins a compact static header bar above the track list in narrower windows so cover,
+title, and Play/Shuffle/Radio/Save actions never scroll off screen; Android collapses
+the hero into a pinned top app bar on scroll. Reorder: long-press drag (Android), drag
+handle (desktop).
 
 **Forbidden.** Showing playlist IDs · per-track sync internals · delete without confirm ·
 hiding "Add tracks" behind overflow only.
@@ -219,9 +232,9 @@ keystore internals · auto-retry spinners with no cancel.
 **States.** Each sub-screen carries its own loading/error/offline. Settings itself must
 work fully offline.
 
-**Android vs Desktop.** Android: full-screen overlay over tabs, back to previous.
-Desktop: content in the Settings rail destination; max ~720 dp column width, centered
-in wide windows.
+**Android vs Desktop.** Android: full-screen overlay over tabs, pinned `TopAppBar`, back
+to previous. Desktop: content in the Settings rail destination with pinned static header
+row (`Settings` / `← Group`); max ~720 dp column width, centered in wide windows.
 
 **Forbidden.** mpv/engine version strings · absolute data paths · "prototype" wording ·
 Secret Service/keystore details · per-resolver/per-endpoint toggles · raw enum or
@@ -229,10 +242,32 @@ protocol names · a setting that changes nothing visible · cards around every r
 
 ---
 
+## Adaptivity (Android, normative)
+
+Layout density follows the width, never the pixel count — reference is tablet YouTube
+Music, where covers stay small and wide screens fit more columns.
+
+- **Artwork never inflates with the screen.** Cards sized from `screenWidthDp` must cap:
+  hero/wide cards ≤ 480 dp, shelf tiles stay at their phone size and wide screens fit
+  more columns instead (Quick picks: 3 columns on phones, `width / 176 dp` beyond).
+  Row-list paging columns cap at 460 dp.
+- **Player.** Cover cap by width class: < 600 dp — width-driven (phone feel),
+  600–840 — 340 dp, ≥ 840 — 380 dp. Controls live in a centered column ≤ 620 dp;
+  the freed width is margin, never more artwork or stretched buttons.
+- **Detail heroes** keep the existing caps (cover ≤ 168 dp, actions ≤ 520 dp).
+- Phone layouts are the baseline: caps must not engage below tablet widths, so narrow
+  screens are pixel-identical to the pre-adaptive layout.
+
 ## Cross-screen requirements
 
 - **Track row menu** (everywhere): Play next · Add to queue · Like · Go to artist ·
   Go to album · Add to playlist · Save offline · (Radio). Order stable across screens.
+- **Playlist / Album collection menu** (Home shelves & Quick picks, Search results,
+  Library Playlists/Albums, Artist detail carousels — long-press/overflow on Android
+  bottom sheet, right-click/hover overflow on Desktop dropdown): Play · Shuffle ·
+  Play next · Add to queue · Start radio · Save offline · Share/Copy link (omitted for
+  the private `Liked songs` system playlist and hidden when `Offline Only` blocks
+  cloud fetches). Only backend-supported actions appear; zero stubs.
 - **Offline:** global banner once (not per-screen popups); unavailable online-only
   actions hide or disable with a tooltip — never error on tap.
 - **Undo:** destructive local actions (remove from playlist, unlike, delete saved)

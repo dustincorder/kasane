@@ -62,7 +62,9 @@ class DesktopAnalysis(
         onResult = { trackId, analysis ->
             cache.put(trackId, analysis, serializedEstimate(analysis))
             _analyses.value = _analyses.value + (trackId to analysis)
+            settleJob(trackId, ok = true)
         },
+        onFailure = { trackId -> settleJob(trackId, ok = false) },
         externalScope = CoroutineScope(workerDispatcher),
     )
 
@@ -70,12 +72,25 @@ class DesktopAnalysis(
     val pendingCount: Int get() = orchestrator.pendingCount
     val paused: Boolean get() = orchestrator.paused
 
+    /** Observability feed for the background-work indicator — wired after construction. */
+    var workEvents: cord.kasane.desktop.backgroundwork.DesktopBackgroundWork? = null
+    /** Ids already in the queue or in flight — duplicate scan submissions never inflate the counter. */
+    private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /** Analyze [file] for [trackId] unless a current-version entry exists. */
     fun submit(trackId: String, file: File, priority: AnalysisPriority = AnalysisPriority.BACKGROUND) {
         if (!file.isFile || file.length() <= 0) return
+        if (cache.has(trackId)) return
+        if (inFlight.add(trackId)) workEvents?.jobSubmitted()
         orchestrator.submit(AnalysisJob(trackId, priority) { sink, isCancelled ->
             decodeStream(file, sink, isCancelled)
         })
+    }
+
+    internal fun settleJob(trackId: String, ok: Boolean) {
+        if (inFlight.remove(trackId)) {
+            if (ok) workEvents?.jobCompleted() else workEvents?.jobFailed()
+        }
     }
 
     fun analysisFor(trackId: String): TrackAnalysis? = cache.get(trackId)

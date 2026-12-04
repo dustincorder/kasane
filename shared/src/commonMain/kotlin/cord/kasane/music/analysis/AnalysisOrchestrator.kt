@@ -43,6 +43,8 @@ class AnalysisOrchestrator(
     private val pauseChecks: List<PauseCheck> = emptyList(),
     private val pausePollMs: Long = 500,
     private val onResult: (trackId: String, analysis: TrackAnalysis) -> Unit = { _, _ -> },
+    /** Terminal failure or cancellation — the job will never produce a result. For observability feeds. */
+    private val onFailure: (trackId: String) -> Unit = {},
     externalScope: CoroutineScope? = null,
 ) {
     private val ownScope = externalScope == null
@@ -111,6 +113,7 @@ class AnalysisOrchestrator(
             runningTrackId = null
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
             if (!failed && !wasCancelled) onResult(job.trackId, analyzer.result())
+            else onFailure(job.trackId)
         }
     }
 }

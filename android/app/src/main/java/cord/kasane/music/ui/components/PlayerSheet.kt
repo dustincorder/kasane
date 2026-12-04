@@ -17,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -104,7 +107,11 @@ data class PlayerGeometry(
             val w = width.coerceAtLeast(0.dp); val h = height.coerceAtLeast(MiniHeight)
             // Fixed chrome below the cover: title 64 + seek 56 + controls 72 + queue 40 + padding 12 + gaps.
             val available = h - statusTop.coerceAtLeast(0.dp) - TopBar - navBottom.coerceAtLeast(0.dp)
-            val cover = minOf(w - 48.dp, available - 310.dp - 8.dp, 480.dp).coerceAtLeast(150.dp)
+            // Width-aware cap: phones keep the big-artwork feel (width-driven), tablets hold a
+            // fixed performer-sized cover instead of scaling it with the screen — the freed width
+            // is margin, not more artwork (YTM tablet density reference).
+            val coverCap = if (w >= 840.dp) 380.dp else if (w >= 600.dp) 340.dp else 480.dp
+            val cover = minOf(w - 48.dp, available - 310.dp - 8.dp, coverCap).coerceAtLeast(150.dp)
             val extra = (available - 310.dp - 8.dp - cover).coerceAtLeast(0.dp)
             val gapTop = 8.dp + (extra * 0.3f).coerceAtMost(56.dp)
             val gap = 12.dp + (extra * 0.7f / 4f).coerceAtMost(36.dp)
@@ -324,7 +331,7 @@ private fun FullContent(
     val navigation = LocalTrackNavigation.current
     val allLinks by key(navigation) { (navigation?.links ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())).collectAsState() }
     val links = allLinks[track.id]
-    Column(modifier.fillMaxSize().padding(bottom = bottomInset + 12.dp)) {
+    Column(modifier.fillMaxSize().padding(bottom = bottomInset + 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // Title is centred on the screen, independent of how wide the action group is.
         Box(Modifier.fillMaxWidth().padding(top = topInset).height(56.dp).padding(horizontal = 4.dp)) {
             IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.KeyboardArrowDown, "Minimize player") }
@@ -350,7 +357,7 @@ private fun FullContent(
                 }
             }
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().fillMaxHeight().padding(horizontal = 24.dp)) {
         // The cover itself is drawn by PlayerSheet so it can travel from the mini-player; reserve its space here.
         Spacer(Modifier.height(gapTop + coverSize + gap).fillMaxWidth())
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -434,10 +441,14 @@ private fun FullContent(
                     Icon(Icons.Outlined.Devices, null, Modifier.size(18.dp),
                         tint = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
                     Spacer(Modifier.width(8.dp))
-                    Text(remoteName ?: "This phone", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone", maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(8.dp))
+            }
+            (LocalContext.current.applicationContext as? cord.kasane.music.KasaneApplication)?.let { app ->
+                BackgroundWorkChip(app.backgroundWork.bus)
+                Spacer(Modifier.width(4.dp))
             }
             FilledTonalButton(onClick = actions.openQueue, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))

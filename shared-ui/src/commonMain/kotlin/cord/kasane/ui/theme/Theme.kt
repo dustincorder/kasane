@@ -102,10 +102,21 @@ private fun rgbToHsv(color: Color): Triple<Float, Float, Float> {
     return Triple(h, s, hi)
 }
 
+private fun contrastForeground(bg: Color): Color =
+    if (bg.luminance() > 0.36f) Color(0xFF14080C) else Color.White
+
 /**
- * Material 3 / Monet tonal palette from a seed colour with configurable [MonetStyle],
- * optional neutral-charcoal surfaces ([neutralSurfaces] = true keeps `#0F1012` dark charcoal
- * without muddy hue tinting), and optional AMOLED [pureBlack] background in dark mode.
+ * Material 3 / Monet tonal palette from a seed colour with genuinely distinct [MonetStyle] modes:
+ * - [MonetStyle.VIBRANT]: rich high-chroma primary without pastel wash-out.
+ * - [MonetStyle.TONAL]: calm classic Material You tone-80 pastel.
+ * - [MonetStyle.EXPRESSIVE]: bold triadic hue rotation (`+240°` primary, `+55°` secondary, `+125°` tertiary),
+ *   matching `matugen --type scheme-expressive` so Expressive always produces dramatically shifted colours
+ *   instead of collapsing into a 45° yellow-olive neighbour.
+ * - [MonetStyle.FIDELITY]: faithful to the exact seed hue & value.
+ * - [MonetStyle.NEUTRAL]: understated low-chroma monochrome/slate.
+ *
+ * Also supports [neutralSurfaces] (`false` = Monet-tinted surfaces) and [pureBlack] (AMOLED `#000000`
+ * canvas while keeping tinted surface containers visible when both options are enabled).
  */
 fun seedColorScheme(
     seed: Color,
@@ -115,31 +126,106 @@ fun seedColorScheme(
     pureBlack: Boolean = false,
 ): ColorScheme {
     val amoled = dark && pureBlack
+    val (h, s, v) = rgbToHsv(seed)
+
+    // In MaterialKolor 2.1.1, SchemeExpressive rotates 51..121° by only +45° (leaving yellow/amber seeds yellowish).
+    // Rotating the Expressive seed +240° for primary and pairing distinct secondary/tertiary hues matches
+    // matugen's `scheme-expressive` expectation across every hue on both Desktop and Android.
+    val effectiveStyleSeed = if (monetStyle == MonetStyle.EXPRESSIVE) {
+        Color.hsv((h + 240f) % 360f, s.coerceAtLeast(0.68f), v.coerceAtLeast(0.84f))
+    } else {
+        seed
+    }
+
     val rawAccent = dynamicColorScheme(
-        seedColor = seed,
+        seedColor = effectiveStyleSeed,
         isDark = dark,
         isAmoled = amoled,
         style = monetStyle.toPaletteStyle(),
     )
 
-    // Standard HCT tone-80 dark primaries wash saturated crimsons/reds/royals into baby-pink/pastel.
-    // In VIBRANT and FIDELITY dark mode, preserve rich saturation with WCAG-checked foreground contrast.
-    val (h, s, v) = rgbToHsv(seed)
-    val accent = if (dark && (monetStyle == MonetStyle.VIBRANT || monetStyle == MonetStyle.FIDELITY) && s >= 0.42f) {
-        val targetS = if (monetStyle == MonetStyle.VIBRANT) (s * 0.94f).coerceIn(0.56f, 0.84f) else s.coerceIn(0.45f, 0.90f)
-        val targetV = if (monetStyle == MonetStyle.VIBRANT) 0.90f else v.coerceIn(0.76f, 0.92f)
-        val vividPrimary = Color.hsv(h, targetS, targetV)
-        val vividOnPrimary = if (vividPrimary.luminance() > 0.36f) Color(0xFF12060A) else Color.White
-        val vividContainer = Color.hsv(h, (s * 0.80f).coerceIn(0.36f, 0.82f), 0.37f)
-        val vividOnContainer = Color.hsv(h, (s * 0.22f).coerceIn(0.08f, 0.24f), 0.96f)
-        rawAccent.copy(
-            primary = vividPrimary,
-            onPrimary = vividOnPrimary,
-            primaryContainer = vividContainer,
-            onPrimaryContainer = vividOnContainer,
-        )
-    } else {
-        rawAccent
+    val accent = when {
+        dark && monetStyle == MonetStyle.VIBRANT -> {
+            val targetS = max(s * 0.94f, 0.64f).coerceAtMost(0.86f)
+            val vividPrimary = Color.hsv(h, targetS, 0.90f)
+            val vividContainer = Color.hsv(h, (targetS * 0.84f).coerceIn(0.40f, 0.82f), 0.37f)
+            val vividOnContainer = Color.hsv(h, (targetS * 0.22f).coerceIn(0.08f, 0.24f), 0.96f)
+            rawAccent.copy(
+                primary = vividPrimary,
+                onPrimary = contrastForeground(vividPrimary),
+                primaryContainer = vividContainer,
+                onPrimaryContainer = vividOnContainer,
+            )
+        }
+        dark && monetStyle == MonetStyle.FIDELITY && s >= 0.35f -> {
+            val fidPrimary = Color.hsv(h, s.coerceIn(0.42f, 0.90f), v.coerceIn(0.76f, 0.92f))
+            val fidContainer = Color.hsv(h, (s * 0.78f).coerceIn(0.32f, 0.80f), 0.35f)
+            val fidOnContainer = Color.hsv(h, (s * 0.20f).coerceIn(0.06f, 0.22f), 0.95f)
+            rawAccent.copy(
+                primary = fidPrimary,
+                onPrimary = contrastForeground(fidPrimary),
+                primaryContainer = fidContainer,
+                onPrimaryContainer = fidOnContainer,
+            )
+        }
+        monetStyle == MonetStyle.EXPRESSIVE -> {
+            val expH = (h + 240f) % 360f
+            val secH = (h + 55f) % 360f
+            val terH = (h + 135f) % 360f
+            if (dark) {
+                val expPrimary = Color.hsv(expH, 0.56f, 0.95f)
+                val expContainer = Color.hsv(expH, 0.66f, 0.40f)
+                val sec = Color.hsv(secH, 0.44f, 0.86f)
+                val secContainer = Color.hsv(secH, 0.54f, 0.34f)
+                val ter = Color.hsv(terH, 0.48f, 0.88f)
+                val terContainer = Color.hsv(terH, 0.56f, 0.35f)
+                rawAccent.copy(
+                    primary = expPrimary,
+                    onPrimary = contrastForeground(expPrimary),
+                    primaryContainer = expContainer,
+                    onPrimaryContainer = Color.hsv(expH, 0.18f, 0.97f),
+                    secondary = sec,
+                    onSecondary = contrastForeground(sec),
+                    secondaryContainer = secContainer,
+                    onSecondaryContainer = Color.hsv(secH, 0.18f, 0.95f),
+                    tertiary = ter,
+                    onTertiary = contrastForeground(ter),
+                    tertiaryContainer = terContainer,
+                    onTertiaryContainer = Color.hsv(terH, 0.18f, 0.95f),
+                )
+            } else {
+                val expPrimary = Color.hsv(expH, 0.74f, 0.62f)
+                val sec = Color.hsv(secH, 0.62f, 0.52f)
+                val ter = Color.hsv(terH, 0.64f, 0.54f)
+                rawAccent.copy(
+                    primary = expPrimary,
+                    onPrimary = Color.White,
+                    primaryContainer = Color.hsv(expH, 0.24f, 0.95f),
+                    onPrimaryContainer = Color.hsv(expH, 0.78f, 0.24f),
+                    secondary = sec,
+                    onSecondary = Color.White,
+                    secondaryContainer = Color.hsv(secH, 0.22f, 0.94f),
+                    onSecondaryContainer = Color.hsv(secH, 0.72f, 0.24f),
+                    tertiary = ter,
+                    onTertiary = Color.White,
+                    tertiaryContainer = Color.hsv(terH, 0.24f, 0.94f),
+                    onTertiaryContainer = Color.hsv(terH, 0.72f, 0.24f),
+                )
+            }
+        }
+        monetStyle == MonetStyle.NEUTRAL -> {
+            if (dark) {
+                val neuPrimary = Color.hsv(h, (s * 0.16f).coerceAtMost(0.14f), 0.86f)
+                val neuContainer = Color.hsv(h, (s * 0.18f).coerceAtMost(0.16f), 0.28f)
+                rawAccent.copy(
+                    primary = neuPrimary,
+                    onPrimary = Color(0xFF141518),
+                    primaryContainer = neuContainer,
+                    onPrimaryContainer = Color(0xFFE4E6EB),
+                )
+            } else rawAccent
+        }
+        else -> rawAccent
     }
 
     val surfaced = if (neutralSurfaces) {
@@ -149,14 +235,13 @@ fun seedColorScheme(
             isAmoled = amoled,
             style = PaletteStyle.Neutral,
         )
-        // PaletteStyle.Vibrant rotates secondary +20° (turning crimson into warm brown/rust on buttons & nav pills).
-        // Keep secondaryContainer aligned to the true primary hue blended with neutral charcoal unless Expressive is chosen.
-        val cleanSecondaryContainer = if (monetStyle == MonetStyle.EXPRESSIVE) {
+        val keepStyleContainers = monetStyle == MonetStyle.EXPRESSIVE || monetStyle == MonetStyle.TONAL || monetStyle == MonetStyle.NEUTRAL
+        val cleanSecondaryContainer = if (keepStyleContainers) {
             accent.secondaryContainer
         } else {
             lerp(baseNeutral.surfaceContainerHighest, accent.primaryContainer, if (dark) 0.42f else 0.55f)
         }
-        val cleanOnSecondaryContainer = if (monetStyle == MonetStyle.EXPRESSIVE) {
+        val cleanOnSecondaryContainer = if (keepStyleContainers) {
             accent.onSecondaryContainer
         } else {
             lerp(baseNeutral.onSurface, accent.onPrimaryContainer, 0.55f)
@@ -167,7 +252,7 @@ fun seedColorScheme(
             primaryContainer = accent.primaryContainer,
             onPrimaryContainer = accent.onPrimaryContainer,
             inversePrimary = accent.inversePrimary,
-            secondary = if (monetStyle == MonetStyle.EXPRESSIVE) accent.secondary else lerp(baseNeutral.onSurfaceVariant, accent.primary, 0.65f),
+            secondary = if (keepStyleContainers) accent.secondary else lerp(baseNeutral.onSurfaceVariant, accent.primary, 0.65f),
             onSecondary = accent.onSecondary,
             secondaryContainer = cleanSecondaryContainer,
             onSecondaryContainer = cleanOnSecondaryContainer,
@@ -181,8 +266,24 @@ fun seedColorScheme(
         accent
     }
 
-    return if (amoled) {
-        surfaced.copy(
+    return applyAmoledIfNeeded(surfaced, amoled = amoled, tinted = !neutralSurfaces)
+}
+
+/** Keeps `#000000` OLED canvas while preserving subtle surface-container hue tinting when [tinted] is enabled. */
+fun applyAmoledIfNeeded(scheme: ColorScheme, amoled: Boolean, tinted: Boolean): ColorScheme {
+    if (!amoled) return scheme
+    return if (tinted) {
+        scheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceDim = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = lerp(Color(0xFF08090B), scheme.surfaceContainerLow, 0.72f),
+            surfaceContainer = lerp(Color(0xFF0E0F12), scheme.surfaceContainer, 0.78f),
+            surfaceContainerHigh = lerp(Color(0xFF141519), scheme.surfaceContainerHigh, 0.84f),
+        )
+    } else {
+        scheme.copy(
             background = Color.Black,
             surface = Color.Black,
             surfaceDim = Color.Black,
@@ -190,8 +291,6 @@ fun seedColorScheme(
             surfaceContainerLow = Color(0xFF0B0C0E),
             surfaceContainer = Color(0xFF111216),
         )
-    } else {
-        surfaced
     }
 }
 

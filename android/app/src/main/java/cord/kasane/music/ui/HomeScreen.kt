@@ -238,22 +238,34 @@ private fun ArtworkTile(track: Track, size: Dp, playing: Boolean, modifier: Modi
 /** A square cover that opens a collection detail — the grid sibling of [ArtworkTile] for albums and playlists. */
 @Composable
 private fun CoverTile(item: CatalogItem, size: Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val entries = rememberCollectionMenuEntries(item)
     val source = remember { MutableInteractionSource() }
-    Box(modifier.size(size).pressScale(source).clip(MaterialTheme.shapes.small).androidxClickable(source, "Open ${item.title}", onClick)) {
-        TrackArtwork(item.artwork, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, minPixels = 360)
-        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
-            .padding(start = 8.dp, end = 8.dp, top = 22.dp, bottom = 7.dp)) {
-            Text(item.title, style = MaterialTheme.typography.labelLarge, color = Color.White,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val gestureMod = if (entries.isNotEmpty()) {
+        Modifier.trackGestures(entries, "Open ${item.title}", onClick, { menu = true }, source)
+    } else {
+        Modifier.androidxClickable(source, "Open ${item.title}", onClick)
+    }
+    Box(modifier.size(size)) {
+        Box(Modifier.fillMaxSize().pressScale(source).clip(MaterialTheme.shapes.small).then(gestureMod)) {
+            TrackArtwork(item.artwork, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, minPixels = 360)
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
+                .padding(start = 8.dp, end = 8.dp, top = 22.dp, bottom = 7.dp)) {
+                Text(item.title, style = MaterialTheme.typography.labelLarge, color = Color.White,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
+        CollectionContextMenu(item, menu, { menu = false })
     }
 }
 
 @Composable
 private fun QuickPicks(section: HomeSection.QuickPicks, currentTrackId: String?, actions: HomeActions) {
     val width = LocalConfiguration.current.screenWidthDp.dp
-    val tile = (width - 32.dp - 16.dp) / 3
+    // Phone shows 3 columns; wider screens fit more at the same tile size instead of inflating covers.
+    val cols = ((width - 32.dp) / 176.dp).toInt().coerceAtLeast(3)
+    val tile = (width - 32.dp - 8.dp * (cols - 1)) / cols
     val pages = section.items.chunked(HomeComposer.PAGE_SIZE)
     val state = rememberLazyListState()
     Column {
@@ -262,7 +274,7 @@ private fun QuickPicks(section: HomeSection.QuickPicks, currentTrackId: String?,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(pages, key = { it.first().id }) { page ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(width - 32.dp)) {
-                    page.chunked(3).forEach { row ->
+                    page.chunked(cols).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { item ->
                                 val track = item.track()
@@ -295,7 +307,7 @@ private fun SongRows(section: HomeSection.SongRows, currentTrackId: String?, act
         if (section.more != null) SectionHeader(section.title, "See all") { actions.openShelf(section.title, section.more) } else SectionHeader(section.title)
         LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(end = 16.dp)) {
             items(section.tracks.chunked(4), key = { column -> column.first().id }) { column ->
-                Column(Modifier.width(width - 40.dp)) {
+                Column(Modifier.width((width - 40.dp).coerceAtMost(460.dp))) {
                     column.forEach { track ->
                         TrackRow(track, isPlaying = track.id == currentTrackId, onClick = { actions.playTrack(track) }, showLike = false)
                     }
@@ -307,14 +319,23 @@ private fun SongRows(section: HomeSection.SongRows, currentTrackId: String?, act
 
 @Composable
 private fun CollectionCard(item: CatalogItem, width: Dp, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val entries = rememberCollectionMenuEntries(item)
     val source = remember { MutableInteractionSource() }
-    Column(Modifier.width(width).pressScale(source).clip(MaterialTheme.shapes.medium)
-        .androidxClickable(source, "Open ${item.title}", onClick)) {
-        TrackArtwork(item.artwork, Modifier.size(width), shape = MaterialTheme.shapes.medium)
-        Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
-        Text(item.displaySubtitle, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+    val gestureMod = if (entries.isNotEmpty()) {
+        Modifier.trackGestures(entries, "Open ${item.title}", onClick, { menu = true }, source)
+    } else {
+        Modifier.androidxClickable(source, "Open ${item.title}", onClick)
+    }
+    Box {
+        Column(Modifier.width(width).pressScale(source).clip(MaterialTheme.shapes.medium).then(gestureMod)) {
+            TrackArtwork(item.artwork, Modifier.size(width), shape = MaterialTheme.shapes.medium)
+            Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
+            Text(item.displaySubtitle, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
+        }
+        CollectionContextMenu(item, menu, { menu = false })
     }
 }
 
@@ -332,7 +353,8 @@ private fun ArtistCircle(item: CatalogItem, onClick: () -> Unit) {
 /** Large 16:9 card for videos and live stations; sized so the next card peeks in. */
 @Composable
 private fun WideCard(artwork: String?, title: String, subtitle: String, onClick: () -> Unit) {
-    val width = LocalConfiguration.current.screenWidthDp.dp - 56.dp
+    // Phone: nearly full-bleed with the next card peeking in; tablets cap instead of inflating the artwork.
+    val width = (LocalConfiguration.current.screenWidthDp.dp - 56.dp).coerceAtMost(480.dp)
     val source = remember { MutableInteractionSource() }
     Column(Modifier.width(width).pressScale(source).clip(MaterialTheme.shapes.medium).androidxClickable(source, "Play $title", onClick)) {
         TrackArtwork(artwork, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = MaterialTheme.shapes.medium, minPixels = 800)

@@ -179,6 +179,29 @@ fun SettingsScreen(
                         app.settings.setScrobbleConfig(scrobbleConfig.copy(
                             service = cord.kasane.music.scrobble.ScrobbleService.OFF,
                             lastfmSessionKey = "", listenBrainzToken = ""))
+                    },
+                    onToggleEnabled = { enabled ->
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(enabled = enabled))
+                    },
+                    onTestConnection = when (scrobbleConfig.service) {
+                        cord.kasane.music.scrobble.ScrobbleService.LASTFM -> ({
+                            val submitter = scrobbleConfig.submitter(app.httpClient)
+                            if (submitter !is cord.kasane.music.scrobble.LastFmScrobbler) "No saved session to test."
+                            else when (submitter.probe()) {
+                                cord.kasane.music.scrobble.LastFmScrobbler.ProbeResult.VALID ->
+                                    "Connection works — Last.fm accepted the session."
+                                cord.kasane.music.scrobble.LastFmScrobbler.ProbeResult.SESSION_INVALID ->
+                                    "Last.fm rejected the session — sign in again."
+                                cord.kasane.music.scrobble.LastFmScrobbler.ProbeResult.UNREACHABLE ->
+                                    "Last.fm is unreachable — check the network."
+                            }
+                        })
+                        cord.kasane.music.scrobble.ScrobbleService.LISTENBRAINZ -> ({
+                            if (cord.kasane.music.scrobble.ListenBrainzScrobbler.validateToken(app.httpClient, scrobbleConfig.listenBrainzToken))
+                                "Connection works — ListenBrainz accepted the token."
+                            else "ListenBrainz rejected the token — paste a fresh one."
+                        })
+                        else -> null
                     })
             }
         }

@@ -142,7 +142,8 @@ class AndroidPlayerAdapter(
             "one" -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
-        android.util.Log.i("KasanePlayback", "event=takeover_received videoId=${request.queue[request.index].id} index=${request.index} positionMs=${request.positionMs} playing=${request.playing}")
+        val art = request.queue[request.index].artworkUrl
+        android.util.Log.i("KasanePlayback", "event=takeover_received videoId=${request.queue[request.index].id} index=${request.index} positionMs=${request.positionMs} playing=${request.playing} artwork=${if (art.isNullOrBlank()) "absent" else "present:" + art.substringAfter("://").substringBefore('/')} queueArt=${request.queue.count { !it.artworkUrl.isNullOrBlank() }}/${request.queue.size}")
         val ok = playback.handoffQueue(
             tracks = request.queue.map { it.toTrack() },
             index = request.index,
