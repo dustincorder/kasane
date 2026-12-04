@@ -131,6 +131,25 @@ class DesktopOffline(
 
     fun record(videoId: String): OfflineRecord? = synchronized(indexLock) { index.records.firstOrNull { it.videoId == videoId } }
 
+    /** Bytes guaranteed present from the start of the stream file — merged ranges are sorted and
+     *  coalesce touching spans, so a first range starting at 0 is exactly the contiguous prefix. */
+    fun contiguousPrefix(videoId: String): Long {
+        val row = record(videoId) ?: return 0L
+        return if (row.ranges.size >= 2 && row.ranges[0] == 0L) row.ranges[1] else 0L
+    }
+
+    /** The growing write-through part file of a temp record, or the finished file once renamed —
+     *  same bytes either way (the rename is atomic). Null when nothing has been written yet. */
+    fun streamFile(videoId: String): File? {
+        val row = record(videoId) ?: return null
+        if (row.cacheKey.isEmpty()) return null
+        val dir = storeDir(row.pinned)
+        val part = File(dir, "${row.cacheKey}.part")
+        if (part.isFile) return part
+        val done = File(dir, row.cacheKey)
+        return if (done.isFile) done else null
+    }
+
     fun badge(track: Track): OfflineBadge? = record(track.id)?.badge
 
     /** A complete saved or cached file, or null. Never touches the network. */

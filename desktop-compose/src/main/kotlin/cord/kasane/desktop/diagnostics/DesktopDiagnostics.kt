@@ -83,8 +83,30 @@ class DesktopDiagnostics(
             }
         }
         installCrashHandler()
+        installPlaybackSink(scope)
         val p = settings.prefs.value
         if (p.diagnosticsEnabled && p.crashReportsEnabled) sendPending()
+    }
+
+    /**
+     * Non-fatal playback errors → GlitchTip. Consent is re-read per event: the toggle is the
+     * upload gate, the reporter object itself is consent-agnostic. Upload runs off the playback
+     * thread; failures drop silently — the local log line is the guaranteed artifact.
+     */
+    private fun installPlaybackSink(scope: CoroutineScope) {
+        cord.kasane.music.diagnostics.PlaybackErrorReporter.sink = { error ->
+            if (settings.prefs.value.diagnosticsEnabled && settings.prefs.value.crashReportsEnabled) {
+                val client = dsn?.let { SentryClient(http, it) }
+                if (client != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    client.sendError(
+                        type = "PlaybackError",
+                        message = error.message,
+                        tags = mapOf("stage" to error.stage.key, "track_id" to error.trackId),
+                        app = info,
+                    )
+                }
+            }
+        }
     }
 
     private fun refresh(diag: Boolean, crashReports: Boolean, analytics: Boolean) {

@@ -87,6 +87,9 @@ class KasaneApplication : Application() {
     lateinit var diagnostics: cord.kasane.music.diagnostics.AndroidDiagnostics
         private set
 
+    lateinit var localLibrary: cord.kasane.music.locallibrary.LocalLibraryManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         // First: the uncaught handler must exist before any component can crash.
@@ -107,6 +110,7 @@ class KasaneApplication : Application() {
             .addInterceptor(cord.kasane.music.offline.OfflineGateInterceptor { settings.offlineOnly.value })
             .build()
         diagnostics = cord.kasane.music.diagnostics.AndroidDiagnostics(this, settings, httpClient, applicationScope)
+        localLibrary = cord.kasane.music.locallibrary.LocalLibraryManager(this)
         ytProvider = YouTubeMusicProvider(
             client = httpClient,
             playerDiagnostic = { cord.kasane.music.diagnostics.DiagLog.d("playback", it) },

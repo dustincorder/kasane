@@ -95,6 +95,9 @@ class OfflineManager(
     val pinned: Flow<List<AudioFileRecord>> get() = dao.observePinned()
     val all: Flow<List<AudioFileRecord>> get() = dao.observeAll()
 
+    /** One-shot snapshot of every audio row — for automix candidate assembly and audits. */
+    suspend fun allRowsNow(): List<AudioFileRecord> = withContext(Dispatchers.IO) { dao.all() }
+
     override val offlineOnly: Boolean get() = settings.offlineOnly.value
 
     init {

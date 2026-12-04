@@ -27,7 +27,8 @@ import java.util.concurrent.Executors
  *  - pause hooks: playback active, system CPU saturated, laptop on battery;
  *  - results persist through the versioned [FileAnalysisCache] — unchanged tracks are never re-analyzed.
  *
- * Online streams are deliberately NOT re-downloaded for analysis: bytes mpv already pulls are
+ * Online streams are never re-downloaded for analysis: the stream follower decodes the
+ * write-through cache as it fills DURING playback (KI-74 closed); bytes mpv already pulls are
  * write-through cached by the offline store, and once a track completes there it is analyzed
  * from the local file like any saved track (documented in KNOWN_ISSUES — mid-stream PCM tee
  * of compressed containers is not viable through mpv).
@@ -35,8 +36,6 @@ import java.util.concurrent.Executors
 class DesktopAnalysis(
     root: File,
     cacheBudgetBytes: Long = 64L * 1024 * 1024,
-    /** Wired after the player exists: true while music is playing — analysis yields. */
-    private val playbackActive: () -> Boolean = { false },
     private val cpuLoad: () -> Double = ::systemCpuLoad,
     private val onBattery: () -> Boolean = { linuxOnBattery() },
     private val decodeStream: (File, (FloatArray) -> Unit, () -> Boolean) -> Boolean = { f, sink, cancel -> streamDecodeFfmpeg(f, sink, cancel) },
@@ -55,7 +54,9 @@ class DesktopAnalysis(
     private val orchestrator = AnalysisOrchestrator(
         cache = cache,
         pauseChecks = listOf(
-            PauseCheck { playbackActive() },
+            // Deliberately NOT "playback active": KI-74 closure — the playing track is analyzed
+            // during listening (stream follower is network-paced, ~1% CPU; ffmpeg is reniced;
+            // the worker thread is MIN_PRIORITY). System-wide pressure still pauses everything.
             PauseCheck { cpuLoad() >= CPU_PAUSE_THRESHOLD },
             PauseCheck { onBattery() },
         ),
@@ -74,6 +75,40 @@ class DesktopAnalysis(
 
     /** Observability feed for the background-work indicator — wired after construction. */
     var workEvents: cord.kasane.desktop.backgroundwork.DesktopBackgroundWork? = null
+
+    /** Late-wired bridge into the offline store's write-through stream cache — the follower
+     *  reads bytes mpv already pulled, never the network. Wired in DesktopApp init. */
+    var streamCache: StreamCacheAccess? = null
+
+    /** Observability: the last track the stream follower completed/aborted — distinguishes the
+     *  follow path from file-scan decode in live verification. */
+    @Volatile var lastFollowEvent: String? = null
+        private set
+
+    /** What the follower needs from the offline store — nothing more. */
+    interface StreamCacheAccess {
+        fun contentLength(videoId: String): Long
+        fun contiguousPrefix(videoId: String): Long
+        fun streamFile(videoId: String): java.io.File?
+    }
+
+    /**
+     * Analyze an online track WHILE it plays (KI-74): the decode consumes the write-through
+     * cache's contiguous prefix as it grows — zero extra network bytes, the earliest possible
+     * completion the no-redownload spec allows. The result is cached only when the whole file
+     * was decoded; a truncated session (skip before the tail arrived, long pause) discards the
+     * partial work honestly and the track stays analyzable for the next play or cache scan.
+     */
+    fun submitStreamFollow(trackId: String, priority: AnalysisPriority = AnalysisPriority.PLAYBACK) {
+        if (cache.has(trackId)) return
+        val bridge = streamCache ?: return
+        if (inFlight.add(trackId)) workEvents?.jobSubmitted()
+        orchestrator.submit(AnalysisJob(trackId, priority) { sink, isCancelled ->
+            followStreamDecode(bridge, trackId, sink, isCancelled).also { ok ->
+                lastFollowEvent = "$trackId:${if (ok) "completed" else "aborted"}"
+            }
+        })
+    }
     /** Ids already in the queue or in flight — duplicate scan submissions never inflate the counter. */
     private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -138,7 +173,7 @@ class DesktopAnalysis(
             ffmpeg: String = "ffmpeg",
         ): Boolean {
             val process = try {
-                ProcessBuilder(ffmpeg, "-v", "error", "-i", file.absolutePath,
+                ProcessBuilder("nice", "-n", "19", ffmpeg, "-v", "error", "-i", file.absolutePath,
                     "-vn", "-ac", "1", "-ar", DECODE_RATE.toString(), "-f", "f32le", "pipe:1")
                     .redirectErrorStream(false).start()
             } catch (_: Exception) { return false }
@@ -161,6 +196,105 @@ class DesktopAnalysis(
             } catch (_: Exception) {
                 process.destroyForcibly()
                 return false
+            }
+        }
+
+        /**
+         * Decode the write-through cache of [trackId] as it fills: feed newly contiguous bytes
+         * into an ffmpeg pipe (stdin writer thread) while the worker reads PCM blocks off stdout.
+         * Verified behavior: itag-140 mp4 through a non-seekable pipe decodes byte-identically to
+         * file input, and output appears proportionally as input bytes arrive. Success strictly
+         * requires every byte of the stream — partial audio never enters the versioned cache.
+         */
+        internal fun followStreamDecode(
+            bridge: StreamCacheAccess,
+            trackId: String,
+            sink: (FloatArray) -> Unit,
+            isCancelled: () -> Boolean,
+            ffmpeg: String = "ffmpeg",
+            appearTimeoutMs: Long = 30_000,
+            stallTimeoutMs: Long = 120_000,
+        ): Boolean {
+            val start = System.currentTimeMillis()
+            // Wait for the first write-through bytes to create the record.
+            var total = bridge.contentLength(trackId)
+            while (total <= 0) {
+                if (isCancelled() || System.currentTimeMillis() - start > appearTimeoutMs) return false
+                Thread.sleep(200)
+                total = bridge.contentLength(trackId)
+            }
+            val process = try {
+                ProcessBuilder("nice", "-n", "19", ffmpeg, "-v", "error", "-i", "pipe:0",
+                    "-vn", "-ac", "1", "-ar", DECODE_RATE.toString(), "-f", "f32le", "pipe:1")
+                    .redirectErrorStream(false).start()
+            } catch (_: Exception) { return false }
+
+            val writeFailed = java.util.concurrent.atomic.AtomicBoolean(false)
+            val fed = java.util.concurrent.atomic.AtomicLong(0)
+            val writer = Thread({
+                try {
+                    val out = process.outputStream
+                    val chunk = ByteArray(64 * 1024)
+                    var lastProgressAt = System.currentTimeMillis()
+                    while (fed.get() < total) {
+                        if (isCancelled()) { writeFailed.set(true); break }
+                        val prefix = bridge.contiguousPrefix(trackId)
+                        if (prefix > fed.get()) {
+                            val file = bridge.streamFile(trackId)
+                            if (file == null) { writeFailed.set(true); break }
+                            java.io.RandomAccessFile(file, "r").use { raf ->
+                                raf.seek(fed.get())
+                                val want = minOf(chunk.size.toLong(), prefix - fed.get())
+                                var read = 0L
+                                while (read < want) {
+                                    val n = raf.read(chunk, read.toInt(), (want - read).toInt())
+                                    if (n < 0) break
+                                    read += n
+                                }
+                                if (read > 0) {
+                                    out.write(chunk, 0, read.toInt())
+                                    out.flush()
+                                    fed.addAndGet(read)
+                                    lastProgressAt = System.currentTimeMillis()
+                                }
+                            }
+                        } else {
+                            if (System.currentTimeMillis() - lastProgressAt > stallTimeoutMs) {
+                                // Playback paused/seeked away before the tail arrived — the partial
+                                // decode is discarded; nothing cached, the track stays analyzable.
+                                writeFailed.set(true); break
+                            }
+                            Thread.sleep(150)
+                        }
+                    }
+                    runCatching { out.close() }
+                } catch (_: Exception) { writeFailed.set(true) }
+            }, "kasane-stream-follow").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+            writer.start()
+
+            return try {
+                val input = process.inputStream
+                val byteBuf = ByteArray(BLOCK_FLOATS * 4)
+                val floats = FloatArray(BLOCK_FLOATS)
+                val bb = java.nio.ByteBuffer.wrap(byteBuf).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                while (true) {
+                    if (isCancelled()) { process.destroyForcibly(); return false }
+                    val filled = readFully(input, byteBuf)
+                    if (filled <= 0) break
+                    val count = filled / 4
+                    bb.clear()
+                    for (i in 0 until count) floats[i] = bb.getFloat()
+                    sink(if (count == BLOCK_FLOATS) floats else floats.copyOf(count))
+                    if (filled < byteBuf.size) break
+                }
+                writer.join(10_000)
+                val rc = process.waitFor()
+                !writeFailed.get() && fed.get() >= total && rc == 0
+            } catch (_: Exception) {
+                process.destroyForcibly()
+                false
+            } finally {
+                runCatching { process.destroyForcibly() }
             }
         }
 

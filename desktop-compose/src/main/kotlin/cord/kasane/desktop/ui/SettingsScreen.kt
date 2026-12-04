@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DownloadDone
@@ -70,7 +71,9 @@ import cord.kasane.music.auth.AccountState
 import cord.kasane.ui.components.KasaneChoiceChip
 import cord.kasane.ui.components.KasaneSlider
 import cord.kasane.ui.screens.AppearanceSection
+import cord.kasane.ui.screens.AutomixSection
 import cord.kasane.ui.screens.SettingsSection
+import cord.kasane.ui.screens.automixSummary
 import cord.kasane.ui.settings.AccentSource
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -88,6 +91,7 @@ private fun formatCachePreset(mb: Int): String =
 internal enum class SettingsGroup(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     GENERAL("General", Icons.Outlined.Tune),
     APPEARANCE("Appearance", Icons.Outlined.Palette),
+    PLAYBACK("Playback & Automix", Icons.AutoMirrored.Outlined.CompareArrows),
     STORAGE("Library & storage", Icons.Outlined.DownloadDone),
     SCROBBLING("Scrobbling", Icons.Outlined.Hearing),
     PRIVACY("Privacy & diagnostics", Icons.Outlined.Lock),
@@ -203,6 +207,15 @@ fun SettingsScreen(
                 onPureBlack = { v -> app.settings.update { it.copy(pureBlack = v) } },
                 extra = { ScaleControl(app, prefs.uiScale) },
             )
+        }
+
+        SettingsGroup.PLAYBACK -> SettingsSubScreen(SettingsGroup.PLAYBACK, { group = null }) {
+            SettingsSection("Automix & transitions") {
+                AutomixSection(
+                    settings = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs),
+                    onChange = app.settings::setAutomixSettings,
+                )
+            }
         }
 
         SettingsGroup.STORAGE -> SettingsSubScreen(SettingsGroup.STORAGE, { group = null }) {
@@ -411,7 +424,6 @@ private fun SettingsRootList(
     onOpen: (SettingsGroup) -> Unit,
 ) {
     val signedIn = account as? AccountState.SignedIn
-    val scrobbleService = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs).service
     val summaries = mapOf(
         SettingsGroup.GENERAL to (signedIn?.identity?.name ?: "Guest"),
         SettingsGroup.APPEARANCE to run {
@@ -423,11 +435,21 @@ private fun SettingsRootList(
             }
             "$mode · $accent · ${prefs.monetStyle.label}"
         },
+        SettingsGroup.PLAYBACK to automixSummary(cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)),
         SettingsGroup.STORAGE to "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
-        SettingsGroup.SCROBBLING to when (scrobbleService) {
-            cord.kasane.music.scrobble.ScrobbleService.LASTFM -> "Last.fm"
-            cord.kasane.music.scrobble.ScrobbleService.LISTENBRAINZ -> "ListenBrainz"
-            else -> "Off"
+        SettingsGroup.SCROBBLING to run {
+            val cfg = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs)
+            val name = when (cfg.service) {
+                cord.kasane.music.scrobble.ScrobbleService.LASTFM -> "Last.fm"
+                cord.kasane.music.scrobble.ScrobbleService.LISTENBRAINZ -> "ListenBrainz"
+                cord.kasane.music.scrobble.ScrobbleService.CUSTOM -> "Custom"
+                cord.kasane.music.scrobble.ScrobbleService.OFF -> null
+            }
+            when {
+                name == null -> "Off"
+                !cfg.enabled -> "$name · paused"
+                else -> name
+            }
         },
         SettingsGroup.PRIVACY to "Crash reports and diagnostics",
         SettingsGroup.ABOUT to cord.kasane.desktop.BuildInfo.version,
@@ -582,7 +604,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
 
     SettingSwitch(
         title = "Share diagnostics",
-        supporting = "Keep crash details and technical logs on this device so you can share them when something goes wrong",
+        supporting = "Keep crash details, playback errors and technical logs on this device so you can share them when something goes wrong — export a bundle below",
         checked = diag.diagnosticsEnabled,
     ) { app.diagnostics.setDiagnosticsEnabled(!diag.diagnosticsEnabled) }
 

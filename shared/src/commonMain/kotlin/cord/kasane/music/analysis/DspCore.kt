@@ -69,6 +69,8 @@ class StreamingAnalyzer(
     private var blockSamples = 0L
     private var blockLen = 0L
     private val blocks = ArrayList<Double>()        // mean square per 400ms block
+    private var totalSumSq = 0.0                    // time-domain sum of squares over the whole track — the honest RMS base
+    private var fluxNormSum = 0.0                   // per-frame spectral flux normalized by the frame's own magnitude sum
 
     fun feed(pcm: FloatArray, offset: Int = 0, length: Int = pcm.size) {
         var i = offset
@@ -78,6 +80,7 @@ class StreamingAnalyzer(
             val a = abs(s)
             if (a > peakAbs) peakAbs = a
             blockMsAcc += s * s
+            totalSumSq += s * s
             blockSamples++
             samples++
             ring[ringPos] = s
@@ -114,6 +117,7 @@ class StreamingAnalyzer(
         }
         prevMag = mag
         if (magSum > 0) centroidSum += cen / magSum
+        if (magSum > 0) fluxNormSum += flux / magSum
         energySum += e
         fluxSum += flux
         onset += flux.toFloat()
@@ -122,6 +126,11 @@ class StreamingAnalyzer(
 
     /** Frames of spectrum processed so far — 0 means nothing analyzable was fed. */
     fun framesAnalyzed(): Long = frames
+
+    /** Calibration-visible diagnostics: mean per-frame normalized flux and mean spectral centroid Hz.
+     *  Not part of [TrackAnalysis] — exposed for the reference-set harness, harmless in production. */
+    fun debugFluxNormMean(): Double = if (frames > 0) fluxNormSum / frames else 0.0
+    fun debugCentroidHz(): Double = if (frames > 0) (centroidSum / frames) * (sampleRate.toDouble() / fftSize) else 0.0
 
     private val fps get() = sampleRate.toDouble() / hop
 
@@ -145,9 +154,10 @@ class StreamingAnalyzer(
             lufsI = lufs.first.toFloat(),
             loudnessRange = lufs.second.toFloat(),
             energyDb = energy.first.toFloat(),
+            spectralCentroidHz = meanCentroidHz.toFloat(),
             danceability = energy.second.toFloat(),
-            valence = mood(meanCentroidHz).first.toFloat(),
-            arousal = mood(meanCentroidHz).second.toFloat(),
+            valence = mood(meanCentroidHz, lufs.second).first.toFloat(),
+            arousal = mood(meanCentroidHz, lufs.second).second.toFloat(),
             moodConfidence = 0.3f, // spectral-proxy mood is a rough estimate — documented low confidence
             structure = structure(durSec),
             peakDb = (20.0 * log10(max(peakAbs, 1e-9f))).toFloat(),
@@ -223,20 +233,38 @@ class StreamingAnalyzer(
         return integrated to (p95 - p10)
     }
 
+    /** [energyDb] is the true time-domain RMS in dBFS: a full-scale sine reads −3.01 dB,
+     *  loud pop masters land −14…−8, acoustic/ambient −35…−18 (KI-79: the FFT-magnitude log
+     *  previously stored here was unnormalized and clipped every consumer to maximum).
+     *  Danceability: confident beat grid × mean onset flux normalized per frame — the ratio is
+     *  scale-free by construction; 0.15 mean normalized flux empirically separates steady
+     *  rhythmic material from arrhythmic texture (reference-set calibration, documented residual). */
     private fun energyMetrics(centroidHz: Double): Pair<Double, Double> {
-        val db = if (frames > 0) 10.0 * log10((energySum / frames) + 1e-12) else -100.0
-        // normalized 0..1 danceability: beat strength × tempo in danceable band × flux regularity
+        val db = if (samples > 0) 10.0 * log10((totalSumSq / samples) + 1e-12) else -100.0
         val bpmConf = if (beatGrid() != null) 1.0 else 0.0
-        val dance = (bpmConf * 0.5 + (fluxSum / max(frames.toDouble(), 1.0)).coerceIn(0.0, 1.0) * 0.5).coerceIn(0.0, 1.0)
+        val fluxNorm = if (frames > 0) fluxNormSum / frames else 0.0
+        // reference-measured fluxNorm span on real music: 0.15 sparse/ambient … 0.30 dense percussion
+        val dance = (bpmConf * 0.5 + (((fluxNorm - 0.10) / 0.20).coerceIn(0.0, 1.0)) * 0.5).coerceIn(0.0, 1.0)
         return db to dance
     }
 
-    /** Rough mood proxy: brightness (centroid) and mode push valence, energy pushes arousal. */
-    private fun mood(centroidHz: Double): Pair<Double, Double> {
+    /** Rough mood proxy, reference-calibrated 2026-12-05 on 13 real tracks (see MoodReferenceTest
+     *  and KNOWN_ISSUES KI-79). Arousal is loudness recentered for mastered music (−35…−5 dBFS
+     *  RMS span — the loudness war compresses everything into it) plus spectral brightness plus
+     *  inverted dynamics: brickwalled material reads intense, dynamic sparse material reads calm.
+     *  Valence is brightness + major-mode — honest residual: in a compressed pop corpus it cannot
+     *  tell sad-but-bright from happy (Mitski's Nobody measures euphoric — documented, weighted
+     *  low downstream). */
+    private fun mood(centroidHz: Double, lra: Double): Pair<Double, Double> {
         val key = detectKey()
-        val v = ((centroidHz / 3000.0).coerceIn(0.0, 1.0) * 0.6 + (if (key?.second == false) 0.4 else 0.0)).coerceIn(0.0, 1.0)
-        val meanDb = if (frames > 0) 10.0 * log10((energySum / frames) + 1e-12) else -100.0
-        val a = ((meanDb + 60.0) / 60.0).coerceIn(0.0, 1.0)
+        val brightness = (centroidHz / 3500.0).coerceIn(0.0, 1.0)
+        val meanDb = if (samples > 0) 10.0 * log10((totalSumSq / samples) + 1e-12) else -100.0
+        val energyNorm = ((meanDb + 35.0) / 30.0).coerceIn(0.0, 1.0)
+        val lraNorm = (lra / 15.0).coerceIn(0.0, 1.0)
+        val a = (0.55 * energyNorm + 0.25 * brightness + 0.20 * (1.0 - lraNorm)).coerceIn(0.0, 1.0)
+        // unknown key is neutral, not minor-by-default
+        val modeTerm = when (key?.second) { false -> 0.45; true -> 0.10; null -> 0.28 }
+        val v = (brightness * 0.55 + modeTerm).coerceIn(0.0, 1.0)
         return v to a
     }
 

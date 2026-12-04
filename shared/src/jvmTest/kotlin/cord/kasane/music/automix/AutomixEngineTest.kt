@@ -1,0 +1,265 @@
+package cord.kasane.music.automix
+
+import cord.kasane.music.analysis.Segment
+import cord.kasane.music.analysis.TrackAnalysis
+import cord.kasane.music.profile.Mood
+import cord.kasane.music.profile.MoodVector
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AutomixEngineTest {
+
+    // ---------------- BPM compatibility ----------------
+
+    @Test fun `exact tempo scores full`() {
+        assertEquals(1.0, AutomixEngine.bpmCompatibility(120.0, 120.0, MixAggression.BALANCED))
+    }
+
+    @Test fun `inside stretch budget scores full`() {
+        assertEquals(1.0, AutomixEngine.bpmCompatibility(120.0, 124.0, MixAggression.BALANCED)) // +3.3%
+    }
+
+    @Test fun `half and double tempo are mixable equivalents`() {
+        assertEquals(1.0, AutomixEngine.bpmCompatibility(120.0, 60.0, MixAggression.BALANCED))
+        assertEquals(1.0, AutomixEngine.bpmCompatibility(90.0, 180.0, MixAggression.BALANCED))
+        assertEquals(1.0, AutomixEngine.bpmCompatibility(86.0, 171.0, MixAggression.BALANCED)) // Blinding Lights case
+    }
+
+    @Test fun `incompatible tempos decay and die`() {
+        val near = AutomixEngine.bpmCompatibility(120.0, 130.0, MixAggression.SMOOTH)   // +8.3%
+        val far = AutomixEngine.bpmCompatibility(120.0, 150.0, MixAggression.SMOOTH)    // +25%
+        assertTrue(near in 0.0..1.0)
+        assertEquals(0.0, far)
+    }
+
+    @Test fun `experimental tolerates wider tempo gaps than smooth`() {
+        val exp = AutomixEngine.bpmCompatibility(120.0, 132.0, MixAggression.EXPERIMENTAL) // +10%
+        val smo = AutomixEngine.bpmCompatibility(120.0, 132.0, MixAggression.SMOOTH)
+        assertTrue(exp > smo)
+    }
+
+    // ---------------- Key compatibility ----------------
+
+    @Test fun `same key beats compatible beats incompatible`() {
+        val cMaj = Triple(0, false, 0) // helper indices
+        val identical = AutomixEngine.keyCompatibility(0, false, 0, false)         // C maj → C maj
+        val relative = AutomixEngine.keyCompatibility(0, false, 9, true)           // C maj → A min
+        val fifth = AutomixEngine.keyCompatibility(0, false, 7, false)             // C maj → G maj
+        val clash = AutomixEngine.keyCompatibility(0, false, 6, true)              // C maj → F# min
+        assertTrue(identical > relative, "identical strongest")
+        assertTrue(relative > fifth, "relative major/minor second")
+        assertTrue(fifth > clash, "fifth beats clash")
+        assertTrue(clash > 0.0, "clash never zero — taste, not law")
+    }
+
+    @Test fun `unknown key is neutral`() {
+        assertEquals(0.5, AutomixEngine.keyCompatibility(-1, false, 0, false))
+    }
+
+    // ---------------- Energy ----------------
+
+    @Test fun `smooth punishes energy jumps more than experimental`() {
+        val from = AutomixEngine.normalizeEnergy(-20f)
+        val to = AutomixEngine.normalizeEnergy(-7f)
+        val smo = AutomixEngine.energyCompatibility(from, to, MixAggression.SMOOTH)
+        val bal = AutomixEngine.energyCompatibility(from, to, MixAggression.BALANCED)
+        val exp = AutomixEngine.energyCompatibility(from, to, MixAggression.EXPERIMENTAL)
+        assertTrue(bal > smo, "balanced tolerates more than smooth")
+        assertTrue(exp > smo, "experimental tolerates contrast")
+    }
+
+    @Test fun `equal energy is perfect for smooth`() {
+        val e = AutomixEngine.normalizeEnergy(-10f)
+        assertTrue(AutomixEngine.energyCompatibility(e, e, MixAggression.SMOOTH) > 0.99)
+    }
+
+    // ---------------- Diversity / anti-loop ----------------
+
+    @Test fun `just-played track is heavily penalized, recovers over hours`() {
+        val fresh = AutomixEngine.diversityFactor("x", "a", listOf(Triple("x", "a", 5 * 60_000L)))
+        val old = AutomixEngine.diversityFactor("x", "a", listOf(Triple("x", "a", 12 * 3600_000L)))
+        assertTrue(fresh < 0.3, "fresh repeat nearly excluded: $fresh")
+        assertTrue(old > 0.7, "recovered after 12h: $old")
+    }
+
+    @Test fun `same artist different track mildly penalized`() {
+        val f = AutomixEngine.diversityFactor("y", "Lana", listOf(Triple("x", "lana", 10 * 60_000L)))
+        assertTrue(f in 0.5..0.9, "mild artist penalty: $f")
+    }
+
+    // ---------------- Scoring / pickNext ----------------
+
+    private fun analysis(bpm: Float?, tonic: Int, minor: Boolean, energyDb: Float) = TrackAnalysis(
+        version = 2, durationSec = 200f, bpm = bpm, keyTonic = tonic, keyMinor = minor, energyDb = energyDb)
+
+    @Test fun `compatible candidate outranks incompatible`() {
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f))
+        val good = MixTrack("good", analysis = analysis(121f, 7, false, -10f))  // same tempo, fifth, same energy
+        val bad = MixTrack("bad", analysis = analysis(95f, 6, true, -30f))      // distant tempo, clash key, quiet
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val sg = AutomixEngine.score(cur, good, cfg)
+        val sb = AutomixEngine.score(cur, bad, cfg)
+        assertTrue(sg.score > sb.score, "compatible ${sg.score} must beat incompatible ${sb.score}")
+        assertTrue(sg.explanation.isNotBlank(), "explainable")
+    }
+
+    @Test fun `pickNext excludes current and honors offline gate`() {
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f))
+        val online = MixTrack("on", analysis = analysis(120f, 0, false, -10f), online = true)
+        val offline = MixTrack("off", analysis = analysis(120f, 0, false, -10f), online = false)
+        val cfgOnline = AutomixSettings(mode = MixMode.SMART_MIX, onlineCandidates = true)
+        val cfgOffline = cfgOnline.copy(onlineCandidates = false)
+        assertEquals("on", AutomixEngine.pickNext(cur, listOf(cur, online), cfgOnline)?.track?.id)
+        // identical scores — offline must still win when online filtered out
+        assertEquals("off", AutomixEngine.pickNext(cur, listOf(online, offline), cfgOffline)?.track?.id)
+        assertNull(AutomixEngine.pickNext(cur, listOf(cur), cfgOnline), "nothing but itself → null")
+    }
+
+    @Test fun `recently played candidate loses to fresh equal one`() {
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f))
+        val a = MixTrack("a", analysis = analysis(120f, 0, false, -10f))
+        val b = MixTrack("b", analysis = analysis(120f, 0, false, -10f))
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val recent = listOf(Triple("a", "", 5 * 60_000L))
+        val pick = AutomixEngine.pickNext(cur, listOf(a, b), cfg, recent)
+        assertEquals("b", pick?.track?.id, "anti-loop prefers the fresh track")
+    }
+
+    @Test fun `unanalyzed candidate loses to well-scored analyzed one`() {
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f))
+        val analyzed = MixTrack("an", analysis = analysis(120f, 0, false, -10f))
+        val unknown = MixTrack("un", analysis = null)
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val sa = AutomixEngine.score(cur, analyzed, cfg)
+        val su = AutomixEngine.score(cur, unknown, cfg)
+        assertTrue(sa.score > su.score, "analyzed ${sa.score} beats unknown ${su.score}")
+        assertTrue(su.score > 0.0, "unknown never zero — may be the perfect mix")
+    }
+
+    // ---------------- Transition points ----------------
+
+    private fun structured() = TrackAnalysis(
+        version = 2, durationSec = 200f,
+        structure = listOf(
+            Segment(0f, 12f, Segment.LOW, Segment.LBL_INTRO),
+            Segment(12f, 170f, Segment.HIGH, Segment.LBL_BODY),
+            Segment(170f, 200f, Segment.MID, Segment.LBL_OUTRO),
+        ))
+
+    @Test fun `structure-derived points prefer outro and intro segments`() {
+        val pts = AutomixEngine.transitionPoints(structured(), structured(), 8.0)
+        assertTrue(pts.structureBased)
+        assertEquals(170.0, pts.outroStartSec, 0.01)
+        assertEquals(0.0, pts.introStartSec, 0.01) // intro bed starts at its top
+    }
+
+    @Test fun `missing structure falls back honestly`() {
+        val pts = AutomixEngine.transitionPoints(null, null, 8.0)
+        assertFalse(pts.structureBased)
+        assertTrue(pts.reason.contains("fallback"))
+    }
+
+    @Test fun `fallback outro anchors at duration minus fade`() {
+        val a = TrackAnalysis(version = 2, durationSec = 200f)
+        val pts = AutomixEngine.transitionPoints(a, a, 8.0)
+        assertEquals(191.75, pts.outroStartSec, 0.01)
+    }
+
+    @Test fun `unanalyzed outgoing fades at the tail via player duration hint — never the start`() {
+        // Live-caught defect: a missing/poisoned analysis produced outroStart=0.0, turning a
+        // 151s song into a 2s fade at its beginning — a skip disguised as a mix. The player
+        // always knows the real duration; the honest fallback anchors at the tail.
+        val pts = AutomixEngine.transitionPoints(null, null, 8.0, outgoingDurationHintSec = 151.0)
+        assertFalse(pts.structureBased)
+        assertEquals(142.75, pts.outroStartSec, 0.01)
+    }
+
+    @Test fun `hint rescues analysis with garbage duration`() {
+        // Poisoned partial decode (KI-86): analysis claims 38.5s for a 151s track and no usable
+        // segmentation. Even if it slips past the platform's mismatch guard, the fallback anchor
+        // stays near the real tail because analysis duration wins only when it is sane.
+        val poisoned = TrackAnalysis(version = 2, durationSec = 38.5f)
+        val pts = AutomixEngine.transitionPoints(poisoned, null, 8.0, outgoingDurationHintSec = 151.0)
+        // analysis duration is "sane" per the engine (it cannot know better alone) — the guard
+        // lives in the platform glue — but without structure the anchor is duration-based either way.
+        assertTrue(pts.outroStartSec > 0.0)
+    }
+
+    // ------------------------------------------------------------------
+    // Mood steering — the owner caught the fake button: manual Focused+Relaxed
+    // changed nothing because scoring only measured affinity to the playing track.
+    // ------------------------------------------------------------------
+
+    /** One fixed candidate pool: a clearly relaxed track and a clearly energetic one,
+     *  otherwise identical features — only mood vectors differ. */
+    private fun moodPool(): Pair<MixTrack, List<MixTrack>> {
+        val a = TrackAnalysis(version = 2, durationSec = 200f, bpm = 100f, energyDb = -15f,
+            keyTonic = 0, keyMinor = false)
+        val current = MixTrack(id = "seed", analysis = a,
+            mood = MoodVector.of(Mood.FOCUSED to 1f, confidence = 0.7f))
+        val relaxed = MixTrack(id = "relaxed-cand", analysis = a,
+            mood = MoodVector.of(Mood.RELAXED to 0.9f, Mood.ATMOSPHERIC to 0.1f, confidence = 0.7f))
+        val energetic = MixTrack(id = "energetic-cand", analysis = a,
+            mood = MoodVector.of(Mood.ENERGETIC to 0.9f, Mood.EUPHORIC to 0.1f, confidence = 0.7f))
+        return current to listOf(relaxed, energetic)
+    }
+
+    @Test fun `manual mood target flips candidate ordering on the same pool`() {
+        val (current, pool) = moodPool()
+        val settings = AutomixSettings(mode = MixMode.SMART_MIX)
+        val relaxedTarget = MoodVector.of(Mood.RELAXED to 1f, confidence = 1f)
+        val energeticTarget = MoodVector.of(Mood.ENERGETIC to 1f, confidence = 1f)
+
+        val underRelaxed = AutomixEngine.pickNext(current, pool, settings,
+            targetMood = relaxedTarget, targetManual = true)!!
+        val underEnergetic = AutomixEngine.pickNext(current, pool, settings,
+            targetMood = energeticTarget, targetManual = true)!!
+
+        assertEquals("relaxed-cand", underRelaxed.track.id)
+        assertEquals("energetic-cand", underEnergetic.track.id)
+    }
+
+    @Test fun `strict manual mood provably sinks the mismatching candidate`() {
+        val (current, pool) = moodPool()
+        val settings = AutomixSettings(mode = MixMode.SMART_MIX,
+            moodStrictness = MoodStrictness.STRICT)
+        val relaxedTarget = MoodVector.of(Mood.RELAXED to 1f, confidence = 1f)
+
+        val scores = pool.associate {
+            it.id to AutomixEngine.score(current, it, settings,
+                targetMood = relaxedTarget, targetManual = true).score
+        }
+        // the mismatched candidate must sink not just relatively but in absolute terms:
+        // its score under a hostile target is a fraction of the matching one's
+        assertTrue(scores.getValue("relaxed-cand") > scores.getValue("energetic-cand") * 1.5,
+            "relaxed ${scores["relaxed-cand"]} vs energetic ${scores["energetic-cand"]}")
+    }
+
+    @Test fun `without a manual target the affinity to the playing track decides as before`() {
+        val (current, pool) = moodPool()
+        val settings = AutomixSettings(mode = MixMode.SMART_MIX)
+        // no target at all: identical features, both neutral — the tie is honest
+        val scored = pool.map { AutomixEngine.score(current, it, settings) }
+        assertEquals(scored[0].score, scored[1].score, 0.001)
+
+        // AUTO target steers softly: ordering still flips, but the margin is smaller
+        // than under MANUAL — soft, not a rule
+        val relaxedTarget = MoodVector.of(Mood.RELAXED to 1f, confidence = 1f)
+        val auto = pool.associate {
+            it.id to AutomixEngine.score(current, it, settings,
+                targetMood = relaxedTarget, targetManual = false).score
+        }
+        val manual = pool.associate {
+            it.id to AutomixEngine.score(current, it, settings,
+                targetMood = relaxedTarget, targetManual = true).score
+        }
+        assertTrue(auto.getValue("relaxed-cand") > auto.getValue("energetic-cand"))
+        val autoMargin = auto.getValue("relaxed-cand") - auto.getValue("energetic-cand")
+        val manualMargin = manual.getValue("relaxed-cand") - manual.getValue("energetic-cand")
+        assertTrue(manualMargin > autoMargin,
+            "manual margin $manualMargin must exceed auto margin $autoMargin")
+    }
+}

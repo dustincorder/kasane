@@ -61,7 +61,9 @@ class AndroidAnalysisController(
         sampleRate = AnalysisTap.TARGET_RATE,
         pauseChecks = pauseChecks,
         externalScope = CoroutineScope(workerDispatcher),
-        onResult = { _, _ -> workEvents?.jobCompleted() },
+        // The analysis MUST be handed in — decode-only scanning that drops results is wasted
+        // battery by construction. This was the silent hole: playback-tap persisted, scan didn't.
+        onResult = { id, analysis -> onAnalysis(id, analysis); workEvents?.jobCompleted() },
         onFailure = { workEvents?.jobFailed() },
     )
 
@@ -112,6 +114,16 @@ class AndroidAnalysisController(
             android.util.Log.i("KasaneAnalysis", "scan rows=$rows submitted=$submitted alreadyAnalyzed=$skippedCached")
 
         }
+    }
+
+    /** Imported local files are the perfect analysis candidates: decode straight from disk,
+     *  no cache copying, no network ever. Same never-reanalyze guard. */
+    fun analyzeLocalFile(trackId: String, file: java.io.File) {
+        if (cache.has(trackId) || !file.exists()) return
+        submitJob(AnalysisJob(trackId, AnalysisPriority.BACKGROUND) { sink, isCancelled ->
+            OfflineDecode.decode(file, AnalysisTap.TARGET_RATE, sink, isCancelled)
+                .also { ok -> android.util.Log.i("KasaneAnalysis", "decode local=$trackId ok=$ok") }
+        })
     }
 
     /** A track entering the playback queue outranks the library scan. */

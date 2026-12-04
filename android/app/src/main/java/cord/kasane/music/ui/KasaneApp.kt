@@ -169,6 +169,41 @@ private fun KasaneContent(app: KasaneApplication) {
                 appNotice = "Kasane closed unexpectedly — a crash report is saved in Settings"
             }
         }
+        var importUiState by remember { mutableStateOf<cord.kasane.music.locallibrary.ImportUiState>(cord.kasane.music.locallibrary.ImportUiState.Idle) }
+        val localTracks by app.localLibrary.tracks.collectAsState()
+        // After any import: queue the new files for audio analysis — local files decode straight
+        // from disk, the perfect candidates for the offline pipeline.
+        fun submitLocalAnalysis() {
+            // Reads the manager flow directly — the compose snapshot can lag a frame behind
+            // the just-finished import and the analysis jobs would silently never fire.
+            app.localLibrary.tracks.value.forEach { t ->
+                t.streamUri?.let { path -> app.analysisController.analyzeLocalFile(t.id, java.io.File(path)) }
+            }
+        }
+        val importFilesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (!uris.isNullOrEmpty()) scope.launch {
+                importUiState = cord.kasane.music.locallibrary.ImportUiState.Running
+                val result = app.localLibrary.importFiles(context.contentResolver, uris)
+                importUiState = cord.kasane.music.locallibrary.ImportUiState.Done(result)
+                submitLocalAnalysis()
+            }
+        }
+        val importFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) scope.launch {
+                importUiState = cord.kasane.music.locallibrary.ImportUiState.Running
+                val result = app.localLibrary.importTree(context.contentResolver, uri)
+                importUiState = cord.kasane.music.locallibrary.ImportUiState.Done(result)
+                submitLocalAnalysis()
+            }
+        }
+        val importZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                importUiState = cord.kasane.music.locallibrary.ImportUiState.Running
+                val result = app.localLibrary.importZip(context.contentResolver, uri)
+                importUiState = cord.kasane.music.locallibrary.ImportUiState.Done(result)
+                submitLocalAnalysis()
+            }
+        }
         val exportLocalData = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri != null) scope.launch {
                 val result = runCatching {
@@ -880,6 +915,25 @@ private fun KasaneContent(app: KasaneApplication) {
                         onCatalogOpen = { entry -> entry.track()?.let { routePlayTrack(it) }
                             ?: run { setDetailStack(detailStack + entry) } },
                         onAddToQueue = { routeAddToQueue(it) },
+                        localContent = {
+                            cord.kasane.music.locallibrary.LocalLibraryScreen(
+                                tracks = localTracks,
+                                currentTrackId = playbackState.currentTrack?.id,
+                                isPlaying = playbackState.isPlaying,
+                                isLoading = playbackState.isLoading,
+                                favoriteIds = likedIds,
+                                importState = importUiState,
+                                onImportFiles = { importFilesLauncher.launch(arrayOf("audio/*")) },
+                                onImportFolder = { importFolderLauncher.launch(null) },
+                                // "*/*" on purpose: OEM document providers report zip under half a dozen
+// inconsistent mime types (or none for adb-pushed files) — a strict filter greys out
+// perfectly good archives. The import itself skips non-zip/non-audio honestly.
+onImportZip = { importZipLauncher.launch(arrayOf("*/*")) },
+                                onPlay = { routePlayTrack(it) },
+                                onAddToQueue = { routeAddToQueue(it) },
+                                onToggleFavorite = { track -> cloud?.toggle(track.id) },
+                            )
+                        },
                         historyContent = { HistoryScreen(
                             local = history,
                             remote = remoteHistory,
@@ -1026,6 +1080,7 @@ fun LibraryScreen(
     onCatalogOpen: (CatalogItem) -> Unit,
     onAddToQueue: (Track) -> Unit,
     historyContent: @Composable () -> Unit,
+    localContent: @Composable () -> Unit = {},
     cachedCatalog: cord.kasane.music.data.CachedCatalogRepository? = null,
     session: AccountSession? = null,
     historyCount: Int = 0,
@@ -1039,12 +1094,13 @@ fun LibraryScreen(
             IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("All", "History", "Playlists", "Albums", "Artists")) { item ->
+            items(listOf("All", "History", "Local files", "Playlists", "Albums", "Artists")) { item ->
                 cord.kasane.music.ui.components.KasaneChoiceChip(item, filter == item, { onFilter(item) })
             }
         }
         when (filter) {
             "History" -> Box(Modifier.weight(1f)) { historyContent() }
+            "Local files" -> Box(Modifier.weight(1f)) { localContent() }
             "Playlists", "Albums", "Artists" -> AccountLibraryScreen(
                 accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
                 modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
@@ -1059,6 +1115,9 @@ fun LibraryScreen(
                     LibraryCollectionRow("Saved music", plural(savedCount, "song") + " · offline", Icons.Default.DownloadDone, onOpenDownloads)
                     LibraryCollectionRow("History", if (historyCount == 0) "Nothing played yet" else "$historyCount recently played", Icons.Default.History) {
                         onFilter("History")
+                    }
+                    LibraryCollectionRow("Local files", "Imported from this device", Icons.Default.Folder) {
+                        onFilter("Local files")
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     Text("Your YouTube Music playlists", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,

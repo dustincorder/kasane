@@ -26,9 +26,10 @@ import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.theme.*
 
 /**
- * Listening history. The signed-in YouTube Music feed ([remote]) already arrives grouped into
- * day shelves and includes mixes; local plays are grouped into days by [groupHistoryByDay].
- * Mix rows relaunch their source instead of replaying one entry.
+ * Listening history. The client's own plays are primary and never overwritten by the signed-in
+ * YouTube Music feed ([remote]) — remote entries only supplement, deduplicated per (track, day)
+ * by the shared `mergeHistory` (see its KDoc for the alignment contract). Offline/guest sessions
+ * get exactly the local grouping. Mix rows relaunch their source instead of replaying one entry.
  */
 @Composable
 fun HistoryScreen(
@@ -44,44 +45,25 @@ fun HistoryScreen(
     onOpenCatalog: (CatalogItem) -> Unit,
     onRelaunchMix: (HistoryEntity) -> Unit,
 ) {
-    val remoteShelves = remote?.shelves?.filter { it.items.isNotEmpty() }.orEmpty()
+    val merged = remember(local, remote) {
+        cord.kasane.music.library.mergeHistory(local, remote?.shelves.orEmpty(),
+            { it.playedAt }, { it.id }, { it.trackId })
+    }
     when {
-        remoteShelves.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
-            remoteShelves.forEach { shelf ->
-                item(key = "day|${shelf.title}") { HistoryDayHeader(shelf.title) }
-                items(shelf.items, key = { "r|${it.kind}|${it.id}" }) { item ->
-                    val track = item.track()
-                    if (track != null) {
-                        TrackRow(
-                            track = track,
-                            isPlaying = currentTrackId == track.id && isPlaying,
-                            isLoading = currentTrackId == track.id && isLoading,
-                            onClick = { onPlay(track) },
-                            onAddToQueue = { onAddToQueue(track) },
-                            onToggleFavorite = { onToggleFavorite(track) },
-                            isFavorite = favoriteIds.contains(track.id))
-                    } else MixEntryRow(item.artwork, item.title, item.displaySubtitle) { onOpenCatalog(item) }
-                }
-            }
-        }
-        local.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            KasaneEmptyState(
-                icon = Icons.Outlined.History,
-                title = "Nothing played yet",
-                subtitle = "Songs, albums, and radio mixes you listen to appear here grouped by day.",
-            )
-        }
-        else -> {
-            val days = remember(local) { groupHistoryByDay(local) }
-            LazyColumn(Modifier.fillMaxSize()) {
-                days.forEach { section ->
-                    item(key = "day|${section.label}") { HistoryDayHeader(section.label) }
-                    items(section.entries, key = { "l|${it.kind}|${it.id}" }) { entry ->
-                        if (entry.kind == "mix") {
-                            MixEntryRow(entry.thumbnailUri, entry.title, entry.artist) { onRelaunchMix(entry) }
+        merged.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
+            merged.forEach { section ->
+                item(key = "day|${section.label}") { HistoryDayHeader(section.label) }
+                items(section.entries.size, key = { idx ->
+                    val e = section.entries[idx]
+                    e.local?.let { "l|${it.kind}|${it.id}|$idx" } ?: "r|${e.remote!!.kind}|${e.remote!!.id}|$idx"
+                }) { idx ->
+                    val entry = section.entries[idx]
+                    entry.local?.let { localEntry ->
+                        if (localEntry.kind == "mix") {
+                            MixEntryRow(localEntry.thumbnailUri, localEntry.title, localEntry.artist) { onRelaunchMix(localEntry) }
                         } else {
-                            val track = Track(entry.trackId, entry.title, entry.artist, entry.album,
-                                thumbnailUri = entry.thumbnailUri)
+                            val track = Track(localEntry.trackId, localEntry.title, localEntry.artist, localEntry.album,
+                                thumbnailUri = localEntry.thumbnailUri)
                             TrackRow(
                                 track = track,
                                 isPlaying = currentTrackId == track.id && isPlaying,
@@ -92,8 +74,28 @@ fun HistoryScreen(
                                 isFavorite = favoriteIds.contains(track.id))
                         }
                     }
+                    entry.remote?.let { item ->
+                        val track = item.track()
+                        if (track != null) {
+                            TrackRow(
+                                track = track,
+                                isPlaying = currentTrackId == track.id && isPlaying,
+                                isLoading = currentTrackId == track.id && isLoading,
+                                onClick = { onPlay(track) },
+                                onAddToQueue = { onAddToQueue(track) },
+                                onToggleFavorite = { onToggleFavorite(track) },
+                                isFavorite = favoriteIds.contains(track.id))
+                        } else MixEntryRow(item.artwork, item.title, item.displaySubtitle) { onOpenCatalog(item) }
+                    }
                 }
             }
+        }
+        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            KasaneEmptyState(
+                icon = Icons.Outlined.History,
+                title = "Nothing played yet",
+                subtitle = "Songs, albums, and radio mixes you listen to appear here grouped by day.",
+            )
         }
     }
 }

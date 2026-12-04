@@ -25,13 +25,14 @@ class ProfileManager(
 ) {
     private val profileStore = ProfileStore(File(app.filesDir, "listener-profile.json"))
     private val moodStore = MoodStore(File(app.filesDir, "mood-tags.json"))
+    private val sessionMoodStore = SessionMoodStore(File(app.filesDir, "session-mood.json"))
 
     private val _profile = MutableStateFlow(profileStore.load())
     val profile: StateFlow<ListenerProfile> = _profile
 
     private val moods = moodStore.load()
 
-    private val _sessionMood = MutableStateFlow(SessionMood())
+    private val _sessionMood = MutableStateFlow(sessionMoodStore.load())
     val sessionMood: StateFlow<SessionMood> = _sessionMood
 
     /** Recent evidence for session inference: (trackId, completionRatio, ageMs-at-inference-time).
@@ -110,12 +111,14 @@ class ProfileManager(
 
     fun overrideMood(vector: MoodVector) = mutate {
         _sessionMood.value = _sessionMood.value.overrideWith(vector, System.currentTimeMillis())
+        sessionMoodStore.save(_sessionMood.value)
     }
 
     fun resetMoodToAuto() = mutate {
         val current = _sessionMood.value
         _sessionMood.value = current.copy(mode = MoodMode.AUTO) // next evidence recomputes; do one now
         recomputeSessionMood()
+        sessionMoodStore.save(_sessionMood.value)
     }
 
     /** Spec §3: the user can wipe personalization entirely. */

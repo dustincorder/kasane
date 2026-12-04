@@ -47,6 +47,8 @@ data class TrackAnalysis(
     /** Loudness range, p95−p10 of gated block loudness. */
     val loudnessRange: Float = 0f,
     val energyDb: Float = -100f,
+    /** Mean spectral centroid Hz — the brightness measure; low values are dark/veiled texture. */
+    val spectralCentroidHz: Float = 0f,
     /** 0..1 beat-strength × tempo regularity. */
     val danceability: Float = 0f,
     /** 0..1 rough spectral/mode proxy — low confidence by design. */
@@ -61,6 +63,6 @@ data class TrackAnalysis(
 
     companion object {
         /** Bump on any algorithm change — cache invalidates by key prefix. */
-        const val ALGO_VERSION = 1
+        const val ALGO_VERSION = 2
     }
 }

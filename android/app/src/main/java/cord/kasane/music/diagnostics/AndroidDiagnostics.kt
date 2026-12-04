@@ -89,8 +89,27 @@ class AndroidDiagnostics(
         scope.launch { settings.analyticsEnabled.collect { refresh() } }
         scope.launch { settings.crashReportsEnabled.collect { refresh() } }
         installCrashHandler()
+        installPlaybackSink()
         if (settings.diagnosticsEnabled.value && settings.crashReportsEnabled.value)
             scope.launch(Dispatchers.IO) { sendPending() }
+    }
+
+    /** Non-fatal playback errors → GlitchTip; consent re-read per event, drops silent on failure —
+     *  the rotating-log line is the guaranteed artifact. */
+    private fun installPlaybackSink() {
+        cord.kasane.music.diagnostics.PlaybackErrorReporter.sink = { error ->
+            if (settings.diagnosticsEnabled.value && settings.crashReportsEnabled.value) {
+                val client = dsn?.let { SentryClient(http, it) }
+                if (client != null) scope.launch(Dispatchers.IO) {
+                    client.sendError(
+                        type = "PlaybackError",
+                        message = error.message,
+                        tags = mapOf("stage" to error.stage.key, "track_id" to error.trackId),
+                        app = info,
+                    )
+                }
+            }
+        }
     }
 
     private fun refresh() {

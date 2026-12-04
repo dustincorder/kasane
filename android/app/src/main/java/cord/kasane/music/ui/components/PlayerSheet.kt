@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Devices
@@ -328,6 +329,27 @@ private fun FullContent(
 ) {
     val colors = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
+    var automixDialogOpen by remember { mutableStateOf(false) }
+    val appCtx = LocalContext.current.applicationContext as? cord.kasane.music.KasaneApplication
+    val mixMode = appCtx?.settings?.automixMode?.collectAsState()?.value ?: cord.kasane.music.automix.MixMode.OFF
+    val mixFade = appCtx?.settings?.automixCrossfadeSec?.collectAsState()?.value ?: 8.0
+    val mixAgg = appCtx?.settings?.automixAggression?.collectAsState()?.value ?: cord.kasane.music.automix.MixAggression.BALANCED
+    val mixOnline = appCtx?.settings?.automixOnlineCandidates?.collectAsState()?.value ?: true
+    val mixStrict = appCtx?.settings?.automixMoodStrictness?.collectAsState()?.value ?: cord.kasane.music.automix.MoodStrictness.BALANCED
+    val automixCfg = cord.kasane.music.automix.AutomixSettings(
+        mode = mixMode,
+        crossfadeSec = mixFade,
+        aggression = mixAgg,
+        onlineCandidates = mixOnline,
+        moodStrictness = mixStrict,
+    )
+    if (automixDialogOpen && appCtx != null) {
+        cord.kasane.ui.screens.AutomixQuickDialog(
+            settings = automixCfg,
+            onChange = appCtx.settings::applyAutomixSettings,
+            onDismiss = { automixDialogOpen = false },
+        )
+    }
     val navigation = LocalTrackNavigation.current
     val allLinks by key(navigation) { (navigation?.links ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())).collectAsState() }
     val links = allLinks[track.id]
@@ -352,8 +374,15 @@ private fun FullContent(
                 }
                 Box {
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More options") }
+                    val playerExtras = if (appCtx != null) listOf(
+                        MenuEntry(
+                            label = "Automix · ${cord.kasane.ui.screens.automixSummary(automixCfg)}",
+                            icon = Icons.AutoMirrored.Outlined.CompareArrows,
+                            group = MenuEntry.GROUP_PLAYBACK,
+                        ) { automixDialogOpen = true }
+                    ) else emptyList()
                     TrackContextMenu(track, menuOpen, { menuOpen = false }, onPlay = { if (!state.isPlaying) actions.togglePlay() },
-                        onLocalFavorite = actions.toggleFavorite, localFavorite = isFavorite)
+                        onLocalFavorite = actions.toggleFavorite, localFavorite = isFavorite, extra = playerExtras)
                 }
             }
         }
@@ -449,6 +478,13 @@ private fun FullContent(
             (LocalContext.current.applicationContext as? cord.kasane.music.KasaneApplication)?.let { app ->
                 BackgroundWorkChip(app.backgroundWork.bus)
                 Spacer(Modifier.width(4.dp))
+                if (automixCfg.mode != cord.kasane.music.automix.MixMode.OFF) {
+                    cord.kasane.ui.screens.AutomixStatusPill(
+                        settings = automixCfg,
+                        onClick = { automixDialogOpen = true },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
             }
             FilledTonalButton(onClick = actions.openQueue, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))

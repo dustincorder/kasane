@@ -140,6 +140,46 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     fun setEnrichMetadata(value: Boolean) { prefs.edit().putBoolean(ENRICH_METADATA, value).apply(); enrichMeta.value = value }
     fun setAutoplay(value: Boolean) { prefs.edit().putBoolean(AUTOPLAY, value).apply(); autoplay.value = value }
 
+    private val mixModeFlow = MutableStateFlow(prefs.getString(MIX_MODE, null)
+        ?.let { runCatching { cord.kasane.music.automix.MixMode.valueOf(it) }.getOrNull() }
+        ?: cord.kasane.music.automix.MixMode.OFF)
+    private val mixCrossfadeFlow = MutableStateFlow(prefs.getFloat(MIX_CROSSFADE_SEC, 8f).toDouble())
+    private val mixAggressionFlow = MutableStateFlow(prefs.getString(MIX_AGGRESSION, null)
+        ?.let { runCatching { cord.kasane.music.automix.MixAggression.valueOf(it) }.getOrNull() }
+        ?: cord.kasane.music.automix.MixAggression.BALANCED)
+    private val mixOnlineFlow = MutableStateFlow(prefs.getBoolean(MIX_ONLINE, true))
+    private val mixStrictnessFlow = MutableStateFlow(prefs.getString(MIX_STRICTNESS, null)
+        ?.let { runCatching { cord.kasane.music.automix.MoodStrictness.valueOf(it) }.getOrNull() }
+        ?: cord.kasane.music.automix.MoodStrictness.BALANCED)
+
+    /** Automix modes (spec §4): Off/Gapless/Crossfade/Automix/Smart Mix. */
+    val automixMode: StateFlow<cord.kasane.music.automix.MixMode> = mixModeFlow.asStateFlow()
+    val automixCrossfadeSec: StateFlow<Double> = mixCrossfadeFlow.asStateFlow()
+    val automixAggression: StateFlow<cord.kasane.music.automix.MixAggression> = mixAggressionFlow.asStateFlow()
+    val automixOnlineCandidates: StateFlow<Boolean> = mixOnlineFlow.asStateFlow()
+
+    fun setAutomixMode(value: cord.kasane.music.automix.MixMode) { prefs.edit().putString(MIX_MODE, value.name).apply(); mixModeFlow.value = value }
+    fun setAutomixCrossfadeSec(value: Double) { prefs.edit().putFloat(MIX_CROSSFADE_SEC, value.toFloat()).apply(); mixCrossfadeFlow.value = value }
+    fun setAutomixAggression(value: cord.kasane.music.automix.MixAggression) { prefs.edit().putString(MIX_AGGRESSION, value.name).apply(); mixAggressionFlow.value = value }
+    fun setAutomixOnlineCandidates(value: Boolean) { prefs.edit().putBoolean(MIX_ONLINE, value).apply(); mixOnlineFlow.value = value }
+
+    val automixMoodStrictness: StateFlow<cord.kasane.music.automix.MoodStrictness> = mixStrictnessFlow.asStateFlow()
+    fun setAutomixMoodStrictness(value: cord.kasane.music.automix.MoodStrictness) { prefs.edit().putString(MIX_STRICTNESS, value.name).apply(); mixStrictnessFlow.value = value }
+
+    /** The assembled engine settings snapshot — one read, consistent across all four knobs. */
+    fun automixSettings() = cord.kasane.music.automix.AutomixSettings(
+        mode = mixModeFlow.value, crossfadeSec = mixCrossfadeFlow.value,
+        aggression = mixAggressionFlow.value, onlineCandidates = mixOnlineFlow.value,
+        moodStrictness = mixStrictnessFlow.value)
+
+    fun applyAutomixSettings(cfg: cord.kasane.music.automix.AutomixSettings) {
+        setAutomixMode(cfg.mode)
+        setAutomixCrossfadeSec(cfg.crossfadeSec)
+        setAutomixAggression(cfg.aggression)
+        setAutomixOnlineCandidates(cfg.onlineCandidates)
+        setAutomixMoodStrictness(cfg.moodStrictness)
+    }
+
     /** Timestamp of the last OTA check — backs the shared checker's rate limit. */
     fun readUpdateCheckMs(): Long = prefs.getLong(LAST_UPDATE_CHECK_MS, 0)
     fun writeUpdateCheckMs(ms: Long) { prefs.edit().putLong(LAST_UPDATE_CHECK_MS, ms).apply() }
@@ -176,6 +216,11 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val GUEST_SAVE_HISTORY = "guestSaveListeningHistory"
         private const val ENRICH_METADATA = "enrichMetadata"
         private const val AUTOPLAY = "autoplay"
+        private const val MIX_MODE = "automixMode"
+        private const val MIX_CROSSFADE_SEC = "automixCrossfadeSec"
+        private const val MIX_AGGRESSION = "automixAggression"
+        private const val MIX_ONLINE = "automixOnlineCandidates"
+        private const val MIX_STRICTNESS = "automixMoodStrictness"
         private const val SESSION_MODE = "sessionMode"
         private const val LAST_UPDATE_CHECK_MS = "lastUpdateCheckMs"
         /** Public: the early crash handler reads this key before AppSettings exists. */

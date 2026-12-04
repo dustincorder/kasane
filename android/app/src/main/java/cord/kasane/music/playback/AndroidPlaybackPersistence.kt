@@ -25,6 +25,10 @@ class AndroidPlaybackPersistence(
     private val scope: CoroutineScope,
     private val periodMs: Long = PERIOD_MS,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** While an automix overlap ramps the player volume, this returns the user's volume
+     *  instead — otherwise a process death mid-fade would restore a partially faded volume
+     *  as the user's preference. Null means no override active. */
+    private val volumeOverride: (() -> Float?)? = null,
 ) {
     @Volatile private var dirty = false
 
@@ -94,7 +98,7 @@ class AndroidPlaybackPersistence(
             queue = (0 until count).map { PlaybackService.mediaItemToTrack(player.getMediaItemAt(it)) },
             index = index,
             positionMs = player.currentPosition.coerceAtLeast(0),
-            volume = player.volume,
+            volume = volumeOverride?.invoke() ?: player.volume,
             shuffle = player.shuffleModeEnabled,
             repeat = when (player.repeatMode) {
                 Player.REPEAT_MODE_ALL -> "all"

@@ -85,20 +85,27 @@ object TrackMoodClassifier {
         fun gauss(x: Float, center: Float, width: Float) =
             exp(-((x - center) * (x - center)) / (2 * width * width))
 
+        val brightness = (a.spectralCentroidHz / 3500f).coerceIn(0f, 1f)
+        val darkness = 1f - brightness
+        val lraNorm = (a.loudnessRange / 15f).coerceIn(0f, 1f)
+
         val raw = mutableMapOf(
-            // energetic: fast + loud + danceable
-            Mood.ENERGETIC to (0.35f * tempoNorm + 0.30f * energy + 0.20f * dance + 0.15f * arousal),
-            // relaxed: slow + quiet + calm
-            Mood.RELAXED to (0.35f * (1f - tempoNorm) + 0.30f * (1f - energy) + 0.20f * (1f - arousal) + 0.20f * valence),
-            // melancholic: slow-ish + minor + low valence
-            Mood.MELANCHOLIC to (0.25f * minor + 0.25f * (1f - valence) + 0.25f * (1f - tempoNorm) + 0.25f * (1f - energy) * 0.6f),
-            // euphoric: fast-ish + major + high valence + energy
-            Mood.EUPHORIC to (0.25f * major + 0.30f * valence + 0.25f * energy + 0.20f * arousal),
-            // aggressive: high energy + fast + LOW valence (the valence term separates it
-            // from positive dance music) — weakest proxy, capped weight below
-            Mood.AGGRESSIVE to (0.30f * energy + 0.25f * tempoNorm + 0.25f * (1f - valence) + 0.20f * arousal) * 0.8f,
-            // atmospheric: low danceability + slow + mid-low energy — texture guess
-            Mood.ATMOSPHERIC to (0.30f * (1f - dance) + 0.15f * (1f - tempoNorm) + 0.15f * (1f - energy) + 0.30f * gauss(arousal, 0.3f, 0.25f)),
+            // energetic: fast + loud + danceable + bright (reference-calibrated 2026-12-05)
+            Mood.ENERGETIC to (0.30f * tempoNorm + 0.30f * arousal + 0.25f * dance + 0.15f * brightness),
+            // relaxed: slow + calm + sparse
+            Mood.RELAXED to (0.25f * (1f - tempoNorm) + 0.35f * (1f - arousal) + 0.20f * (1f - dance) + 0.20f * lraNorm),
+            // melancholic: minor + low valence + calm + dark — minor mode is the strongest
+            // honest signal we have (Summertime Sadness/Nobody reference cluster)
+            Mood.MELANCHOLIC to (0.30f * minor + 0.30f * (1f - valence) + 0.20f * (1f - arousal) + 0.20f * darkness),
+            // euphoric: major + high valence + bright + aroused
+            Mood.EUPHORIC to (0.30f * major + 0.30f * valence + 0.20f * arousal + 0.20f * brightness),
+            // aggressive: loud + aroused + bright-harsh + low valence; the brightness term is
+            // measured — harsh reference tracks (femtanyl, Crystal Castles) are spectrally
+            // bright, not dark. Capped: still the weakest proxy without a distortion measure
+            Mood.AGGRESSIVE to (0.30f * arousal + 0.25f * energy + 0.20f * brightness + 0.25f * (1f - valence)) * 0.85f,
+            // atmospheric: dark + dynamic + calm + sparse rhythm — the reference cluster
+            // (blurred moon, Deep Swim) separates on darkness and loudness range, not energy
+            Mood.ATMOSPHERIC to (0.35f * darkness + 0.20f * lraNorm + 0.20f * (1f - arousal) + 0.15f * (1f - dance) + 0.10f * (1f - tempoNorm)),
             // focused: mid-tempo gaussian + mid energy + valence near neutral
             Mood.FOCUSED to (0.35f * gauss(tempoNorm, 0.45f, 0.2f) + 0.30f * gauss(energy, 0.5f, 0.2f) + 0.35f * gauss(abs(valence - 0.5f), 0f, 0.3f)) * 0.8f,
         )
@@ -184,11 +191,16 @@ object SessionMoodInference {
             mood!!.weights.forEachIndexed { i, v -> acc[i] += v * w }
             weightSum += w
         }
+        // The prior nudges ties, never decides (documented contract): its weight decays with
+        // the amount of real evidence — one completed track halves it, a session of plays
+        // reduces it to a tiebreaker. Regression: ProfileMoodTest "session inference follows
+        // completed tracks" — night prior must not override two energetic completions.
+        val pw = priorWeight / (1.0 + evidence.size * 0.5)
         val prior = dayPartPrior(part)
-        for (i in acc.indices) acc[i] = acc[i] / weightSum * (1 - priorWeight) + prior.weights[i] * priorWeight
+        for (i in acc.indices) acc[i] = acc[i] / weightSum * (1 - pw) + prior.weights[i] * pw
         val sum = acc.sum()
         val confidence = (evidence.map { it.first!!.confidence }.average() *
-            (1 - priorWeight) + prior.confidence * priorWeight).toFloat()
+            (1 - pw) + prior.confidence * pw).toFloat()
         return MoodVector(acc.map { (it / sum).toFloat() }, confidence.coerceIn(0f, 0.9f))
     }
 }

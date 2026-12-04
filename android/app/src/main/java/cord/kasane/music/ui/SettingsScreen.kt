@@ -143,6 +143,7 @@ fun SettingsScreen(
                 SettingsSwitchRow("Autoplay", "Build radio for single songs and continue after collections.", autoplay) {
                     app.settings.setAutoplay(it)
                 }
+                AutomixSettingsRows(app)
             }
             SettingsSection("Scrobbling") {
                 val scrobbleConfig by app.settings.scrobbleConfig.collectAsState()
@@ -455,5 +456,63 @@ fun SettingsRootGuestPreview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             SettingsRoot(null, "Dark · automatic accent", "21 songs saved · 340 MB", {}, {})
         }
+    }
+}
+
+
+/**
+ * Automix mode + transition knobs (spec §4). Minimal honest surface: the mode picker explains
+ * what each mode does in one line — no internals, no marketing. Crossfade length and selection
+ * aggressiveness only matter when a mixing mode is on and say so. Everything persists through
+ * AppSettings and is read by the playback service's AutomixController.
+ */
+@Composable
+private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
+    val mode by app.settings.automixMode.collectAsState()
+    val crossfade by app.settings.automixCrossfadeSec.collectAsState()
+    val aggression by app.settings.automixAggression.collectAsState()
+    val online by app.settings.automixOnlineCandidates.collectAsState()
+    val strictness by app.settings.automixMoodStrictness.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    val current = cord.kasane.music.automix.AutomixSettings(
+        mode = mode,
+        crossfadeSec = crossfade,
+        aggression = aggression,
+        onlineCandidates = online,
+        moodStrictness = strictness,
+    )
+    ListItem(
+        headlineContent = { Text("Automix", style = MaterialTheme.typography.titleSmall) },
+        supportingContent = { Text(cord.kasane.ui.screens.automixSummary(current), style = MaterialTheme.typography.bodySmallMuted) },
+        trailingContent = {
+            Icon(
+                androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        modifier = Modifier.clickable(onClickLabel = "Automix settings") { open = true },
+    )
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } },
+            title = { Text("Automix") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    cord.kasane.ui.screens.AutomixSection(
+                        settings = current,
+                        onChange = app.settings::applyAutomixSettings,
+                        compact = false,
+                    )
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        )
     }
 }

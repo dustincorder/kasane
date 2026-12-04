@@ -26,7 +26,7 @@ class DesktopBackgroundWorkTest {
     @Before fun setUp() {
         dir = Files.createTempDirectory("bw-test").toFile()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        analysis = DesktopAnalysis(dir, playbackActive = { false })
+        analysis = DesktopAnalysis(dir)
     }
 
     @After fun tearDown() {

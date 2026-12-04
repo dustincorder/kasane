@@ -3,6 +3,9 @@ package cord.kasane.desktop.playback
 import cord.kasane.desktop.audio.AudioEngine
 import cord.kasane.desktop.library.LocalLibrary
 import cord.kasane.music.model.Track
+import cord.kasane.desktop.audio.OverlapEngine
+import cord.kasane.music.automix.AutomixSettings
+import cord.kasane.music.automix.MixMode
 import cord.kasane.music.playback.QueuePolicy
 import cord.kasane.music.provider.RadioPage
 import kotlinx.coroutines.CancellationException
@@ -38,6 +41,8 @@ data class PlayerState(
     val notice: String? = null,
     /** Confident leading-silence of the playing file; lyrics shift by this much (music-video intros). */
     val introOffsetMs: Long = 0,
+    /** Queue entries Smart Mix picked itself — marked so the UI can show they were auto-added. */
+    val autoAddedIds: Set<String> = emptySet(),
 ) {
     val current: Track? get() = queue.getOrNull(index)
     val canNext: Boolean get() = index + 1 < queue.size || (repeat == RepeatMode.ALL && queue.isNotEmpty())
@@ -64,6 +69,10 @@ class DesktopPlayer(
      *  actually starts, SKIP on a manual jump away before the end, COMPLETION on natural end.
      *  Facts only — replay detection and session grouping are the sink's job. */
     private val listenSink: (cord.kasane.music.profile.ListeningEvent) -> Unit = {},
+    /** Present when the engine is the dual-mpv overlap facade — enables true crossfade modes. */
+    private val overlap: OverlapEngine? = null,
+    /** Shared-automix glue: candidates, selection, transition points. Null keeps every mode inert. */
+    private val automix: DesktopAutomix? = null,
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -85,7 +94,117 @@ class DesktopPlayer(
     /** Why the verified path was skipped for the current track, if it was (no URLs or credentials in it). */
     val lastSourceNote: String get() = streams.lastSourceNote
 
+    // ---------------------------------------------------------------
+    // Automix stage 2 — true overlap transitions over the dual-mpv facade
+    // ---------------------------------------------------------------
+
+    /** Persisted automix configuration, pushed from settings; OFF leaves playback untouched. */
+    @Volatile var mixSettings: AutomixSettings = AutomixSettings()
+    /** Observability for verification: the last transition/pick decision, explainable. */
+    @Volatile var lastMixEvent: String = ""
+        private set
+    private var mixPrimingFor: String? = null
+    private var mixPreparedFor: String? = null
+    private var mixOverlapStartedFor: String? = null
+    private var mixPrepJob: Job? = null
+    private var smartPickJob: Job? = null
+    /** Anti-loop input for the engine: (trackId, artist, timestampMs) of recent starts. */
+    private val recentListens = ArrayDeque<Triple<String, String, Long>>()
+
+    /**
+     * The transition watcher, fed by engine status ticks. Modes:
+     *  - GAPLESS: the next track waits primed+paused on the standby instance; the EOF advance
+     *    flips in place — the gap is the IPC round trip, not a stream resolve
+     *  - CROSSFADE: time-based points, the user queue's order
+     *  - AUTOMIX: analysis-derived outro/intro points where the cache has them, honest
+     *    time-based fallback where it does not — unanalyzed tracks still mix
+     *  - SMART_MIX: AUTOMIX transitions plus engine-driven continuation at the end of a
+     *    finite queue; the pick is appended and marked auto-added
+     * Manual skips/seeks pass through loadCurrent/seek and cancel cleanly inside the facade.
+     */
+    private fun maybeMix(s: AudioEngine.Status) {
+        val ov = overlap ?: return
+        val mix = automix ?: return
+        val settings = mixSettings
+        if (settings.mode == MixMode.OFF) return
+        if (s.idle || s.paused || s.durationSec <= 0) return
+        val st = _state.value
+        val track = st.current ?: return
+        if (st.repeat == RepeatMode.ONE) return
+        var next = st.queue.getOrNull(st.index + 1)
+        if (next == null && st.repeat == RepeatMode.ALL && st.queue.size > 1) next = st.queue[0]
+        if (next == null) {
+            if (settings.mode == MixMode.SMART_MIX) triggerSmartPick(track, settings)
+            return
+        }
+        if (settings.mode == MixMode.GAPLESS) {
+            if (remaining(s) <= PREP_LEAD_SEC && mixPrimingFor != next.id && mixPreparedFor != next.id)
+                primeOverlap(track, next, 0.0)
+            return
+        }
+        val fadeSec = settings.crossfadeSec
+        if (s.durationSec < fadeSec + 6.0) return // too short to mix meaningfully — plain cut
+        val points = if (settings.mode == MixMode.CROSSFADE) null else mix.pointsFor(track.id, next.id, fadeSec)
+        val outroStart = points?.outroStartSec?.takeIf { it > 0.25 }
+            ?: (s.durationSec - fadeSec - 0.25).coerceAtLeast(0.0)
+        val introStart = points?.introStartSec ?: 0.0
+        if (mixPrimingFor != next.id && mixPreparedFor != next.id && remaining(s) <= fadeSec + PREP_LEAD_SEC)
+            primeOverlap(track, next, introStart)
+        if (mixPreparedFor == next.id && mixOverlapStartedFor != next.id && s.positionSec >= outroStart) {
+            mixOverlapStartedFor = next.id
+            ov.beginOverlap(points?.fadeSec ?: fadeSec)
+            lastMixEvent = "overlap ${track.id}->${next.id} fade=${points?.fadeSec ?: fadeSec}s outro=${"%.1f".format(outroStart)}s structure=${points?.structureBased == true}"
+            cord.kasane.music.diagnostics.DiagLog.i("Automix", lastMixEvent)
+        }
+    }
+
+    private fun remaining(s: AudioEngine.Status) = s.durationSec - s.positionSec
+
+    /** Resolve-and-prime the incoming track on the standby instance; staleness-checked. */
+    private fun primeOverlap(current: Track, next: Track, introStartSec: Double) {
+        val ov = overlap ?: return
+        mixPrepJob?.cancel()
+        // `mixPreparedFor` is set ONLY after the standby instance is actually loaded — the
+        // overlap gate keys off it, and priming-in-flight must never satisfy it (race: the
+        // mix point arriving mid-resolve would fire beginOverlap against a null standby).
+        mixPrimingFor = next.id
+        mixPrepJob = scope.launch {
+            val stream = try { streams.resolve(next.id, false) } catch (e: CancellationException) { throw e
+            } catch (e: Exception) {
+                if (mixPrimingFor == next.id) mixPrimingFor = null
+                lastMixEvent = "prepare-failed ${next.id}: ${e.message}"
+                return@launch
+            }
+            val st = _state.value
+            val stillNext = st.queue.getOrNull(st.index + 1)?.id == next.id ||
+                (st.repeat == RepeatMode.ALL && st.index + 1 == st.queue.size && st.queue.firstOrNull()?.id == next.id)
+            if (st.current?.id != current.id || !stillNext || mixPrimingFor != next.id) return@launch
+            ov.prepareOverlap(stream.url, stream.userAgent, introStartSec)
+            mixPreparedFor = next.id
+            lastMixEvent = "prepared ${next.id} intro=${"%.1f".format(introStartSec)}s"
+        }
+    }
+
+    /** End of a finite queue in SMART_MIX: the engine picks, the pick is appended and marked. */
+    private fun triggerSmartPick(current: Track, settings: AutomixSettings) {
+        val mix = automix ?: return
+        if (smartPickJob?.isActive == true) return
+        smartPickJob = scope.launch {
+            val exclude = _state.value.queue.map { it.id }.toSet()
+            val recent = synchronized(recentListens) { recentListens.toList() }
+            val picked = runCatching { mix.pickNext(current, settings, recent, exclude) }.getOrNull()
+            if (picked == null) { lastMixEvent = "smartpick:none"; return@launch }
+            val st = _state.value
+            if (st.current?.id != current.id || st.index + 1 < st.queue.size) return@launch
+            _state.update { it.copy(queue = it.queue + picked.first, autoAddedIds = it.autoAddedIds + picked.first.id) }
+            lastMixEvent = "smartpick ${picked.first.id} | ${mix.lastPickLog}"
+        }
+    }
+
     private companion object {
+        /** Seconds before the mix point when the incoming stream must already wait primed —
+         *  a resolve can take seconds and must never be on the transition's critical path. */
+        const val PREP_LEAD_SEC = 6.0
         const val VOLUME_RAMP_THRESHOLD = 0.20f
         const val VOLUME_RAMP_MS = 200L
         const val VOLUME_RAMP_STEPS = 10
@@ -103,7 +222,7 @@ class DesktopPlayer(
                     isPlaying = !s.paused && !s.idle, isLoading = it.isLoading && s.idle || s.buffering,
                     volume = (s.volume / 100.0).toFloat(), introOffsetMs = s.introSilenceMs)
                 }
-                if (crossfadeSec > 0 && !s.idle && s.durationSec > 0 && !s.paused) {
+                if (crossfadeSec > 0 && mixSettings.mode == MixMode.OFF && !s.idle && s.durationSec > 0 && !s.paused) {
                     val remaining = s.durationSec - s.positionSec
                     val edge = minOf(s.positionSec, remaining)
                     val factor = (edge / crossfadeSec).coerceIn(0.0, 1.0)
@@ -115,6 +234,7 @@ class DesktopPlayer(
                     if (kotlin.math.abs(scaled - s.volume) > 2) engine.setVolume(scaled.toDouble())
                 }
                 if (!s.idle && !s.buffering) _state.update { it.copy(isLoading = false) }
+                maybeMix(s)
                 // Autoskip a muted MV intro: silencedetect reports the boundary as ffmpeg chews
                 // through the opening seconds; jump there once instead of playing dead air.
                 // Sounded intros (a scored scene) are not silence and stay untouched — see KI-63.
@@ -213,6 +333,12 @@ class DesktopPlayer(
     private fun loadCurrent(startSec: Double, play: Boolean, forceRefresh: Boolean = false) {
         val track = _state.value.current ?: return
         loadJob?.cancel()
+        // Any transition in flight is settled by this load — either it flips in place (the
+        // prepared URL matches) or the facade hard-cancels it. Either way the markers reset.
+        mixPrimingFor = null
+        mixPreparedFor = null
+        mixOverlapStartedFor = null
+        mixPrepJob?.cancel()
         _state.update { it.copy(isLoading = true, error = null, positionSec = startSec, durationSec = track.durationSeconds) }
         // Cut the outgoing stream BEFORE resolving the new one: the resolve can take seconds
         // (verified path, dead keep-alive) and the UI already names the new track — silence is
@@ -238,6 +364,10 @@ class DesktopPlayer(
                         timestampMs = System.currentTimeMillis()))
                 }
                 scrobbler?.trackStarted(cord.kasane.music.scrobble.ScrobbleTrack.of(track))
+                synchronized(recentListens) {
+                    recentListens.addLast(Triple(track.id, track.artist, System.currentTimeMillis()))
+                    while (recentListens.size > 50) recentListens.removeFirst()
+                }
                 maybeExtendRadio()
             } catch (e: CancellationException) { throw e
             } catch (e: IOException) {
@@ -245,6 +375,9 @@ class DesktopPlayer(
                 // previous one to its end (and under repeat-one the stale end-of-file then reloads
                 // the new track — "the old song plays out, the pick starts only after").
                 runCatching { engine.stop() }
+                cord.kasane.music.diagnostics.PlaybackErrorReporter.report(
+                    cord.kasane.music.diagnostics.PlaybackErrorReporter.Stage.RESOLVE,
+                    track.id, e.message ?: "stream resolution failed")
                 _state.update { it.copy(isLoading = false, isPlaying = false, error = e.message ?: "This track could not be played.") }
             }
         }
@@ -268,6 +401,9 @@ class DesktopPlayer(
         val id = s.current?.id
         if (id != null && streams.consumeCutOff(id)) {
             val why = lastSourceNote.takeIf { it.isNotBlank() }?.let { " Verified playback was unavailable ($it)." }.orEmpty()
+            cord.kasane.music.diagnostics.PlaybackErrorReporter.report(
+                cord.kasane.music.diagnostics.PlaybackErrorReporter.Stage.CUT_OFF,
+                id, "guest stream cut off$why")
             _state.update { it.copy(isPlaying = false, isLoading = false, error = "YouTube stopped this guest stream after its first part.$why") }
             return
         }
@@ -287,6 +423,9 @@ class DesktopPlayer(
             refreshedFor = id
             loadCurrent(s.positionSec, play = true, forceRefresh = true)
         } else {
+            cord.kasane.music.diagnostics.PlaybackErrorReporter.report(
+                cord.kasane.music.diagnostics.PlaybackErrorReporter.Stage.STREAM,
+                id, reason)
             _state.update { it.copy(isLoading = false, isPlaying = false, error = "Playback failed: $reason") }
         }
     }

@@ -22,7 +22,10 @@ data class PlaybackUiState(
     val shuffleEnabled: Boolean = false, val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val canSkipNext: Boolean = false, val canSkipPrevious: Boolean = false,
     /** Queue indices in the order they will actually play after the current item (follows shuffle). */
-    val upcomingOrder: List<Int> = emptyList()
+    val upcomingOrder: List<Int> = emptyList(),
+    /** Queue indices appended by the Smart Mix engine — honest "Kasane chose this" marking.
+     *  Entry-level state, not a track fact: the same track queued by hand is not marked. */
+    val autoAddedIndices: Set<Int> = emptySet(),
 )
 
 internal fun shouldPauseOnToggle(playWhenReady: Boolean, state: Int, hasError: Boolean): Boolean =
@@ -93,6 +96,9 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
             },
             shuffleEnabled = player.shuffleModeEnabled, repeatMode = player.repeatMode,
             upcomingOrder = cachedUpcoming,
+            autoAddedIndices = (0 until player.mediaItemCount)
+                .filter { player.getMediaItemAt(it).mediaMetadata.extras?.getBoolean("automix") == true }
+                .toSet(),
             canSkipNext = player.hasNextMediaItem(), canSkipPrevious = player.hasPreviousMediaItem() || player.currentPosition > 3000)
     }
     private fun upcoming(player: Player): List<Int> {

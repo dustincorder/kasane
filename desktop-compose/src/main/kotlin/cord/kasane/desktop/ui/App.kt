@@ -102,6 +102,7 @@ class Nav {
     var lyricsTrack by mutableStateOf<Track?>(null)
     var nowPlaying by mutableStateOf(false)
     var moodOpen by mutableStateOf(false)
+    var automixOpen by mutableStateOf(false)
     var libraryTab by androidx.compose.runtime.mutableIntStateOf(0)
     var searchQuery by mutableStateOf("")
     /** A text field has focus: plain keys belong to it. */
@@ -641,13 +642,22 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     }
                 }
                 }
+                val automixCfg = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
                 if (state.queue.isNotEmpty()) PlayerBar(state, controls, actions, activeSidePane == SidePane.QUEUE,
                     onToggleQueue = { nav.queueOpen = !nav.queueOpen; if (nav.queueOpen) nav.lyricsOpen = false },
                     onExpand = { if (state.current != null) nav.nowPlaying = true },
                     deviceButton = { DeviceButton(app, openSettings) }, deviceLabel = remoteName?.let { "Playing on $it" },
                     lyricsOpen = activeSidePane == SidePane.LYRICS, onToggleLyrics = { nav.lyricsOpen = !nav.lyricsOpen; nav.lyricsTrack = null; if (nav.lyricsOpen) nav.queueOpen = false },
-                    workChip = { BackgroundWorkChip(app.backgroundWork.bus) })
+                    workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
+                    automixChip = {
+                        cord.kasane.ui.screens.AutomixStatusPill(
+                            settings = automixCfg,
+                            onClick = { nav.automixOpen = true },
+                            showWhenOff = false,
+                        )
+                    })
             }
+            val automixCfgForOverlay = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
             AnimatedVisibility(
                 nav.nowPlaying && state.current != null,
                 enter = slideInVertically(tween(220)) { it / 6 } + fadeIn(tween(220)),
@@ -678,9 +688,23 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         }
                     },
                     workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
+                    automixChip = {
+                        cord.kasane.ui.screens.AutomixStatusPill(
+                            settings = automixCfgForOverlay,
+                            onClick = { nav.automixOpen = true },
+                            showWhenOff = true,
+                        )
+                    },
                     sessionMood = sessionMood,
                     onOpenMood = { nav.moodOpen = true },
                     onResetMood = app.intelligence::resetMoodToAuto,
+                )
+            }
+            if (nav.automixOpen) {
+                cord.kasane.ui.screens.AutomixQuickDialog(
+                    settings = automixCfgForOverlay,
+                    onChange = app.settings::setAutomixSettings,
+                    onDismiss = { nav.automixOpen = false },
                 )
             }
             if (nav.moodOpen) {

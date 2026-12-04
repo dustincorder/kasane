@@ -98,6 +98,13 @@ pane; Play/Shuffle buttons inline above lists; counts in tab labels allowed
 **Forbidden.** Mixing cloud and local items with no provenance marker · technical IDs ·
 per-collection "sync status" internals · hiding Saved behind Settings.
 
+**History merge (normative).** The client's own play log is the primary source and is never
+overwritten or hidden by the YouTube Music history feed. Remote entries only supplement days
+the client did not see; deduplication key is (track, calendar day) — remote has no honest
+timestamps. Remote day-shelf titles are aligned to calendar days best-effort (Today/Yesterday
++ locale date parsing); unalignable shelves keep YouTube's own label after the aligned days.
+No flash-of-local-then-remote: the merged list renders once, local rows always present.
+
 ## 4. Now Playing
 
 **Purpose.** Control and understand current playback; one glance = all needed.
@@ -129,8 +136,8 @@ separate sheet. Desktop: full-window expanded stage with a balanced horizontal 2
 hero (large square artwork up to ~436 dp on the left + metadata/mood/seek/full-size
 transport/volume deck on the right, collapsing to a centered vertical stack on narrow
 viewports) and an independent toggleable right-side Queue / Lyrics panel — opening or
-hiding Queue or Lyrics never collapses Now Playing; Esc or the top-left minimize button
-closes Now Playing, all shortcuts active.
+hiding Queue or Lyrics never collapses Now Playing; dragging the header/stage downward,
+clicking the top-left chevron, or pressing Esc closes Now Playing, all shortcuts active.
 
 **Forbidden.** Codec/format/bitrate labels · stream URLs · resolver names · "audio
 session" internals · queue displayed as cards · decorative visualizer that adds noise
@@ -218,8 +225,14 @@ keystore internals · auto-retry spinners with no cancel.
    custom Hue + Chroma) · Monet palette style (`Vibrant` / `Tonal` / `Expressive` /
    `Fidelity` / `Neutral`) + neutral-charcoal vs tinted surfaces toggle · *desktop only:*
    Interface scale slider + Reset + Ctrl±/Ctrl0 hint.
-3. **Playback** — Autoplay; quality/network choices *only if* they map to a user-visible
-   outcome ("Download over Wi-Fi only", "High data usage" — never codec names).
+3. **Playback & Automix** — Autoplay; Automix mode selector (`Off` / `Gapless` /
+   `Crossfade` / `Automix` / `Smart Mix`) with plain-language 1-line descriptions,
+   contextual fade-duration slider (`2–12 s`), Smart Mix matching style (`Smooth` /
+   `Balanced` / `Experimental`), and `Offline library only` candidate-source toggle;
+   quality/network choices *only if* they map to a user-visible outcome ("Download over
+   Wi-Fi only" — never codec names). Active non-`Off` modes show a compact status pill
+   in Now Playing (tappable to switch or turn off), and tracks appended by Smart Mix
+   carry a visible `Auto` badge in the queue.
 4. **Library & storage** — Saved music (manage/downloads) · cache size limit ·
    export local data.
 5. **Devices** — Kasane Connect row → sub-screen (pairing, online devices, on/off lives

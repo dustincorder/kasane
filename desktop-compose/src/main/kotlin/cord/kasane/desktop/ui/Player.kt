@@ -2,6 +2,8 @@ package cord.kasane.desktop.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -12,6 +14,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -242,6 +247,7 @@ fun PlayerBar(
     lyricsOpen: Boolean = false,
     onToggleLyrics: () -> Unit = {},
     workChip: @Composable () -> Unit = {},
+    automixChip: @Composable () -> Unit = {},
 ) {
     var preMuteVolume by remember { mutableFloatStateOf(0.8f) }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
@@ -338,6 +344,7 @@ fun PlayerBar(
                             }
                         }
                         workChip()
+                        if (!compact) automixChip()
                         if (lyricsOpen) {
                             FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(36.dp)) {
                                 Icon(Icons.Outlined.Lyrics, "Close lyrics", modifier = Modifier.size(20.dp))
@@ -532,7 +539,7 @@ fun QueueList(
                 val current = state.queue.getOrNull(sections.currentIndex)
                 if (current != null) {
                     Box(Modifier.padding(horizontal = 6.dp)) {
-                        TrackRow(current, actions, current = true, showMoodTag = true, onPlay = {})
+                        TrackRow(current, actions, current = true, showMoodTag = true, autoAdded = current.id in state.autoAddedIds, onPlay = {})
                     }
                 }
             }
@@ -554,7 +561,7 @@ fun QueueList(
                     add(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline, group = 0) { controls.remove(queueIndex) })
                 }
                 Box(Modifier.padding(horizontal = 6.dp)) {
-                    TrackRow(track, actions, menuExtras = queueOps, showMoodTag = true, onPlay = { controls.playIndex(queueIndex) })
+                    TrackRow(track, actions, menuExtras = queueOps, showMoodTag = true, autoAdded = track.id in state.autoAddedIds, onPlay = { controls.playIndex(queueIndex) })
                 }
             }
             if (sections.played.isNotEmpty()) {
@@ -623,6 +630,7 @@ fun NowPlaying(
     onToggleLyrics: () -> Unit = {},
     lyricsContent: (@Composable () -> Unit)? = null,
     workChip: @Composable () -> Unit = {},
+    automixChip: @Composable () -> Unit = {},
     sessionMood: SessionMood? = null,
     onOpenMood: (() -> Unit)? = null,
     onResetMood: (() -> Unit)? = null,
@@ -641,70 +649,111 @@ fun NowPlaying(
     var lastPane by remember { mutableStateOf(0) }
     if (activePane != null) lastPane = activePane
 
+    // Vertical drag-to-dismiss scoped to the top bar and hero stage (never the scrollable Queue/Lyrics side pane
+    // and orthogonal to horizontal Seek/Volume sliders) so dragging down smoothly collapses NowPlaying.
+    val scope = rememberCoroutineScope()
+    val dismissOffset = remember { Animatable(0f) }
+    val dismissThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+    val dragDismissState = rememberDraggableState { delta ->
+        scope.launch {
+            dismissOffset.snapTo((dismissOffset.value + delta).coerceAtLeast(0f))
+        }
+    }
+    val onDragStopped: suspend kotlinx.coroutines.CoroutineScope.(Float) -> Unit = { velocity ->
+        if (dismissOffset.value > dismissThresholdPx || velocity > 1200f) {
+            dismissOffset.snapTo(0f)
+            onClose()
+        } else {
+            scope.launch { dismissOffset.animateTo(0f, spring()) }
+        }
+    }
+
     Surface(
         color = colors.background,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationY = dismissOffset.value
+                alpha = (1f - (dismissOffset.value / 560f)).coerceIn(0.35f, 1f)
+            },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compactTopBar = maxWidth < 860.dp
             val sidePaneWidth = (maxWidth * 0.31f).coerceIn(320.dp, 408.dp)
 
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                // Subtle pill handle + top bar (draggable downwards to dismiss)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .draggable(dragDismissState, Orientation.Vertical, onDragStopped = onDragStopped),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowDown, "Minimize player")
-                    }
-                    Text(
-                        "Now playing",
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 6.dp)
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(colors.outlineVariant),
                     )
-                    if (deviceLabel != null) {
-                        Surface(
-                            color = colors.primaryContainer,
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Text(
-                                deviceLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Filled.KeyboardArrowDown, "Minimize player")
+                        }
+                        Text(
+                            "Now playing",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (deviceLabel != null) {
+                            Surface(
+                                color = colors.primaryContainer,
+                                shape = MaterialTheme.shapes.small,
+                            ) {
+                                Text(
+                                    deviceLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        workChip()
+                        automixChip()
+                        if (sessionMood != null && onOpenMood != null) {
+                            SessionMoodChip(
+                                session = sessionMood,
+                                onClick = onOpenMood,
+                                onResetToAuto = onResetMood,
                             )
                         }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    workChip()
-                    if (sessionMood != null && onOpenMood != null) {
-                        SessionMoodChip(
-                            session = sessionMood,
-                            onClick = onOpenMood,
-                            onResetToAuto = onResetMood,
-                        )
-                    }
-                    if (lyricsContent != null) {
+                        if (lyricsContent != null) {
+                            NowPlayingPaneToggle(
+                                active = activePane == 1,
+                                icon = Icons.Outlined.Lyrics,
+                                label = if (compactTopBar) null else "Lyrics",
+                                contentDescription = if (activePane == 1) "Hide lyrics" else "Show lyrics",
+                                onClick = onToggleLyrics,
+                            )
+                        }
                         NowPlayingPaneToggle(
-                            active = activePane == 1,
-                            icon = Icons.Outlined.Lyrics,
-                            label = if (compactTopBar) null else "Lyrics",
-                            contentDescription = if (activePane == 1) "Hide lyrics" else "Show lyrics",
-                            onClick = onToggleLyrics,
+                            active = activePane == 0,
+                            icon = Icons.AutoMirrored.Filled.QueueMusic,
+                            label = if (compactTopBar) null else "Queue · ${state.queue.size}",
+                            contentDescription = if (activePane == 0) "Hide queue" else "Show queue",
+                            onClick = onToggleQueue,
                         )
+                        deviceButton()
                     }
-                    NowPlayingPaneToggle(
-                        active = activePane == 0,
-                        icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        label = if (compactTopBar) null else "Queue · ${state.queue.size}",
-                        contentDescription = if (activePane == 0) "Hide queue" else "Show queue",
-                        onClick = onToggleQueue,
-                    )
-                    deviceButton()
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -713,7 +762,10 @@ fun NowPlaying(
 
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     BoxWithConstraints(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .draggable(dragDismissState, Orientation.Vertical, onDragStopped = onDragStopped),
                         contentAlignment = Alignment.Center,
                     ) {
                         val stageW = maxWidth

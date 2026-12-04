@@ -269,29 +269,35 @@ fun seedColorScheme(
     return applyAmoledIfNeeded(surfaced, amoled = amoled, tinted = !neutralSurfaces)
 }
 
-/** Keeps `#000000` OLED canvas while preserving subtle surface-container hue tinting when [tinted] is enabled. */
+/**
+ * Systemic OLED Pure Black (`#000000`) token override:
+ * - Every primary layout surface (`background`, `surface`, `surfaceDim`, `surfaceContainerLowest`,
+ *   `surfaceContainerLow` [Settings cards, NavigationRail, PlayerBar, Queue/Lyrics panels, dialogs,
+ *   bottom sheets], and `surfaceContainer` [NavigationBar]) becomes true `#000000`, and `surfaceTint`
+ *   becomes `Color.Transparent` so M3 tonal elevation never adds brownish/coloured haze to dialogs/menus.
+ * - Elevated interactive pills/menus/inputs (`surfaceContainerHigh`, `surfaceContainerHighest`,
+ *   `surfaceBright`, `surfaceVariant`) stay near-black (`#0A0B0D` / `#121418`), picking up a subtle
+ *   accent whisper alongside `outlineVariant` when [tinted] (`Tint surfaces with accent`) is also enabled.
+ */
 fun applyAmoledIfNeeded(scheme: ColorScheme, amoled: Boolean, tinted: Boolean): ColorScheme {
     if (!amoled) return scheme
-    return if (tinted) {
-        scheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = lerp(Color(0xFF08090B), scheme.surfaceContainerLow, 0.72f),
-            surfaceContainer = lerp(Color(0xFF0E0F12), scheme.surfaceContainer, 0.78f),
-            surfaceContainerHigh = lerp(Color(0xFF141519), scheme.surfaceContainerHigh, 0.84f),
-        )
-    } else {
-        scheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF0B0C0E),
-            surfaceContainer = Color(0xFF111216),
-        )
-    }
+    val high = if (tinted) lerp(Color(0xFF0A0B0D), scheme.primaryContainer, 0.20f) else Color(0xFF0A0B0D)
+    val highest = if (tinted) lerp(Color(0xFF121418), scheme.primaryContainer, 0.25f) else Color(0xFF121418)
+    val borderVariant = if (tinted) lerp(Color(0xFF202329), scheme.primary, 0.28f) else Color(0xFF202329)
+    return scheme.copy(
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceDim = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerHigh = high,
+        surfaceContainerHighest = highest,
+        surfaceBright = highest,
+        surfaceVariant = highest,
+        outlineVariant = borderVariant,
+        surfaceTint = Color.Transparent,
+    )
 }
 
 /**

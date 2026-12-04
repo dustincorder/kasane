@@ -42,8 +42,18 @@ data class Preferences(
     /** P4 opt-in placeholder — persisted now so the flag survives across launches. */
     val analyticsEnabled: Boolean = false,
     /** Scrobbling target: "off" / "lastfm" / "listenbrainz" (ScrobbleService.key). */
-    /** Fade-out/fade-in seconds around track changes (0 = off); overlap crossfade needs a second decoder — see KI-71. */
+    /** Fade-out/fade-in seconds around track changes (0 = off); superseded by a non-OFF mix mode. */
     val crossfadeSec: Double = 0.0,
+    /** Automix mode: OFF / GAPLESS / CROSSFADE / AUTOMIX / SMART_MIX (shared MixMode names). */
+    val mixMode: String = "OFF",
+    /** Crossfade length for the mixing modes — the shared AutomixSettings default is 8s. */
+    val mixCrossfadeSec: Double = 8.0,
+    /** Smart Mix aggressiveness: SMOOTH / BALANCED / EXPERIMENTAL (shared MixAggression names). */
+    val mixAggression: String = "BALANCED",
+    /** false restricts Smart Mix candidates to the offline library — full offline operation. */
+    val mixOnlineCandidates: Boolean = true,
+    /** How strongly a manual session mood steers Smart Mix: STRICT / BALANCED / LOOSE. */
+    val mixMoodStrictness: String = "BALANCED",
     val scrobbleService: String = "off",
     /** Last.fm user's own API account + session; secrets stay in this local file, never logged. */
     val lastfmApiKey: String = "",
@@ -95,7 +105,25 @@ class DesktopSettings(private val file: File) {
             scrobbleEnabled = config.enabled)
     }
 
+    fun setAutomixSettings(cfg: cord.kasane.music.automix.AutomixSettings) = update {
+        it.copy(
+            mixMode = cfg.mode.name,
+            mixCrossfadeSec = cfg.crossfadeSec,
+            mixAggression = cfg.aggression.name,
+            mixOnlineCandidates = cfg.onlineCandidates,
+            mixMoodStrictness = cfg.moodStrictness.name,
+        )
+    }
+
     companion object {
+        fun automixSettingsOf(p: Preferences) = cord.kasane.music.automix.AutomixSettings(
+            mode = runCatching { cord.kasane.music.automix.MixMode.valueOf(p.mixMode) }.getOrDefault(cord.kasane.music.automix.MixMode.OFF),
+            crossfadeSec = p.mixCrossfadeSec,
+            aggression = runCatching { cord.kasane.music.automix.MixAggression.valueOf(p.mixAggression) }.getOrDefault(cord.kasane.music.automix.MixAggression.BALANCED),
+            onlineCandidates = p.mixOnlineCandidates,
+            moodStrictness = runCatching { cord.kasane.music.automix.MoodStrictness.valueOf(p.mixMoodStrictness) }.getOrDefault(cord.kasane.music.automix.MoodStrictness.BALANCED),
+        )
+
         fun scrobbleConfigOf(p: Preferences) = cord.kasane.music.scrobble.ScrobbleConfig(
             service = cord.kasane.music.scrobble.ScrobbleService.fromKey(p.scrobbleService),
             lastfmApiKey = p.lastfmApiKey,

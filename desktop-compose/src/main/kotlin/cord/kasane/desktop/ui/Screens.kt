@@ -983,6 +983,7 @@ fun LibraryScreen(
     val selected = if (!signedIn && tab > 1) 0 else tab
 
     // Liked songs is a pinned system playlist inside Playlists — not a standalone tab.
+    val localCount by app.localLibrary.tracks.collectAsState()
     val tabs = buildList {
         add("History")
         add(if (usage.savedCount > 0) "Saved · ${usage.savedCount}" else "Saved")
@@ -991,6 +992,7 @@ fun LibraryScreen(
             add("Albums")
             add("Artists")
         }
+        add(if (localCount.isNotEmpty()) "Local · ${localCount.size}" else "Local")
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -1018,7 +1020,9 @@ fun LibraryScreen(
                 }
             }
         }
+        val localTab = if (signedIn) 5 else 2
         when {
+            selected == localTab -> LocalFilesTab(app, actions, current.current?.id)
             signedIn && selected >= 2 -> AccountCollectionList(app, actions, AccountCollections[selected - 2], signedIn, current.current?.id, onOpenSearch)
             selected == 0 -> HistoryTab(app, actions, signedIn, current.current?.id, onOpenSearch, onOpenHome)
             else -> DownloadsScreen(app, actions, onOpenSearch = onOpenSearch)
@@ -1026,11 +1030,96 @@ fun LibraryScreen(
     }
 }
 
+/**
+ * Imported local music: import buttons (AWT pickers — the platform file dialogs Compose
+ * Desktop does not ship), the honest import summary, then the tracks themselves in the
+ * usual rows. Playback/analysis/Smart-Mix candidacy wire themselves through the model.
+ */
+@Composable
+private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?) {
+    val tracks by app.localLibrary.tracks.collectAsState()
+    var summary by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun report(kind: String, r: cord.kasane.desktop.locallibrary.DesktopLocalLibrary.ImportResult) {
+        summary = buildString {
+            append("$kind: imported ${r.imported}")
+            if (r.skippedUnsupported > 0) append(" · ${r.skippedUnsupported} unsupported")
+            if (r.skippedUndecodable > 0) append(" · ${r.skippedUndecodable} unreadable")
+        }
+    }
+    fun pick(mode: String) {
+        if (busy) return
+        busy = true
+        // The AWT dialogs are modal and own their event pump — they must not touch the
+        // compose thread; the result lands back here when the user closes the dialog.
+        Thread {
+            val picked: List<java.io.File> = runCatching {
+                when (mode) {
+                    "folder" -> {
+                        val chooser = javax.swing.JFileChooser().apply {
+                            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                            dialogTitle = "Import a music folder"
+                        }
+                        if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION)
+                            listOf(chooser.selectedFile) else emptyList()
+                    }
+                    else -> {
+                        val dialog = java.awt.FileDialog(null as? java.awt.Frame,
+                            if (mode == "zip") "Import a zip archive" else "Import audio files",
+                            java.awt.FileDialog.LOAD)
+                        dialog.isMultipleMode = mode == "files"
+                        if (mode == "zip") dialog.setFilenameFilter { _, name -> name.lowercase().endsWith(".zip") }
+                        dialog.isVisible = true
+                        dialog.files?.toList().orEmpty()
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (picked.isNotEmpty()) {
+                kotlinx.coroutines.runBlocking {
+                    when (mode) {
+                        "files" -> report("Files", app.localLibrary.importFiles(picked))
+                        "folder" -> report("Folder", app.localLibrary.importFolder(picked.first()))
+                        "zip" -> report("Archive", app.localLibrary.importZip(picked.first()))
+                    }
+                }
+            }
+            busy = false
+        }.start()
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { pick("files") }, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Files") }
+            FilledTonalButton(onClick = { pick("folder") }, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Folder") }
+            FilledTonalButton(onClick = { pick("zip") }, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Zip archive") }
+        }
+        summary?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp))
+        }
+        when {
+            tracks.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No local music yet — import files, a folder or a zip archive.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                items(tracks.size, key = { tracks[it].id }) { i ->
+                    val t = tracks[i]
+                    TrackRow(t, actions, current = currentId == t.id, onPlay = { actions.play(t) })
+                }
+            }
+        }
+    }
+}
+
 /** The account's own "Liked songs" playlist, pinned first inside Playlists like on Android. */
 internal val YtmLikedSongs = CatalogItem(cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID, CatalogKind.PLAYLIST, "Liked songs", "YouTube Music")
 /**
- * Listening history: the signed-in YouTube Music feed already arrives grouped into day shelves and
- * includes mixes; the guest session shows this run's local plays grouped by day, memory-only.
+ * Listening history: the client's own log is primary and never overwritten — the signed-in
+ * YouTube Music feed only supplements it, deduplicated per (track, day) by the shared
+ * `mergeHistory` (see its KDoc for the alignment contract). Guests and offline sessions get
+ * exactly the local grouping.
  */
 @Composable
 private fun HistoryTab(
@@ -1048,26 +1137,40 @@ private fun HistoryTab(
         )
     }
     val remote = (load as? Load.Ready)?.value
+    val merged = remember(local, remote) {
+        cord.kasane.music.library.mergeHistory(local, remote?.shelves.orEmpty(),
+            { it.playedAt }, { it.track.id }, { it.track.id })
+    }
     when {
-        remote != null && remote.shelves.any { it.items.isNotEmpty() } -> LazyColumn(
+        merged.isNotEmpty() -> LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            remote.shelves.filter { it.items.isNotEmpty() }.forEach { shelf ->
-                item(key = "day|${shelf.title}") {
+            merged.forEach { section ->
+                item(key = "day|${section.label}") {
                     Text(
-                        shelf.title,
+                        section.label,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
-                items(shelf.items, key = { "r|${it.kind}|${it.id}" }) { item ->
-                    val track = item.track()
-                    when {
-                        track != null -> TrackRow(track, actions, current = currentId == track.id, onPlay = { actions.play(track) })
-                        cord.kasane.ui.components.isCollectionMenuEligible(item) -> CatalogListRow(item, actions)
-                        else -> MixEntryRow(item.artwork, item.title, item.displaySubtitle) { actions.open(item) }
+                items(section.entries.size, key = { idx ->
+                    val e = section.entries[idx]
+                    e.local?.let { "l|${it.kind}|${it.track.id}|$idx" } ?: "r|${e.remote!!.kind}|${e.remote!!.id}|$idx"
+                }) { idx ->
+                    val entry = section.entries[idx]
+                    entry.local?.let { localEntry ->
+                        if (localEntry.kind == "mix") MixEntryRow(localEntry.track.thumbnailUri, "Radio · ${localEntry.track.title}", localEntry.track.artist) { actions.startRadio(localEntry.track) }
+                        else TrackRow(localEntry.track, actions, current = currentId == localEntry.track.id, onPlay = { actions.play(localEntry.track) })
+                    }
+                    entry.remote?.let { item ->
+                        val track = item.track()
+                        when {
+                            track != null -> TrackRow(track, actions, current = currentId == track.id, onPlay = { actions.play(track) })
+                            cord.kasane.ui.components.isCollectionMenuEligible(item) -> CatalogListRow(item, actions)
+                            else -> MixEntryRow(item.artwork, item.title, item.displaySubtitle) { actions.open(item) }
+                        }
                     }
                 }
             }
@@ -1091,28 +1194,6 @@ private fun HistoryTab(
                 secondaryActionLabel = if (!signedIn) "Sign in" else if (onOpenHome != null) "Explore Home" else null,
                 onSecondaryAction = if (!signedIn) ({ app.account.signIn(); Unit }) else onOpenHome,
             )
-        }
-        else -> {
-            val days = groupHistoryByDay(local)
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                days.forEach { section ->
-                    item(key = "day|${section.label}") {
-                        Text(
-                            section.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        )
-                    }
-                    items(section.entries, key = { "l|${it.kind}|${it.track.id}" }) { entry ->
-                        if (entry.kind == "mix") MixEntryRow(entry.track.thumbnailUri, "Radio · ${entry.track.title}", entry.track.artist) { actions.startRadio(entry.track) }
-                        else TrackRow(entry.track, actions, current = currentId == entry.track.id, onPlay = { actions.play(entry.track) })
-                    }
-                }
-            }
         }
     }
 }

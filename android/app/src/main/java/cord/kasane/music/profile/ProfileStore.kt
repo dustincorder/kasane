@@ -46,3 +46,22 @@ class MoodStore(private val file: File) {
         }
     }
 }
+
+/** Session mood (AUTO/MANUAL + vector) — manual override must survive process death:
+ *  "manual wins until reset" reads honestly across restarts, not just within one process. */
+class SessionMoodStore(private val file: File) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun load(): SessionMood = runCatching {
+        json.decodeFromString(SessionMood.serializer(), file.readText())
+    }.getOrDefault(SessionMood())
+
+    fun save(mood: SessionMood) {
+        runCatching {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(json.encodeToString(SessionMood.serializer(), mood))
+            if (!tmp.renameTo(file)) file.writeText(tmp.readText())
+        }
+    }
+}

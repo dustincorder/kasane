@@ -1,0 +1,130 @@
+package cord.kasane.music.playback
+
+import cord.kasane.music.analysis.AndroidAnalysisController
+import cord.kasane.music.automix.AutomixEngine
+import cord.kasane.music.automix.AutomixSettings
+import cord.kasane.music.automix.MixTrack
+import cord.kasane.music.automix.ScoredCandidate
+import cord.kasane.music.automix.TransitionPoints
+import cord.kasane.music.data.TrackDao
+import cord.kasane.music.locallibrary.LocalLibraryManager
+import cord.kasane.music.model.Track
+import cord.kasane.music.offline.OfflineManager
+import cord.kasane.music.profile.ProfileManager
+import cord.kasane.music.provider.YouTubeMusicProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Android glue over the shared AutomixEngine (stage 2) — mirrors DesktopAutomix: candidate
+ * assembly, explainable selection logging, transition points from the analysis cache.
+ *
+ * Candidate sources:
+ *  - the offline library: saved/cached audio rows joined with their metadata
+ *  - imported local files — analyzed straight from disk, ideal citizens of smart picks
+ *  - online: the current track's radio page, only when [AutomixSettings.onlineCandidates]
+ *
+ * Every input is honest: unanalyzed tracks pass null analysis (never guesses), the engine
+ * degrades them to neutral scores itself.
+ */
+class AndroidAutomix(
+    private val analysis: AndroidAnalysisController,
+    private val offline: OfflineManager,
+    private val localLibrary: LocalLibraryManager,
+    private val profile: ProfileManager,
+    private val trackDao: TrackDao,
+    private val ytProvider: YouTubeMusicProvider,
+) {
+    /** Explainability for verification: the last selection with its full score breakdown. */
+    @Volatile var lastPickLog: String = ""
+        private set
+    @Volatile var pickCount: Int = 0
+
+    /** watcher ticks at 250ms — a poisoned-analysis drop is logged once per track, not per tick */
+    private val poisonedLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun mixTrackOf(track: Track, online: Boolean): MixTrack = MixTrack(
+        id = track.id,
+        artist = track.artist,
+        analysis = analysis.analysis(track.id),
+        mood = runCatching { profile.moodOf(track.id) }.getOrNull(),
+        online = online,
+    )
+
+    /**
+     * Offline library candidates: complete saved or stream-cached rows only — a pick that
+     * cannot play offline is a broken promise when the network dies mid-mix. Rows without
+     * metadata never become candidates: an unnamed entry in the queue is worse than none.
+     */
+    private suspend fun offlineCandidates(): List<Pair<Track, MixTrack>> = withContext(Dispatchers.IO) {
+        val rows = runCatching { offline.allRowsNow() }.getOrDefault(emptyList())
+        rows.filter { it.complete && it.cacheKey.isNotEmpty() }.mapNotNull { row ->
+            val meta = runCatching { trackDao.getTrackById(row.videoId) }.getOrNull() ?: return@mapNotNull null
+            val t = meta.copy(streamUri = null) // resolution still flows the normal cache-first path
+            t to MixTrack(id = row.videoId, artist = meta.artist,
+                analysis = analysis.analysis(row.videoId),
+                mood = runCatching { profile.moodOf(row.videoId) }.getOrNull(),
+                online = false)
+        }
+    }
+
+    /** Imported local files — always offline candidates, decode-analyzed straight from disk. */
+    private fun localCandidates(): List<Pair<Track, MixTrack>> =
+        localLibrary.tracks.value.map { t -> t to mixTrackOf(t, online = false) }
+
+    /**
+     * Smart Mix selection at the end of a finite queue. The winner plus a log line breaking
+     * the score down — the spec requires the choice to be explainable. Null when no candidate
+     * exists at all. Anything already in the queue is hard-excluded: the diversity penalty
+     * softens repetition, but replaying what is already queued is a bug, not a taste.
+     */
+    suspend fun pickNext(
+        current: Track,
+        settings: AutomixSettings,
+        recent: List<Triple<String, String, Long>>,
+        excludeIds: Set<String>,
+        targetMood: cord.kasane.music.profile.MoodVector? = null,
+        targetManual: Boolean = false,
+    ): Pair<Track, ScoredCandidate>? {
+        val currentMix = mixTrackOf(current, online = false)
+        val offlineCands = (offlineCandidates() + localCandidates())
+            .filter { it.second.id !in excludeIds && it.second.id != current.id }
+            .distinctBy { it.second.id }
+        val onlineCands = mutableListOf<Pair<Track, MixTrack>>()
+        if (settings.onlineCandidates) {
+            runCatching { ytProvider.catalog.radioPage(current.id, null) }.getOrNull()?.tracks.orEmpty()
+                .filter { it.id !in excludeIds && it.id != current.id }
+                .take(20)
+                .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
+        }
+        val scored = AutomixEngine.pickNext(currentMix,
+            (offlineCands + onlineCands).map { it.second }, settings, recent, targetMood, targetManual) ?: return null
+        pickCount++
+        lastPickLog = "pick ${scored.track.id} score=%.2f bpm=%.2f key=%.2f energy=%.2f mood=%.2f diversity=%.2f of %d cands (%d offline/%d online) [%s]".format(
+            scored.score, scored.bpmScore, scored.keyScore, scored.energyScore, scored.moodScore,
+            scored.diversityFactor, offlineCands.size + onlineCands.size, offlineCands.size, onlineCands.size,
+            scored.explanation)
+        val mode = if (targetManual) "manual" else "auto"
+        val tgt = targetMood?.let { " target=" + it.dominant.name + "(" + mode + ")" }.orEmpty()
+        android.util.Log.i("KasaneAutomix", lastPickLog + tgt)
+        val track = (onlineCands + offlineCands).firstOrNull { it.second.id == scored.track.id }?.first
+            ?: return null
+        return track to scored
+    }
+
+    /** Transition points for a pair — engine geometry over whatever analysis exists. */
+    fun pointsFor(outgoingId: String, incomingId: String, fadeSec: Double,
+        outgoingDurationHintSec: Double = 0.0): TransitionPoints {
+        // Poisoned-analysis defense: an analysis whose duration is dramatically shorter than
+        // the real audio was decoded from a partial cache file (live-caught: 38.5s analysis
+        // for a 151s track, one fake "outro" segment at 0.0). Geometry from it is worse than
+        // no geometry — drop it and let the honest duration fallback take over.
+        val raw = analysis.analysis(outgoingId)
+        val out = raw?.takeUnless {
+            outgoingDurationHintSec > 0 && it.durationSec < outgoingDurationHintSec * 0.7 }
+        if (raw != null && out == null && poisonedLogged.add(outgoingId)) android.util.Log.i("KasaneAutomix",
+            "pointsFor $outgoingId: poisoned analysis dropped (analysisDur=${raw.durationSec}s vs real ${outgoingDurationHintSec}s) — honest fallback")
+        return AutomixEngine.transitionPoints(out, analysis.analysis(incomingId), fadeSec,
+            outgoingDurationHintSec)
+    }
+}

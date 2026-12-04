@@ -45,6 +45,40 @@ class DiagnosticsTest {
         assertTrue(File(dir, "kasane.log").readText().contains("kaboom"))
     }
 
+    // ---------- SentryClient non-fatal events ----------
+
+    @Test fun `sendError envelope carries level error, stage tag and redacted message`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+        server.start()
+        val dsn = SentryDsn("0123456789abcdef", "127.0.0.1:" + server.port, "1", scheme = "http")
+        val ok = SentryClient(OkHttpClient(), dsn).sendError(
+            type = "PlaybackError",
+            message = "media3 code=2004 http=403 posMs=12000",
+            tags = mapOf("stage" to "stream", "track_id" to "abc123xyz99"),
+            app = info,
+        )
+        assertTrue(ok)
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"level\":\"error\""), "non-fatal level, got: $body")
+        assertTrue(body.contains("\"stage\":\"stream\""))
+        assertTrue(body.contains("\"track_id\":\"abc123xyz99\""))
+        assertTrue(body.contains("\"type\":\"PlaybackError\""))
+        server.shutdown()
+    }
+
+    @Test fun `playback reporter redacts signed-url noise before logging and sinking`() {
+        var captured: PlaybackErrorReporter.PlaybackError? = null
+        PlaybackErrorReporter.sink = { captured = it }
+        PlaybackErrorReporter.report(
+            PlaybackErrorReporter.Stage.RESOLVE, "vid123",
+            "resolve failed for https://googlevideo.com/videoplayback?sig=abcdef123456&ip=1.2.3.4")
+        val msg = captured!!.message
+        assertFalse(msg.contains("abcdef123456"), "signed params must be scrubbed, got: $msg")
+        assertTrue(msg.contains("<redacted>"))
+        PlaybackErrorReporter.sink = null
+    }
+
     // ---------- CrashStore ----------
 
     private fun crash(id: String = "abc12345") = CrashRecord(

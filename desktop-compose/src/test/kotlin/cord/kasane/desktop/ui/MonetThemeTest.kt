@@ -34,7 +34,6 @@ class MonetThemeTest {
         val amber = Color(0xFFE0A030)
         val vibrant = seedColorScheme(amber, dark = true, monetStyle = MonetStyle.VIBRANT)
         val expressive = seedColorScheme(amber, dark = true, monetStyle = MonetStyle.EXPRESSIVE)
-        // Vibrant stays warm gold (red & green high, blue low), while Expressive rotates +240° into violet-magenta (blue high!)
         assertTrue(vibrant.primary.blue < 0.35f, "Vibrant amber should stay warm gold: ${vibrant.primary}")
         assertTrue(expressive.primary.blue > 0.75f && expressive.primary.blue > expressive.primary.green,
             "Expressive amber must rotate into violet-magenta instead of staying yellow: ${expressive.primary}")
@@ -43,17 +42,22 @@ class MonetThemeTest {
     }
 
     @Test
-    fun pureBlackAndSurfaceTintingCoexistWithoutWipingTint() {
-        val neutral = seedColorScheme(TetoRedSeed, dark = true, monetStyle = MonetStyle.VIBRANT, neutralSurfaces = true, pureBlack = false)
-        val tinted = seedColorScheme(TetoRedSeed, dark = true, monetStyle = MonetStyle.VIBRANT, neutralSurfaces = false, pureBlack = false)
-        val amoledNeutral = seedColorScheme(TetoRedSeed, dark = true, monetStyle = MonetStyle.VIBRANT, neutralSurfaces = true, pureBlack = true)
-        val amoledTinted = seedColorScheme(TetoRedSeed, dark = true, monetStyle = MonetStyle.VIBRANT, neutralSurfaces = false, pureBlack = true)
+    fun pureBlackForcesTrueZeroBlackAcrossAllPrimarySurfacesEvenWhenTintSurfacesEnabled() {
+        val amber = Color(0xFFA07C1B)
+        val amoledNeutral = seedColorScheme(amber, dark = true, monetStyle = MonetStyle.VIBRANT, neutralSurfaces = true, pureBlack = true)
+        val amoledTinted = seedColorScheme(amber, dark = true, monetStyle = MonetStyle.VIBRANT, neutralSurfaces = false, pureBlack = true)
 
-        assertEquals(Color.Black, amoledNeutral.background)
-        assertEquals(Color.Black, amoledTinted.background)
-        assertNotEquals(Color.Black, neutral.background)
-        assertNotEquals(neutral.surfaceContainerHigh, tinted.surfaceContainerHigh)
-        assertNotEquals(amoledNeutral.surfaceContainerLow, amoledTinted.surfaceContainerLow,
-            "Enabling both Pure black and Tint surfaces must keep surface containers tinted")
+        for (s in listOf(amoledNeutral, amoledTinted)) {
+            assertEquals(Color.Black, s.background)
+            assertEquals(Color.Black, s.surface)
+            assertEquals(Color.Black, s.surfaceDim)
+            assertEquals(Color.Black, s.surfaceContainerLowest)
+            assertEquals(Color.Black, s.surfaceContainerLow, "Settings cards, rails, player bar, queue & dialogs must be #000000")
+            assertEquals(Color.Black, s.surfaceContainer, "Navigation bars & containers must be #000000")
+            assertEquals(Color.Transparent, s.surfaceTint, "M3 tonal elevation must not add coloured haze over #000000 dialogs/menus")
+        }
+        // Subtle border & floating-pill accent whisper still distinguishes tinted vs untinted OLED
+        assertNotEquals(amoledNeutral.outlineVariant, amoledTinted.outlineVariant)
+        assertNotEquals(amoledNeutral.surfaceContainerHigh, amoledTinted.surfaceContainerHigh)
     }
 }

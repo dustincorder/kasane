@@ -85,7 +85,7 @@ class DesktopAnalysisTest {
         if (!ffmpegAvailable()) return
         val dir = createTempDir()
         val wav = makeWav(dir, durSec = 1.5)
-        val analysis = DesktopAnalysis(dir, playbackActive = { false }, cpuLoad = { 0.0 }, onBattery = { false })
+        val analysis = DesktopAnalysis(dir, cpuLoad = { 0.0 }, onBattery = { false })
         analysis.submit("tone", wav, AnalysisPriority.BACKGROUND)
         var waited = 0L
         while (analysis.analysisFor("tone") == null && waited < 15_000) {
@@ -101,21 +101,23 @@ class DesktopAnalysisTest {
     }
 
     @Test
-    fun `playback pause hook holds the worker`() {
+    fun `system pressure pauses the worker, playback alone does not`() {
+        // KI-74 closure contract: music playing never blocks analysis (the stream follower IS
+        // the playing track's decode — network-paced, reniced). System-wide pressure does.
         if (!ffmpegAvailable()) return
         val dir = createTempDir()
         val wav = makeWav(dir, durSec = 3.0)
-        var playing = true
-        val analysis = DesktopAnalysis(dir, playbackActive = { playing }, cpuLoad = { 0.0 }, onBattery = { false })
+        var underPressure = true
+        val analysis = DesktopAnalysis(dir, cpuLoad = { if (underPressure) 0.95 else 0.0 }, onBattery = { false })
         analysis.submit("tone2", wav)
         Thread.sleep(600)
-        assertNull(analysis.analysisFor("tone2"), "analysis must not complete while playback is active")
-        playing = false
+        assertNull(analysis.analysisFor("tone2"), "analysis must not complete under system CPU pressure")
+        underPressure = false
         var waited = 0L
         while (analysis.analysisFor("tone2") == null && waited < 15_000) {
             Thread.sleep(100); waited += 100
         }
-        assertNotNull(analysis.analysisFor("tone2"), "analysis must proceed once playback releases the worker")
+        assertNotNull(analysis.analysisFor("tone2"), "analysis must proceed once pressure releases the worker")
         analysis.close()
     }
 }

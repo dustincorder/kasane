@@ -94,7 +94,8 @@ class DesktopIntelligenceTest {
         val intel = make(dir, cache)
         assertNull(intel.moodFor("unknown"), "un-analyzed track has no mood — absent, not neutral")
         cache.map["dance"] = TrackAnalysis(version = 1, durationSec = 200f, bpm = 128f,
-            energyDb = -12f, arousal = 0.8f, valence = 0.7f, danceability = 0.9f, keyTonic = 9, keyMinor = false)
+            energyDb = -12f, arousal = 0.8f, valence = 0.7f, danceability = 0.9f, keyTonic = 9, keyMinor = false,
+            spectralCentroidHz = 3000f, loudnessRange = 6f)
         val mood = intel.moodFor("dance")
         assertNotNull(mood)
         assertTrue(mood[Mood.ENERGETIC] + mood[Mood.EUPHORIC] > 0.4f,

@@ -18,10 +18,15 @@ private fun features(
     danceability: Float = 0.5f,
     minor: Boolean = false,
     keyConfidence: Float = 0.8f,
+    // mid-bright default — post-calibration the classifier reads spectral darkness;
+    // fixtures that don't care about brightness must not read as pitch-black ambient texture
+    spectralCentroidHz: Float = 2000f,
+    loudnessRange: Float = 5f,
 ) = TrackAnalysis(
     version = 1, durationSec = 200f, bpm = bpm, keyTonic = 0, keyMinor = minor,
     keyConfidence = keyConfidence, energyDb = energyDb, danceability = danceability,
     valence = valence, arousal = arousal, moodConfidence = 0.3f,
+    spectralCentroidHz = spectralCentroidHz, loudnessRange = loudnessRange,
 )
 
 class ProfileMoodTest {
@@ -191,7 +196,7 @@ class ProfileMoodTest {
     }
 
     @Test fun `sparse slow non-danceable tilts atmospheric`() {
-        val m = TrackMoodClassifier.classify(features(bpm = 60f, energyDb = -42f, danceability = 0.05f, arousal = 0.25f, valence = 0.5f))
+        val m = TrackMoodClassifier.classify(features(bpm = 60f, energyDb = -42f, danceability = 0.05f, arousal = 0.25f, valence = 0.5f, spectralCentroidHz = 1000f, loudnessRange = 10f))
         assertTrue("atmospheric in top-2: dominant=${m.dominant}",
             m[Mood.ATMOSPHERIC] >= m.weights.sortedDescending()[1])
     }

@@ -58,6 +58,8 @@ data class QueueUiState(
     val isPlaying: Boolean = false,
     val isLoading: Boolean = false,
     val shuffle: Boolean = false,
+    /** Queue indices the Smart Mix engine appended — honest "Auto" marking, entry-level. */
+    val autoAddedIndices: Set<Int> = emptySet(),
 )
 
 /**
@@ -146,17 +148,30 @@ fun QueueContent(
                         TrackListItem(track, onClick = { onPlayIndex(queueIndex) }, menu = menu,
                             mood = trackMood?.invoke(track.id),
                             modifier = Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface),
-                            trailing = if (reorderable) ({
-                                Icon(Icons.Default.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
-                                        onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                        onDragStopped = {
-                                            val start = dragStartIndex; dragStartIndex = null
-                                            val now = upNext.indexOf(queueIndex)
-                                            // Queue indices after the current item are contiguous in play order when shuffle is off.
-                                            if (start != null && now >= 0) onMove(start, sections.currentIndex + 1 + now)
-                                        }))
-                            }) else null)
+                            trailing = run {
+                                val drag: (@Composable () -> Unit)? = if (reorderable) ({
+                                    Icon(Icons.Default.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
+                                            onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStopped = {
+                                                val start = dragStartIndex; dragStartIndex = null
+                                                val now = upNext.indexOf(queueIndex)
+                                                // Queue indices after the current item are contiguous in play order when shuffle is off.
+                                                if (start != null && now >= 0) onMove(start, sections.currentIndex + 1 + now)
+                                            }))
+                                }) else null
+                                // Smart Mix picks are honestly marked — the user never asked for
+                                // them, the queue must not pretend otherwise.
+                                val badge: (@Composable () -> Unit)? = if (queueIndex in state.autoAddedIndices) ({
+                                    AutoAddedQueueBadge(Modifier.padding(end = 4.dp))
+                                }) else null
+                                when {
+                                    badge != null && drag != null -> ({ Row(verticalAlignment = Alignment.CenterVertically) { badge(); drag() } })
+                                    badge != null -> badge
+                                    drag != null -> drag
+                                    else -> null
+                                }
+                            })
                     }
                 }
             }

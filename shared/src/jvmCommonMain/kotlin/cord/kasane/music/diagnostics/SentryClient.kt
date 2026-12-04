@@ -48,6 +48,33 @@ class SentryClient(private val http: OkHttpClient, private val dsn: SentryDsn) {
         http.newCall(req).execute().use { it.isSuccessful }
     }.getOrDefault(false)
 
+    /**
+     * Non-fatal error event — playback failures and friends. No stacktrace (there usually
+     * is none worth grouping by); grouping happens on type+stage tags and the message.
+     * Everything in [tags] and [message] must already be secret-free — the caller passes
+     * structured fields and redacted text, this method changes nothing.
+     */
+    fun sendError(type: String, message: String, tags: Map<String, String>, app: DiagnosticsInfo): Boolean = runCatching {
+        val eventId = java.util.UUID.randomUUID().toString().replace("-", "")
+        val header = """{"event_id":"$eventId","dsn":"${dsn.envelopeUrl}",""" +
+            """"sdk":{"name":"kasane.diagnostics","version":"${app.version}"}}"""
+        val tagsJson = (tags + mapOf("channel" to app.channel, "platform" to app.platform))
+            .entries.joinToString(",") { (k, v) -> "${jsonStr(k)}:${jsonStr(v)}" }
+        val event = """{"event_id":"$eventId","timestamp":"${java.time.Instant.ofEpochMilli(System.currentTimeMillis())}",""" +
+            """"platform":"java","level":"error","release":"${app.appName}@${app.version}",""" +
+            """"tags":{$tagsJson},""" +
+            """"contexts":{"os":{"name":${jsonStr(app.osName)},"version":${jsonStr(app.osVersion)}},""" +
+            """"app":{"app_name":${jsonStr(app.appName)},"app_version":${jsonStr(app.version)}}},""" +
+            """"exception":{"values":[{"type":${jsonStr(type)},"value":${jsonStr(message)}}]}}"""
+        val itemHeader = """{"type":"event","length":${event.toByteArray(Charsets.UTF_8).size}}"""
+        val body = "$header\n$itemHeader\n$event".toRequestBody("application/x-sentry-envelope".toMediaType())
+        val req = Request.Builder().url(dsn.envelopeUrl).post(body)
+            .header("X-Sentry-Auth",
+                "Sentry sentry_version=7, sentry_key=${dsn.publicKey}, sentry_client=kasane/${app.version}")
+            .build()
+        http.newCall(req).execute().use { it.isSuccessful }
+    }.getOrDefault(false)
+
     private fun eventJson(eventId: String, crash: CrashRecord): String {
         val frames = parseFrames(crash.stacktrace)
         val framesJson = frames.joinToString(",") { f ->

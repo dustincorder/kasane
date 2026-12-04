@@ -1,6 +1,6 @@
 package cord.kasane.desktop
 
-import cord.kasane.desktop.audio.MpvEngine
+import cord.kasane.desktop.audio.OverlapEngine
 import cord.kasane.desktop.audio.StreamProxy
 import cord.kasane.desktop.library.LocalLibrary
 import cord.kasane.desktop.playback.DesktopPlayer
@@ -62,7 +62,9 @@ class DesktopApp(
     val library = LocalLibrary(File(root, "library.json"))
     val likes = cord.kasane.desktop.library.DesktopLikes(scope, { account.session() },
         read = catalog::likeState, write = catalog::setLikedFor, writeDislike = catalog::setDislikedFor)
-    val engine = MpvEngine(audioOutput)
+    /** Dual-mpv overlap facade: externally a single AudioEngine, internally two instances —
+     *  true crossfade overlap is impossible in one mpv (KI-71), so the pair ping-pongs. */
+    val engine = OverlapEngine(audioOutput)
     val mpvVersion: String = runCatching {
         ProcessBuilder("mpv", "--version").start().inputStream.bufferedReader().readLine()?.split(' ')?.getOrNull(1)
     }.getOrNull() ?: "unknown version"
@@ -81,13 +83,10 @@ class DesktopApp(
         cord.kasane.desktop.metadata.FileMetadataStore(File(root, "metadata.json")),
         enabled = { settings.prefs.value.enrichMetadata })
     /** Saved music, the stream cache and the download queue; playback consults it before the network. */
-    /** Wired into the analyzer's playback-pause hook once the player exists. */
-    private val playbackActiveHolder = object { var active: () -> Boolean = { false } }
     /** Audio-analysis adapter (MI-1): ffmpeg streaming decode, single low-priority worker,
      *  versioned cache; saved/cached files only — online streams are analyzed from the
      *  write-through cache once complete, never re-downloaded (KNOWN_ISSUES limitation). */
-    val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root,
-        playbackActive = { playbackActiveHolder.active() })
+    val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root)
     /** Intelligence integration (MI-2): listening events → persisted profile, mood tags from
      *  the analysis cache, session mood with manual override. Local file only. */
     val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root, scope, analysis.cache)
@@ -106,10 +105,18 @@ class DesktopApp(
 
     /** GitHub Releases update checker (channel from the build variant) + download/install. */
     val updates = cord.kasane.desktop.update.DesktopUpdates(scope, http, settings, File(root, "updates"))
-    val streams: cord.kasane.desktop.playback.StreamSource = cord.kasane.desktop.playback.OfflineStreamSource(selector, offline)
+    /** Imported local music: managed copies in the data dir, ffprobe tags, mpv playback. */
+    val localLibrary = cord.kasane.desktop.locallibrary.DesktopLocalLibrary(root)
+    val streams: cord.kasane.desktop.playback.StreamSource = cord.kasane.desktop.playback.OfflineStreamSource(selector, offline,
+        localLibrary = { id -> localLibrary.fileFor(id) })
 
     init {
         analysis.workEvents = backgroundWork
+        analysis.streamCache = object : cord.kasane.desktop.analysis.DesktopAnalysis.StreamCacheAccess {
+            override fun contentLength(videoId: String) = offline.record(videoId)?.contentLength ?: 0L
+            override fun contiguousPrefix(videoId: String) = offline.contiguousPrefix(videoId)
+            override fun streamFile(videoId: String) = offline.streamFile(videoId)
+        }
         backgroundWork.start()
         // Analyze the local library in the background — the versioned cache makes repeat passes
         // nearly free. Covers pinned saves and replayable stream-cache entries alike; the
@@ -123,20 +130,38 @@ class DesktopApp(
                     .forEach { row -> offline.localFile(row.videoId)?.let { analysis.submit(row.videoId, it) } }
             }
         }
+        // Imported local music analyzes straight from disk — the managed file IS the decode
+        // source, no stream follow, no network. Reactive: imports land mid-session.
+        scope.launch {
+            localLibrary.tracks.collect { list ->
+                list.forEach { t -> t.streamUri?.let { path ->
+                    val f = java.io.File(path)
+                    if (f.exists()) analysis.submit(t.id, f)
+                } }
+            }
+        }
     }
     /** User-chosen scrobbling (Last.fm / ListenBrainz); queue survives restarts in scrobbles.json. */
     val scrobbler = cord.kasane.music.scrobble.Scrobbler(scope,
         cord.kasane.music.scrobble.JsonScrobbleQueueStore(File(root, "scrobbles.json")))
+    /** Smart Mix glue: offline-library + radio candidates, explainable scoring, transition points. */
+    private val automix = cord.kasane.desktop.playback.DesktopAutomix(analysis, offline, intelligence,
+        cord.kasane.desktop.playback.RadioSource(catalog::radioPage),
+        localTracks = { localLibrary.tracks.value })
     val player = DesktopPlayer(scope, engine, streams, cord.kasane.desktop.playback.RadioSource(catalog::radioPage), library,
         onPlayed = { track ->
             offline.played(track)
-            // The playing track outranks background scans; when it came from the network its
-            // file appears in the stream cache as playback proceeds — the periodic scan picks it up.
-            offline.localFile(track.id)?.let {
-                analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.PLAYBACK) }
+            // The playing track outranks background scans. Already-local files decode straight away;
+            // online streams are analyzed WHILE playing from the write-through cache as it fills —
+            // zero extra network bytes, the earliest completion the spec allows (KI-74).
+            val local = offline.localFile(track.id)
+            if (local != null) analysis.submit(track.id, local, cord.kasane.music.analysis.AnalysisPriority.PLAYBACK)
+            else analysis.submitStreamFollow(track.id)
         },
         scrobbler = scrobbler,
         listenSink = intelligence::recordEvent,
+        overlap = engine,
+        automix = automix,
         onCountedPlay = { _, stream, positionSec, durationSec ->
             // Counted plays report back to YouTube's watch endpoints so the signed-in history feed
             // picks them up — the same ping the web client sends, fire-and-forget.
@@ -154,11 +179,13 @@ class DesktopApp(
     init {
         // Crossfade opt-in follows settings — must launch after `player` exists: the flow emits
         // the current value immediately, and in the first init block the field is still null.
-        scope.launch { settings.prefs.collect { player.crossfadeSec = it.crossfadeSec } }
+        scope.launch { settings.prefs.collect { p ->
+            player.crossfadeSec = p.crossfadeSec
+            player.mixSettings = DesktopSettings.automixSettingsOf(p)
+        } }
     }
     init {
         // Now that the player exists the analyzer can yield to active playback.
-        playbackActiveHolder.active = { player.state.value.isPlaying }
     }
     /** MPRIS2 endpoint (media keys, KDE applet); started by the UI process, inert elsewhere. */
     val mpris = cord.kasane.desktop.mpris.MprisServer(player, scope)

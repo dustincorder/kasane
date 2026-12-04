@@ -154,18 +154,7 @@ class PlaybackService : MediaSessionService() {
         // The timeline retains stable media IDs; expiring CDN URLs never become the queue identity.
         val network = androidx.media3.datasource.DefaultHttpDataSource.Factory()
             .setConnectTimeoutMs(15000).setReadTimeoutMs(15000)
-        val factory = object : androidx.media3.exoplayer.source.MediaSource.Factory {
-            override fun setDrmSessionManagerProvider(provider: androidx.media3.exoplayer.drm.DrmSessionManagerProvider) = this
-            override fun setLoadErrorHandlingPolicy(policy: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy) = this
-            override fun getSupportedTypes() = intArrayOf(C.CONTENT_TYPE_HLS, C.CONTENT_TYPE_OTHER)
-            override fun createMediaSource(item: MediaItem): androidx.media3.exoplayer.source.MediaSource =
-                if (item.localConfiguration?.uri?.scheme == "kasane")
-                    TransportMediaSource(item, app.ytProvider.hlsResolver::resolve, network,
-                        playbackPositionMs = { if (player.currentMediaItem?.mediaId == item.mediaId) player.currentPosition else 0L },
-                        offline = app.offline)
-                else DefaultMediaSourceFactory(DefaultDataSource.Factory(this@PlaybackService))
-                    .setLoadErrorHandlingPolicy(BoundedStreamLoadPolicy()).createMediaSource(item)
-        }
+        val factory = buildMediaSourceFactory(app, network)
         // SilenceTap sees decoded PCM: a music video's muted intro becomes a lyrics offset.
         val silenceTap = SilenceTap { epoch, introMs ->
             if (epoch == silenceEpoch) app.introSilenceMs.value = introMs ?: 0
@@ -213,6 +202,10 @@ class PlaybackService : MediaSessionService() {
                 val http = generateSequence<Throwable>(error) { it.cause }
                     .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()
                 android.util.Log.w("KasanePlayback", "videoId=${player.currentMediaItem?.mediaId} event=playback_error positionMs=${player.currentPosition} media3Code=${error.errorCode} http=${http?.responseCode ?: -1}")
+                cord.kasane.music.diagnostics.PlaybackErrorReporter.report(
+                    cord.kasane.music.diagnostics.PlaybackErrorReporter.Stage.STREAM,
+                    player.currentMediaItem?.mediaId ?: "unknown",
+                    "media3 code=${error.errorCode} http=${http?.responseCode ?: -1} posMs=${player.currentPosition}")
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { recordHistory() }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
@@ -254,13 +247,37 @@ class PlaybackService : MediaSessionService() {
         // player: setMediaItems without prepare() renders instantly and stays offline-safe —
         // kasane:// items resolve on play (AndroidPlaybackPersistence).
         persistence = AndroidPlaybackPersistence(
-            player, JsonPlaybackStateStore(java.io.File(filesDir, "playback.json")), scope)
+            player, JsonPlaybackStateStore(java.io.File(filesDir, "playback.json")), scope,
+            volumeOverride = { automixController?.userVolumeDuringOverlap() })
         persistence.restore()
         persistence.start()
 
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
+
+        // Automix stage 2: the standby player factory mirrors the main player's media source
+        // factory (same resolution, same cache) minus the analysis/silence taps and WITHOUT
+        // audio-focus handling — overlapping two focus-holding players would fight.
+        val androidAutomix = AndroidAutomix(app.analysisController, app.offline, app.localLibrary,
+            app.profileManager, app.database.trackDao(), app.ytProvider)
+        automixController = AutomixController(app, player, scope, androidAutomix) {
+            val sbNetwork = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                .setConnectTimeoutMs(15000).setReadTimeoutMs(15000)
+            var sbPlayer: ExoPlayer? = null
+            val sbFactory = buildMediaSourceFactory(app, sbNetwork) {
+                sbPlayer?.let { (it.currentMediaItem?.mediaId to it.currentPosition) } ?: (null to 0L)
+            }
+            ExoPlayer.Builder(this).setMediaSourceFactory(sbFactory)
+                .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .setUsage(C.USAGE_MEDIA).build(), false)
+                .build().also {
+                    it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
+                    sbPlayer = it
+                }
+        }
+        automixController?.start()
         // The history threshold is position-based: poll while playing until the play counts.
         scope.launch {
             while (true) {
@@ -306,6 +323,36 @@ class PlaybackService : MediaSessionService() {
                 .header("Cookie", session.cookie).build()).execute().close()
         }
     }
+    /**
+     * The media source factory shared by the main player and automix standby players:
+     * kasane:// items resolve through TransportMediaSource (offline-cache-first, SABR/HLS),
+     * everything else (local files, direct urls) through the default progressive path.
+     * The playback-position provider differs per player — SABR position updates must never
+     * read the wrong clock.
+     */
+    private fun buildMediaSourceFactory(app: KasaneApplication,
+        network: androidx.media3.datasource.DefaultHttpDataSource.Factory,
+        positionOf: () -> Pair<String?, Long> = {
+            if (::player.isInitialized) (player.currentMediaItem?.mediaId to player.currentPosition) else (null to 0L)
+        }): androidx.media3.exoplayer.source.MediaSource.Factory =
+        object : androidx.media3.exoplayer.source.MediaSource.Factory {
+            override fun setDrmSessionManagerProvider(provider: androidx.media3.exoplayer.drm.DrmSessionManagerProvider) = this
+            override fun setLoadErrorHandlingPolicy(policy: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy) = this
+            override fun getSupportedTypes() = intArrayOf(C.CONTENT_TYPE_HLS, C.CONTENT_TYPE_OTHER)
+            override fun createMediaSource(item: MediaItem): androidx.media3.exoplayer.source.MediaSource =
+                if (item.localConfiguration?.uri?.scheme == "kasane")
+                    TransportMediaSource(item, app.ytProvider.hlsResolver::resolve, network,
+                        playbackPositionMs = {
+                            val (id, pos) = positionOf()
+                            if (id == item.mediaId) pos else 0L
+                        },
+                        offline = app.offline)
+                else DefaultMediaSourceFactory(DefaultDataSource.Factory(this@PlaybackService))
+                    .setLoadErrorHandlingPolicy(BoundedStreamLoadPolicy()).createMediaSource(item)
+        }
+
+    private var automixController: AutomixController? = null
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Swiping Kasane out of recents stops playback and drops the notification, like YTM.
@@ -328,6 +375,7 @@ class PlaybackService : MediaSessionService() {
         // clean stop loses nothing; a killed process loses at most the periodic window.
         (application as? KasaneApplication)?.let { runCatching { it.scrobbler.trackStopped() } }
         if (::persistence.isInitialized) { persistence.flush(); persistence.close() }
+        automixController?.stop()
         scope.cancel()
         mediaSession?.let { it.player.release(); it.release() }
         mediaSession = null

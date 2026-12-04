@@ -1,0 +1,105 @@
+package cord.kasane.desktop.playback
+
+import cord.kasane.desktop.analysis.DesktopAnalysis
+import cord.kasane.desktop.intelligence.DesktopIntelligence
+import cord.kasane.desktop.offline.DesktopOffline
+import cord.kasane.music.automix.AutomixEngine
+import cord.kasane.music.automix.AutomixSettings
+import cord.kasane.music.automix.MixTrack
+import cord.kasane.music.automix.ScoredCandidate
+import cord.kasane.music.automix.TransitionPoints
+import cord.kasane.music.model.Track
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Desktop glue over the shared AutomixEngine (stage 2): candidate assembly, selection with
+ * explainable logging, and transition points from the analysis cache. Every input the engine
+ * scores is honest — unanalyzed tracks pass null analysis, never guesses; the shared engine
+ * already degrades them to neutral feature scores (the no-analysis fallback).
+ *
+ * Candidate sources:
+ *  - offline library: pinned saves + completed stream-cache entries, analyzed or not
+ *  - online: the current track's radio page (only when [AutomixSettings.onlineCandidates])
+ *
+ * Anti-loop inputs are the player's recent listen facts: (trackId, artist, timestampMs).
+ */
+class DesktopAutomix(
+    private val analysis: DesktopAnalysis,
+    private val offline: DesktopOffline,
+    private val intelligence: DesktopIntelligence,
+    private val radio: RadioSource,
+    /** Imported local music tracks — offline candidates on equal footing with saved music. */
+    private val localTracks: () -> List<Track> = { emptyList() },
+) {
+    /** Explainability for verification and debugging: the last selection with its breakdown. */
+    @Volatile var lastPickLog: String = ""
+        private set
+    /** Observability: how many smart picks happened this run. */
+    @Volatile var pickCount: Int = 0
+        private set
+
+    fun mixTrackOf(track: Track, online: Boolean): MixTrack = MixTrack(
+        id = track.id,
+        artist = track.artist,
+        analysis = analysis.analysisFor(track.id),
+        mood = runCatching { intelligence.moodFor(track.id) }.getOrNull(),
+        online = online,
+    )
+
+    /** Offline library candidates — saved and fully cached tracks, with whatever analysis exists.
+     *  Rows without metadata never become candidates: an unnamed pick in the queue is worse than none. */
+    private fun offlineCandidates(): List<Pair<Track, MixTrack>> =
+        offline.records.value
+            .filter { ((it.pinned && it.state == "saved") || (!it.pinned && it.state == "cached")) && it.track != null }
+            .map { row ->
+                val t = row.track!!
+                t to MixTrack(id = row.videoId, artist = t.artist,
+                    analysis = analysis.analysisFor(row.videoId),
+                    mood = runCatching { intelligence.moodFor(row.videoId) }.getOrNull(),
+                    online = false)
+            }
+
+    /**
+     * Smart Mix selection at the end of a finite queue. Returns the winner and a log line
+     * breaking the score down — the spec requires the choice to be explainable. Null when no
+     * candidate exists at all (empty library, offline-only with nothing saved).
+     */
+    suspend fun pickNext(
+        current: Track,
+        settings: AutomixSettings,
+        recent: List<Triple<String, String, Long>>,
+        excludeIds: Set<String>,
+    ): Pair<Track, ScoredCandidate>? {
+        val currentMix = mixTrackOf(current, online = false)
+        // Anti-loop hard gate: anything already in the queue never becomes a candidate —
+        // the diversity penalty softens repetition, but replaying the just-played track is a bug.
+        val localCands = localTracks().map { t -> t to mixTrackOf(t, online = false) }
+        val offlineCands = (offlineCandidates() + localCands).filter { it.second.id !in excludeIds && it.second.id != current.id }
+        val onlineCands: MutableList<Pair<Track, MixTrack>> = mutableListOf()
+        if (settings.onlineCandidates) {
+            runCatching { radio.radioPage(current.id, null) }.getOrNull()?.tracks.orEmpty()
+                .filter { it.id !in excludeIds && it.id != current.id }
+                .take(20)
+                .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
+        }
+        val scored = AutomixEngine.pickNext(currentMix,
+            (offlineCands + onlineCands).map { it.second }, settings, recent) ?: return null
+        pickCount++
+        lastPickLog = "pick ${scored.track.id} score=%.2f bpm=%.2f key=%.2f energy=%.2f mood=%.2f diversity=%.2f of %d cands (%d offline/%d online)".format(
+            scored.score, scored.bpmScore, scored.keyScore, scored.energyScore, scored.moodScore,
+            scored.diversityFactor, offlineCands.size + onlineCands.size, offlineCands.size, onlineCands.size)
+        cord.kasane.music.diagnostics.DiagLog.i("Automix", lastPickLog)
+        val track = (onlineCands + offlineCands).firstOrNull { it.second.id == scored.track.id }?.first
+            ?: return null
+        return track to scored
+    }
+
+    /**
+     * Where the transition starts in each track. AUTOMIX/SMART_MIX read the analyses;
+     * unanalyzed tracks fall back to the time-based points inside the shared engine — the
+     * honest no-analysis path the spec demands.
+     */
+    fun pointsFor(outgoingId: String, incomingId: String, fadeSec: Double): TransitionPoints =
+        AutomixEngine.transitionPoints(analysis.analysisFor(outgoingId), analysis.analysisFor(incomingId), fadeSec)
+}

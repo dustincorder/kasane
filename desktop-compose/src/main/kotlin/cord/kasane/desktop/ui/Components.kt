@@ -107,6 +107,7 @@ import cord.kasane.ui.components.buildCollectionMenuEntries
 import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.components.isCollectionMenuEligible
 import cord.kasane.ui.components.MenuEntry
+import cord.kasane.ui.screens.AutoAddedQueueBadge
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
@@ -367,6 +368,7 @@ fun TrackRow(
     current: Boolean = false,
     menuExtras: List<MenuEntry> = emptyList(),
     showMoodTag: Boolean = false,
+    autoAdded: Boolean = false,
     onPlay: () -> Unit = { actions.play(track) },
 ) {
     val hover = remember { MutableInteractionSource() }
@@ -441,6 +443,9 @@ fun TrackRow(
                     if (showMoodTag) {
                         val mood = remember(track.id) { actions.trackMood(track.id) }
                         TrackMoodTag(mood, compact = true, singleLabelWhenCompact = true)
+                    }
+                    if (autoAdded) {
+                        AutoAddedQueueBadge()
                     }
                 }
             }
