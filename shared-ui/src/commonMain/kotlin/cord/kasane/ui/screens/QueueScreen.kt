@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.model.Track
 import cord.kasane.music.playback.QueuePolicy
+import cord.kasane.music.profile.MoodVector
 import cord.kasane.ui.components.MenuEntry
 import cord.kasane.ui.components.TrackListItem
 import cord.kasane.ui.theme.labelMediumMuted
@@ -72,6 +73,7 @@ fun QueueContent(
     onMove: (from: Int, to: Int) -> Unit,
     onRemove: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    trackMood: ((String) -> MoodVector?)? = null,
     headerTrailing: (@Composable () -> Unit)? = null,
 ) {
     val sections = remember(state.queue.size, state.currentIndex, state.upcomingOrder) {
@@ -116,6 +118,7 @@ fun QueueContent(
                         onClick = { onPlayIndex(sections.currentIndex) },
                         isPlaying = state.isPlaying,
                         isLoading = state.isLoading,
+                        mood = trackMood?.invoke(current.id),
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
                             .clip(MaterialTheme.shapes.small)
@@ -141,6 +144,7 @@ fun QueueContent(
                         }
                     }) {
                         TrackListItem(track, onClick = { onPlayIndex(queueIndex) }, menu = menu,
+                            mood = trackMood?.invoke(track.id),
                             modifier = Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface),
                             trailing = if (reorderable) ({
                                 Icon(Icons.Default.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,

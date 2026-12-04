@@ -28,9 +28,11 @@ import cord.kasane.music.lyrics.LyricLine
 import cord.kasane.music.lyrics.wordsCarryInlineWhitespace
 import kotlin.math.abs
 
+private const val AUDIO_OUTPUT_LATENCY_MS = 45L
+
 /**
- * Extrapolates [positionMs] at display frame rate while [enabled] is true so word-by-word
- * lyric sweeps stay smooth even when the underlying player reports position every 50–400 ms.
+ * Extrapolates [positionMs] at display frame rate while [enabled] is true without forward
+ * ratcheting: gentle drift correction converges smoothly to the player's true clock.
  */
 @Composable
 fun rememberSmoothLyricPositionMs(positionMs: Long, enabled: Boolean): State<Long> {
@@ -41,24 +43,32 @@ fun rememberSmoothLyricPositionMs(positionMs: Long, enabled: Boolean): State<Lon
         return smooth
     }
     LaunchedEffect(enabled) {
-        var anchorPos = target
+        var anchorPos = target.toDouble()
         var anchorNanos = 0L
+        var rate = 1.0
         var lastSeenTarget = target
         smooth.longValue = target
         while (true) {
             withFrameNanos { frameNanos ->
                 if (anchorNanos == 0L) anchorNanos = frameNanos
+                val dtMs = (frameNanos - anchorNanos) / 1_000_000.0
+                val current = anchorPos + dtMs * rate
                 val latest = target
-                val current = anchorPos + (frameNanos - anchorNanos) / 1_000_000L
                 if (latest != lastSeenTarget) {
                     lastSeenTarget = latest
-                    val drift = latest - current
-                    // Snap on seeks/track jumps; gently re-anchor forward ticks without backward micro-stutter.
-                    anchorPos = if (abs(drift) > 220L) latest else maxOf(current, latest)
+                    val drift = latest.toDouble() - current
+                    if (abs(drift) > 260.0) {
+                        anchorPos = latest.toDouble()
+                        rate = 1.0
+                    } else {
+                        anchorPos = current
+                        rate = (1.0 + drift / 400.0).coerceIn(0.75, 1.25)
+                    }
                     anchorNanos = frameNanos
-                    smooth.longValue = anchorPos
+                    smooth.longValue = anchorPos.toLong()
                 } else {
-                    smooth.longValue = current
+                    val capped = minOf(current, lastSeenTarget + 480.0)
+                    smooth.longValue = capped.toLong()
                 }
             }
         }
@@ -131,12 +141,12 @@ fun WordSyncedLyricText(
                 val nextWordStart = line.words.getOrNull(idx + 1)?.startMs
                 val rawEnd = when {
                     word.endMs > wStart -> word.endMs
-                    nextWordStart != null && nextWordStart > wStart -> minOf(nextWordStart, wStart + 450L)
-                    line.endMs > wStart -> minOf(line.endMs, wStart + 450L)
-                    else -> wStart + 260L
+                    nextWordStart != null && nextWordStart > wStart -> minOf(nextWordStart, wStart + 380L)
+                    line.endMs > wStart -> minOf(line.endMs, wStart + 380L)
+                    else -> wStart + 220L
                 }
-                val wEnd = wStart + (rawEnd - wStart).coerceAtLeast(150L)
-                val settleStart = if (nextWordStart != null && nextWordStart > wStart) maxOf(wEnd, minOf(nextWordStart, wEnd + 320L)) else wEnd + 120L
+                val wEnd = wStart + (rawEnd - wStart).coerceAtLeast(85L)
+                val settleStart = if (nextWordStart != null && nextWordStart > wStart) maxOf(wEnd, minOf(nextWordStart, wEnd + 260L)) else wEnd + 90L
 
                 val (visStart, visEnd) = ranges[idx]
                 val boxes = if (textLen == 0 || visStart >= visEnd || visStart >= textLen) {
@@ -182,9 +192,9 @@ fun WordSyncedLyricText(
                 drawContent()
                 val currentSpans = spans
                 if (currentSpans.isEmpty()) return@drawWithContent
-                val t = positionMsState.value - offsetMs
-                val feather = 0.30f
-                val settleDurationMs = 220f
+                val t = positionMsState.value - offsetMs - AUDIO_OUTPUT_LATENCY_MS
+                val feather = 0.22f
+                val settleDurationMs = 180f
                 for (span in currentSpans) {
                     if (t <= span.startMs || span.boxes.isEmpty()) continue
                     val duration = (span.endMs - span.startMs).coerceAtLeast(1L)

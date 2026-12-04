@@ -44,6 +44,7 @@ fun OnboardingScreen(
     KasaneOnboardingScaffold(
         step = step,
         onBackToWelcome = { step = 0 },
+        modifier = Modifier.systemBarsPadding(),
         welcomeActions = {
             WelcomeStepActions(
                 state = state,

@@ -170,11 +170,25 @@ class PlaybackService : MediaSessionService() {
         val silenceTap = SilenceTap { epoch, introMs ->
             if (epoch == silenceEpoch) app.introSilenceMs.value = introMs ?: 0
         }
+        // AnalysisTap: online tracks are analyzed from the playback PCM itself — never re-downloaded.
+        val analysisTap = cord.kasane.music.analysis.AnalysisTap(onDone = { id, analysis ->
+            app.analysisController.onAnalysis(id, analysis)
+            app.profileManager.onAnalysisReady(id, analysis)
+        })
+        // ListeningRecorder: same player hooks as history, but events feed the listener profile
+        // (documented dedup decision — history schema can't grow without destructive migration).
+        val recorder = cord.kasane.music.profile.ListeningRecorder(emit = { app.profileManager.record(it) })
+        // onMediaItemTransition fires after the position reset — the ending item's skip position
+        // only survives in the discontinuity's oldPosition; capture it there, use within a second
+        var preJumpPositionMs = -1L
+        var preJumpAtMs = 0L
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder()
-                    .setAudioProcessors(arrayOf(androidx.media3.exoplayer.audio.TeeAudioProcessor(silenceTap)))
+                    .setAudioProcessors(arrayOf(
+                        androidx.media3.exoplayer.audio.TeeAudioProcessor(silenceTap),
+                        androidx.media3.exoplayer.audio.TeeAudioProcessor(analysisTap)))
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }
@@ -201,8 +215,22 @@ class PlaybackService : MediaSessionService() {
                 android.util.Log.w("KasanePlayback", "videoId=${player.currentMediaItem?.mediaId} event=playback_error positionMs=${player.currentPosition} media3Code=${error.errorCode} http=${http?.responseCode ?: -1}")
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { recordHistory() }
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo, reason: Int) {
+                preJumpPositionMs = oldPosition.positionMs
+                preJumpAtMs = System.currentTimeMillis()
+            }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val awayPosition = if (System.currentTimeMillis() - preJumpAtMs < 1000 && preJumpPositionMs >= 0)
+                    preJumpPositionMs else player.duration.coerceAtLeast(0) // AUTO — ended at duration
+                recorder.transitionAway(awayPosition, reason, mediaItem?.mediaId)
+                preJumpPositionMs = -1
                 silenceEpoch = silenceTap.beginNewTrack()
+                player.currentMediaItem?.mediaId?.let { analysisTap.beginTrack(it) }
+                mediaItem?.let {
+                    val t = mediaItemToTrack(it)
+                    recorder.trackStarted(t.id, t.artist, player.duration.coerceAtLeast(0))
+                }
                 app.introSilenceMs.value = 0
                 mediaItem?.let { app.scrobbler.trackStarted(
                     cord.kasane.music.scrobble.ScrobbleTrack.of(mediaItemToTrack(it))) }
@@ -217,6 +245,7 @@ class PlaybackService : MediaSessionService() {
             override fun onRepeatModeChanged(repeatMode: Int) { if (repeatMode == Player.REPEAT_MODE_OFF) fillRadio() }
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { fillRadio() }
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) recorder.updateDuration(player.duration.coerceAtLeast(0))
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) fillRadio()
                 if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) app.scrobbler.trackStopped()
             }

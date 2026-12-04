@@ -1,0 +1,116 @@
+package cord.kasane.music.analysis
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Priority of an analysis job: a track about to play outranks library background scans.
+ */
+enum class AnalysisPriority { PLAYBACK, FOREGROUND, BACKGROUND }
+
+/**
+ * One unit of analysis work. [decode] streams mono PCM blocks into the analyzer — the
+ * platform adapter owns decoding (ffmpeg pipe, Media3, whatever) and must honor
+ * [isCancelled] between blocks so playback-priority jobs preempt promptly.
+ */
+data class AnalysisJob(
+    val trackId: String,
+    val priority: AnalysisPriority = AnalysisPriority.BACKGROUND,
+    /** Stream-decode hook: feed mono float blocks into [sink], return false to abort early.
+     *  Runs on the single worker — never block on network outside this hook. */
+    val decode: (sink: (FloatArray) -> Unit, isCancelled: () -> Boolean) -> Boolean,
+)
+
+/** Platform hook: true pauses the worker — battery saver, thermal pressure, playback under load. */
+fun interface PauseCheck { fun shouldPause(): Boolean }
+
+/**
+ * The single background analyzer of the app: a priority queue, one worker (the DSP core is
+ * single-threaded by design — parallelizing it buys heat, not latency), pause hooks the
+ * platforms wire to battery/thermal/playback state. Cancellation is cooperative through the
+ * decode hook. The never-reanalyze invariant is enforced here: a track with a current-version
+ * cache entry is dropped on submission. Pure Kotlin, zero dependencies beyond coroutines.
+ */
+class AnalysisOrchestrator(
+    private val cache: AnalysisCache,
+    private val sampleRate: Int = 22050,
+    private val pauseChecks: List<PauseCheck> = emptyList(),
+    private val pausePollMs: Long = 500,
+    private val onResult: (trackId: String, analysis: TrackAnalysis) -> Unit = { _, _ -> },
+    externalScope: CoroutineScope? = null,
+) {
+    private val ownScope = externalScope == null
+    private val scope = externalScope ?: CoroutineScope(Dispatchers.Default)
+
+    private val lock = Mutex()
+    private val queue = ArrayList<Pair<Long, AnalysisJob>>() // (seq, job), kept priority-sorted
+    private val cancelled = mutableSetOf<String>()
+    private var seq = 0L
+    private var worker: Job? = null
+
+    @Volatile var runningTrackId: String? = null
+        private set
+    @Volatile var paused = false
+        private set
+
+    val pendingCount: Int get() = queue.size
+
+    /** Drop jobs for tracks already analyzed at the current algorithm version — never reanalyze. */
+    fun submit(job: AnalysisJob) {
+        if (cache.has(job.trackId)) return
+        scope.launch {
+            lock.withLock {
+                queue += (seq++ to job)
+                queue.sortWith(compareBy({ it.second.priority }, { it.first }))
+            }
+            if (worker?.isActive != true) worker = scope.launch { run() }
+        }
+    }
+
+    fun cancel(trackId: String) {
+        scope.launch {
+            lock.withLock {
+                cancelled += trackId
+                queue.removeAll { it.second.trackId == trackId }
+            }
+        }
+    }
+
+    fun shutdown() {
+        scope.launch { lock.withLock { queue.clear() } }
+        worker?.cancel()
+        if (ownScope) scope.cancel()
+    }
+
+    private suspend fun run() {
+        while (true) {
+            val job = lock.withLock { queue.removeFirstOrNull()?.second } ?: break
+            if (lock.withLock { job.trackId in cancelled }) {
+                lock.withLock { cancelled -= job.trackId }
+                continue
+            }
+            if (cache.has(job.trackId)) continue // analyzed while queued — skip
+            // cooperative pause: wait out battery/thermal/playback pressure
+            while (pauseChecks.any { it.shouldPause() }) {
+                paused = true
+                delay(pausePollMs)
+            }
+            paused = false
+            runningTrackId = job.trackId
+            val analyzer = StreamingAnalyzer(sampleRate)
+            var failed = false
+            try {
+                if (!job.decode({ block -> analyzer.feed(block) }, { job.trackId in cancelled })) failed = true
+            } catch (_: Throwable) { failed = true }
+            runningTrackId = null
+            val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
+            if (!failed && !wasCancelled) onResult(job.trackId, analyzer.result())
+        }
+    }
+}

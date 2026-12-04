@@ -51,7 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import cord.kasane.music.model.Track
 import cord.kasane.music.playback.PlaybackUiState
+import cord.kasane.music.profile.MoodVector
+import cord.kasane.music.profile.SessionMood
 import cord.kasane.music.ui.theme.*
+import cord.kasane.ui.components.SessionMoodChip
+import cord.kasane.ui.components.TrackMoodTag
 import cord.kasane.ui.theme.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -187,6 +191,10 @@ fun PlayerSheet(
     dockedBottom: Dp,
     remoteName: String? = null,
     onOpenDevices: (() -> Unit)? = null,
+    sessionMood: SessionMood? = null,
+    onOpenMood: (() -> Unit)? = null,
+    onResetMood: (() -> Unit)? = null,
+    trackMood: MoodVector? = null,
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack ?: return
@@ -217,6 +225,7 @@ fun PlayerSheet(
                     onOpen = sheet::expand, coverStart = 0.dp, onOpenDevices = onOpenDevices)
                 if (p > 0.02f) FullContent(state, track, actions, isFavorite, remoteName, onOpenDevices, onCollapse = sheet::collapse,
                     topInset = statusTop, bottomInset = navBottom, coverSize = cover, gapTop = g.gapTop, gap = g.gap,
+                    sessionMood = sessionMood, onOpenMood = onOpenMood, onResetMood = onResetMood, trackMood = trackMood,
                     modifier = Modifier.graphicsLayer { alpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f) })
 
                 // One artwork element for both states: it grows and travels, it is never swapped.
@@ -305,7 +314,10 @@ private fun MiniContent(state: PlaybackUiState, track: Track, actions: PlayerAct
 private fun FullContent(
     state: PlaybackUiState, track: Track, actions: PlayerActions, isFavorite: Boolean,
     remoteName: String?, onOpenDevices: (() -> Unit)?, onCollapse: () -> Unit,
-    topInset: Dp, bottomInset: Dp, coverSize: Dp, gapTop: Dp, gap: Dp, modifier: Modifier,
+    topInset: Dp, bottomInset: Dp, coverSize: Dp, gapTop: Dp, gap: Dp,
+    sessionMood: SessionMood? = null, onOpenMood: (() -> Unit)? = null, onResetMood: (() -> Unit)? = null,
+    trackMood: MoodVector? = null,
+    modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
@@ -316,8 +328,17 @@ private fun FullContent(
         // Title is centred on the screen, independent of how wide the action group is.
         Box(Modifier.fillMaxWidth().padding(top = topInset).height(56.dp).padding(horizontal = 4.dp)) {
             IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.KeyboardArrowDown, "Minimize player") }
-            Text("Now playing", Modifier.align(Alignment.Center),
-                style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            if (sessionMood != null && onOpenMood != null) {
+                SessionMoodChip(
+                    session = sessionMood,
+                    onClick = onOpenMood,
+                    onResetToAuto = onResetMood,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                Text("Now playing", Modifier.align(Alignment.Center),
+                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            }
             Row(Modifier.align(Alignment.CenterEnd)) {
                 actions.openLyrics?.let { open ->
                     IconButton(onClick = open) { Icon(Icons.Outlined.Lyrics, "Lyrics") }
@@ -351,6 +372,10 @@ private fun FullContent(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false).then(
                                     if (albumLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Open album $albumName") { navigation?.open?.invoke(albumLink) } else Modifier))
+                        }
+                        if (trackMood != null) {
+                            Spacer(Modifier.width(8.dp))
+                            TrackMoodTag(trackMood, compact = true)
                         }
                     }
                 }

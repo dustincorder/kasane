@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.model.Track
+import cord.kasane.music.profile.MoodVector
 
 /** One menu action. [action] never dismisses anything; callers decide what happens around it. */
 class MenuEntry(
@@ -74,6 +75,7 @@ fun TrackListItem(
     isPlaying: Boolean = false,
     isLoading: Boolean = false,
     menu: List<MenuEntry> = emptyList(),
+    mood: MoodVector? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -103,10 +105,16 @@ fun TrackListItem(
         Column(Modifier.weight(1f)) {
             Text(track.title, style = MaterialTheme.typography.titleSmall,
                 color = if (isPlaying || isLoading) colors.primary else colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() }, track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TrackMoodTag(mood, compact = true, singleLabelWhenCompact = true)
             }
         }
         if (menu.isNotEmpty()) Box {

@@ -270,6 +270,8 @@ private fun KasaneContent(app: KasaneApplication) {
         var homeRevision by remember { mutableIntStateOf(0) }
         var handledHomeRevision by remember { mutableIntStateOf(0) }
         val accountState by app.accountRepository.state.collectAsState()
+    val sessionMood by app.profileManager.sessionMood.collectAsState()
+    var showMoodSheet by remember { mutableStateOf(false) }
         val catalogScope = remember(accountState, app.accountRepository.session()) {
             cord.kasane.music.data.CatalogCache.accountScope(
                 app.accountRepository.session(), (accountState as? AccountState.SignedIn)?.identity)
@@ -479,7 +481,12 @@ private fun KasaneContent(app: KasaneApplication) {
         var showLyrics by remember { mutableStateOf(false) }
         var lyricsTrack by remember { mutableStateOf<Track?>(null) }
         var lyricsState by remember { mutableStateOf<cord.kasane.music.ui.components.LyricsState>(cord.kasane.music.ui.components.LyricsState.Loading) }
+        // The sheet follows playback transitions only when it was opened for the track that
+        // was playing at that moment — lyrics browsed from a context menu for another track
+        // stay put (BR-2: a frozen sheet across transitions read as broken sync).
+        var lyricsFollowPlayback by remember { mutableStateOf(false) }
         val openLyrics: (Track) -> Unit = { t ->
+            lyricsFollowPlayback = playbackState.currentTrack?.id == t.id
             lyricsTrack = t
             lyricsState = cord.kasane.music.ui.components.LyricsState.Loading
             showLyrics = true
@@ -693,7 +700,10 @@ private fun KasaneContent(app: KasaneApplication) {
                             open = openCatalog, openSearch = { selectedTab = 1 }, openProfile = { showProfile = true },
                             openSaved = { showDownloads = true }, refresh = { homeRevision++ },
                             openShelf = { title, id -> openCatalog(CatalogItem(id, cord.kasane.music.model.CatalogKind.PLAYLIST, title)) }),
-                        accountAvatar = (accountState as? AccountState.SignedIn)?.identity?.avatar)
+                        accountAvatar = (accountState as? AccountState.SignedIn)?.identity?.avatar,
+                        sessionMood = sessionMood,
+                        onOpenMood = { showMoodSheet = true },
+                        onResetMood = app.profileManager::resetMoodToAuto)
                     1 -> if (offlineOnly) OfflineSearchScreen(app.database.trackDao(), playbackState.currentTrack?.id) { routePlayTrack(it) }
                     else CatalogSearchScreen(
                         app.ytProvider.catalog, openCatalog, playbackState.currentTrack?.id, likedIds,
@@ -740,11 +750,16 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         val current = displayedState.currentTrack
         if (current != null) {
+            val currentMood = remember(current.id, sessionMood.updatedAtMs) { app.profileManager.moodOf(current.id) }
             PlayerSheet(
                 state = displayedState, sheet = playerSheet, isFavorite = likedIds.contains(current.id),
                 dockedBottom = with(androidx.compose.ui.platform.LocalDensity.current) { navBarHeightPx.toDp() },
                 remoteName = remoteName.takeIf { remoteActive },
                 onOpenDevices = remote?.let { { showDevices = true } },
+                sessionMood = sessionMood,
+                onOpenMood = { showMoodSheet = true },
+                onResetMood = app.profileManager::resetMoodToAuto,
+                trackMood = currentMood,
                 actions = if (remoteActive) PlayerActions(
                     togglePlay = { remote!!.toggle() }, next = { remote!!.next() },
                     previous = { remote!!.previous() }, seekTo = { remote!!.seekTo(it) },
@@ -760,6 +775,11 @@ private fun KasaneContent(app: KasaneApplication) {
                     retry = { app.playbackManager.retryPlayback() }, dismissError = { app.playbackManager.clearError() },
                     toggleFavorite = { cloud?.toggle(current.id) },
                     openQueue = { showQueue = true }, openLyrics = { openLyrics(current) }))
+        }
+        val nowPlayingForLyrics = playbackState.currentTrack
+        LaunchedEffect(nowPlayingForLyrics?.id, showLyrics) {
+            val np = nowPlayingForLyrics
+            if (showLyrics && lyricsFollowPlayback && np != null && np.id != lyricsTrack?.id) openLyrics(np)
         }
         lyricsTrack?.takeIf { showLyrics }?.let { t ->
             cord.kasane.music.ui.components.LyricsSheet(t, lyricsState,
@@ -778,7 +798,33 @@ private fun KasaneContent(app: KasaneApplication) {
             onPlayIndex = { if (remoteActive) remote!!.playQueueIndex(it) else app.playbackManager.playQueueIndex(it) },
             onMove = { from, to -> if (remoteActive) remote!!.moveQueueItem(from, to) else app.playbackManager.moveQueueItem(from, to) },
             onRemove = { if (remoteActive) remote!!.removeQueueItem(it) else app.playbackManager.removeQueueItem(it) },
-            onDismiss = { showQueue = false })
+            onDismiss = { showQueue = false },
+            trackMood = app.profileManager::moodOf)
+        }
+        if (showMoodSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showMoodSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                ) {
+                    Text(
+                        "Listening mood",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    cord.kasane.ui.components.MoodSelectorContent(
+                        session = sessionMood,
+                        onOverrideMood = app.profileManager::overrideMood,
+                        onResetToAuto = app.profileManager::resetMoodToAuto,
+                    )
+                }
+            }
         }
         val devicesRemote = remote
         if (showDevices && devicesRemote != null) {

@@ -80,4 +80,7 @@ interface AudioFileDao {
 
     @Query("SELECT videoId FROM audio_files WHERE pinned = 0")
     suspend fun unpinnedIds(): List<String>
+
+    @Query("SELECT * FROM audio_files")
+    suspend fun all(): List<AudioFileRecord>
 }

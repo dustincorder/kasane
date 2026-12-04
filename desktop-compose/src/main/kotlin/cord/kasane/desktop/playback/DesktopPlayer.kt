@@ -60,6 +60,10 @@ class DesktopPlayer(
     private val onCountedPlay: (track: Track, stream: PlaybackStream?, positionSec: Double, durationSec: Double) -> Unit = { _, _, _, _ -> },
     /** User-chosen scrobble pump; null keeps the feature inert. */
     private val scrobbler: cord.kasane.music.scrobble.Scrobbler? = null,
+    /** Raw listening facts for the intelligence layer (MI-2): PLAY when playback of a track
+     *  actually starts, SKIP on a manual jump away before the end, COMPLETION on natural end.
+     *  Facts only — replay detection and session grouping are the sink's job. */
+    private val listenSink: (cord.kasane.music.profile.ListeningEvent) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -225,6 +229,14 @@ class DesktopPlayer(
                     notify("Verified playback unavailable$why — playing the ${streams.lastSource} stream instead.")
                 }
                 onPlayed(track)
+                runCatching {
+                    listenSink(cord.kasane.music.profile.ListeningEvent(
+                        type = cord.kasane.music.profile.ListenEventType.PLAY,
+                        trackId = track.id, artist = track.artist,
+                        positionMs = 0, durationMs = (track.durationSeconds * 1000).toLong(),
+                        source = cord.kasane.music.profile.ListenSource.OTHER,
+                        timestampMs = System.currentTimeMillis()))
+                }
                 scrobbler?.trackStarted(cord.kasane.music.scrobble.ScrobbleTrack.of(track))
                 maybeExtendRadio()
             } catch (e: CancellationException) { throw e
@@ -240,6 +252,18 @@ class DesktopPlayer(
 
     private fun onEnded() {
         scrobbler?.trackStopped()
+        val endedTrack = _state.value.current
+        if (endedTrack != null) {
+            runCatching {
+                val durMs = (endedTrack.durationSeconds * 1000).toLong()
+                listenSink(cord.kasane.music.profile.ListeningEvent(
+                    type = cord.kasane.music.profile.ListenEventType.COMPLETION,
+                    trackId = endedTrack.id, artist = endedTrack.artist,
+                    positionMs = durMs, durationMs = durMs,
+                    source = cord.kasane.music.profile.ListenSource.OTHER,
+                    timestampMs = System.currentTimeMillis()))
+            }
+        }
         val s = _state.value
         val id = s.current?.id
         if (id != null && streams.consumeCutOff(id)) {
@@ -289,6 +313,18 @@ class DesktopPlayer(
         val current = s.current
         if (current != null && s.durationSec > 0 && s.positionSec < s.durationSec * 0.5 && s.isPlaying) {
             library.recordSkip(current)
+        }
+        if (current != null && s.durationSec > 0 && s.positionSec < s.durationSec - 1.0 && s.isPlaying) {
+            // Any manual jump away before the natural end is a skip fact for the profile —
+            // early vs late classification is derived inside the shared model.
+            runCatching {
+                listenSink(cord.kasane.music.profile.ListeningEvent(
+                    type = cord.kasane.music.profile.ListenEventType.SKIP,
+                    trackId = current.id, artist = current.artist,
+                    positionMs = (s.positionSec * 1000).toLong(), durationMs = (s.durationSec * 1000).toLong(),
+                    source = cord.kasane.music.profile.ListenSource.OTHER,
+                    timestampMs = System.currentTimeMillis()))
+            }
         }
         if (s.index + 1 < s.queue.size) moveTo(s.index + 1)
         else if (s.repeat == RepeatMode.ALL && s.queue.isNotEmpty()) moveTo(0)

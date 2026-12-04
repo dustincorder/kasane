@@ -88,9 +88,12 @@ import cord.kasane.desktop.playback.PlayerState
 import cord.kasane.desktop.playback.RepeatMode
 import cord.kasane.music.model.Track
 import cord.kasane.music.playback.QueuePolicy
+import cord.kasane.music.profile.SessionMood
 import cord.kasane.music.provider.CloudLikeState
 import cord.kasane.ui.components.KasaneSlider
 import cord.kasane.ui.components.MenuEntry
+import cord.kasane.ui.components.SessionMoodChip
+import cord.kasane.ui.components.TrackMoodTag
 import kotlinx.coroutines.launch
 
 /** Everything the player surfaces need; routes to local playback or, later, a Connect target. */
@@ -516,7 +519,7 @@ fun QueueList(
                 val current = state.queue.getOrNull(sections.currentIndex)
                 if (current != null) {
                     Box(Modifier.padding(horizontal = 6.dp)) {
-                        TrackRow(current, actions, current = true, onPlay = {})
+                        TrackRow(current, actions, current = true, showMoodTag = true, onPlay = {})
                     }
                 }
             }
@@ -538,7 +541,7 @@ fun QueueList(
                     add(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline, group = 0) { controls.remove(queueIndex) })
                 }
                 Box(Modifier.padding(horizontal = 6.dp)) {
-                    TrackRow(track, actions, menuExtras = queueOps, onPlay = { controls.playIndex(queueIndex) })
+                    TrackRow(track, actions, menuExtras = queueOps, showMoodTag = true, onPlay = { controls.playIndex(queueIndex) })
                 }
             }
             if (sections.played.isNotEmpty()) {
@@ -594,6 +597,9 @@ fun NowPlaying(
     deviceButton: @Composable () -> Unit,
     deviceLabel: String? = null,
     onShowLyrics: () -> Unit = {},
+    sessionMood: SessionMood? = null,
+    onOpenMood: (() -> Unit)? = null,
+    onResetMood: (() -> Unit)? = null,
 ) {
     val track = state.current
     LaunchedEffect(track?.id) {
@@ -622,10 +628,20 @@ fun NowPlaying(
             val wide = maxWidth > 980.dp
             Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         IconButton(onClick = onClose) { Icon(Icons.Filled.KeyboardArrowDown, "Close player") }
-                        Spacer(Modifier.width(4.dp))
                         Text("Now playing", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (sessionMood != null && onOpenMood != null) {
+                            SessionMoodChip(
+                                session = sessionMood,
+                                onClick = onOpenMood,
+                                onResetToAuto = onResetMood,
+                            )
+                        }
                         IconButton(onClick = onShowLyrics, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 Icons.Outlined.Lyrics,
@@ -657,9 +673,9 @@ fun NowPlaying(
                     // scrolls instead of pushing the transport out of reach.
                     val short = this@BoxWithConstraints.maxHeight - 48.dp < 560.dp
                     val art = minOf(
-                        this@BoxWithConstraints.maxHeight - 252.dp,
+                        this@BoxWithConstraints.maxHeight - 284.dp,
                         if (wide) this@BoxWithConstraints.maxWidth * 0.36f else this@BoxWithConstraints.maxWidth - 64.dp,
-                    ).coerceIn(if (short) 120.dp else 220.dp, 400.dp)
+                    ).coerceIn(if (short) 120.dp else 200.dp, 380.dp)
                     val contentWidth = minOf(
                         art.coerceAtLeast(if (short) 200.dp else 320.dp),
                         this@BoxWithConstraints.maxWidth - 48.dp,
@@ -673,7 +689,7 @@ fun NowPlaying(
                         val links = actions.linksFor(track.id)
                         TrackMenu(track, actions) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     val albumName = track.album?.takeIf(String::isNotBlank) ?: links?.album?.title
                                     TrackByline(
@@ -683,6 +699,8 @@ fun NowPlaying(
                                         style = MaterialTheme.typography.bodyLarge,
                                         onOpen = { item -> onClose(); actions.open(item) },
                                     )
+                                    val currentMood = remember(track.id) { actions.trackMood(track.id) }
+                                    TrackMoodTag(currentMood)
                                 }
                                 LikeButton(track, actions)
                                 var menuOpen by remember { mutableStateOf(false) }

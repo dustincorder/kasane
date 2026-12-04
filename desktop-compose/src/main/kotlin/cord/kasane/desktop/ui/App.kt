@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,8 +43,9 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -65,6 +67,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.platform.LocalDensity
 import cord.kasane.desktop.SystemScale
+import cord.kasane.ui.components.MoodSelectorContent
 import cord.kasane.ui.settings.AccentSource
 import cord.kasane.ui.theme.FallbackSeed
 import androidx.compose.foundation.layout.widthIn
@@ -98,6 +101,7 @@ class Nav {
     /** Track the lyrics panel was opened for from a track menu; null = the playing track. */
     var lyricsTrack by mutableStateOf<Track?>(null)
     var nowPlaying by mutableStateOf(false)
+    var moodOpen by mutableStateOf(false)
     var libraryTab by androidx.compose.runtime.mutableIntStateOf(0)
     var searchQuery by mutableStateOf("")
     /** A text field has focus: plain keys belong to it. */
@@ -238,6 +242,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
     val likePending by app.likes.pending.collectAsState()
     val trackLinks by app.catalog.trackLinks.collectAsState()
     val offlineRecords by app.offline.records.collectAsState()
+    val sessionMood by app.intelligence.sessionMood.collectAsState()
     val playlistPicker = remember { cord.kasane.desktop.library.DesktopPlaylistPicker(app.scope, { app.account.session() }, app.catalog) }
     val localState: PlayerState by app.player.state.collectAsState()
     val remote = app.connect?.remote
@@ -334,6 +339,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             override fun removeOffline(track: Track) = app.offline.remove(track.id)
             override fun retryOffline(track: Track) = app.offline.retry(track.id)
             override val offlineOnly: Boolean get() = app.offline.offlineOnly
+            override fun trackMood(id: String) = app.intelligence.moodFor(id)
         }
     }
     val controls = remember(remoteName, state.shuffle, state.repeat) {
@@ -480,7 +486,16 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         } else Crossfade(nav.tab, animationSpec = tween(200), label = "tabSwitch") { tab ->
                             saveable.SaveableStateProvider(tab.name) {
                             when (tab) {
-                                Tab.HOME -> HomeScreen(app, actions, openMore, onShowAllSaved = goToSaved, onOpenSearch = goToSearch)
+                                Tab.HOME -> HomeScreen(
+                                    app = app,
+                                    actions = actions,
+                                    onMore = openMore,
+                                    onShowAllSaved = goToSaved,
+                                    onOpenSearch = goToSearch,
+                                    sessionMood = sessionMood,
+                                    onOpenMood = { nav.moodOpen = true },
+                                    onResetMood = app.intelligence::resetMoodToAuto,
+                                )
                                 Tab.SEARCH -> SearchScreen(
                                     app = app,
                                     actions = actions,
@@ -572,10 +587,36 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 enter = slideInVertically(tween(220)) { it / 6 } + fadeIn(tween(220)),
                 exit = slideOutVertically(tween(180)) { it / 6 } + fadeOut(tween(180)),
             ) {
-                NowPlaying(state, controls, actions, onClose = { nav.nowPlaying = false },
+                NowPlaying(
+                    state = state,
+                    controls = controls,
+                    actions = actions,
+                    onClose = { nav.nowPlaying = false },
                     deviceButton = { DeviceButton(app, openSettings) },
                     deviceLabel = remoteName?.let { "Playing on $it" },
-                    onShowLyrics = { nav.nowPlaying = false; nav.queueOpen = false; nav.lyricsTrack = null; nav.lyricsOpen = true })
+                    onShowLyrics = { nav.nowPlaying = false; nav.queueOpen = false; nav.lyricsTrack = null; nav.lyricsOpen = true },
+                    sessionMood = sessionMood,
+                    onOpenMood = { nav.moodOpen = true },
+                    onResetMood = app.intelligence::resetMoodToAuto,
+                )
+            }
+            if (nav.moodOpen) {
+                AlertDialog(
+                    onDismissRequest = { nav.moodOpen = false },
+                    title = { Text("Listening mood") },
+                    text = {
+                        MoodSelectorContent(
+                            session = sessionMood,
+                            onOverrideMood = app.intelligence::overrideMood,
+                            onResetToAuto = app.intelligence::resetMoodToAuto,
+                            modifier = Modifier.widthIn(max = 520.dp),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { nav.moodOpen = false }) { Text("Done") }
+                    },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                )
             }
             PlaylistPickerDialog(playlistPicker)
             PairingPrompts(app)

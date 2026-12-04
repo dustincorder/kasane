@@ -81,8 +81,16 @@ class DesktopApp(
         cord.kasane.desktop.metadata.FileMetadataStore(File(root, "metadata.json")),
         enabled = { settings.prefs.value.enrichMetadata })
     /** Saved music, the stream cache and the download queue; playback consults it before the network. */
-    /** Offline audio analysis (spec §5 groundwork): BPM/energy/loudness of saved files via ffmpeg. */
-    val audioFeatures = cord.kasane.desktop.library.AudioFeatureStore(root, scope)
+    /** Wired into the analyzer's playback-pause hook once the player exists. */
+    private val playbackActiveHolder = object { var active: () -> Boolean = { false } }
+    /** Audio-analysis adapter (MI-1): ffmpeg streaming decode, single low-priority worker,
+     *  versioned cache; saved/cached files only — online streams are analyzed from the
+     *  write-through cache once complete, never re-downloaded (KNOWN_ISSUES limitation). */
+    val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root,
+        playbackActive = { playbackActiveHolder.active() })
+    /** Intelligence integration (MI-2): listening events → persisted profile, mood tags from
+     *  the analysis cache, session mood with manual override. Local file only. */
+    val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root, scope, analysis.cache)
     val offline: cord.kasane.desktop.offline.DesktopOffline = cord.kasane.desktop.offline.DesktopOffline(root, http, scope, settings, selector::resolveForSave,
         onSaved = { track ->
             // Android's OfflineManager order: metadata → lyrics prefetch → official cover repoints art.
@@ -90,25 +98,40 @@ class DesktopApp(
                 runCatching { metadata.metadataFor(track) }.getOrNull() else null
             runCatching { lyrics.lyricsFor(track) }
             meta?.coverArtUrl?.let { offline.saveArtworkFrom(track.id, it) }
-            offline.localFile(track.id)?.let { audioFeatures.analyzeAsync(track.id, it) }
+            offline.localFile(track.id)?.let {
+                analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND) }
         })
     /** GitHub Releases update checker (channel from the build variant) + download/install. */
     val updates = cord.kasane.desktop.update.DesktopUpdates(scope, http, settings, File(root, "updates"))
     val streams: cord.kasane.desktop.playback.StreamSource = cord.kasane.desktop.playback.OfflineStreamSource(selector, offline)
 
     init {
-        // Analyze the already-saved library in the background — cached results make this cheap after the first pass.
+        // Analyze the local library in the background — the versioned cache makes repeat passes
+        // nearly free. Covers pinned saves and replayable stream-cache entries alike; the
+        // periodic pass picks up tracks whose cache completed after the previous scan.
         scope.launch {
-            val rows = offline.records.value.filter { it.pinned && it.state == "saved" }
-            rows.forEach { row -> offline.localFile(row.videoId)?.let { audioFeatures.analyzeAsync(row.videoId, it) } }
+            // Reactive, not polled: the records flow emits once the index loads and again whenever
+            // a stream-cache entry completes — both are exactly when new analysis input appears.
+            // Duplicate submissions are cheap: the orchestrator drops cached/queued tracks.
+            offline.records.collect { rows ->
+                rows.filter { (it.pinned && it.state == "saved") || (!it.pinned && it.state == "cached") }
+                    .forEach { row -> offline.localFile(row.videoId)?.let { analysis.submit(row.videoId, it) } }
+            }
         }
     }
     /** User-chosen scrobbling (Last.fm / ListenBrainz); queue survives restarts in scrobbles.json. */
     val scrobbler = cord.kasane.music.scrobble.Scrobbler(scope,
         cord.kasane.music.scrobble.JsonScrobbleQueueStore(File(root, "scrobbles.json")))
     val player = DesktopPlayer(scope, engine, streams, cord.kasane.desktop.playback.RadioSource(catalog::radioPage), library,
-        onPlayed = offline::played,
+        onPlayed = { track ->
+            offline.played(track)
+            // The playing track outranks background scans; when it came from the network its
+            // file appears in the stream cache as playback proceeds — the periodic scan picks it up.
+            offline.localFile(track.id)?.let {
+                analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.PLAYBACK) }
+        },
         scrobbler = scrobbler,
+        listenSink = intelligence::recordEvent,
         onCountedPlay = { _, stream, positionSec, durationSec ->
             // Counted plays report back to YouTube's watch endpoints so the signed-in history feed
             // picks them up — the same ping the web client sends, fire-and-forget.
@@ -127,6 +150,10 @@ class DesktopApp(
         // Crossfade opt-in follows settings — must launch after `player` exists: the flow emits
         // the current value immediately, and in the first init block the field is still null.
         scope.launch { settings.prefs.collect { player.crossfadeSec = it.crossfadeSec } }
+    }
+    init {
+        // Now that the player exists the analyzer can yield to active playback.
+        playbackActiveHolder.active = { player.state.value.isPlaying }
     }
     /** MPRIS2 endpoint (media keys, KDE applet); started by the UI process, inert elsewhere. */
     val mpris = cord.kasane.desktop.mpris.MprisServer(player, scope)
@@ -185,6 +212,7 @@ class DesktopApp(
         // never leave mpv playing after the window is gone.
         runCatching { engine.close() }
         runCatching { playbackPersistence.flush() }
+        runCatching { intelligence.close() }
         runCatching { connect?.stop() }
         runCatching { mpris.close() }
         runCatching { verifier.close() }

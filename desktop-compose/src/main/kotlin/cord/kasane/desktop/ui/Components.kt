@@ -88,9 +88,11 @@ import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.CatalogKind
 import cord.kasane.music.model.CatalogShelf
 import cord.kasane.music.model.Track
+import cord.kasane.music.profile.MoodVector
 import cord.kasane.music.provider.CloudLikeState
 import cord.kasane.music.provider.TrackLinks
 import cord.kasane.ui.components.LikedSongsArtwork
+import cord.kasane.ui.components.TrackMoodTag
 import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.flow.filterNotNull
@@ -127,6 +129,8 @@ interface Actions {
     fun retryOffline(track: Track)
     /** Offline Only refuses every network call — surfaces hide online-only actions (radio, cloud pages). */
     val offlineOnly: Boolean
+    /** Analyzed musical mood vector of a track, or null when unanalyzed. */
+    fun trackMood(id: String): MoodVector? = null
 }
 
 /** Rating labels with Android's TrackMenuPolicy semantics: nothing for guests and local files. */
@@ -338,6 +342,7 @@ fun TrackRow(
     index: Int? = null,
     current: Boolean = false,
     menuExtras: List<MenuEntry> = emptyList(),
+    showMoodTag: Boolean = false,
     onPlay: () -> Unit = { actions.play(track) },
 ) {
     val hover = remember { MutableInteractionSource() }
@@ -397,13 +402,23 @@ fun TrackRow(
                 // at rest they stay neutral onSurfaceVariant, highlighting with underline on hover.
                 val links = actions.linksFor(track.id)
                 LaunchedEffect(hovered, track.id) { if (hovered) actions.loadLinks(track) }
-                TrackByline(
-                    artist = track.artist,
-                    album = track.album,
-                    links = links,
-                    style = MaterialTheme.typography.bodySmall,
-                    onOpen = actions::open,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TrackByline(
+                        artist = track.artist,
+                        album = track.album,
+                        links = links,
+                        style = MaterialTheme.typography.bodySmall,
+                        onOpen = actions::open,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (showMoodTag) {
+                        val mood = remember(track.id) { actions.trackMood(track.id) }
+                        TrackMoodTag(mood, compact = true, singleLabelWhenCompact = true)
+                    }
+                }
             }
             val state = actions.likeState(track.id)
             val liked = state == CloudLikeState.LIKED

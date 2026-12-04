@@ -106,12 +106,14 @@ import cord.kasane.music.model.CatalogKind
 import cord.kasane.music.model.CatalogPage
 import cord.kasane.music.model.CatalogShelf
 import cord.kasane.music.model.Track
+import cord.kasane.music.profile.SessionMood
 import cord.kasane.music.provider.AccountCollection
 import cord.kasane.music.provider.CatalogJsonParser
 import cord.kasane.music.provider.PlaylistDestination
 import cord.kasane.ui.components.KasaneChoiceChip
 import cord.kasane.ui.components.KasaneEmptyState
 import cord.kasane.ui.components.LikedSongsArtwork
+import cord.kasane.ui.components.SessionMoodChip
 import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.CancellationException
@@ -176,6 +178,9 @@ fun HomeScreen(
     onMore: (String) -> Unit,
     onShowAllSaved: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
+    sessionMood: SessionMood? = null,
+    onOpenMood: (() -> Unit)? = null,
+    onResetMood: (() -> Unit)? = null,
 ) {
     val history by app.library.history.collectAsState()
     val currentId = app.player.state.collectAsState().value.current?.id
@@ -196,7 +201,11 @@ fun HomeScreen(
     }
     val l = load
     if (l is Load.Failed && l.offline) {
-        OfflineHome(app, actions, currentId, savedTracks, onMore, offlineOnly = prefs.offlineOnly, retry, onShowAllSaved)
+        OfflineHome(
+            app, actions, currentId, savedTracks, onMore,
+            offlineOnly = prefs.offlineOnly, retry = retry, onShowAllSaved = onShowAllSaved,
+            sessionMood = sessionMood, onOpenMood = onOpenMood, onResetMood = onResetMood,
+        )
         return
     }
     LoadContent(l, retry) { page ->
@@ -209,8 +218,16 @@ fun HomeScreen(
                 Row(
                     Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Home", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    if (sessionMood != null && onOpenMood != null) {
+                        SessionMoodChip(
+                            session = sessionMood,
+                            onClick = onOpenMood,
+                            onResetToAuto = onResetMood,
+                        )
+                    }
                     IconButton(onClick = retry) {
                         Icon(Icons.Outlined.Refresh, "Refresh recommendations", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -288,6 +305,9 @@ private fun OfflineHome(
     offlineOnly: Boolean,
     retry: () -> Unit,
     onShowAllSaved: (() -> Unit)? = null,
+    sessionMood: SessionMood? = null,
+    onOpenMood: (() -> Unit)? = null,
+    onResetMood: (() -> Unit)? = null,
 ) {
     val history by app.library.history.collectAsState()
     val offlineRecords by app.offline.records.collectAsState()
@@ -314,8 +334,16 @@ private fun OfflineHome(
             Row(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Home", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                if (sessionMood != null && onOpenMood != null) {
+                    SessionMoodChip(
+                        session = sessionMood,
+                        onClick = onOpenMood,
+                        onResetToAuto = onResetMood,
+                    )
+                }
                 IconButton(onClick = retry) {
                     Icon(Icons.Outlined.Refresh, "Check connection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

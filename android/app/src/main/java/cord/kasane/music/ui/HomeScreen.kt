@@ -37,8 +37,10 @@ import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.CatalogKind
 import cord.kasane.music.model.CatalogChip
 import cord.kasane.music.model.Track
+import cord.kasane.music.profile.SessionMood
 import cord.kasane.music.ui.components.*
 import cord.kasane.music.ui.theme.*
+import cord.kasane.ui.components.SessionMoodChip
 import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.theme.*
 
@@ -73,6 +75,9 @@ fun HomeScreen(
     selectedChip: String? = null,
     onChip: (CatalogChip?) -> Unit = {},
     accountAvatar: String? = null,
+    sessionMood: SessionMood? = null,
+    onOpenMood: (() -> Unit)? = null,
+    onResetMood: (() -> Unit)? = null,
 ) {
     val ptrState = rememberPullToRefreshState()
     PullToRefreshBox(isRefreshing = refreshing, state = ptrState, onRefresh = actions.refresh, modifier = Modifier.fillMaxSize(),
@@ -84,8 +89,19 @@ fun HomeScreen(
         }) {
         LazyColumn(Modifier.fillMaxSize(), state = rememberLazyListState(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "header") {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text("Kasane", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    if (sessionMood != null && onOpenMood != null) {
+                        SessionMoodChip(
+                            session = sessionMood,
+                            onClick = onOpenMood,
+                            onResetToAuto = onResetMood,
+                        )
+                    }
                     Box(Modifier.size(48.dp).clickable(onClickLabel = "Open profile", onClick = actions.openProfile),
                         contentAlignment = Alignment.Center) { AccountAvatar(accountAvatar, 32.dp) }
                 }

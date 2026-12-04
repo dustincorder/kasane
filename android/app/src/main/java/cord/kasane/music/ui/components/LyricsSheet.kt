@@ -1,9 +1,11 @@
 package cord.kasane.music.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -18,7 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -333,46 +339,71 @@ private fun SyncedLyricsList(
     val listState = rememberLazyListState()
     val hasWordSync = remember(document) { document.lines.any { it.words.isNotEmpty() } }
     val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasWordSync)
-    val evalPosMs = if (hasWordSync) smoothPosState.value else positionMs
-    val active = if (document.hasTiming) LyricsSync.activeLine(document, evalPosMs) else -1
-    val inBreak = document.hasTiming && LyricsSync.inInstrumentalBreak(document, evalPosMs)
+    // BR-2 fix: the line-only path must read a snapshot State — plain `positionMs` captured in
+    // a remember()ed derivedStateOf freezes the FIRST position forever (the remember keys never
+    // change), which is exactly why line-sync only refreshed on panel re-entry while word-sync
+    // (reading smoothPosState, a real State) kept working.
+    val livePosition by rememberUpdatedState(positionMs)
+    val active by remember(document, hasWordSync) {
+        derivedStateOf {
+            val evalPosMs = if (hasWordSync) smoothPosState.value - 45L else livePosition
+            if (document.hasTiming) LyricsSync.activeLine(document, evalPosMs) else -1
+        }
+    }
 
     LaunchedEffect(active) {
-        if (active >= 0) listState.animateScrollToItem(active, scrollOffset = -220)
+        if (active < 0) return@LaunchedEffect
+        val layoutInfo = listState.layoutInfo
+        val viewportH = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
+        val targetOffset = if (viewportH > 0) (viewportH * 0.24f).toInt() else 220
+        val visible = layoutInfo.visibleItemsInfo.firstOrNull { it.index == active }
+        if (visible != null) {
+            val delta = (visible.offset - targetOffset).toFloat()
+            if (kotlin.math.abs(delta) > 4f) {
+                listState.animateScrollBy(
+                    value = delta,
+                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                )
+            }
+        } else {
+            listState.animateScrollToItem(active, scrollOffset = -targetOffset)
+        }
     }
 
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 200.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 220.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(document.lines, key = { i, line -> "$i|${line.startMs}" }) { i, line ->
             val isActive = i == active
             val targetAlpha = when {
                 !document.hasTiming -> 1f
                 isActive -> 1f
-                i < active -> 0.45f
-                else -> 0.68f
+                i < active -> 0.38f
+                else -> 0.58f
             }
-            val alpha by animateFloatAsState(targetAlpha, tween(200), label = "lyricAlpha")
             when {
                 // A blank timed line is an instrumental break — one marker, not a row plus a marker.
-                line.isInstrumentalBreak -> if (document.hasTiming) InstrumentalBreakRow(alpha)
+                line.isInstrumentalBreak -> if (document.hasTiming) InstrumentalBreakRow(targetAlpha)
                     else Spacer(Modifier.height(20.dp))
-                inBreak && isActive -> InstrumentalBreakRow(alpha)
-                else -> LyricLineRow(document, line, isActive, alpha, smoothPosState, showTranslations, onSeek)
+                else -> LyricLineRow(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek)
             }
         }
     }
 }
 
 @Composable
-private fun InstrumentalBreakRow(alpha: Float) {
+private fun InstrumentalBreakRow(targetAlpha: Float) {
+    val alphaState = animateFloatAsState(targetAlpha, tween(280, easing = FastOutSlowInEasing), label = "breakAlpha")
     Text(
         "• • •",
         style = MaterialTheme.typography.headlineSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.alpha(alpha).padding(horizontal = 8.dp, vertical = 14.dp),
+        modifier = Modifier
+            .graphicsLayer { alpha = alphaState.value }
+            .padding(horizontal = 10.dp, vertical = 14.dp),
     )
 }
 
@@ -381,38 +412,65 @@ private fun LyricLineRow(
     document: LyricsDocument,
     line: LyricLine,
     isActive: Boolean,
-    alpha: Float,
+    targetAlpha: Float,
     positionMsState: State<Long>,
     showTranslations: Boolean,
     onSeek: (Long) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val bgAlpha by animateFloatAsState(if (isActive && document.hasTiming) 0.28f else 0f, tween(200), label = "lyricBg")
+    val alphaState = animateFloatAsState(targetAlpha, tween(300, easing = FastOutSlowInEasing), label = "lyricAlpha")
+    val scaleState = animateFloatAsState(
+        targetValue = if (!document.hasTiming || isActive) 1f else 0.96f,
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "lyricScale",
+    )
+    val bgAlphaState = animateFloatAsState(
+        targetValue = if (isActive && document.hasTiming) 0.24f else 0f,
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        label = "lyricBg",
+    )
+    val pillBase = colors.secondaryContainer
     Column(
         Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+                alpha = alphaState.value
+                transformOrigin = TransformOrigin(0f, 0.5f)
+            }
+            .drawBehind {
+                val bg = bgAlphaState.value
+                if (bg > 0.004f) {
+                    val r = 10.dp.toPx()
+                    drawRoundRect(
+                        color = pillBase.copy(alpha = bg),
+                        cornerRadius = CornerRadius(r, r),
+                    )
+                }
+            }
             .clip(MaterialTheme.shapes.small)
-            .background(if (bgAlpha > 0.005f) colors.secondaryContainer.copy(alpha = bgAlpha) else Color.Transparent)
-            .alpha(alpha)
             .clickable(enabled = document.hasTiming, onClickLabel = "Seek to line") {
                 onSeek(LyricsSync.seekPosition(line, document.offsetMs))
             }
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        // Keep a constant Bold weight on timed lyrics so activating a line never changes glyph
+        // widths or reflows word wrapping mid-scroll; scale + alpha carry the active hierarchy.
+        val lineWeight = if (document.hasTiming) FontWeight.Bold else FontWeight.SemiBold
         if (line.words.isNotEmpty() && isActive) {
             WordSyncedLyricText(
                 line = line,
                 positionMsState = positionMsState,
                 offsetMs = document.offsetMs,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = lineWeight),
             )
         } else {
             Text(
                 text = line.text.ifBlank { joinedWords(line.words).ifBlank { "♪" } },
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = if (isActive || !document.hasTiming) FontWeight.SemiBold else FontWeight.Normal,
-                ),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = lineWeight),
                 color = if (isActive || !document.hasTiming) colors.onSurface else colors.onSurfaceVariant,
             )
         }

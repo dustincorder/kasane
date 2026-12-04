@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.model.Track
 import cord.kasane.music.playback.PlaybackUiState
+import cord.kasane.music.profile.MoodVector
 import cord.kasane.music.ui.theme.*
 import cord.kasane.ui.screens.QueueUiState
 
@@ -25,18 +26,26 @@ fun QueueSheet(
     onMove: (from: Int, to: Int) -> Unit,
     onRemove: (Int) -> Unit,
     onDismiss: () -> Unit,
+    trackMood: ((String) -> MoodVector?)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        QueueContent(state, onPlayIndex, onMove, onRemove)
+        QueueContent(state, onPlayIndex, onMove, onRemove, trackMood = trackMood)
     }
 }
 
 @Composable
-fun QueueContent(state: PlaybackUiState, onPlayIndex: (Int) -> Unit, onMove: (Int, Int) -> Unit, onRemove: (Int) -> Unit) {
+fun QueueContent(
+    state: PlaybackUiState,
+    onPlayIndex: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    trackMood: ((String) -> MoodVector?)? = null,
+) {
     cord.kasane.ui.screens.QueueContent(
         QueueUiState(state.queue, state.queueIndex, state.upcomingOrder, state.isPlaying, state.isLoading, state.shuffleEnabled),
-        onPlayIndex, onMove, onRemove, Modifier.heightIn(max = 640.dp).navigationBarsPadding())
+        onPlayIndex, onMove, onRemove, Modifier.heightIn(max = 640.dp).navigationBarsPadding(),
+        trackMood = trackMood)
 }
 
 @Preview(name = "412", showBackground = true, widthDp = 412, heightDp = 892)

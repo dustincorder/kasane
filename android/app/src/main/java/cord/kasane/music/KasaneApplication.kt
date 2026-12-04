@@ -44,6 +44,18 @@ class KasaneApplication : Application() {
     lateinit var scrobbler: cord.kasane.music.scrobble.Scrobbler
         private set
 
+    /** Shared audio-cache stores — hoisted so the analysis controller reads the saved cache. */
+    lateinit var audioStores: cord.kasane.music.offline.AudioStores
+        private set
+
+    /** Android adapter of the shared audio-analysis engine (background decode + playback tap). */
+    lateinit var analysisController: cord.kasane.music.analysis.AndroidAnalysisController
+        private set
+
+    /** Listener profile + mood engine state — single binding point for UI and future recs. */
+    lateinit var profileManager: cord.kasane.music.profile.ProfileManager
+        private set
+
     lateinit var ytProvider: YouTubeMusicProvider
 
     /** Shared client with the offline gate; also used for watch-report pings. */
@@ -116,11 +128,12 @@ class KasaneApplication : Application() {
             }
         }
 
+        audioStores = cord.kasane.music.offline.AudioStores(this, settings)
         offline = cord.kasane.music.offline.OfflineManager(
             context = this,
             dao = database.audioDao(),
             trackDao = database.trackDao(),
-            stores = cord.kasane.music.offline.AudioStores(this, settings),
+            stores = audioStores,
             settings = settings,
             resolve = ytProvider.hlsResolver::resolveForSave,
             network = androidx.media3.datasource.DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(15000),
@@ -137,6 +150,31 @@ class KasaneApplication : Application() {
                 }
             },
         )
+
+        analysisController = cord.kasane.music.analysis.AndroidAnalysisController(
+            this, database.audioDao(), audioStores.saved, audioStores.temp, applicationScope)
+        profileManager = cord.kasane.music.profile.ProfileManager(
+            this, applicationScope, analysisController::analysis)
+        // foreground/background pause hook — zero-dependency activity counting
+        var startedActivities = 0
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(a: android.app.Activity) {
+                startedActivities++
+                analysisController.setForeground(true)
+            }
+            override fun onActivityStopped(a: android.app.Activity) {
+                if (--startedActivities <= 0) { startedActivities = 0; analysisController.setForeground(false) }
+            }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
+            override fun onActivityResumed(a: android.app.Activity) {}
+            override fun onActivityPaused(a: android.app.Activity) {}
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+            override fun onActivityDestroyed(a: android.app.Activity) {}
+        })
+        applicationScope.launch {
+            kotlinx.coroutines.delay(10_000) // let startup settle; analysis is lowest priority
+            analysisController.scanCollection()
+        }
 
         scrobbler = cord.kasane.music.scrobble.Scrobbler(applicationScope,
             cord.kasane.music.scrobble.JsonScrobbleQueueStore(java.io.File(filesDir, "scrobbles.json")))
