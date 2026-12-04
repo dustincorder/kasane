@@ -307,7 +307,23 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         val homeSections = remember(homeShelves, chipShelves, selectedChip, topPlayed, history, recentlySaved, offlineOnly) {
             if (selectedChip != null) HomeComposer.build(chipShelves, emptyList(), emptyList(), emptyList(), false, local = false)
-            else HomeComposer.build(homeShelves, topPlayed, history, recentlySaved, offlineOnly)
+            else {
+                val nowMs = System.currentTimeMillis()
+                // Signals for the offline recommender: plays/recency from Room stats and history,
+                // addedAt from the saved records' first appearance, likes from the cloud mirror.
+                // Room has no skips column — the signal stays zero until the schema grows one.
+                val lastPlayed = history.groupBy { it.trackId }.mapValues { e -> e.value.maxOf { it.playedAt } }
+                val recSignals = topPlayed.associate { stat ->
+                    stat.trackId to cord.kasane.music.recommend.TrackSignal(stat.trackId, plays = stat.plays,
+                        lastPlayedAt = stat.lastPlayed, liked = stat.trackId in likedIds)
+                }
+                val signals = recSignals + recentlySaved.filter { it.id !in recSignals }.associate {
+                    it.id to cord.kasane.music.recommend.TrackSignal(it.id, lastPlayedAt = lastPlayed[it.id] ?: 0L,
+                        liked = it.id in likedIds)
+                }
+                HomeComposer.build(homeShelves, topPlayed, history, recentlySaved, offlineOnly,
+                    signals = signals, now = nowMs)
+            }
         }
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.
         LaunchedEffect(selectedChip, accountState, offlineOnly) {
@@ -463,7 +479,6 @@ private fun KasaneContent(app: KasaneApplication) {
         var showLyrics by remember { mutableStateOf(false) }
         var lyricsTrack by remember { mutableStateOf<Track?>(null) }
         var lyricsState by remember { mutableStateOf<cord.kasane.music.ui.components.LyricsState>(cord.kasane.music.ui.components.LyricsState.Loading) }
-        var lyricsCandidates by remember { mutableStateOf<List<Pair<cord.kasane.music.lyrics.LyricsCandidate, cord.kasane.music.lyrics.LyricsDocument?>>?>(null) }
         val openLyrics: (Track) -> Unit = { t ->
             lyricsTrack = t
             lyricsState = cord.kasane.music.ui.components.LyricsState.Loading
@@ -747,49 +762,17 @@ private fun KasaneContent(app: KasaneApplication) {
                     openQueue = { showQueue = true }, openLyrics = { openLyrics(current) }))
         }
         lyricsTrack?.takeIf { showLyrics }?.let { t ->
-            cord.kasane.music.ui.components.LyricsSheet(t.title, lyricsState,
+            cord.kasane.music.ui.components.LyricsSheet(t, lyricsState,
                 positionMs = displayedState.currentPositionMs,
+                isPlaying = displayedState.isPlaying,
+                introOffsetMs = app.introSilenceMs.collectAsState().value,
+                lyrics = app.lyrics,
                 onDismiss = { showLyrics = false },
                 onSeek = { ms -> if (remoteActive) remote?.seekTo(ms) else app.playbackManager.seekTo(ms) },
-                onAdjustOffset = { delta ->
-                    scope.launch {
-                        app.lyrics.adjustOffset(t.id, delta)
-                        (lyricsState as? cord.kasane.music.ui.components.LyricsState.Ready)?.let {
-                            lyricsState = it.copy(document = it.document.copy(offsetMs = it.document.offsetMs + delta))
-                        }
-                    }
-                },
-                onPickSource = {
-                    scope.launch {
-                        lyricsCandidates = try { app.lyrics.candidatesFor(t) }
-                            catch (_: Exception) { emptyList() }
-                    }
+                onSourceChosen = { _, doc ->
+                    lyricsState = doc?.let { cord.kasane.music.ui.components.LyricsState.Ready(it) }
+                        ?: cord.kasane.music.ui.components.LyricsState.Unavailable
                 })
-        }
-        if (lyricsCandidates != null) {
-            val track = lyricsTrack
-            AlertDialog(onDismissRequest = { lyricsCandidates = null },
-                title = { Text("Lyrics sources") },
-                text = {
-                    Column {
-                        if (lyricsCandidates!!.isEmpty()) Text("No sources found for this song.")
-                        lyricsCandidates!!.forEach { (candidate, doc) ->
-                            TextButton(onClick = {
-                                lyricsCandidates = null
-                                if (track != null) scope.launch {
-                                    app.lyrics.choose(track.id, candidate)
-                                    lyricsState = doc?.let { cord.kasane.music.ui.components.LyricsState.Ready(it) }
-                                        ?: cord.kasane.music.ui.components.LyricsState.Unavailable
-                                }
-                            }) {
-                                Text(listOfNotNull(candidate.providerLabel,
-                                    candidate.title?.let { "“$it”" },
-                                    doc?.syncKind?.name?.lowercase()).joinToString(" · "))
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { lyricsCandidates = null }) { Text("Close") } })
         }
         if (showQueue) QueueSheet(displayedState,
             onPlayIndex = { if (remoteActive) remote!!.playQueueIndex(it) else app.playbackManager.playQueueIndex(it) },

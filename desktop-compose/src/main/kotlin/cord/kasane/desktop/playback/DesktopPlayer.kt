@@ -36,6 +36,8 @@ data class PlayerState(
     val error: String? = null,
     /** A short, self-clearing message, e.g. that another device changed the volume. */
     val notice: String? = null,
+    /** Confident leading-silence of the playing file; lyrics shift by this much (music-video intros). */
+    val introOffsetMs: Long = 0,
 ) {
     val current: Track? get() = queue.getOrNull(index)
     val canNext: Boolean get() = index + 1 < queue.size || (repeat == RepeatMode.ALL && queue.isNotEmpty())
@@ -56,6 +58,8 @@ class DesktopPlayer(
     private val onPlayed: (Track) -> Unit = {},
     /** Fired once per track when the listen crosses the shared count threshold (history + watch report). */
     private val onCountedPlay: (track: Track, stream: PlaybackStream?, positionSec: Double, durationSec: Double) -> Unit = { _, _, _, _ -> },
+    /** User-chosen scrobble pump; null keeps the feature inert. */
+    private val scrobbler: cord.kasane.music.scrobble.Scrobbler? = null,
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -77,18 +81,47 @@ class DesktopPlayer(
     /** Why the verified path was skipped for the current track, if it was (no URLs or credentials in it). */
     val lastSourceNote: String get() = streams.lastSourceNote
 
+    private companion object {
+        const val VOLUME_RAMP_THRESHOLD = 0.20f
+        const val VOLUME_RAMP_MS = 200L
+        const val VOLUME_RAMP_STEPS = 10
+    }
+
     init {
         scope.launch {
             engine.status.collect { s ->
                 _state.update { it.copy(
                     // An idle engine reports positionSec=0: keep the player's own — it may be
-                    // a restored position waiting for the user to press play.
-                    positionSec = if (s.idle) it.positionSec else s.positionSec,
+                    // a restored position waiting for the user to press play. While a new track
+                    // is loading, the dying stream's status is stale — keep our position too.
+                    positionSec = if (s.idle || it.isLoading) it.positionSec else s.positionSec,
                     durationSec = if (s.durationSec > 0) s.durationSec else it.durationSec,
                     isPlaying = !s.paused && !s.idle, isLoading = it.isLoading && s.idle || s.buffering,
-                    volume = (s.volume / 100.0).toFloat())
+                    volume = (s.volume / 100.0).toFloat(), introOffsetMs = s.introSilenceMs)
+                }
+                if (crossfadeSec > 0 && !s.idle && s.durationSec > 0 && !s.paused) {
+                    val remaining = s.durationSec - s.positionSec
+                    val edge = minOf(s.positionSec, remaining)
+                    val factor = (edge / crossfadeSec).coerceIn(0.0, 1.0)
+                    // NOT `_state.value.volume` as the base: that mirrors the engine level the fade
+                    // itself just scaled — feeding it back collapses the volume to zero within seconds.
+                    // No `factor < 1` gate either: at factor 1 the target IS the user volume, which
+                    // is what restores full level after the fade instead of sticking at ~96%.
+                    val scaled = (userVolumeLevel * 100 * factor).toInt()
+                    if (kotlin.math.abs(scaled - s.volume) > 2) engine.setVolume(scaled.toDouble())
                 }
                 if (!s.idle && !s.buffering) _state.update { it.copy(isLoading = false) }
+                // Autoskip a muted MV intro: silencedetect reports the boundary as ffmpeg chews
+                // through the opening seconds; jump there once instead of playing dead air.
+                // Sounded intros (a scored scene) are not silence and stay untouched — see KI-63.
+                if (s.introSilenceMs > 0 && !s.idle) {
+                    val boundarySec = s.introSilenceMs / 1000.0
+                    if (s.positionSec < boundarySec - 0.25 && s.positionSec < 10.0 && introSkipDoneFor != _state.value.current?.id) {
+                        introSkipDoneFor = _state.value.current?.id
+                        engine.seek(boundarySec)
+                    }
+                }
+                if (!s.paused && !s.idle) scrobbler?.playbackProgress(s.positionSec, s.durationSec)
                 // A listen counts once the position crosses the shared threshold — never on load or a skip.
                 val track = _state.value.current
                 if (track != null && !s.idle && track.id !in countedPlays &&
@@ -177,6 +210,10 @@ class DesktopPlayer(
         val track = _state.value.current ?: return
         loadJob?.cancel()
         _state.update { it.copy(isLoading = true, error = null, positionSec = startSec, durationSec = track.durationSeconds) }
+        // Cut the outgoing stream BEFORE resolving the new one: the resolve can take seconds
+        // (verified path, dead keep-alive) and the UI already names the new track — silence is
+        // better than the old song playing on. Every no-op case (ended/failed/idle) is harmless.
+        runCatching { engine.stop() }
         loadJob = scope.launch {
             try {
                 val stream = streams.resolve(track.id, forceRefresh)
@@ -188,6 +225,7 @@ class DesktopPlayer(
                     notify("Verified playback unavailable$why — playing the ${streams.lastSource} stream instead.")
                 }
                 onPlayed(track)
+                scrobbler?.trackStarted(cord.kasane.music.scrobble.ScrobbleTrack.of(track))
                 maybeExtendRadio()
             } catch (e: CancellationException) { throw e
             } catch (e: IOException) {
@@ -201,6 +239,7 @@ class DesktopPlayer(
     }
 
     private fun onEnded() {
+        scrobbler?.trackStopped()
         val s = _state.value
         val id = s.current?.id
         if (id != null && streams.consumeCutOff(id)) {
@@ -245,6 +284,12 @@ class DesktopPlayer(
 
     fun next() {
         val s = _state.value
+        // A manual jump away before the shared fraction counts as a skip for the offline
+        // recommender; letting the track end naturally never does.
+        val current = s.current
+        if (current != null && s.durationSec > 0 && s.positionSec < s.durationSec * 0.5 && s.isPlaying) {
+            library.recordSkip(current)
+        }
         if (s.index + 1 < s.queue.size) moveTo(s.index + 1)
         else if (s.repeat == RepeatMode.ALL && s.queue.isNotEmpty()) moveTo(0)
     }
@@ -259,7 +304,39 @@ class DesktopPlayer(
         engine.seek(sec)
     }
 
-    fun setVolume(volume: Float) = engine.setVolume(volume.coerceIn(0f, 1f) * 100.0)
+    /** Groundwork crossfade (spec §6): seconds of fade-out/fade-in around a track change, 0 = off.
+     *  mpv plays one file per instance — true overlapping crossfade is impossible without a second
+     *  decoder; this is the honest fade-out→fade-in minimum, opt-in via settings. */
+    @Volatile var crossfadeSec: Double = 0.0
+    /** The user's chosen volume, written only by user-facing entry points — never by engine
+     *  feedback — so the crossfade scaler always multiplies the intended level, not its own output. */
+    @Volatile private var userVolumeLevel: Float = 1f
+    private var volumeJob: Job? = null
+    /** The track whose muted intro was already skipped — the seek must fire once, not fight the user. */
+    private var introSkipDoneFor: String? = null
+
+    /**
+     * Small steps apply at once; a jump past [VOLUME_RAMP_THRESHOLD] glides to the
+     * target over [VOLUME_RAMP_MS] — a remote slider slam from near-mute to full
+     * must not blast instantly. A newer call restarts the glide from the level
+     * the engine last reported, so the latest target always wins mid-ramp.
+     */
+    fun setVolume(volume: Float) {
+        val target = volume.coerceIn(0f, 1f)
+        userVolumeLevel = target
+        val from = _state.value.volume
+        volumeJob?.cancel()
+        if (kotlin.math.abs(target - from) <= VOLUME_RAMP_THRESHOLD) {
+            engine.setVolume(target * 100.0)
+            return
+        }
+        volumeJob = scope.launch {
+            repeat(VOLUME_RAMP_STEPS) { i ->
+                engine.setVolume((from + (target - from) * (i + 1) / VOLUME_RAMP_STEPS) * 100.0)
+                if (i + 1 < VOLUME_RAMP_STEPS) kotlinx.coroutines.delay(VOLUME_RAMP_MS / VOLUME_RAMP_STEPS)
+            }
+        }
+    }
 
     fun playIndex(index: Int) { if (index in _state.value.queue.indices) moveTo(index) }
 
@@ -364,6 +441,7 @@ class DesktopPlayer(
                 shuffle = shuffle, repeat = repeat, error = null,
             )
         }
+        userVolumeLevel = volume.coerceIn(0f, 1f)
         engine.setVolume(volume.coerceIn(0f, 1f) * 100.0)
     }
 }

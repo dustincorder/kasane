@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +21,8 @@ import cord.kasane.music.model.Track
 import cord.kasane.music.ui.components.TrackArtwork
 import cord.kasane.music.ui.components.TrackRow
 import cord.kasane.music.ui.theme.*
+import cord.kasane.ui.components.KasaneEmptyState
+import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.theme.*
 
 /**
@@ -57,13 +60,16 @@ fun HistoryScreen(
                             onAddToQueue = { onAddToQueue(track) },
                             onToggleFavorite = { onToggleFavorite(track) },
                             isFavorite = favoriteIds.contains(track.id))
-                    } else MixEntryRow(item.artwork, item.title, item.subtitle) { onOpenCatalog(item) }
+                    } else MixEntryRow(item.artwork, item.title, item.displaySubtitle) { onOpenCatalog(item) }
                 }
             }
         }
         local.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No listening history yet", style = MaterialTheme.typography.bodyMediumMuted,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KasaneEmptyState(
+                icon = Icons.Outlined.History,
+                title = "Nothing played yet",
+                subtitle = "Songs, albums, and radio mixes you listen to appear here grouped by day.",
+            )
         }
         else -> {
             val days = remember(local) { groupHistoryByDay(local) }

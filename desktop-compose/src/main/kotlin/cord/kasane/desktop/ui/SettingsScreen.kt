@@ -1,7 +1,10 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,7 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +29,11 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FindInPage
+import androidx.compose.material.icons.outlined.Hearing
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -36,12 +45,14 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,10 +81,19 @@ private fun formatCachePreset(mb: Int): String =
     if (mb >= 1024 && mb % 1024 == 0) "${mb / 1024} GB" else "$mb MB"
 
 /**
- * Flat, grouped Material 3 settings column (max 720dp) per UX_GUIDELINES.md §5 & SCREEN_SPEC.md §8:
- * Account -> Appearance -> Library & storage -> Devices -> About.
- * No card walls, no empty stub categories, no duplicate volume control.
+ * Grouped settings navigation mirroring the Android pattern: a root list of groups with
+ * summaries, each opening a sub-screen with its own back row (SubScreenHeader). Every
+ * setting keeps the exact control it had in the flat layout — structure only, no new visuals.
  */
+internal enum class SettingsGroup(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    GENERAL("General", Icons.Outlined.Tune),
+    APPEARANCE("Appearance", Icons.Outlined.Palette),
+    STORAGE("Library & storage", Icons.Outlined.DownloadDone),
+    SCROBBLING("Scrobbling", Icons.Outlined.Hearing),
+    PRIVACY("Privacy & diagnostics", Icons.Outlined.Lock),
+    ABOUT("About", Icons.Outlined.Info),
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
@@ -87,15 +107,10 @@ fun SettingsScreen(
     val usage by app.offline.usage.collectAsState()
     val records by app.offline.records.collectAsState()
     val activeDownloads = records.count { it.state == "downloading" || it.state == "queued" }
+    var group by remember { mutableStateOf<SettingsGroup?>(null) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-    ) {
-        SectionTitle("Settings")
-
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 4.dp, end = 24.dp, bottom = 32.dp)) {
+    when (group) {
+        SettingsGroup.GENERAL -> SettingsSubScreen(SettingsGroup.GENERAL, { group = null }) {
             SettingsSection("Account") {
                 val signedIn = account as? AccountState.SignedIn
                 ListItem(
@@ -125,8 +140,40 @@ fun SettingsScreen(
                 )
             }
 
-            SectionRule()
+            if (app.connect != null || app.connectError != null) {
+                SectionRule()
+                SettingsSection("Devices") {
+                    ListItem(
+                        headlineContent = { Text("Kasane Connect", style = MaterialTheme.typography.titleSmall) },
+                        supportingContent = {
+                            Text(
+                                when {
+                                    app.connect == null -> "Unavailable"
+                                    prefs.connectEnabled -> "On · ${app.connect.identity.deviceName}"
+                                    else -> "Off"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Outlined.Devices, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        trailingContent = {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onConnect),
+                    )
+                }
+            }
+        }
 
+        SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }) {
             AppearanceSection(
                 mode = prefs.theme,
                 source = prefs.accentSource,
@@ -137,9 +184,9 @@ fun SettingsScreen(
                 onAccent = { c -> app.settings.update { it.copy(accentSource = AccentSource.MANUAL, accent = c.toArgb().toLong() and 0xFFFFFFFFL) } },
                 extra = { ScaleControl(app, prefs.uiScale) },
             )
+        }
 
-            SectionRule()
-
+        SettingsGroup.STORAGE -> SettingsSubScreen(SettingsGroup.STORAGE, { group = null }) {
             SettingsSection("Library & storage") {
                 val fmt = DesktopOffline::formatBytes
                 ListItem(
@@ -238,48 +285,56 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
 
-            if (app.connect != null || app.connectError != null) {
-                SectionRule()
-                SettingsSection("Devices") {
-                    ListItem(
-                        headlineContent = { Text("Kasane Connect", style = MaterialTheme.typography.titleSmall) },
-                        supportingContent = {
-                            Text(
-                                when {
-                                    app.connect == null -> "Unavailable"
-                                    prefs.connectEnabled -> "On · ${app.connect.identity.deviceName}"
-                                    else -> "Off"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(Icons.Outlined.Devices, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        },
-                        trailingContent = {
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onConnect),
-                    )
-                }
+        SettingsGroup.SCROBBLING -> SettingsSubScreen(SettingsGroup.SCROBBLING, { group = null }) {
+            SettingsSection("Scrobbling") {
+                val scrobbleConfig = app.settings.scrobbleConfig()
+                var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }
+                cord.kasane.ui.screens.ScrobblingSection(
+                    config = scrobbleConfig,
+                    pendingCount = pending,
+                    onSelectService = {
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(service = it))
+                        pending = app.scrobbler.pendingCount()
+                    },
+                    onLastfmSignIn = { apiKey, secret, user, pass ->
+                        val key = cord.kasane.music.scrobble.LastFmScrobbler.signIn(
+                            app.http, apiKey, secret, user, pass)
+                        if (key == null) "Sign-in failed — check the API credentials, username and password."
+                        else {
+                            app.settings.setScrobbleConfig(scrobbleConfig.copy(
+                                lastfmApiKey = apiKey, lastfmApiSecret = secret, lastfmSessionKey = key))
+                            null
+                        }
+                    },
+                    onSaveListenBrainzToken = { token ->
+                        if (!cord.kasane.music.scrobble.ListenBrainzScrobbler.validateToken(app.http, token))
+                            "ListenBrainz rejected the token."
+                        else {
+                            app.settings.setScrobbleConfig(scrobbleConfig.copy(listenBrainzToken = token))
+                            null
+                        }
+                    },
+                    onSaveCustom = { url, type, token ->
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(customUrl = url, customType = type, customToken = token))
+                    },
+                    onDisconnect = {
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(
+                            service = cord.kasane.music.scrobble.ScrobbleService.OFF,
+                            lastfmSessionKey = "", listenBrainzToken = ""))
+                    })
             }
+        }
 
-            SectionRule()
-
-            SettingsSection("Privacy & diagnostics") {
+        SettingsGroup.PRIVACY -> SettingsSubScreen(SettingsGroup.PRIVACY, { group = null }) {
+            SettingsSection("Diagnostics") {
                 DiagnosticsSection(app)
             }
+        }
 
-            SectionRule()
-
-            SettingsSection("About") {
+        SettingsGroup.ABOUT -> SettingsSubScreen(SettingsGroup.ABOUT, { group = null }) {
+            SettingsSection("Kasane") {
                 val updateState by app.updates.state.collectAsState()
                 ListItem(
                     headlineContent = { Text(cord.kasane.desktop.BuildInfo.appName, style = MaterialTheme.typography.titleSmall) },
@@ -299,6 +354,118 @@ fun SettingsScreen(
                 UpdateRow(app, updateState)
             }
         }
+
+        null -> SettingsRootList(app, prefs, account, usage) { group = it }
+    }
+}
+
+/** Root list of settings groups with summaries — the Android SettingsRoot pattern. */
+@Composable
+private fun SettingsRootList(
+    app: DesktopApp,
+    prefs: cord.kasane.desktop.Preferences,
+    account: AccountState,
+    usage: cord.kasane.desktop.offline.StorageUsage,
+    onOpen: (SettingsGroup) -> Unit,
+) {
+    val signedIn = account as? AccountState.SignedIn
+    val scrobbleService = app.settings.scrobbleConfig().service
+    val summaries = mapOf(
+        SettingsGroup.GENERAL to (signedIn?.identity?.name ?: "Guest"),
+        SettingsGroup.APPEARANCE to run {
+            val mode = prefs.theme.name.lowercase().replaceFirstChar { it.uppercase() }
+            val accent = if (prefs.accentSource == AccentSource.AUTO) "automatic accent" else "custom accent"
+            "$mode · $accent"
+        },
+        SettingsGroup.STORAGE to "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
+        SettingsGroup.SCROBBLING to when (scrobbleService) {
+            cord.kasane.music.scrobble.ScrobbleService.LASTFM -> "Last.fm"
+            cord.kasane.music.scrobble.ScrobbleService.LISTENBRAINZ -> "ListenBrainz"
+            else -> "Off"
+        },
+        SettingsGroup.PRIVACY to "Crash reports and diagnostics",
+        SettingsGroup.ABOUT to cord.kasane.desktop.BuildInfo.version,
+    )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Text(
+                "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(start = 4.dp, bottom = 14.dp),
+            )
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+            ) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    SettingsGroup.entries.forEachIndexed { idx, dest ->
+                        if (idx > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                            )
+                        }
+                        ListItem(
+                            headlineContent = { Text(dest.title, style = MaterialTheme.typography.titleSmall) },
+                            supportingContent = {
+                                Text(
+                                    summaries.getValue(dest),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            leadingContent = {
+                                Box(
+                                    Modifier
+                                        .size(36.dp)
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(dest.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                }
+                            },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier
+                                .heightIn(min = 60.dp)
+                                .clickable { onOpen(dest) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One settings group: back row on top, content in the same max-720dp column the sections had. */
+@Composable
+private fun SettingsSubScreen(group: SettingsGroup, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SubScreenHeader(group.title, onBack)
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 

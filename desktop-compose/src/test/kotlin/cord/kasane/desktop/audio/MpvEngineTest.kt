@@ -18,10 +18,20 @@ class MpvEngineTest {
             .redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor() == 0
     }.getOrDefault(false)
 
-    /** A mono 8 kHz 8-bit PCM WAV of [seconds] of silence — every player decodes it. */
-    private fun wav(seconds: Int): File {
+    /** A mono 8 kHz 8-bit PCM WAV: [silenceSec] of digital silence, then a loud sine — an MV intro. */
+    private fun wavIntro(silenceSec: Int, toneSec: Int): File {
         val rate = 8_000
-        val data = ByteArray(seconds * rate) { 128.toByte() }
+        val data = ByteArray((silenceSec + toneSec) * rate) { 128.toByte() }
+        for (i in silenceSec * rate until data.size)
+            data[i] = (128 + 60 * kotlin.math.sin(i * 2 * Math.PI * 440 / rate)).toInt().toByte()
+        return writeWav(rate, data)
+    }
+
+    /** A mono 8 kHz 8-bit PCM WAV of [seconds] of silence — every player decodes it. */
+    private fun wav(seconds: Int): File =
+        writeWav(8_000, ByteArray(seconds * 8_000) { 128.toByte() })
+
+    private fun writeWav(rate: Int, data: ByteArray): File {
         val file = createTempDirectory("mpv-test").resolve("tone.wav").toFile()
         file.outputStream().use { out ->
             fun ascii(s: String) = out.write(s.toByteArray(Charsets.US_ASCII))
@@ -45,6 +55,17 @@ class MpvEngineTest {
                 withTimeout(10_000) { engine.status.first { it.positionSec >= 55.0 } }
                 engine.setPaused(true)
                 withTimeout(5_000) { engine.status.first { it.paused } }
+            }
+        }
+    }
+
+    @Test fun `detects a silent intro as a lyrics offset`() {
+        if (!mpvAvailable()) return
+        runBlocking {
+            MpvEngine(audioOutput = "null").use { engine ->
+                engine.load(wavIntro(silenceSec = 2, toneSec = 5).absolutePath, null, 0.0, play = true)
+                val status = withTimeout(20_000) { engine.status.first { it.introSilenceMs in 1_500..2_500 } }
+                assertTrue(status.introSilenceMs in 1_500..2_500)
             }
         }
     }

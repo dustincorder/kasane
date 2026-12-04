@@ -14,7 +14,7 @@ class YtmLyricsProvider(
 ) : LyricsProvider {
     override val id = "ytmusic"
     override val label = "YouTube Music"
-    override val supportedSyncKinds = setOf(LyricsSyncKind.UNSYNCED)
+    override val supportedSyncKinds = setOf(LyricsSyncKind.PLAIN)
 
     override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate? {
         val lyrics = catalog.lyrics(query.trackId, session()) ?: return null

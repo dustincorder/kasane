@@ -1,6 +1,7 @@
 package cord.kasane.music.provider
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -39,7 +40,48 @@ class HlsPlayerResolver(
         require((uri.scheme == "https" && uri.host == "www.youtube.com") ||
             (cord.kasane.music.BuildConfig.DEBUG && uri.scheme == "http" && uri.host in setOf("localhost", "127.0.0.1")))
     }
-    suspend fun resolve(videoId: String): PlaybackStream = withContext(Dispatchers.IO) {
+    // A resolved stream is reusable until its signed URL nears expiry; Connect prefetches the
+    // remote performer's track so a takeover starts from cache instead of a cold InnerTube round.
+    // Concurrent resolves of the same video share one in-flight request (prefetch + playback race).
+    private val warmScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val cached = java.util.concurrent.ConcurrentHashMap<String, Pair<PlaybackStream, Long>>()
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<PlaybackStream>>()
+
+    private fun freshCached(videoId: String): PlaybackStream? = cached[videoId]?.takeIf { it.second > System.currentTimeMillis() }?.first
+
+    /** Reusable outcome + the timestamp after which it must be re-resolved. SABR sessions are single-use, never cached. */
+    private fun cacheUntil(stream: PlaybackStream): Long? = when (stream) {
+        is ProgressiveStream -> stream.audio.expiresAtMs - 30_000
+        is HlsStream -> urlExpiry(stream.url)?.minus(30_000) ?: System.currentTimeMillis() + HLS_FALLBACK_TTL_MS
+        else -> null
+    }
+
+    private fun launchResolve(videoId: String): kotlinx.coroutines.Deferred<PlaybackStream> {
+        if (inFlight.size > 64) inFlight.entries.removeIf { it.value.isCompleted }
+        return inFlight.computeIfAbsent(videoId) { id ->
+            warmScope.async {
+                try {
+                    val stream = resolveNetwork(id)
+                    cacheUntil(stream)?.takeIf { it > System.currentTimeMillis() }?.let { cached[id] = stream to it }
+                    stream
+                } finally {
+                    // Cacheable results live in [cached]; failures and expired outcomes retry on the next call.
+                    inFlight.remove(id)
+                }
+            }
+        }
+    }
+
+    suspend fun resolve(videoId: String): PlaybackStream =
+        freshCached(videoId) ?: launchResolve(videoId).await()
+
+    /** Warm the cache in the background (a peer reports this track playing); failures are ignored. */
+    fun prefetch(videoId: String) {
+        if (!Regex("[A-Za-z0-9_-]{11}").matches(videoId) || freshCached(videoId) != null) return
+        launchResolve(videoId)
+    }
+
+    private suspend fun resolveNetwork(videoId: String): PlaybackStream = withContext(Dispatchers.IO) {
         if (!Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return@withContext UnavailableStream("Invalid track identifier.")
         val authenticated = try { authenticatedPlayer(videoId) } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: java.io.IOException) {
@@ -189,6 +231,10 @@ class HlsPlayerResolver(
         })
     }
     companion object {
+        private const val HLS_FALLBACK_TTL_MS = 120_000L
+        /** Signed googlevideo URLs carry `expire` (epoch seconds); reuse the stream until then. */
+        private fun urlExpiry(url: String): Long? =
+            Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1000)
         fun select(root: JSONObject, videoId: String, allowProgressive: Boolean = false, preferProgressive: Boolean = false): PlaybackStream {
             val returnedId = root.optJSONObject("videoDetails")?.optString("videoId").orEmpty()
             if (returnedId.isNotEmpty() && returnedId != videoId) return UnavailableStream("YouTube returned a different track.")

@@ -2,6 +2,7 @@ package cord.kasane.desktop
 
 import cord.kasane.music.model.CatalogKind
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -116,4 +117,50 @@ fun runPlay(args: List<String>): Int = DesktopApp(audioOutput = "null", root = k
         }
     }
     0
+}
+
+/**
+ * `--switch-smoke [queryA] [queryB]`: play A for ~70 s, switch to B, and log every
+ * player-state transition with millisecond stamps — the stale-audio window between
+ * "UI shows B" and "A's audio actually stops / B actually starts".
+ */
+fun runSwitchSmoke(args: List<String>): Int = DesktopApp(audioOutput = "null", root = kotlin.io.path.createTempDirectory("kasane-switch").toFile(), autoStartConnect = false).use { app ->
+    val queryA = args.getOrElse(0) { "Massive Attack Teardrop" }
+    val queryB = args.getOrElse(1) { "Daft Punk Get Lucky" }
+    runBlocking {
+        val a = app.catalog.search(queryA, CatalogKind.SONG, null).tracks.first()
+        val b = app.catalog.search(queryB, CatalogKind.SONG, null).tracks.first()
+        app.player.playTrack(a)
+        val started = runCatching { withTimeout(30_000) { app.player.state.first { it.isPlaying && it.positionSec > 0.5 || it.error != null } } }.getOrNull()
+        if (started == null || started.error != null) return@runBlocking 1.also { println("FAIL playback A: ${started?.error ?: "timeout"}") }
+        val holdMs = (args.getOrNull(2)?.toLongOrNull() ?: 70) * 1000L
+        println("A playing: ${a.title} pos=${"%.1f".format(started.positionSec)}s source=${app.player.lastSource} — holding ${holdMs / 1000} s")
+        delay(holdMs)
+        val s = app.player.state.value
+        println("A at switch: pos=${"%.1f".format(s.positionSec)}s playing=${s.isPlaying} — switching to ${b.title}")
+        val marks = mutableListOf<String>()
+        var lastKey = ""
+        val t0 = System.currentTimeMillis()
+        val watch = app.scope.launch {
+            app.player.state.collect { st ->
+                val key = "${st.current?.id} playing=${st.isPlaying} loading=${st.isLoading} idlePos=${st.positionSec < 0.05}"
+                if (key != lastKey) {
+                    lastKey = key
+                    marks += "t+${System.currentTimeMillis() - t0}ms ${st.current?.title?.take(28)} playing=${st.isPlaying} loading=${st.isLoading} pos=${"%.1f".format(st.positionSec)}"
+                }
+            }
+        }
+        app.player.playTrack(b)
+        // Collect transitions for a fixed window: the stale phase fools any "B playing" shortcut.
+        val done = runCatching {
+            withTimeout(15_000) {
+                app.player.state.first { it.current?.id == b.id && it.isPlaying && !it.isLoading && it.positionSec in 0.2..5.0 || it.error != null }
+            }
+        }.getOrNull()
+        delay(300)
+        watch.cancel()
+        marks.forEach { println("  $it") }
+        if (done == null || done.error != null) println("FAIL switch B: ${done?.error ?: "timeout"}") else println("B started: ${b.title} pos=${"%.1f".format(done.positionSec)}s")
+        if (done == null || done.error != null) 1 else 0
+    }
 }

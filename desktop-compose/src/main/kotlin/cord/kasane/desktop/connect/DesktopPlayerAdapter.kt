@@ -23,7 +23,8 @@ import kotlinx.serialization.json.longOrNull
 import java.util.concurrent.atomic.AtomicLong
 
 /** The same command set as Android's AndroidPlayerAdapter, against the desktop player. */
-class DesktopPlayerAdapter(private val player: DesktopPlayer, scope: CoroutineScope) : ConnectPlayerAdapter {
+class DesktopPlayerAdapter(private val player: DesktopPlayer, scope: CoroutineScope,
+    private val prefetch: (String) -> Unit = {}) : ConnectPlayerAdapter {
     private val counter = AtomicLong()
     private val _changed = MutableStateFlow(0L)
     override val changed: StateFlow<Long> = _changed
@@ -109,6 +110,8 @@ class DesktopPlayerAdapter(private val player: DesktopPlayer, scope: CoroutineSc
         player.startHandoff(request.queue.map { it.toTrack() }, request.index, request.positionMs / 1000.0, request.playing,
             request.shuffle, when (request.repeat) { "all" -> RepeatMode.ALL; "one" -> RepeatMode.ONE; else -> RepeatMode.OFF })
     }
+
+    override fun prefetchTrack(videoId: String) = prefetch(videoId)
 
     override fun capabilities(): List<String> = listOf("seek", "volume", "queue", "handoff")
 }

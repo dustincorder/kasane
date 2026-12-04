@@ -95,6 +95,8 @@ fun SettingsScreen(
     onOpenConnect: () -> Unit = {},
 ) {
     var destination by remember { mutableStateOf<SettingsDestination?>(null) }
+    // A submenu is a navigation level: system back returns to the settings root, not out of Settings.
+    androidx.activity.compose.BackHandler(enabled = destination != null) { destination = null }
     val scope = rememberCoroutineScope()
     when (destination) {
         SettingsDestination.GENERAL -> SettingsSubScreen("General", { destination = null }) {
@@ -126,6 +128,43 @@ fun SettingsScreen(
                 SettingsSwitchRow("Autoplay", "Build radio for single songs and continue after collections.", autoplay) {
                     app.settings.setAutoplay(it)
                 }
+            }
+            SettingsSection("Scrobbling") {
+                val scrobbleConfig by app.settings.scrobbleConfig.collectAsState()
+                var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }
+                cord.kasane.ui.screens.ScrobblingSection(
+                    config = scrobbleConfig,
+                    pendingCount = pending,
+                    onSelectService = {
+                        app.settings.setScrobbleService(it)
+                        pending = app.scrobbler.pendingCount()
+                    },
+                    onLastfmSignIn = { apiKey, secret, user, pass ->
+                        val key = cord.kasane.music.scrobble.LastFmScrobbler.signIn(
+                            app.httpClient, apiKey, secret, user, pass)
+                        if (key == null) "Sign-in failed — check the API credentials, username and password."
+                        else {
+                            app.settings.setScrobbleConfig(scrobbleConfig.copy(
+                                lastfmApiKey = apiKey, lastfmApiSecret = secret, lastfmSessionKey = key))
+                            null
+                        }
+                    },
+                    onSaveListenBrainzToken = { token ->
+                        if (!cord.kasane.music.scrobble.ListenBrainzScrobbler.validateToken(app.httpClient, token))
+                            "ListenBrainz rejected the token."
+                        else {
+                            app.settings.setScrobbleConfig(scrobbleConfig.copy(listenBrainzToken = token))
+                            null
+                        }
+                    },
+                    onSaveCustom = { url, type, token ->
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(customUrl = url, customType = type, customToken = token))
+                    },
+                    onDisconnect = {
+                        app.settings.setScrobbleConfig(scrobbleConfig.copy(
+                            service = cord.kasane.music.scrobble.ScrobbleService.OFF,
+                            lastfmSessionKey = "", listenBrainzToken = ""))
+                    })
             }
         }
         SettingsDestination.STORAGE -> SettingsSubScreen("Downloads & storage", { destination = null }) {

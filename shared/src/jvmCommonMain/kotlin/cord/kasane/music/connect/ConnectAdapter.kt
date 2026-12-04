@@ -35,6 +35,12 @@ interface ConnectPlayerAdapter {
     @Throws(CmdException::class)
     suspend fun handoff(request: Frame.Handoff)
 
+    /**
+     * A connected peer reports [videoId] playing — warm the local stream cache so a takeover
+     * that may follow starts from a resolved stream, not a cold provider round-trip.
+     */
+    fun prefetchTrack(videoId: String) {}
+
     fun capabilities(): List<String>
 }
 

@@ -51,6 +51,10 @@ class RemoteController(
     /** Local-clock time of the last remote-target assignment (explicit or adopted). */
     private val targetSwitchMs = java.util.concurrent.atomic.AtomicLong(0)
 
+    /** A transfer is in flight: a queued isPlaying edge must not claim the performer
+     *  role underneath it (same stale-edge class the switch window guards). */
+    private val transferBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun adoptTarget(deviceId: String) {
         targetSwitchMs.set(System.currentTimeMillis())
         _target.value = deviceId
@@ -70,6 +74,9 @@ class RemoteController(
     private val _displayFrames = MutableStateFlow<Map<String, Frame.State>>(emptyMap())
     val displayFrames: StateFlow<Map<String, Frame.State>> = _displayFrames.asStateFlow()
 
+    /** Our last sent volume per target — the slider must not jump back on stale state frames. */
+    internal val optimisticVolume = ConcurrentHashMap<String, Pair<Float, Long>>()
+
     private val volumeOut = ThrottledSender<Float>(scope, VOLUME_INTERVAL_MS) { v ->
         manager.sendCommand(_target.value ?: return@ThrottledSender,
             "setVolume", buildJsonObject { put("volume", v) })
@@ -81,10 +88,11 @@ class RemoteController(
                 // Explicit local switch: playing here makes this device the source. The
                 // arbiter yields the accepted remote performer first, so no overlap.
                 // A stale "playing" emission queued before a remote-target switch must
-                // not undo it — suppress edges in the window right after the switch.
+                // not undo it — suppress edges in the window right after the switch
+                // and while a transfer is still claiming the new performer.
                 // (No live-state re-check: the arbiter's own yield may already have
                 // paused us, and skipping the claim here deadlocks the switch.)
-                if (playing &&
+                if (playing && !transferBusy.get() &&
                     System.currentTimeMillis() - targetSwitchMs.get() > PLAY_EDGE_SUPPRESS_MS) {
                     _target.value = null
                     runCatching { manager.claimPerformer() }
@@ -104,6 +112,11 @@ class RemoteController(
             }
         }
         scope.launch {
+            // An accepted incoming transfer makes this device the performer — the
+            // player UI flips back to local regardless of the isPlaying edge window.
+            manager.incomingTransfers.collect { _target.value = null }
+        }
+        scope.launch {
             // Sticky-target bookkeeping: clear only when the device is gone or went offline.
             combine(manager.devices, manager.remoteStates) { devices, states -> devices to states }
                 .collect { (devices, states) ->
@@ -111,7 +124,7 @@ class RemoteController(
                     lastFrames.keys.retainAll(online + states.keys)
                     _displayFrames.value = states.toMutableMap().apply {
                         for (id in online) if (id !in this) lastFrames[id]?.let { this[id] = it }
-                    }
+                    }.mapValues { (id, f) -> f.copy(volume = displayVolume(id, f)) }
                     val current = _target.value
                     if (current != null && current !in online) _target.value = null
                 }
@@ -134,9 +147,17 @@ class RemoteController(
         val from = _target.value
         if (deviceId == from) return onDone(true)
         scope.launch {
-            val ok = if (from == null) pushLocal(deviceId!!) else {
-                val frame = remoteFrame(from) ?: return@launch onDone(false)
-                if (deviceId == null) pullTo(from, frame) else pushRemote(from, frame, deviceId)
+            transferBusy.set(true)
+            val ok = try {
+                if (from == null) pushLocal(deviceId!!) else {
+                    val frame = remoteFrame(from) ?: run {
+                        transferBusy.set(false)
+                        return@launch onDone(false)
+                    }
+                    if (deviceId == null) pullTo(from, frame) else pushRemote(from, frame, deviceId)
+                }
+            } finally {
+                transferBusy.set(false)
             }
             if (ok) deviceId?.let(::adoptTarget) ?: run { _target.value = null }
             onDone(ok)
@@ -197,8 +218,27 @@ class RemoteController(
 
     /** Slider-rate input: submissions are coalesced — at most one command per interval, latest wins. */
     fun setVolume(volume: Float) {
-        if (_target.value == null) return
-        volumeOut.submit(volume.coerceIn(0f, 1f))
+        val id = _target.value ?: return
+        val clamped = volume.coerceIn(0f, 1f)
+        optimisticVolume[id] = clamped to (System.currentTimeMillis() + OPTIMISTIC_VOLUME_MS)
+        volumeOut.submit(clamped)
+    }
+
+    /**
+     * The value a dragged local slider must show: the last one we sent until the remote's
+     * state frame catches up (≈ it, or the hold expires) — stale frames never pull it back.
+     */
+    internal fun displayVolume(id: String, frame: Frame.State): Float? {
+        val opt = optimisticVolume[id] ?: return frame.volume
+        val reported = frame.volume
+        return when {
+            // The remote quantizes loudness to its stream steps — a close report is our value echoed back.
+            reported != null && kotlin.math.abs(reported - opt.first) < 0.05f -> {
+                optimisticVolume.remove(id); reported
+            }
+            System.currentTimeMillis() < opt.second -> opt.first
+            else -> { optimisticVolume.remove(id); reported }
+        }
     }
 
     /** Close the session to [deviceId] until it is announced again. */
@@ -220,7 +260,8 @@ class RemoteController(
 
     /** Live frame when the session is up, else the device's last reported state. */
     fun remoteFrame(deviceId: String): Frame.State? =
-        manager.remoteStates.value[deviceId] ?: lastFrames[deviceId]
+        (manager.remoteStates.value[deviceId] ?: lastFrames[deviceId])
+            ?.let { it.copy(volume = displayVolume(deviceId, it)) }
 
     /** Project a remote state frame into the shape the player UI renders. */
     fun project(frame: Frame.State): PlaybackUiState = PlaybackUiState(
@@ -334,6 +375,7 @@ class RemoteController(
 
     private companion object {
         const val VOLUME_INTERVAL_MS = 80L
+        const val OPTIMISTIC_VOLUME_MS = 1_500L
         const val PLAY_EDGE_SUPPRESS_MS = 750L
         fun repeatName(mode: Int) = when (mode) {
             Player.REPEAT_MODE_ALL -> "all"

@@ -15,12 +15,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -36,6 +39,7 @@ class DesktopPlayerTest {
     private class FakeEngine : AudioEngine {
         data class Load(val url: String, val userAgent: String?, val startSec: Double, val play: Boolean)
         val loads = mutableListOf<Load>()
+        val volumes = mutableListOf<Double>()
         var stopped = false
         private val _status = MutableStateFlow(AudioEngine.Status())
         override val status: StateFlow<AudioEngine.Status> = _status
@@ -48,7 +52,7 @@ class DesktopPlayerTest {
         }
         override fun setPaused(paused: Boolean) { _status.value = _status.value.copy(paused = paused, idle = false) }
         override fun seek(sec: Double) { _status.value = _status.value.copy(positionSec = sec) }
-        override fun setVolume(percent: Double) { _status.value = _status.value.copy(volume = percent) }
+        override fun setVolume(percent: Double) { volumes += percent; _status.value = _status.value.copy(volume = percent) }
         override fun stop() { stopped = true; _status.value = _status.value.copy(idle = true, paused = true) }
         override fun close() {}
         suspend fun emitEnded() = _events.emit(AudioEngine.Event.Ended)
@@ -59,12 +63,14 @@ class DesktopPlayerTest {
         var source = "verified"
         var note = ""
         var failure: java.io.IOException? = null
+        var resolveBlock: CompletableDeferred<Unit>? = null
         val resolves = mutableListOf<Pair<String, Boolean>>()
         val cutOff = mutableSetOf<String>()
         override val lastSource get() = source
         override val lastSourceNote get() = note
         override suspend fun resolve(videoId: String, forceRefresh: Boolean): PlaybackStream {
             resolves += videoId to forceRefresh
+            resolveBlock?.await()
             failure?.let { throw it }
             return PlaybackStream("fake://$videoId", "ua")
         }
@@ -122,6 +128,25 @@ class DesktopPlayerTest {
         assertEquals((1..5).map { "t$it" }, r.player.state.value.queue.map { it.id })
         assertEquals(2, r.player.state.value.index)
         assertEquals("fake://t3", r.engine.loads.single().url)
+        r.done()
+    }
+
+    @Test fun aSlowResolveCannotKeepTheOutgoingTrackAudible() = runTest {
+        val r = rig()
+        r.player.playCollection(tracks("t", 3), startIndex = 0)
+        assertEquals("fake://t1", r.engine.loads.single().url)
+        // The new track's resolve suspends — without an immediate stop the old stream
+        // would keep sounding while the UI already names the new track.
+        val gate = CompletableDeferred<Unit>()
+        r.streams.resolveBlock = gate
+        r.player.next()
+        assertEquals("t2", r.player.state.value.current?.id)
+        assertTrue(r.player.state.value.isLoading)
+        assertTrue(r.engine.stopped)
+        assertFalse(r.player.state.value.isPlaying)
+        assertEquals(1, r.engine.loads.size)
+        gate.complete(Unit)
+        assertEquals("fake://t2", r.engine.loads.last().url)
         r.done()
     }
 
@@ -434,6 +459,38 @@ class DesktopPlayerTest {
         assertEquals(2, back.index)
         assertEquals(listOf("t1", "t2", "t3"), back.queue.map { it.id })
         assertTrue(back.wasPlaying)
+        r.done()
+    }
+
+    /** A slider slam past the threshold glides to the target — never an instant blast. */
+    @Test fun aBigVolumeJumpRampsInsteadOfSnapping() = runTest {
+        val r = rig()
+        r.player.setVolume(0.05f)
+        r.scope.advanceUntilIdle()
+        assertTrue(r.engine.volumes.size > 1, "ramp must apply several steps, got ${r.engine.volumes}")
+        assertEquals(5.0, r.engine.volumes.last(), 0.001)
+        assertTrue(r.engine.volumes.first() > 5.0)
+        r.done()
+    }
+
+    /** Steps under the threshold apply immediately — slider drags stay responsive. */
+    @Test fun aSmallVolumeStepAppliesImmediately() = runTest {
+        val r = rig()
+        r.player.setVolume(0.95f)
+        assertEquals(1, r.engine.volumes.size)
+        assertEquals(95.0, r.engine.volumes.single(), 0.001)
+        r.done()
+    }
+
+    /** Retargeting mid-ramp cancels the old glide and lands on the newest value. */
+    @Test fun aNewerVolumeTargetWinsMidRamp() = runTest {
+        val r = rig()
+        r.player.setVolume(0.2f)
+        r.scope.testScheduler.advanceTimeBy(80)
+        r.player.setVolume(0.9f)
+        r.scope.advanceUntilIdle()
+        assertEquals(90.0, r.engine.volumes.last(), 0.001)
+        assertTrue(r.player.state.value.volume > 0.85f)
         r.done()
     }
 }

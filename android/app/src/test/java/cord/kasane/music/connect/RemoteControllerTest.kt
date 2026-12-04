@@ -7,6 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,9 +43,12 @@ private class FakePlayback : LocalPlayback, ConnectPlayerAdapter {
     }
 
     // ---- LocalPlayback ----------------------------------------------------
+    var handoffGate: CompletableDeferred<Unit>? = null
+
     override suspend fun handoffQueue(tracks: List<Track>, index: Int, positionMs: Long,
         playing: Boolean, shuffle: Boolean, repeatMode: Int): Boolean {
         handoffs += tracks to positionMs
+        handoffGate?.await()
         _uiState.value = _uiState.value.copy(
             currentTrack = tracks.getOrNull(index), isPlaying = playing,
             queue = tracks, queueIndex = index, currentPositionMs = positionMs)
@@ -159,7 +163,7 @@ class RemoteControllerTest {
         TrustStore(java.io.File(clientDir, "trusted.json")).put(
             TrustedDevice(serverIdentity.deviceId, serverIdentity.deviceName, "android",
                 serverIdentity.fingerprintHex, now))
-        server = manager(serverIdentity, serverAdapter, serverDir)
+        server = manager(serverIdentity, serverAdapter, serverDir) { false }
         client = manager(clientIdentity, playback, clientDir) { false }
         server.start(); client.start()
         remote = RemoteController(client, playback, scope)
@@ -255,6 +259,43 @@ class RemoteControllerTest {
         assertTrue(withTimeout(15_000) { done.await() })
         awaitTrue { serverAdapter.state.playback == "playing" && serverAdapter.handoffs.isNotEmpty() }
         assertEquals(PlaybackRole.PERFORMER, server.localRole.value)
+    }
+
+    /**
+     * PC→phone: the source pushes a `takeover` while its stale "playing / activeId=me"
+     * frames are still streaming to us. The takeover must flip this device to performer
+     * — never yield back to the source — and the player UI must show local again.
+     */
+    @Test
+    fun incomingTakeoverFlipsThisDeviceToPerformer() = runBlocking {
+        val deviceId = pairedDeviceId()
+        val clientId = client.localDeviceId
+        // The source learns our address (mDNS discovery) so it can push a takeover back.
+        server.onServiceDiscovered(clientId, "Client", "android", "127.0.0.1", client.port)
+        awaitTrue { server.devices.value.any { it.id == clientId && it.connection == "paired" } }
+
+        // We remote-control the source: it plays and is our target.
+        serverAdapter.execute("play", JsonObject(emptyMap()))
+        awaitTrue { remote.target.value == deviceId }
+
+        // The takeover suspends in the adapter while the source's stale frames stream in.
+        playback.handoffGate = CompletableDeferred()
+        val pushed = scope.async { runCatching { server.transferTo(clientId) }.isSuccess }
+        awaitTrue { playback.handoffs.isNotEmpty() }
+        repeat(4) {
+            serverAdapter.execute("noop", JsonObject(emptyMap()))
+            delay(40)
+        }
+        playback.handoffGate!!.complete(Unit)
+        assertTrue(pushed.await())
+
+        // The role flips: this device is the performer and keeps playing; the source paused.
+        awaitTrue { playback.uiState.value.isPlaying }
+        assertEquals(PlaybackRole.PERFORMER, client.localRole.value)
+        assertEquals(clientId, client.activeDevice.value)
+        awaitTrue { remote.target.value == null }
+        awaitTrue { serverAdapter.state.playback == "paused" }
+        awaitTrue { server.localRole.value == PlaybackRole.LISTENER }
     }
 
     @Test
@@ -365,5 +406,56 @@ class RemoteControllerTest {
         assertTrue(
             "expected coalescing, got $delivered deliveries for ${submissions.size} submissions",
             delivered < submissions.size)
+    }
+
+    private fun stateFrame(volume: Float?) = Frame.State(
+        rev = 1, queueRev = 0, playback = "playing", track = null,
+        positionMs = 0, durationMs = 0, volume = volume, shuffle = false,
+        repeat = "off", queueIndex = 0, queue = null, error = null,
+    )
+
+    /** The dragged remote-volume slider must show the value we sent until the remote's
+     * state frames catch up — stale frames never pull it back mid-drag. */
+    @Test
+    fun sentVolumeIsShownUntilRemoteCatchesUp() {
+        remote.optimisticVolume["dev"] = 0.7f to (System.currentTimeMillis() + 60_000)
+        // Stale frames still reporting the old volume must not yank the slider back.
+        assertEquals(0.7f, remote.displayVolume("dev", stateFrame(0.3f)))
+        assertEquals(0.7f, remote.displayVolume("dev", stateFrame(0.5f)))
+        // Once the remote reports (≈) what we sent, its frames own the slider again.
+        assertEquals(0.72f, remote.displayVolume("dev", stateFrame(0.72f)))
+        assertEquals(0.4f, remote.displayVolume("dev", stateFrame(0.4f)))
+    }
+
+    @Test
+    fun optimisticVolumeExpiresAndFallsBackToFrames() {
+        remote.optimisticVolume["dev"] = 0.8f to (System.currentTimeMillis() - 1)
+        assertEquals(0.3f, remote.displayVolume("dev", stateFrame(0.3f)))
+    }
+
+    @Test
+    fun setVolumeProjectedOptimisticallyOverStaleFrames() = runBlocking {
+        val deviceId = pairedDeviceId()
+        playback.setPlaying(queue(), 0, 5_000)
+        assertTrue(transfer(deviceId))
+        awaitTrue { remote.target.value == deviceId }
+        // The server reports a stale volume that must not yank the slider back.
+        serverAdapter.state = serverAdapter.state.copy(volume = 0.3f)
+        serverAdapter.execute("noop", JsonObject(emptyMap()))
+        awaitTrue { client.remoteStates.value[deviceId]?.volume == 0.3f }
+
+        remote.setVolume(0.7f)
+        assertEquals(0.7f, remote.optimisticVolume[deviceId]?.first)
+        assertEquals(0.7f, remote.remoteFrame(deviceId)?.volume)
+        awaitTrue { remote.displayFrames.value[deviceId]?.volume == 0.7f }
+
+        // The remote confirms ≈ what we sent: its frames own the slider again.
+        serverAdapter.state = serverAdapter.state.copy(volume = 0.72f)
+        serverAdapter.execute("noop", JsonObject(emptyMap()))
+        awaitTrue { client.remoteStates.value[deviceId]?.volume == 0.72f }
+        awaitTrue { remote.remoteFrame(deviceId)?.volume == 0.72f }
+        serverAdapter.state = serverAdapter.state.copy(volume = 0.4f)
+        serverAdapter.execute("noop", JsonObject(emptyMap()))
+        awaitTrue { remote.remoteFrame(deviceId)?.volume == 0.4f }
     }
 }

@@ -36,6 +36,9 @@ object BuildInfo {
     /** Suffix for the .desktop file: `cord.kasane.desktop.nightly.desktop` on nightly. */
     val nightlySuffix: String = if (isNightly) ".nightly" else ""
 
+    /** Window/taskbar icon resource for this channel (classpath entry under resources/). */
+    val windowIconResource: String = if (isNightly) "kasane-nightly.png" else "kasane.png"
+
     /** Update asset matchers for this platform/channel (Linux x86_64 tarball);
      *  stable never takes a `nightly`-named asset. */
     val assetMatchers: List<String> =

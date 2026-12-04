@@ -21,7 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.onPointerEvent
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
@@ -65,10 +71,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -79,6 +91,7 @@ import cord.kasane.music.model.Track
 import cord.kasane.music.provider.CloudLikeState
 import cord.kasane.music.provider.TrackLinks
 import cord.kasane.ui.components.LikedSongsArtwork
+import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -92,6 +105,8 @@ interface Actions {
     fun open(item: CatalogItem)
     /** A list in its own order (album, playlist, liked songs); shuffle picks the start. */
     fun playList(tracks: List<Track>, index: Int = 0, shuffle: Boolean = false)
+    /** Play a non-track card (playlist/album): resolves its tracks and queues them in order. */
+    fun playItem(item: CatalogItem) = open(item)
     /** YouTube Music ratings; false for guests, offline and local tracks — surfaces then hide the actions. */
     val likesEnabled: Boolean
     fun likeState(id: String): CloudLikeState?
@@ -110,6 +125,8 @@ interface Actions {
     fun saveOffline(track: Track)
     fun removeOffline(track: Track)
     fun retryOffline(track: Track)
+    /** Offline Only refuses every network call — surfaces hide online-only actions (radio, cloud pages). */
+    val offlineOnly: Boolean
 }
 
 /** Rating labels with Android's TrackMenuPolicy semantics: nothing for guests and local files. */
@@ -146,7 +163,9 @@ fun trackMenuItems(
         if (includePlay) add(MenuEntry("Play", icon = Icons.Outlined.PlayArrow, group = MENU_GROUP_PLAYBACK) { actions.play(track) })
         add(MenuEntry("Play next", icon = Icons.Outlined.SkipNext, group = MENU_GROUP_PLAYBACK) { actions.playNext(track) })
         add(MenuEntry("Add to queue", icon = Icons.AutoMirrored.Outlined.QueueMusic, group = MENU_GROUP_PLAYBACK) { actions.addToQueue(track) })
-        if (youtube) add(MenuEntry("Start radio", icon = Icons.Outlined.Radio, group = MENU_GROUP_PLAYBACK) { actions.startRadio(track) })
+        // Radio pages come from YouTube — unreachable under Offline Only, so the entry is hidden
+        // rather than dead (a detected network failure still lets the radio call fail loudly).
+        if (youtube && !actions.offlineOnly) add(MenuEntry("Start radio", icon = Icons.Outlined.Radio, group = MENU_GROUP_PLAYBACK) { actions.startRadio(track) })
         likeLabel?.let { label ->
             add(MenuEntry(
                 label = label,
@@ -374,12 +393,16 @@ fun TrackRow(
                     overflow = TextOverflow.Ellipsis,
                     color = if (current) colors.primary else colors.onSurface,
                 )
-                Text(
-                    listOfNotNull(track.artist.takeIf(String::isNotBlank), track.album?.takeIf(String::isNotBlank)).joinToString(" · "),
+                // Artist/album become page links once the row is hovered and [loadLinks] resolves;
+                // at rest they stay neutral onSurfaceVariant, highlighting with underline on hover.
+                val links = actions.linksFor(track.id)
+                LaunchedEffect(hovered, track.id) { if (hovered) actions.loadLinks(track) }
+                TrackByline(
+                    artist = track.artist,
+                    album = track.album,
+                    links = links,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    onOpen = actions::open,
                 )
             }
             val state = actions.likeState(track.id)
@@ -429,10 +452,80 @@ fun TrackRow(
     }
 }
 
+@Composable
+private fun BylineSegment(name: String, link: CatalogItem?, style: TextStyle, onOpen: (CatalogItem) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    if (link == null) {
+        Text(name, style = style, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    } else {
+        val segHover = remember { MutableInteractionSource() }
+        val segHovered by segHover.collectIsHoveredAsState()
+        Text(
+            name,
+            style = style.copy(textDecoration = if (segHovered) TextDecoration.Underline else null),
+            color = if (segHovered) colors.primary else colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.extraSmall)
+                .hoverable(segHover)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable { onOpen(link) },
+        )
+    }
+}
+
+@Composable
+fun TrackByline(
+    artist: String,
+    album: String?,
+    links: TrackLinks?,
+    style: TextStyle,
+    onOpen: (CatalogItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cleanArtist = artist.trim()
+    val cleanAlbum = album?.trim().orEmpty()
+    when {
+        cleanArtist.isBlank() && cleanAlbum.isBlank() -> Unit
+        cleanAlbum.isBlank() -> Box(modifier) { BylineSegment(cleanArtist, links?.artist, style, onOpen) }
+        cleanArtist.isBlank() -> Box(modifier) { BylineSegment(cleanAlbum, links?.album, style, onOpen) }
+        else -> Layout(
+            modifier = modifier,
+            content = {
+                BylineSegment(cleanArtist, links?.artist, style, onOpen)
+                Text(" · ", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                BylineSegment(cleanAlbum, links?.album, style, onOpen)
+            },
+        ) { measurables, constraints ->
+            val maxW = constraints.maxWidth
+            val sep = measurables[1].measure(Constraints(maxWidth = maxW))
+            val avail = (maxW - sep.width).coerceAtLeast(0)
+            val artIntr = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
+            val albIntr = measurables[2].maxIntrinsicWidth(Constraints.Infinity)
+            val (artMax, albMax) = when {
+                artIntr + albIntr <= avail -> artIntr to albIntr
+                artIntr <= avail / 2 -> artIntr to (avail - artIntr)
+                albIntr <= avail / 2 -> (avail - albIntr) to albIntr
+                else -> (avail / 2) to (avail - avail / 2)
+            }
+            val artPlace = measurables[0].measure(Constraints(maxWidth = artMax.coerceAtLeast(0)))
+            val albPlace = measurables[2].measure(Constraints(maxWidth = albMax.coerceAtLeast(0)))
+            val h = maxOf(artPlace.height, sep.height, albPlace.height)
+            val w = (artPlace.width + sep.width + albPlace.width).coerceAtMost(maxW)
+            layout(w, h) {
+                artPlace.placeRelative(0, (h - artPlace.height) / 2)
+                sep.placeRelative(artPlace.width, (h - sep.height) / 2)
+                albPlace.placeRelative(artPlace.width + sep.width, (h - albPlace.height) / 2)
+            }
+        }
+    }
+}
+
 /** A catalog card for shelves: square for songs/albums/playlists, round for artists. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp) {
+fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrackPlay: (() -> Unit)? = null) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     val track = item.track()
@@ -444,7 +537,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp) {
                 .clip(MaterialTheme.shapes.medium)
                 .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
                 .hoverable(hover)
-                .clickable { if (track != null) actions.play(track) else actions.open(item) }
+                .clickable { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.open(item) }
                 .padding(8.dp),
             horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
         ) {
@@ -459,11 +552,40 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp) {
                     )
                 }
                 if (hovered && !isArtist) {
+                    // YTM pattern: hover dims the artwork and offers the corner play button. For a
+                    // song it plays the song; for a playlist/album it really queues the collection —
+                    // only the card body opens the page.
+                    Box(
+                        Modifier.matchParentSize()
+                            .clip(if (isArtist) CircleShape else MaterialTheme.shapes.medium)
+                            .background(Color.Black.copy(alpha = 0.35f)),
+                    )
                     FilledIconButton(
-                        onClick = { if (track != null) actions.play(track) else actions.open(item) },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(38.dp),
+                        onClick = { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.playItem(item) },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp),
                     ) {
-                        Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(20.dp))
+                        Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(22.dp))
+                    }
+                }
+                // Overflow mirrors the right-click menu. The menu state lives outside the hover
+                // conditional: once the popup opens it covers the artwork and the card loses hover —
+                // tying the menu to `hovered` would destroy it the instant it appears.
+                if (track != null) {
+                    var overflowOpen by remember { mutableStateOf(false) }
+                    Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
+                        if (hovered) {
+                            IconButton(
+                                onClick = { overflowOpen = true },
+                                modifier = Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
+                            ) {
+                                Icon(Icons.Outlined.MoreVert, "More actions", Modifier.size(18.dp), tint = Color.White)
+                            }
+                        }
+                        TrackDropdownMenu(
+                            entries = trackMenuItems(track, actions, includePlay = false),
+                            expanded = overflowOpen,
+                            onDismiss = { overflowOpen = false },
+                        )
                     }
                 }
             }
@@ -477,7 +599,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp) {
             )
             if (item.subtitle.isNotBlank()) {
                 Text(
-                    item.subtitle,
+                    item.displaySubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -491,19 +613,46 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp) {
     if (track != null) TrackMenu(track, actions, content = body) else body()
 }
 
+/** [playTracks] makes song cards queue the whole collection in shelf order instead of one track. */
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun ShelfRow(shelf: CatalogShelf, actions: Actions, onMore: ((String) -> Unit)? = null) {
+fun ShelfRow(shelf: CatalogShelf, actions: Actions, onMore: ((String) -> Unit)? = null, playTracks: List<Track>? = null, onShowAll: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(shelf.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             val more = shelf.moreBrowseId
             if (more != null && onMore != null) {
                 TextButton(onClick = { onMore(more) }) { Text("See all") }
+            } else if (onShowAll != null) {
+                TextButton(onClick = onShowAll) { Text("Show all") }
             }
         }
         Spacer(Modifier.height(6.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(shelf.items, key = { it.kind.name + it.id }) { CatalogCard(it, actions) }
+        // Desktop shelves scroll with the mouse wheel: the wheel emits vertical deltas, so they are
+        // redirected into the row's horizontal position — otherwise a shelf wider than the window
+        // is unreachable without a touchpad.
+        val listState = rememberLazyListState()
+        val wheelScope = rememberCoroutineScope()
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+                val change = event.changes.firstOrNull() ?: return@onPointerEvent
+                val delta = change.scrollDelta.y
+                if (delta == 0f) return@onPointerEvent
+                // One wheel notch arrives as roughly ±1; scale it to a card-sized step. The event is
+                // consumed only when the row can actually move that way, so at the end of a shelf the
+                // wheel falls through to the page's vertical scroll.
+                val canMove = if (delta > 0f) listState.canScrollForward else listState.canScrollBackward
+                if (!canMove) return@onPointerEvent
+                wheelScope.launch { listState.scroll { scrollBy(delta * 168f) } }
+                change.consume()
+            },
+        ) {
+            itemsIndexed(shelf.items, key = { _, it -> it.kind.name + it.id }) { index, item ->
+                CatalogCard(item, actions, onTrackPlay = playTracks?.let { list -> { actions.playList(list, index) } })
+            }
         }
     }
 }

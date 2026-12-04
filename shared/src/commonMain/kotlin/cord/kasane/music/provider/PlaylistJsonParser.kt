@@ -19,8 +19,15 @@ object PlaylistJsonParser {
             val id=runCatching {playlistId(row.optString("playlistId"))}.getOrNull() ?: return@mapNotNull null
             val title=CatalogJsonParser.text(row.optJsonObject("title")).takeIf {it.isNotBlank() && it.length<=1024} ?: return@mapNotNull null
             val membership=row.optString("containsSelectedVideos")
-            if(membership !in setOf("ALL","NONE"))return@mapNotNull null
-            if(membership=="NONE") {
+            // Newer responses dropped containsSelectedVideos entirely (verified against the live
+            // endpoint 2026-11): editable rows still carry playlistEditEndpoint, but membership is
+            // not reported — treat it as unknown; the server's DEDUPE_OPTION_CHECK dedupes adds.
+            val alreadyAdded=when(membership) {
+                "ALL"->true
+                "NONE",""->false
+                else->return@mapNotNull null
+            }
+            if(!alreadyAdded) {
                 val endpoint=row.optJsonObject("addToPlaylistServiceEndpoint")?.optJsonObject("playlistEditEndpoint")
                     ?: row.optJsonObject("onSelectCommand")?.optJsonObject("playlistEditEndpoint") ?: return@mapNotNull null
                 if(runCatching {playlistId(endpoint.optString("playlistId"))}.getOrNull()!=id)return@mapNotNull null
@@ -30,7 +37,7 @@ object PlaylistJsonParser {
                 if(action.optString("action")!="ACTION_ADD_VIDEO" || action.optString("addedVideoId")!=videoId)return@mapNotNull null
             }
             PlaylistDestination(id,title,row.optString("privacy").takeIf {it in setOf("PUBLIC","PRIVATE","UNLISTED")}.orEmpty(),
-                ThumbnailJsonParser.bestUrl(row),membership=="ALL")
+                ThumbnailJsonParser.bestUrl(row),alreadyAdded)
         }.distinctBy {it.id}
     }
     fun requireAddReceipt(root: JsonObject, videoId: String) {

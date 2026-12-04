@@ -46,7 +46,7 @@ class DesktopOfflineTest {
         override fun close() = server.stop(0)
     }
 
-    private class Rig(server: AudioServer, root: File) {
+    private class Rig(server: AudioServer, val root: File) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val settings = DesktopSettings(File(root, "prefs.json"))
         val offline = DesktopOffline(root, OkHttpClient(), scope, settings, resolveForSave = { id ->
@@ -137,6 +137,41 @@ class DesktopOfflineTest {
             assertTrue(setOf(OfflineBadge.QUEUED, OfflineBadge.DOWNLOADING).contains(r.offline.badge(t)))
             r.awaitState("abcdefghijk", "saved")
             assertEquals(OfflineBadge.SAVED, r.offline.badge(t))
+        }
+        r.done()
+    }
+
+    @Test fun pinningACachedTrackRefetchesTheBytes() = runBlocking {
+        // #30: a cached row carries ranges describing the temp scratch file. Pinning it used to
+        // move those ranges into the saved download, where the fresh scratch file stayed
+        // zero-filled and was renamed over — saved "bytes" that mpv rejected as unrecognized.
+        val (server, r) = rig(); server.use {
+            val t = track("abcdefghijk")
+            r.offline.played(t)
+            r.offline.onStreamBytes(t.id, 140, "audio/mp4", server.bytes.size.toLong(),
+                0, server.bytes, 0, server.bytes.size)
+            assertEquals("cached", r.offline.record(t.id)?.state)
+            r.offline.save(listOf(t))
+            r.awaitState(t.id, "saved")
+            val file = r.offline.localFile(t.id)
+            assertNotNull(file)
+            assertEquals(server.bytes.toList(), file.readBytes().toList())
+        }
+        r.done()
+    }
+
+    @Test fun aDamagedSavedFileIsNotServedAndHealsOnRestart() = runBlocking {
+        val (server, r) = rig(); server.use {
+            val t = track("abcdefghijk")
+            r.offline.save(listOf(t))
+            r.awaitState(t.id, "saved")
+            val file = r.offline.localFile(t.id)!!
+            file.writeBytes(ByteArray(file.length().toInt()))
+            assertNull(r.offline.localFile(t.id))
+            val second = DesktopOffline(r.root, OkHttpClient(),
+                CoroutineScope(SupervisorJob() + Dispatchers.IO), r.settings, resolveForSave = { null })
+            withTimeout(15_000) { while (second.record(t.id)?.state != "failed") delay(25) }
+            assertTrue(second.record(t.id)!!.failure!!.contains("damaged"))
         }
         r.done()
     }

@@ -51,13 +51,21 @@ internal object HomeComposer {
         saved: List<Track>,
         offlineOnly: Boolean,
         local: Boolean = true,
+        signals: Map<String, cord.kasane.music.recommend.TrackSignal> = emptyMap(),
+        now: Long = 0L,
     ): List<HomeSection> {
         val shown = mutableSetOf<String>()
         fun fresh(tracks: List<Track>) = tracks.distinctBy { it.id }.filter { it.id !in shown }
         fun claim(tracks: List<Track>) = tracks.also { list -> list.forEach { shown += it.id } }
         val out = mutableListOf<HomeSection>()
 
-        val remoteShelves = if (offlineOnly) emptyList() else remote.filter { it.items.isNotEmpty() }
+        // Home's own spec leads with "Listen again" (YouTube's history shelf): pull it ahead of
+        // whatever the feed happened to put first (e.g. a videos block), keeping the rest in order.
+        val remoteShelves = (if (offlineOnly) emptyList() else remote.filter { it.items.isNotEmpty() })
+            .let { shelves ->
+                val listenAgain = shelves.indexOfFirst { it.title.equals("Listen again", ignoreCase = true) }
+                if (listenAgain > 0) shelves.toMutableList().also { it.add(0, it.removeAt(listenAgain)) } else shelves
+            }
         // YouTube Music opens the feed with its personal picks ("Quick picks", "Listen again"): the lead shelf is
         // always mostly songs, whatever its exact mix, and that shelf becomes the cover grid. Deeper song shelves
         // ("Song mixes", "More like…") are dense track lists and stay rows; a video-led shelf keeps its 16:9 cards.
@@ -95,10 +103,37 @@ internal object HomeComposer {
         var remoteSections = 0
         var localInserted = false
         fun insertLocal() { if (!localInserted) { localInserted = true; localBlock.forEach { if (it is HomeSection.RecentTracks) claim(it.tracks); out += it } } }
-        if (offlineOnly) { savedSection?.let { out += it; claim(it.tracks) }; return out + listOfNotNull(recentSection) }
+        if (offlineOnly) {
+            // Offline recommender (spec §4): same shared engine as desktop, sections over the
+            // saved collection — the only music guaranteed playable without a network. Lenses
+            // overlap by design (rotation IS mostly recent plays) — no cross-section dedup here.
+            if (signals.isNotEmpty()) {
+                val engine = cord.kasane.music.recommend.RecommendationEngine
+                val rotation = engine.heavyRotation(saved, signals, now, 12)
+                if (rotation.size >= 3) out += HomeSection.SongRows("heavy-rotation", "Heavy rotation", rotation)
+                val playedRecent = engine.recentlyPlayed(saved, signals, 12)
+                if (playedRecent.size >= 3) out += HomeSection.SongRows("offline-recent", "Recently played", playedRecent)
+            }
+            savedSection?.let { out += it; claim(it.tracks) }
+            if (signals.isNotEmpty()) {
+                val engine = cord.kasane.music.recommend.RecommendationEngine
+                val added = engine.recentlyAdded(saved, signals, 12)
+                if (added.size >= 3) out += HomeSection.SongRows("recently-added", "Recently added", added)
+                val mix = engine.personalMix(saved, signals, now, 25)
+                if (mix.size >= 4) out += HomeSection.SongRows("your-mix", "Your offline mix", mix)
+                val seed = engine.heavyRotation(saved, signals, now, 1).firstOrNull()
+                if (seed != null) {
+                    val radioTracks = engine.localRadio(seed, saved, signals, now, 25)
+                    if (radioTracks.size >= 4) out += HomeSection.SongRows("local-radio", "Local radio — ${seed.artist}", radioTracks)
+                }
+            }
+            return out + if (signals.isEmpty()) listOfNotNull(recentSection) else emptyList()
+        }
         if (remoteShelves.isEmpty()) { quickSection?.let { out += it }; insertLocal(); return out }
         remoteShelves.forEachIndexed { index, shelf ->
-            val section = if (index == leadShelf) quickSection else classify(index, shelf, ::fresh)
+            // The lead shelf usually becomes the cover grid; when it cannot (too few playable
+            // items) it still renders as its own section instead of disappearing.
+            val section = if (index == leadShelf && quickSection != null) quickSection else classify(index, shelf, ::fresh)
             if (section != null) {
                 if (section is HomeSection.SongRows) claim(section.tracks)
                 out += section; remoteSections++

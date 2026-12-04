@@ -55,8 +55,11 @@ class MprisServer(
             return false
         }
         try {
-            connection.requestBusName(busName)
+            // Export first: the bus announces the well-known name the instant requestBusName
+            // returns, and watchers (mpris-proxy, shell applets) query the object on that
+            // signal — an unexported object at that moment marks the player broken for good.
             connection.exportObject(OBJECT_PATH, MprisObject())
+            connection.requestBusName(busName)
         } catch (e: Exception) {
             System.err.println("mpris: could not claim $busName (${e.message})")
             runCatching { connection.disconnect() }

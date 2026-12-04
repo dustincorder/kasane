@@ -32,6 +32,19 @@ class CatalogJsonParserTest {
         assertEquals(listOf("Quick picks", "Listen again"), page.shelves.map { it.title })
         assertEquals(listOf(1, 1), page.shelves.map { it.items.size })
     }
+    @Test fun homeFeedParsesListenAgainFromLiveShapedResponse() {
+        // Shape captured from a real FEmusic_home response (2026-11-27): shelves sit under
+        // singleColumnBrowseResultsRenderer -> tab -> sectionListRenderer, each carousel names
+        // itself in header.musicCarouselShelfBasicHeaderRenderer (no top-level title), items are
+        // musicTwoRowItemRenderer. "Listen again" no longer opens the feed - it sits behind a
+        // video block - and carries both watch-endpoint songs and browse-endpoint playlists.
+        val root = node("""{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Music videos for you"}]}}},"contents":[{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Song vid00000001"}]},"subtitle":{"runs":[{"text":"Artist"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"vid00000001"}}}}]}},{"musicCarouselShelfRenderer":{"header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Listen again"}]}}},"contents":[{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Song song0000001"}]},"subtitle":{"runs":[{"text":"Artist"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"song0000001"}}}},{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Song song0000002"}]},"subtitle":{"runs":[{"text":"Artist"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"song0000002"}}}},{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Playlist VLLM"}]},"subtitle":{"runs":[{"text":"YouTube Music"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"VLLM","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PLAYLIST"}}}}}}]}}]}}}}]}}}""")
+        val page = CatalogJsonParser.page(root)
+        assertEquals(listOf("Music videos for you", "Listen again"), page.shelves.map { it.title })
+        val listenAgain = page.shelves[1]
+        assertEquals(listOf("song0000001", "song0000002", "VLLM"), listenAgain.items.map { it.id })
+        assertEquals(listOf(CatalogKind.SONG, CatalogKind.SONG, CatalogKind.PLAYLIST), listenAgain.items.map { it.kind })
+    }
     @Test fun recommendationTokenCannotExtendPlaylistTracks() {
         val root = node("""{"contents":[{"musicPlaylistShelfRenderer":{"contents":[${song("one")}]}},{"continuations":[{"nextContinuationData":{"continuation":"recommendations"}}]}]}""")
         assertNull(CatalogJsonParser.page(root).continuation)
@@ -69,6 +82,17 @@ class CatalogJsonParserTest {
         // A free-text byline that starts with the label and a "·" separator strips the label only.
         val twoRow = node("""{"musicTwoRowItemRenderer":{"title":{"simpleText":"T3"},"subtitle":{"runs":[{"text":"Song · Бьянка · 2024"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"fixture0006"}}}}""")
         assertEquals("Бьянка · 2024", CatalogJsonParser.item(twoRow)?.subtitle)
+    }
+    @Test fun videoRowsDropTheAudienceFigureFromTheByline() {
+        // "Video • Channel • 12M views" — the views tail is a stat, not part of the channel name.
+        val row = node("""{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Clip","navigationEndpoint":{"watchEndpoint":{"videoId":"fixture0007"}}}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Video"},{"text":" • "},{"text":"Some Channel"},{"text":" • "},{"text":"12M views"}]}}}]}}""")
+        assertEquals("Some Channel", CatalogJsonParser.item(row, CatalogKind.VIDEO)?.subtitle)
+        // Card form carries the same tail in free text.
+        val card = node("""{"musicTwoRowItemRenderer":{"title":{"simpleText":"Clip"},"subtitle":{"runs":[{"text":"Video · Some Channel · 3.4K views"}]},"navigationEndpoint":{"watchEndpoint":{"videoId":"fixture0008"}}}}""")
+        assertEquals("Some Channel", CatalogJsonParser.item(card, CatalogKind.VIDEO)?.subtitle)
+        // A song row is untouched — "views" never appeared there.
+        val song = node("""{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"S","navigationEndpoint":{"watchEndpoint":{"videoId":"fixture0009"}}}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"},{"text":" • "},{"text":"Бьянка"}]}}}]}}""")
+        assertEquals("Бьянка", CatalogJsonParser.item(song, CatalogKind.SONG)?.subtitle)
     }
     @Test fun malformedFieldsAndJsonNullDoNotInventMetadata() {
         val root = node("""{"musicTwoRowItemRenderer":{"title":null,"navigationEndpoint":42},"unrelated":{"url":"https://images.invalid/wrong.jpg"}}""")

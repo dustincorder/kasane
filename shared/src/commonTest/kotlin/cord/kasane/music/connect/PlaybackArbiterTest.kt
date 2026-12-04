@@ -159,6 +159,82 @@ class PlaybackArbiterTest {
     }
 
     @Test
+    fun takeoverClaimSurvivesStaleLocalState() {
+        // The phone was idle when it accepted a takeover: its claim must hold as pending
+        // until the first post-claim publish, not die on the stale "idle".
+        val a = arbiter()
+        a.updateRemote("remote-a", "playing", "remote-a")
+        a.claimLocal(nowMs = 1000)
+        assertEquals("local-b", a.activeDeviceId(nowMs = 1000))
+        assertEquals(PlaybackRole.PERFORMER, a.localRole())
+        // The publish lands: the fresh report confirms the claim.
+        a.localPlayback = "playing"
+        assertEquals("local-b", a.activeDeviceId(nowMs = 1000))
+    }
+
+    @Test
+    fun selfClaimIsNotAdoptedAwayByPeersStaleFrames() {
+        // PC→phone transfer: the old performer's state frames still say
+        // "playing, activeId=me" until its pause lands — they must not steal
+        // the phone's takeover claim.
+        val a = arbiter()
+        a.updateRemote("pc", "playing", "pc")
+        a.claimLocal(nowMs = 1000)
+        // In-flight pre-ack frames from the old performer keep arriving.
+        a.updateRemote("pc", "playing", "pc")
+        a.updateRemote("pc", "playing", "pc")
+        assertEquals("local-b", a.activeDeviceId(nowMs = 1000))
+        assertTrue(!a.shouldLocalYield(), "the takeover device must not yield back to the source")
+        // The source pauses and names us active: the claim stands, the handover completes.
+        a.localPlayback = "playing"
+        a.updateRemote("pc", "paused", "local-b")
+        assertEquals("local-b", a.activeDeviceId(nowMs = 1000))
+    }
+
+    @Test
+    fun acceptedRemoteClaimWaitsForAPostClaimReport() {
+        // The push side: the target's last report before the takeover was "idle" —
+        // a claim must not be evaluated on evidence that predates it.
+        val a = arbiter()
+        a.updateRemote("remote-a", "idle", null)
+        a.acceptRemoteClaim("remote-a", nowMs = 1000)
+        assertEquals("remote-a", a.activeDeviceId(nowMs = 1000))
+        // The target starts and reports: the fresh report holds the claim.
+        a.updateRemote("remote-a", "playing", "remote-a")
+        assertEquals("remote-a", a.activeDeviceId(nowMs = 1000))
+    }
+
+    @Test
+    fun pendingRemoteClaimDropsOnAFreshNotHeldReport() {
+        val a = arbiter()
+        a.updateRemote("remote-a", "idle", null)
+        a.acceptRemoteClaim("remote-a", nowMs = 1000)
+        // The target's first post-claim report says it never started: release it.
+        a.updateRemote("remote-a", "idle", null)
+        assertNull(a.activeDeviceId(nowMs = 1001))
+    }
+
+    @Test
+    fun pendingRemoteClaimDropsAfterGraceWithoutAReport() {
+        val a = arbiter()
+        a.updateRemote("remote-a", "idle", null)
+        a.acceptRemoteClaim("remote-a", nowMs = 1000)
+        assertNull(a.activeDeviceId(nowMs = 32_000))
+    }
+
+    @Test
+    fun adoptedClaimStillMovesWhenThePerformerYieldsToAThirdDevice() {
+        // Observer convergence: we claim B; B transfers to C and reports it —
+        // a held peer claim still displaces a remote (non-self) claim.
+        val a = arbiter()
+        a.updateRemote("b", "playing", "b")
+        a.updateRemote("c", "playing", "c")
+        a.updateRemote("b", "paused", "c")
+        assertEquals("c", a.activeDeviceId())
+        assertEquals(PlaybackRole.LISTENER, a.localRole())
+    }
+
+    @Test
     fun takeoverSequenceNeverHasTwoPerformers() {
         // Simulate: remote performs → we intend to play → remote is yielded → remote reports paused+activeId=us.
         val a = arbiter()

@@ -2,10 +2,14 @@ package cord.kasane.desktop.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,6 +75,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -205,6 +214,7 @@ private fun TransportButtons(
 }
 
 /** Bottom bar: track on the left, transport in the middle, queue/device/volume on the right. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PlayerBar(
     state: PlayerState,
@@ -232,10 +242,20 @@ fun PlayerBar(
                     val track = state.current
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         if (track != null) {
+                            Box(Modifier.weight(1f, fill = false)) {
+                            // Right-click anywhere on the track block opens the same menu the track
+                            // rows use; left-click still expands the full player.
+                            TrackMenu(track, actions) {
+                            val hover = remember { MutableInteractionSource() }
+                            val hovered by hover.collectIsHoveredAsState()
+                            // Same rule as the track rows: links resolve on hover and only paint
+                            // primary once the destination is real.
+                            LaunchedEffect(hovered, track.id) { if (hovered) actions.loadLinks(track) }
+                            val links = actions.linksFor(track.id)
                             Row(
                                 Modifier
-                                    .weight(1f, fill = false)
                                     .clip(MaterialTheme.shapes.small)
+                                    .hoverable(hover)
                                     .clickable(onClick = onExpand)
                                     .padding(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -244,14 +264,22 @@ fun PlayerBar(
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.widthIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val artistLink = links?.artist
+                                    val artistHover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val artistHovered by artistHover.collectIsHoveredAsState()
                                     Text(
                                         track.artist,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            textDecoration = if (artistHovered && artistLink != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (artistHovered && artistLink != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = if (artistLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).hoverable(artistHover).pointerHoverIcon(PointerIcon.Hand).clickable { actions.open(artistLink) } else Modifier,
                                     )
                                 }
+                            }
+                            }
                             }
                             LikeButton(track, actions)
                         } else {
@@ -325,9 +353,27 @@ fun PlayerBar(
                         deviceButton()
                         if (!compact) {
                             var volumeDrag by remember { mutableStateOf<Float?>(null) }
+                            // Pending wheel value — the player's state.volume lags behind fast scrolling.
+                            var volumeWheel by remember { mutableStateOf<Float?>(null) }
                             // Live during the drag; coalesced so a remote target is not flooded.
                             val sendVolume = rememberCoalesced<Float>(80) { controls.setVolume(it) }
-                            val currentVol = volumeDrag ?: state.volume
+                            LaunchedEffect(state.volume) {
+                                volumeWheel?.let { if (kotlin.math.abs(state.volume - it) < 0.02f) volumeWheel = null }
+                            }
+                            val currentVol = volumeDrag ?: volumeWheel ?: state.volume
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+                                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                    if (delta != 0f) {
+                                        // Scroll up = louder; one wheel notch steps 5%.
+                                        val next = ((volumeWheel ?: state.volume) - delta * 0.05f).coerceIn(0f, 1f)
+                                        volumeWheel = next
+                                        sendVolume(next)
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                },
+                            ) {
                             IconButton(
                                 onClick = {
                                     if (currentVol > 0.01f) {
@@ -357,6 +403,7 @@ fun PlayerBar(
                                 onValueChangeFinished = { volumeDrag?.let(controls::setVolume); volumeDrag = null },
                                 modifier = Modifier.width(96.dp),
                             )
+                            }
                             Spacer(Modifier.width(4.dp))
                         }
                         IconButton(
@@ -524,26 +571,17 @@ fun QueueList(
 
 @Composable
 fun QueuePanel(state: PlayerState, controls: PlayerControls, actions: Actions, onClose: () -> Unit) {
-    Row(Modifier.fillMaxHeight()) {
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        // 45% of the window, capped — on a scaled-down viewport a fixed panel would squeeze the content away.
-        BoxWithConstraints {
-            val panelWidth = (maxWidth * 0.45f).coerceIn(240.dp, 368.dp)
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(panelWidth).fillMaxHeight()) {
-            QueueList(
-                state = state,
-                controls = controls,
-                actions = actions,
-                modifier = Modifier.fillMaxSize(),
-                headerTrailing = {
-                    IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Close, "Close queue", modifier = Modifier.size(20.dp))
-                    }
-                },
-            )
+    QueueList(
+        state = state,
+        controls = controls,
+        actions = actions,
+        modifier = Modifier.fillMaxSize(),
+        headerTrailing = {
+            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Filled.Close, "Close queue", modifier = Modifier.size(20.dp))
             }
-        }
-    }
+        },
+    )
 }
 
 /** Full-window player: large artwork with metadata and controls aligned to artwork width, queue beside it when wide. */
@@ -637,40 +675,14 @@ fun NowPlaying(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        val artistLink = links?.artist
-                                        val albumLink = links?.album
-                                        val albumName = track.album?.takeIf(String::isNotBlank) ?: albumLink?.title
-                                        Text(
-                                            track.artist,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (artistLink != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .weight(1f, fill = false)
-                                                .then(
-                                                    if (artistLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable { onClose(); actions.open(artistLink) }
-                                                    else Modifier
-                                                ),
-                                        )
-                                        if (!albumName.isNullOrBlank()) {
-                                            Text(" · ", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text(
-                                                albumName,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                color = if (albumLink != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier
-                                                    .weight(1f, fill = false)
-                                                    .then(
-                                                        if (albumLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable { onClose(); actions.open(albumLink) }
-                                                        else Modifier
-                                                    ),
-                                            )
-                                        }
-                                    }
+                                    val albumName = track.album?.takeIf(String::isNotBlank) ?: links?.album?.title
+                                    TrackByline(
+                                        artist = track.artist,
+                                        album = albumName,
+                                        links = links,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        onOpen = { item -> onClose(); actions.open(item) },
+                                    )
                                 }
                                 LikeButton(track, actions)
                                 var menuOpen by remember { mutableStateOf(false) }
@@ -705,6 +717,49 @@ fun NowPlaying(
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             TransportButtons(state, controls, playSize = 60.dp, large = true)
                         }
+
+                        var npPreMute by remember { mutableFloatStateOf(0.8f) }
+                        var npVolDrag by remember { mutableStateOf<Float?>(null) }
+                        val sendNpVol = rememberCoalesced<Float>(80) { controls.setVolume(it) }
+                        val npVol = npVolDrag ?: state.volume
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    if (npVol > 0.01f) { npPreMute = npVol; controls.setVolume(0f) }
+                                    else controls.setVolume(npPreMute.coerceAtLeast(0.2f))
+                                },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(
+                                    when {
+                                        npVol <= 0.01f -> Icons.AutoMirrored.Outlined.VolumeOff
+                                        npVol < 0.5f -> Icons.AutoMirrored.Outlined.VolumeDown
+                                        else -> Icons.AutoMirrored.Outlined.VolumeUp
+                                    },
+                                    if (npVol <= 0.01f) "Unmute" else "Mute",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            KasaneSlider(
+                                value = npVol,
+                                compact = true,
+                                onValueChange = { npVolDrag = it; sendNpVol(it) },
+                                onValueChangeFinished = { npVolDrag?.let(controls::setVolume); npVolDrag = null },
+                                modifier = Modifier.width(128.dp),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            FilledTonalIconButton(
+                                onClick = onShowLyrics,
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(Icons.Outlined.Lyrics, "Show lyrics", modifier = Modifier.size(18.dp))
+                            }
+                        }
                         }
                     }
                     if (short) {
@@ -727,7 +782,10 @@ fun NowPlaying(
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.width(400.dp).fillMaxHeight(),
+                        modifier = Modifier
+                            .width(400.dp)
+                            .fillMaxHeight()
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
                     ) {
                         QueueList(state, controls, actions, Modifier.fillMaxSize().padding(top = 4.dp))
                     }

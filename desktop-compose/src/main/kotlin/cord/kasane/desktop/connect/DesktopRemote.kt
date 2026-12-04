@@ -8,6 +8,8 @@ import cord.kasane.music.connect.Frame
 import cord.kasane.music.connect.toMeta
 import cord.kasane.music.connect.toTrack
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
  * peers are paused; one tap transfers at the same position.
  */
 class DesktopRemote(val manager: ConnectManager, private val player: DesktopPlayer, private val scope: CoroutineScope) {
-    private val _target = MutableStateFlow<String?>(null)
+    internal val _target = MutableStateFlow<String?>(null)
     /** Current device id, or null when this computer is current. */
     val target: StateFlow<String?> = _target.asStateFlow()
     private val startedAt = ConcurrentHashMap<String, Long>()
@@ -35,6 +37,10 @@ class DesktopRemote(val manager: ConnectManager, private val player: DesktopPlay
     val busy: StateFlow<String?> = _busy.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+    /** Coalesced set-volume stream: a dragged slider ships at most one command per interval. */
+    private val volumeOut = Channel<Float>(Channel.CONFLATED)
+    /** Our last sent volume per target — the slider must not jump back on stale state frames. */
+    internal val optimisticVolume = ConcurrentHashMap<String, Pair<Float, Long>>()
 
     init {
         scope.launch {
@@ -66,6 +72,15 @@ class DesktopRemote(val manager: ConnectManager, private val player: DesktopPlay
                 recompute()
             }
         }
+        scope.launch {
+            for (v in volumeOut) {
+                _target.value?.let { id ->
+                    runCatching { manager.sendCommand(id, "setVolume", buildJsonObject { put("volume", v.toDouble()) }) }
+                        .onFailure { _error.value = it.message }
+                }
+                delay(VOLUME_INTERVAL_MS)
+            }
+        }
     }
 
     private fun recompute() {
@@ -84,11 +99,28 @@ class DesktopRemote(val manager: ConnectManager, private val player: DesktopPlay
         isLoading = frame.playback == "buffering",
         positionSec = livePosition(id, frame) / 1000.0,
         durationSec = frame.durationMs / 1000.0,
-        volume = frame.volume ?: 1f,
+        volume = displayVolume(id, frame),
         shuffle = frame.shuffle,
         repeat = when (frame.repeat) { "all" -> RepeatMode.ALL; "one" -> RepeatMode.ONE; else -> RepeatMode.OFF },
         error = frame.error,
     )
+
+    /**
+     * The value a dragged local slider must show: the last one we sent until the remote's
+     * state frame catches up (≈ it, or the hold expires) — stale frames never pull it back.
+     */
+    private fun displayVolume(id: String, frame: Frame.State): Float {
+        val opt = optimisticVolume[id] ?: return frame.volume ?: 1f
+        val reported = frame.volume
+        return when {
+            // Android quantizes loudness to its stream steps — a close report is our value echoed back.
+            reported != null && kotlin.math.abs(reported - opt.first) < 0.05f -> {
+                optimisticVolume.remove(id); reported
+            }
+            System.currentTimeMillis() < opt.second -> opt.first
+            else -> { optimisticVolume.remove(id); reported ?: 1f }
+        }
+    }
 
     private fun livePosition(id: String, frame: Frame.State): Long {
         if (frame.playback != "playing") return frame.positionMs
@@ -143,7 +175,17 @@ class DesktopRemote(val manager: ConnectManager, private val player: DesktopPlay
         }
     }
 
-    fun setVolume(v: Float) = send("setVolume", buildJsonObject { put("volume", v.coerceIn(0f, 1f).toDouble()) })
+    /** Slider-rate input: submissions coalesce — the newest wins, at most one send per interval. */
+    fun setVolume(v: Float) {
+        val id = _target.value ?: return
+        val clamped = v.coerceIn(0f, 1f)
+        optimisticVolume[id] = clamped to (System.currentTimeMillis() + OPTIMISTIC_VOLUME_MS)
+        volumeOut.trySend(clamped)
+    }
 
-    private companion object { const val LOCAL = "" }
+    private companion object {
+        const val LOCAL = ""
+        const val VOLUME_INTERVAL_MS = 80L
+        const val OPTIMISTIC_VOLUME_MS = 1_500L
+    }
 }

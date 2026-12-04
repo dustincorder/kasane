@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import cord.kasane.music.model.Track
 import cord.kasane.music.offline.*
 import cord.kasane.music.ui.components.TrackArtwork
 import cord.kasane.music.ui.theme.KasaneTheme
+import cord.kasane.ui.components.KasaneEmptyState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,10 +68,12 @@ fun DownloadsContent(
                 if (offlineOnly) " · Offline Only is on" else "",
             style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         if (records.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Nothing saved yet", style = MaterialTheme.typography.titleMedium)
-                Text("Open a song's menu and choose Save offline, or save a playlist. Saved music plays without a connection and is never removed automatically.",
-                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                KasaneEmptyState(
+                    icon = Icons.Outlined.DownloadDone,
+                    title = "Nothing saved yet",
+                    subtitle = "Open a song's menu and choose Save offline, or save a playlist. Saved music plays without a connection and is never removed automatically.",
+                )
             }
         } else LazyColumn(Modifier.fillMaxSize()) {
             items(records, key = { it.videoId }) { record ->

@@ -4,6 +4,7 @@ import cord.kasane.desktop.audio.StreamProxy
 import cord.kasane.music.provider.GuestPlayerResolver
 import cord.kasane.music.provider.IosHlsResolver
 import cord.kasane.music.provider.ResolvedAudioStream
+import cord.kasane.music.provider.StreamUnavailableException
 import cord.kasane.music.provider.verification.VerifiedPlayerResolver
 import cord.kasane.music.provider.verification.VerifiedResult
 import kotlinx.coroutines.CancellationException
@@ -42,6 +43,10 @@ class StreamSelector(
     private val hls: IosHlsResolver,
     private val verified: VerifiedPlayerResolver?,
 ) : StreamSource {
+    private companion object {
+        /** playabilityStatus values that describe the track itself, not the client that asked. */
+        val PLAYABILITY_CODES = setOf("LOGIN_REQUIRED", "AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED", "UNPLAYABLE", "ERROR")
+    }
     @Volatile override var lastSource: String = ""
         private set
     @Volatile override var lastSourceNote: String = ""
@@ -73,9 +78,28 @@ class StreamSelector(
                 playbackStatsUrl = manifest.playbackStatsUrl, watchtimeUrl = manifest.watchtimeUrl)
         }
         lastSource = "guest"
-        val stream = guest.resolve(videoId, forceRefresh = forceRefresh)
+        val stream = try {
+            guest.resolve(videoId, forceRefresh = forceRefresh)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw chainFailure(verifiedResult as? VerifiedResult.Unavailable, e)
+        }
         return PlaybackStream(proxy.register(videoId, stream),
             playbackStatsUrl = stream.playbackStatsUrl, watchtimeUrl = stream.watchtimeUrl, itag = stream.itag)
+    }
+
+    /**
+     * The user-facing failure of the whole chain. The verified path is the most authoritative
+     * (it can retry signed in), so its playability verdict — age gate, region lock, account-only —
+     * beats the guest bot-check, which YouTube raises for almost any video once it distrusts the
+     * client; a missing audio format on every client means there is honestly nothing to play.
+     */
+    private fun chainFailure(verified: VerifiedResult.Unavailable?, guest: Throwable): IOException {
+        if (verified != null && verified.code in PLAYABILITY_CODES) return StreamUnavailableException(verified.code)
+        if (verified != null && "no supported audio format" in verified.reason) return StreamUnavailableException("NO_DIRECT_STREAM")
+        if (guest is IOException) return guest
+        return IOException("This track could not be played.", guest)
     }
 
     override fun consumeCutOff(videoId: String): Boolean = proxy.consumeCutOff(videoId)

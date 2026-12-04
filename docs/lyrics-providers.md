@@ -1,10 +1,23 @@
 # Lyrics-провайдеры — ресёрч и рекомендации по интеграции
 
-Статус: исследование (2026-11), без реализации. Текущий стек `shared`:
-`LyricsResolver` опрашивает `AmlTtmlProvider` (AMLL TTML DB, word) → `LrcLibProvider`
-(`/api/get` strict + `/api/search`, line/plain) → платформенный YTM-провайдер (line).
-Парсеры: `TtmlParser` (word, agents, `x-bg` background vocals, `x-translation`/`x-roman`),
-`LrcParser`. `LyricsSyncKind`: UNSYNCED/LINE/WORD.
+Статус: исследование (2026-11) + интеграция (2026-11-27). Цепь в `shared` теперь:
+`AmlTtmlProvider` (word) → `UnisonProvider` (videoId/song+artist, TTML word) →
+`LrcRedProvider` (match.json → ISRC → TTML word) → `LyricsPlusProvider` (JSON,
+syllabus → SYLLABLE) → `LrcLibProvider` (`/api/get` + multi-variant `/api/search`,
+lyricsfile YAML → WORD при `hasWordSync`) → `NetEaseProvider` (lrc+tlyric+romalrc →
+LINE с переводом/романизацией) → платформенный YTM-провайдер (plain). Все `search`
+отфильтрованы `LyricsMatch.relevant` (same-recording + версия + длительность).
+Парсеры: `TtmlParser`, `LrcParser`, `LyricsFileParser` (LRCLIB YAML),
+`LyricsPlusParser`, `NetEaseLyricsParser`. `LyricsSyncKind`: UNSYNCED/LINE/WORD/SYLLABLE.
+`LyricsCandidate`: `syncHint`, `language`, `attribution` (обязательный кредит
+Unison/lrc.red/LyricsPlus — показать в UI), `contentRating`, `mergedSources`.
+Модельные правила (ядро 2): кандидаты дедуплируются по нормализованному
+тексту+таймингам в один со списком источников; `contentRating` Explicit/Clean/
+Unknown — только по основаниям (маркер релиза в заголовке, ≥2 маски вида `f**k`,
+≥2 открытых profanity-токена), без оснований UNKNOWN; переводы/романизация
+парсятся, но показываются только при `showTranslations` (OFF по умолчанию).
+TTML-парсер: parts-модель (межсловные пробелы — текстовые узлы `<p>`, сохраняются),
+тайминги — `ms`/`s`/bare-секунды/`mm:ss`/`h:mm:ss`.
 
 Все живые проверки выполнены curl'ом без секретов; тестовые треки:
 Espresso / Manchild (Sabrina Carpenter), Stranger (Doja Cat), I Need Someone (Noche & Timmmm).

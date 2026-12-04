@@ -22,6 +22,7 @@ import kotlinx.serialization.json.longOrNull
 class AndroidPlayerAdapter(
     context: Context,
     private val playback: PlaybackManager,
+    private val prefetch: (String) -> Unit = {},
 ) : ConnectPlayerAdapter {
 
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -141,6 +142,7 @@ class AndroidPlayerAdapter(
             "one" -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
+        android.util.Log.i("KasanePlayback", "event=takeover_received videoId=${request.queue[request.index].id} index=${request.index} positionMs=${request.positionMs} playing=${request.playing}")
         val ok = playback.handoffQueue(
             tracks = request.queue.map { it.toTrack() },
             index = request.index,
@@ -149,8 +151,11 @@ class AndroidPlayerAdapter(
             shuffle = request.shuffle,
             repeatMode = repeat,
         )
+        android.util.Log.i("KasanePlayback", "event=takeover_ready videoId=${request.queue[request.index].id} ok=$ok")
         if (!ok) cmdFail("failed", "could not start the handoff item")
     }
+
+    override fun prefetchTrack(videoId: String) = prefetch(videoId)
 
     override fun capabilities(): List<String> = listOf("seek", "volume", "queue", "handoff")
 }

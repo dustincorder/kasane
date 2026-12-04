@@ -1,5 +1,10 @@
 package cord.kasane.music.lyrics
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+
 /**
  * Orchestrates providers: automatic resolution prefers the most precise timing
  * (word-synced → line-synced → plain), manual search returns every candidate for the picker.
@@ -7,10 +12,19 @@ package cord.kasane.music.lyrics
 class LyricsResolver(
     private val providers: List<LyricsProvider>,
     private val store: LyricsStore,
+    /** Failure sink — platforms wire DiagLog; a dead store or provider must never kill resolution silently. */
+    private val onError: (String, Throwable) -> Unit = { _, _ -> },
+    /** Per-provider budget for the automatic pick — a stalled host must not stall the sheet. */
+    private val fetchTimeoutMs: Long = 10_000,
+    /** Per-provider budget for the manual Sources list — providers fan out internally, so it is wider. */
+    private val searchTimeoutMs: Long = 15_000,
 ) {
-    /** Order for AUTO: providers that can yield word timing first, preserving the given order. */
+    private companion object { val WHITESPACE = Regex("\\s+") }
+
+    /** Order for AUTO: providers that can yield word/syllable timing first, preserving the given order. */
     private val ordered get() = providers.sortedByDescending {
-        (LyricsSyncKind.WORD in it.supportedSyncKinds).compareTo(false)
+        (LyricsSyncKind.WORD in it.supportedSyncKinds ||
+            LyricsSyncKind.SYLLABLE in it.supportedSyncKinds).compareTo(false)
     }
 
     /** Stored lyrics if usable, else the best provider candidate; persists the winner. */
@@ -24,30 +38,124 @@ class LyricsResolver(
      */
     suspend fun resolveState(query: LyricsQuery, http: LyricsHttpTransport, refresh: Boolean = false): LyricsResolution {
         if (!refresh) {
-            val stored = store.stored(query.trackId)?.let(::parseStored)
+            // A broken store (migration gap, disk) must not take provider resolution down with it.
+            val stored = runCatching { store.stored(query.trackId)?.let(::parseStored) }
+                .onFailure { onError("lyrics store read failed", it) }
+                .getOrNull()
             if (stored != null && stored.usable) return LyricsResolution.Found(stored)
         }
+        // Providers race in parallel; the winner is the richest sync kind (ties keep
+        // provider preference order). A WORD/SYLLABLE hit early-exits — the picker
+        // need not wait for slower sources to confirm nothing better exists.
         var best: Pair<LyricsCandidate, LyricsDocument>? = null
+        var bestIdx = Int.MAX_VALUE
         var failed = 0
-        for (provider in ordered) {
-            val candidate = try { provider.fetch(query, http) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { failed++; null } ?: continue
-            val doc = parse(candidate) ?: continue
-            if (!doc.usable) continue
-            if (best == null || doc.syncKind.ordinal > best!!.second.syncKind.ordinal) best = candidate to doc
-            if (doc.syncKind == LyricsSyncKind.WORD) break
+        coroutineScope {
+            val results = kotlinx.coroutines.channels.Channel<FetchOutcome>(providers.size)
+            val jobs = ordered.mapIndexed { idx, provider ->
+                launch {
+                    var err = false
+                    val candidate = try {
+                        withTimeout(fetchTimeoutMs) { provider.fetch(query, http) }
+                    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                        err = true; onError("lyrics provider ${provider.id} fetch timed out", e); null
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                      catch (e: Exception) {
+                        err = true; onError("lyrics provider ${provider.id} fetch failed", e); null
+                    }
+                    val doc = candidate?.let { runCatching { parse(it) }
+                        .onFailure { f -> onError("lyrics parse failed (${provider.id})", f) }
+                        .getOrNull() }
+                    results.send(FetchOutcome(idx, candidate, doc, err))
+                }
+            }
+            var remaining = jobs.size
+            while (remaining > 0) {
+                val r = results.receive()
+                remaining--
+                if (r.err) failed++
+                val doc = r.doc
+                if (r.candidate == null || doc == null || !doc.usable) continue
+                if (best == null || doc.syncKind.ordinal > best!!.second.syncKind.ordinal ||
+                    (doc.syncKind.ordinal == best!!.second.syncKind.ordinal && r.idx < bestIdx)) {
+                    best = r.candidate to doc
+                    bestIdx = r.idx
+                }
+                if (doc.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal) {
+                    jobs.forEach { it.cancel() }
+                    break
+                }
+            }
         }
         val winner = best ?: return if (failed > 0) LyricsResolution.Unavailable() else LyricsResolution.Absent
-        store.put(query.trackId, winner.first.toStored())
+        runCatching { store.put(query.trackId, winner.first.toStored()) }
+            .onFailure { onError("lyrics store write failed", it) }
         return LyricsResolution.Found(winner.second)
     }
 
-    /** Every candidate every provider can name — the source picker shows these verbatim. */
-    suspend fun candidates(query: LyricsQuery, http: LyricsHttpTransport): List<Pair<LyricsCandidate, LyricsDocument?>> =
-        providers.flatMap { provider ->
-            try { provider.search(query, http) } catch (_: Exception) { emptyList() }
-                .map { it to parse(it) }
+    private class FetchOutcome(val idx: Int, val candidate: LyricsCandidate?,
+        val doc: LyricsDocument?, val err: Boolean)
+
+    /**
+     * Every candidate every provider can name — deduplicated by content: identical
+     * text+timing from different sources collapses into one record that carries
+     * [LyricsCandidate.mergedSources]. Clean and explicit records differ in text,
+     * so they never merge into each other. When strict matching yields nothing at
+     * all, a second relaxed pass (title-only hits, artist gate off) still surfaces
+     * near-matches — each flagged [LyricsCandidate.uncertain] for the UI to badge.
+     */
+    suspend fun candidates(query: LyricsQuery, http: LyricsHttpTransport): List<Pair<LyricsCandidate, LyricsDocument?>> {
+        val strict = collect(query, http)
+        if (strict.isNotEmpty()) return strict
+        return collect(query.copy(relaxed = true), http)
+            .map { (candidate, doc) -> candidate.copy(uncertain = true) to doc }
+    }
+
+    /** Providers queried in parallel; the merge still walks them in list order for determinism. */
+    private suspend fun collect(query: LyricsQuery, http: LyricsHttpTransport): List<Pair<LyricsCandidate, LyricsDocument?>> = coroutineScope {
+        val perProvider = providers.map { provider ->
+            async {
+                try { withTimeout(searchTimeoutMs) { provider.search(query, http) } }
+                catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                    onError("lyrics provider ${provider.id} search timed out", e); emptyList()
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                  catch (e: Exception) {
+                    onError("lyrics provider ${provider.id} search failed", e); emptyList()
+                }
+            }
+        }.map { it.await() }
+        val merged = LinkedHashMap<String, Pair<LyricsCandidate, LyricsDocument?>>()
+        for (found in perProvider) {
+            for (candidate in found) {
+                val doc = parse(candidate)
+                // Classified rating lands on the candidate too — the picker badges it without re-parsing.
+                val rated = doc?.let {
+                    candidate.copy(contentRating = it.contentRating).also { c -> c.parsed = it }
+                } ?: candidate
+                val key = doc?.let(::dedupKey)
+                    ?: "raw:${rated.providerId}:${rated.sourceRef}:${rated.title}"
+                val existing = merged[key]
+                if (existing == null) { merged[key] = rated to doc; continue }
+                // The representative keeps the richer sync kind; the loser is absorbed as a label.
+                val exDoc = existing.second
+                val existingBetter = doc == null ||
+                    (exDoc != null && exDoc.syncKind.ordinal >= doc.syncKind.ordinal)
+                val keep = if (existingBetter) existing else rated to doc
+                val absorbed = if (existingBetter) rated else existing.first
+                merged[key] = keep.first.copy(
+                    mergedSources = keep.first.mergedSources + absorbed.mergedSources + absorbed.providerLabel) to keep.second
+            }
         }
+        merged.values.toList()
+    }
+
+    /** Content identity: normalized text plus line timing — one record, many upstream mirrors. */
+    private fun dedupKey(doc: LyricsDocument): String {
+        val text = doc.lines.joinToString("\n") {
+            it.text.lowercase().replace(WHITESPACE, " ").trim() }
+        val timing = doc.lines.joinToString(",") { "${it.startMs}-${it.endMs}" }
+        return "$timing|$text"
+    }
 
     /** The user picked a specific source: store it marked so AUTO never replaces it. */
     suspend fun choose(trackId: String, candidate: LyricsCandidate) {
@@ -61,21 +169,31 @@ class LyricsResolver(
 
     fun parse(candidate: LyricsCandidate): LyricsDocument? =
         candidate.parsed ?: parsePayload(candidate.rawFormat, candidate.rawPayload, candidate.providerId,
-            candidate.sourceRef, candidate.title, candidate.artist, candidate.album)?.also { candidate.parsed = it }
+            candidate.sourceRef, candidate.title, candidate.artist, candidate.album,
+            candidate.attribution, candidate.language)
+            ?.let { it.copy(contentRating = LyricsRating.classify(candidate.title, it.plainText)) }
+            ?.also { candidate.parsed = it }
 
     fun parseStored(stored: StoredLyrics): LyricsDocument? =
         parsePayload(stored.rawFormat, stored.rawPayload, stored.providerId, stored.sourceRef)
+            ?.let { it.copy(contentRating = LyricsRating.classifyText(it.plainText)) }
             ?.copy(offsetMs = stored.offsetMs)
 
     private fun parsePayload(format: String, payload: String, providerId: String, sourceRef: String?,
-        title: String? = null, artist: String? = null, album: String? = null): LyricsDocument? = when (format.lowercase()) {
+        title: String? = null, artist: String? = null, album: String? = null,
+        attribution: String? = null, language: String? = null): LyricsDocument? = when (format.lowercase()) {
         "lrc", "elrc" -> LrcParser.parse(payload, providerId, sourceRef, title, artist, album)
         "ttml" -> TtmlParser.parse(payload, providerId, sourceRef, title, artist, album)
+        "lyricsfile" -> LyricsFileParser.parse(payload, providerId, sourceRef, title, artist, album, language)
+        "lyricsplus" -> LyricsPlusParser.parse(payload, providerId, sourceRef, title, artist, album, attribution, language)
+        "netease" -> NetEaseLyricsParser.parse(payload, providerId, sourceRef, title, artist, album, attribution, language)
         "plain" -> LyricsDocument(
             payload.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
                 .map { LyricLine(0, 0, it) }.toList(),
-            LyricsSyncKind.UNSYNCED, providerId, sourceRef, title = title, artist = artist, album = album)
+            LyricsSyncKind.PLAIN, providerId, sourceRef, title = title, artist = artist, album = album)
         else -> null
+    }?.let { doc ->
+        doc.copy(attribution = doc.attribution ?: attribution, language = doc.language ?: language)
     }
 
     private fun LyricsCandidate.toStored() = StoredLyrics(providerId, sourceRef, rawFormat, rawPayload,

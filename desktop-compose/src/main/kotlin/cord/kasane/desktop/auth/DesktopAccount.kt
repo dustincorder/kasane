@@ -54,10 +54,19 @@ class DesktopAccount(
     val persisted: Boolean get() = store != null
 
     suspend fun restore() = mutex.withLock {
-        if (!cord.kasane.music.auth.SessionPolicy.restoresStoredSession(modeStore?.read() ?: cord.kasane.music.auth.SessionMode.UNDECIDED)) return@withLock
+        val sessionMode = modeStore?.read() ?: cord.kasane.music.auth.SessionMode.UNDECIDED
+        if (!cord.kasane.music.auth.SessionPolicy.restoresStoredSession(sessionMode)) {
+            cord.kasane.music.diagnostics.DiagLog.i("SessionStore", "restore skipped — session mode is $sessionMode")
+            return@withLock
+        }
         val stored = try { withContext(Dispatchers.IO) { store?.read() } }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { mutableState.value = AccountState.Expired; return@withLock }
+        catch (e: Exception) {
+            cord.kasane.music.diagnostics.DiagLog.w("SessionStore", "stored session could not be read", e)
+            mutableState.value = AccountState.Expired; return@withLock
+        }
+        cord.kasane.music.diagnostics.DiagLog.i("SessionStore",
+            "restore: store=${if (store == null) "absent" else "present"} stored-session=${if (stored == null) "absent" else "present"}")
         if (stored != null) checkSession(stored)
     }
 
@@ -129,7 +138,19 @@ class DesktopAccount(
         try {
             val verified = validate(session)
             if (ticket != generation.get()) return
-            withContext(Dispatchers.IO) { store?.write(session) }
+            // Persistence is best-effort: a Secret Service failure must not masquerade as a
+            // validation error — the sign-in is valid either way, it just will not survive a
+            // restart. Silent loss of persistence is how the nightly session-loss incident went
+            // undiagnosed, so every branch here is loud in the diagnostics log.
+            val activeStore = store
+            if (activeStore == null) {
+                cord.kasane.music.diagnostics.DiagLog.w("SessionStore", "sign-in is memory-only — no session store")
+            } else {
+                val persisted = runCatching { withContext(Dispatchers.IO) { activeStore.write(session) } }
+                if (persisted.isSuccess) cord.kasane.music.diagnostics.DiagLog.i("SessionStore", "session persisted to the Secret Service")
+                else cord.kasane.music.diagnostics.DiagLog.e("SessionStore",
+                    "session could NOT be persisted — it will be lost on restart", persisted.exceptionOrNull())
+            }
             if (ticket != generation.get()) { withContext(Dispatchers.IO) { store?.clear() }; return }
             currentSession = session
             identity = verified

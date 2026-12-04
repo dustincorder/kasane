@@ -74,7 +74,9 @@ object AndroidConnect {
         scope: kotlinx.coroutines.CoroutineScope,
     ): ConnectService {
         val identity = createIdentity(context)
-        val adapter = AndroidPlayerAdapter(context.applicationContext, playback)
+        val app = context.applicationContext as? cord.kasane.music.KasaneApplication
+        val adapter = AndroidPlayerAdapter(context.applicationContext, playback,
+            prefetch = { id -> runCatching { app?.ytProvider?.hlsResolver?.prefetch(id) } })
         val config = ConnectConfig(
             identity = identity,
             adapter = adapter,

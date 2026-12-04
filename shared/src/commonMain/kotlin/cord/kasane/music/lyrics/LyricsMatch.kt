@@ -49,4 +49,63 @@ object LyricsMatch {
     fun durationClose(candidateMs: Long?, queryMs: Long?, toleranceMs: Long = 5_000): Boolean =
         candidateMs == null || queryMs == null || queryMs <= 0 ||
             kotlin.math.abs(candidateMs - queryMs) <= toleranceMs
+
+    /** Words that make a release a different recording for lyrics purposes. */
+    private val VERSION_MARKERS = setOf(
+        "live", "remix", "mix", "acoustic", "instrumental", "karaoke", "cover", "demo",
+        "remaster", "remastered", "edit", "version", "acapella", "extended", "mono",
+        "dub", "vip", "reprise", "orchestral", "unplugged", "rework", "bootleg",
+        "explicit", "clean",
+    )
+    private val VERSION_CANON = mapOf("remastered" to "remaster", "radiomix" to "remix")
+    private val BRACKET = Regex("[(\\[]([^)\\]]*)[)\\]]")
+
+    /**
+     * Version markers of a title, canonicalized ("(Radio Edit)", "[Live at X]"): an empty set
+     * means the canonical/studio recording. Descriptors like "(Official Video)" or "(Lyric Video)"
+     * carry no marker — the underlying recording is unchanged.
+     */
+    fun versionTags(title: String): Set<String> =
+        BRACKET.findAll(title).flatMap { m ->
+            NON_WORD.split(m.groupValues[1].lowercase()).asSequence()
+                .filter { it.isNotBlank() }
+        }.map { VERSION_CANON[it] ?: it }.filter { it in VERSION_MARKERS }.toSet()
+
+    /** Two titles describe the same version when their marker sets are identical. */
+    fun versionsCompatible(queryTitle: String, candidateTitle: String): Boolean =
+        versionTags(queryTitle) == versionTags(candidateTitle)
+
+    /**
+     * The strict picker/auto filter shared by every provider: same recording by normalized
+     * title+artist, close duration when both sides report one, and the same version markers —
+     * so a "(Radiomix)"/"(Live)"/"(instrumental)" hit never stands in for the studio cut.
+     * When the strict pass empties the list, version and duration constraints relax (in that
+     * order) so a slightly-off but same-recording hit still surfaces; foreign tracks never do.
+     */
+    fun relevant(query: LyricsQuery, candidates: List<LyricsCandidate>, limit: Int = 10): List<LyricsCandidate> {
+        var same = candidates.filter {
+            sameRecording(query.title, query.artist, it.title.orEmpty(), it.artist) }
+        if (same.isEmpty() && query.relaxed) {
+            // Uncertain pool: the title matches but the artist gate failed — transliterated
+            // or differently-credited artists ("Егор Крид" vs "Egor Kreed"). A title alone
+            // can't prove the recording, so these surface only as flagged fallbacks.
+            same = candidates.filter {
+                normalize(it.title.orEmpty()) == normalize(query.title) ||
+                    coreTitle(it.title.orEmpty()) == coreTitle(query.title) }
+        }
+        if (same.isEmpty()) return emptyList()
+        val strictVersion = same.filter { versionsCompatible(query.title, it.title.orEmpty()) }
+        val versioned = strictVersion.ifEmpty { same }
+        val strictDuration = versioned.filter { durationClose(it.durationMs, query.durationMs) }
+        return strictDuration.ifEmpty { versioned }
+            .sortedWith(
+                compareByDescending<LyricsCandidate> { versionsCompatible(query.title, it.title.orEmpty()) }
+                    .thenByDescending { normalize(it.title.orEmpty()) == normalize(query.title) }
+                    .thenBy {
+                        val c = it.durationMs; val q = query.durationMs
+                        if (c == null || q == null) 0L else kotlin.math.abs(c - q)
+                    }
+                    .thenByDescending { it.syncHint?.ordinal ?: -1 })
+            .take(limit)
+    }
 }

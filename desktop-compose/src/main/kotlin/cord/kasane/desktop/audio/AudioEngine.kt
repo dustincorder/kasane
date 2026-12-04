@@ -16,6 +16,8 @@ interface AudioEngine : AutoCloseable {
         val buffering: Boolean = false,
         val idle: Boolean = true,
         val volume: Double = 100.0,
+        /** Confident leading-silence length of the current file, for the lyrics offset (music videos). */
+        val introSilenceMs: Long = 0,
     )
 
     sealed interface Event {

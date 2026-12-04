@@ -1,6 +1,7 @@
 package cord.kasane.music.provider
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,6 +21,12 @@ class GuestPlayerResolver(
     private val mutex = Mutex()
     private var visitorData: String? = null
     private val streams = linkedMapOf<String, ResolvedAudioStream>()
+    private val warmScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** Warm the stream cache in the background (a Connect peer reports this track playing). */
+    fun prefetch(videoId: String) {
+        warmScope.launch { runCatching { resolve(videoId) } }
+    }
     companion object {
         const val CLIENT_NAME = "ANDROID_VR"
         const val CLIENT_VERSION = "1.65.10"

@@ -36,6 +36,7 @@ sealed interface ArbiterAction {
 class PlaybackArbiter(val localId: String) {
 
     var localPlayback: String = "idle"
+        set(value) { field = value; reportRev[localId] = ++reportCounter }
 
     /** Device explicitly accepted as the group performer; lapses when it goes silent. */
     var claimedActiveId: String? = null
@@ -49,6 +50,14 @@ class PlaybackArbiter(val localId: String) {
 
     private val remotes = LinkedHashMap<String, RemotePlayback>()
 
+    /** Monotonic revision of the last state report per device (local included). */
+    private var reportCounter = 0L
+    private val reportRev = HashMap<String, Long>()
+
+    /** The claimed device's [reportRev] at claim time: its first newer report resolves
+     *  the claim — evidence that predates the claim is stale and must not judge it. */
+    private var claimBaseRev = -1L
+
     companion object {
         fun plays(state: String): Boolean = state == "playing" || state == "buffering"
 
@@ -60,14 +69,20 @@ class PlaybackArbiter(val localId: String) {
     fun updateRemote(id: String, playback: String, activeId: String?, nowMs: Long = 0) {
         if (id == localId) return
         remotes[id] = RemotePlayback(playback, activeId)
-        // Adopt a peer's explicit claim only when it points at a device holding the source role.
-        if (activeId != null && activeId != claimedActiveId && isHeldNow(activeId)) {
+        reportRev[id] = ++reportCounter
+        // Adopt a peer's explicit claim only when it points at a device holding the source
+        // role — and never over this device's own claim: the source's stale frames keep
+        // arriving while its pause is in flight, and they must not steal a takeover.
+        if (activeId != null && activeId != claimedActiveId &&
+            claimedActiveId != localId && isHeldNow(activeId)) {
             claimedActiveId = activeId; claimedAtMs = nowMs
+            claimBaseRev = reportRev[activeId] ?: -1
         }
     }
 
     fun removeRemote(id: String) {
         remotes.remove(id)
+        reportRev.remove(id)
         if (claimedActiveId == id) claimedActiveId = null
     }
 
@@ -79,12 +94,10 @@ class PlaybackArbiter(val localId: String) {
     fun activeDeviceId(nowMs: Long = 0): String? {
         val claim = claimedActiveId
         if (claim != null) {
-            val reported = claim == localId || remotes.containsKey(claim)
-            if (!reported) {
-                if (nowMs - claimedAtMs <= claimGraceMs) {
-                    // Takeover in flight: the new performer has not pushed its first state yet.
-                    return claim
-                }
+            if ((reportRev[claim] ?: -1L) <= claimBaseRev) {
+                // Takeover in flight: no report post-dates the claim yet — honour it
+                // briefly (a stale report that predates the claim cannot judge it).
+                if (nowMs - claimedAtMs <= claimGraceMs) return claim
                 claimedActiveId = null
             } else if (isHeldNow(claim)) {
                 // Playing, buffering or paused: the source persists through pause, track and
@@ -115,11 +128,20 @@ class PlaybackArbiter(val localId: String) {
     /** Local playback (re)starts here; we are the performer from now on. */
     fun claimLocal(nowMs: Long = 0) {
         claimedActiveId = localId; claimedAtMs = nowMs
+        claimBaseRev = reportRev[localId] ?: -1
+    }
+
+    /** A pending local claim never materialised: the takeover/handoff op failed or was superseded. */
+    fun releaseLocalClaim() {
+        if (claimedActiveId == localId) claimedActiveId = null
     }
 
     /** A remote device is now the accepted performer (its `yield`/`takeover` ack). */
     fun acceptRemoteClaim(id: String, nowMs: Long = 0) {
-        if (id != localId) { claimedActiveId = id; claimedAtMs = nowMs }
+        if (id != localId) {
+            claimedActiveId = id; claimedAtMs = nowMs
+            claimBaseRev = reportRev[id] ?: -1
+        }
     }
 
     /**

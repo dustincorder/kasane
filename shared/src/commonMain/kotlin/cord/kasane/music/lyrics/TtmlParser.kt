@@ -23,7 +23,18 @@ object TtmlParser {
                 var backgroundText: String? = null
                 val words = mutableListOf<LyricWord>()
                 val directText = StringBuilder()
-                for (child in p.children) {
+                for (part in p.parts) {
+                    if (part is String) {
+                        // Text nodes between timed word spans are the inter-word
+                        // separators — attach them to the preceding word so the
+                        // line doesn't render as "Yousaidyourphonewasbroken".
+                        if (words.isNotEmpty()) {
+                            val last = words.last()
+                            words[words.lastIndex] = last.copy(text = last.text + part)
+                        } else directText.append(part)
+                        continue
+                    }
+                    val child = part as XmlNode
                     when (roleOf(child)) {
                         "x-translation" -> translation = child.allText().trim()
                         "x-roman" -> romanization = child.allText().trim()
@@ -35,9 +46,8 @@ object TtmlParser {
                         }
                     }
                 }
-                val lineText = if (words.isNotEmpty())
-                    (directText.toString() + words.joinToString("") { it.text }).trim()
-                else (directText.toString() + p.textNodes().joinToString("")).trim().ifEmpty { p.allText().trim() }
+                val lineText = (directText.toString() + words.joinToString("") { it.text }).trim()
+                    .ifEmpty { p.allText().trim() }
                 lines += LyricLine(begin, end, lineText, words, agent,
                     translatedText = translation?.takeIf { it.isNotEmpty() },
                     romanizedText = romanization?.takeIf { it.isNotEmpty() })
@@ -47,7 +57,7 @@ object TtmlParser {
         lines.sortBy { it.startMs }
         val kind = when {
             timing.equals("Word", ignoreCase = true) || lines.any { it.words.isNotEmpty() } -> LyricsSyncKind.WORD
-            timing.equals("None", ignoreCase = true) -> LyricsSyncKind.UNSYNCED
+            timing.equals("None", ignoreCase = true) -> LyricsSyncKind.PLAIN
             else -> LyricsSyncKind.LINE
         }
         return LyricsDocument(LrcParser.boundLineEnds(lines), kind, providerId, sourceRef,
@@ -60,6 +70,8 @@ object TtmlParser {
         val v = value.trim()
         Regex("""^(\d+(?:\.\d+)?)ms$""").find(v)?.let { return it.groupValues[1].toDouble().toLong() }
         Regex("""^(\d+(?:\.\d+)?)s$""").find(v)?.let { return (it.groupValues[1].toDouble() * 1000).toLong() }
+        // Apple-style TTML writes bare seconds: begin="10.426".
+        v.toDoubleOrNull()?.let { return (it * 1000).toLong() }
         val parts = v.split(':')
         return when (parts.size) {
             2 -> (parts[0].toLongOrNull() ?: return null) * 60_000 + ((parts[1].toDoubleOrNull() ?: return null) * 1000).toLong()
@@ -73,11 +85,13 @@ object TtmlParser {
         node.attrs.entries.firstOrNull { it.key.endsWith(":role") || it.key == "role" }?.value
 
     internal class XmlNode(val name: String, val attrs: Map<String, String>) {
-        val children = mutableListOf<XmlNode>()
-        private val text = StringBuilder()
-        fun appendText(chunk: String) = text.append(chunk)
-        fun allText(): String = text.toString() + children.joinToString("") { it.allText() }
-        fun textNodes(): List<String> = listOf(text.toString())
+        /** Children and text chunks in document order — the whitespace between timed
+         *  word spans is significant and must not collapse into a single buffer. */
+        val parts = mutableListOf<Any>()
+        val children: List<XmlNode> get() = parts.filterIsInstance<XmlNode>()
+        fun appendText(chunk: String) { parts += chunk }
+        fun allText(): String = parts.joinToString("") { if (it is XmlNode) it.allText() else it as String }
+        fun textNodes(): List<String> = parts.filterIsInstance<String>()
         fun children(name: String) = children.filter { it.name == name || it.name.endsWith(":$name") }
         fun descendants(name: String): List<XmlNode> =
             children.flatMap { child -> (if (child.name == name || child.name.endsWith(":$name")) listOf(child) else emptyList()) + child.descendants(name) }
@@ -112,7 +126,7 @@ object TtmlParser {
                         val name = body.takeWhile { !it.isWhitespace() }.trim()
                         val attrs = parseAttrs(body.substring(name.length))
                         val node = XmlNode(name, attrs)
-                        if (stack.isEmpty()) root = node else stack.last().children.add(node)
+                        if (stack.isEmpty()) root = node else stack.last().parts.add(node)
                         if (!selfClosing) stack.addLast(node)
                         i = gt + 1
                     }

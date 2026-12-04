@@ -42,8 +42,15 @@ class DesktopApp(
         nowSeconds = { System.currentTimeMillis() / 1000 }, sha1Hex = JvmCatalogCrypto::sha1Hex)
     /** Secret Service when reachable, else a memory-only session the UI marks as such. */
     private val sessionStore = runCatching {
-        cord.kasane.desktop.auth.SecretServiceStore(BuildInfo.secretSchema).takeIf { it.probe() != cord.kasane.desktop.auth.SecretServiceStore.Availability.UNAVAILABLE }
-    }.getOrNull()
+        cord.kasane.desktop.auth.SecretServiceStore(BuildInfo.secretSchema).takeIf {
+            val probe = it.probe()
+            cord.kasane.music.diagnostics.DiagLog.i("SessionStore", "Secret Service probe: $probe (schema ${BuildInfo.secretSchema})")
+            probe != cord.kasane.desktop.auth.SecretServiceStore.Availability.UNAVAILABLE
+        }
+    }.getOrNull().also {
+        if (it == null) cord.kasane.music.diagnostics.DiagLog.w("SessionStore",
+            "Secret Service unavailable — the session lives in memory only and will NOT survive a restart")
+    }
     val settings = DesktopSettings(File(root, "settings.json"))
     /** Diagnostics opt-in wiring: file log, crash store, bundle export, Sentry upload. */
     val diagnostics = cord.kasane.desktop.diagnostics.DesktopDiagnostics(root, settings, http, scope)
@@ -74,6 +81,8 @@ class DesktopApp(
         cord.kasane.desktop.metadata.FileMetadataStore(File(root, "metadata.json")),
         enabled = { settings.prefs.value.enrichMetadata })
     /** Saved music, the stream cache and the download queue; playback consults it before the network. */
+    /** Offline audio analysis (spec §5 groundwork): BPM/energy/loudness of saved files via ffmpeg. */
+    val audioFeatures = cord.kasane.desktop.library.AudioFeatureStore(root, scope)
     val offline: cord.kasane.desktop.offline.DesktopOffline = cord.kasane.desktop.offline.DesktopOffline(root, http, scope, settings, selector::resolveForSave,
         onSaved = { track ->
             // Android's OfflineManager order: metadata → lyrics prefetch → official cover repoints art.
@@ -81,12 +90,25 @@ class DesktopApp(
                 runCatching { metadata.metadataFor(track) }.getOrNull() else null
             runCatching { lyrics.lyricsFor(track) }
             meta?.coverArtUrl?.let { offline.saveArtworkFrom(track.id, it) }
+            offline.localFile(track.id)?.let { audioFeatures.analyzeAsync(track.id, it) }
         })
     /** GitHub Releases update checker (channel from the build variant) + download/install. */
     val updates = cord.kasane.desktop.update.DesktopUpdates(scope, http, settings, File(root, "updates"))
     val streams: cord.kasane.desktop.playback.StreamSource = cord.kasane.desktop.playback.OfflineStreamSource(selector, offline)
+
+    init {
+        // Analyze the already-saved library in the background — cached results make this cheap after the first pass.
+        scope.launch {
+            val rows = offline.records.value.filter { it.pinned && it.state == "saved" }
+            rows.forEach { row -> offline.localFile(row.videoId)?.let { audioFeatures.analyzeAsync(row.videoId, it) } }
+        }
+    }
+    /** User-chosen scrobbling (Last.fm / ListenBrainz); queue survives restarts in scrobbles.json. */
+    val scrobbler = cord.kasane.music.scrobble.Scrobbler(scope,
+        cord.kasane.music.scrobble.JsonScrobbleQueueStore(File(root, "scrobbles.json")))
     val player = DesktopPlayer(scope, engine, streams, cord.kasane.desktop.playback.RadioSource(catalog::radioPage), library,
         onPlayed = offline::played,
+        scrobbler = scrobbler,
         onCountedPlay = { _, stream, positionSec, durationSec ->
             // Counted plays report back to YouTube's watch endpoints so the signed-in history feed
             // picks them up — the same ping the web client sends, fire-and-forget.
@@ -100,19 +122,39 @@ class DesktopApp(
     /** Saved queue/position/modes survive restarts; restores into `player` at construction. */
     val playbackPersistence = cord.kasane.desktop.playback.PlaybackPersistence(
         player, cord.kasane.music.playback.JsonPlaybackStateStore(File(root, "playback.json")), scope)
+
+    init {
+        // Crossfade opt-in follows settings — must launch after `player` exists: the flow emits
+        // the current value immediately, and in the first init block the field is still null.
+        scope.launch { settings.prefs.collect { player.crossfadeSec = it.crossfadeSec } }
+    }
     /** MPRIS2 endpoint (media keys, KDE applet); started by the UI process, inert elsewhere. */
     val mpris = cord.kasane.desktop.mpris.MprisServer(player, scope)
     /** Same Connect core as Android; null when it could not start (reported in Settings). */
     val connect: cord.kasane.desktop.connect.DesktopConnect?
     val connectError: String?
 
+    /** SIGTERM/session-kill never reaches [close] — the hook still takes mpv and the spawned
+     *  helper processes (verifier, login window) down instead of leaving the sound playing. */
+    private val shutdownHook = Thread({
+        runCatching { engine.close() }
+        runCatching { ProcessHandle.current().descendants().forEach { it.destroyForcibly() } }
+    }, "kasane-shutdown")
+
     init {
-        val created = runCatching { cord.kasane.desktop.connect.DesktopConnect(player, scope, File(root, "connect"), "${BuildInfo.version}-compose") }
+        val created = runCatching { cord.kasane.desktop.connect.DesktopConnect(player, scope, File(root, "connect"),
+            "${BuildInfo.version}-compose", prefetch = resolver::prefetch) }
         connect = created.getOrNull()
         connectError = created.exceptionOrNull()?.message
         if (autoStartConnect && settings.prefs.value.connectEnabled) connect?.start()
         proxy.streamSink = offline::onStreamBytes
         scope.launch { settings.prefs.collect { offlineOnly.set(it.offlineOnly) } }
+        scope.launch {
+            settings.prefs.collect {
+                scrobbler.submitter = settings.scrobbleConfig().submitter(http)
+                scrobbler.scheduleFlush()
+            }
+        }
         // History is scoped per account; likes live only while a session exists.
         scope.launch {
             account.state.collect { state ->
@@ -129,6 +171,7 @@ class DesktopApp(
             }
         }
         scope.launch { account.restore() }
+        Runtime.getRuntime().addShutdownHook(shutdownHook)
     }
 
     fun setConnectEnabled(enabled: Boolean) {
@@ -137,14 +180,17 @@ class DesktopApp(
     }
 
     override fun close() {
+        runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
+        // The engine goes first and every step is isolated: a failed earlier teardown must
+        // never leave mpv playing after the window is gone.
+        runCatching { engine.close() }
         runCatching { playbackPersistence.flush() }
-        connect?.stop()
-        mpris.close()
-        verifier.close()
-        likes.close()
-        engine.close()
-        proxy.close()
-        scope.cancel()
-        http.dispatcher.executorService.shutdown()
+        runCatching { connect?.stop() }
+        runCatching { mpris.close() }
+        runCatching { verifier.close() }
+        runCatching { likes.close() }
+        runCatching { proxy.close() }
+        runCatching { scope.cancel() }
+        runCatching { http.dispatcher.executorService.shutdown() }
     }
 }

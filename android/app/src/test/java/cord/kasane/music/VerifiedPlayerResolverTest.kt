@@ -96,7 +96,7 @@ class VerifiedPlayerResolverTest {
     @Test fun parsesPlayerVersionAndRejectsForeignHosts() {
         assertEquals("6b3d0364", VerifiedPlayerResolver.playerId("""s\/player\/6b3d0364\/www"""))
         assertEquals(20774L, VerifiedPlayerResolver.signatureTimestamp("x={signatureTimestamp:20774}"))
-        val foreign = JSONObject("""{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"itag":140,"url":"https://evil.example/v"}]}}""")
+        val foreign = JSONObject("""{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"itag":140,"mimeType":"audio/mp4","url":"https://evil.example/v"}]}}""")
         val error = runCatching { VerifiedPlayerResolver.selectAudioFormat(foreign, "JALbemLw3G4") }.exceptionOrNull()
         assertTrue(error?.message.orEmpty().contains("unexpected audio host"))
     }

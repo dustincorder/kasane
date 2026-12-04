@@ -3,11 +3,15 @@ package cord.kasane.desktop.lyrics
 import cord.kasane.music.auth.AccountSession
 import cord.kasane.music.lyrics.AmlTtmlProvider
 import cord.kasane.music.lyrics.LrcLibProvider
+import cord.kasane.music.lyrics.LrcRedProvider
 import cord.kasane.music.lyrics.LyricsCandidate
 import cord.kasane.music.lyrics.LyricsDocument
 import cord.kasane.music.lyrics.LyricsHttpTransport
+import cord.kasane.music.lyrics.LyricsPlusProvider
 import cord.kasane.music.lyrics.LyricsProvider
 import cord.kasane.music.lyrics.LyricsQuery
+import cord.kasane.music.lyrics.NetEaseProvider
+import cord.kasane.music.lyrics.UnisonProvider
 import cord.kasane.music.lyrics.LyricsResolver
 import cord.kasane.music.lyrics.LyricsStore
 import cord.kasane.music.lyrics.LyricsSyncKind
@@ -105,7 +109,7 @@ class DesktopYtmLyricsProvider(
 ) : LyricsProvider {
     override val id = "ytmusic"
     override val label = "YouTube Music"
-    override val supportedSyncKinds = setOf(LyricsSyncKind.UNSYNCED)
+    override val supportedSyncKinds = setOf(LyricsSyncKind.PLAIN)
 
     override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate? {
         val next = catalog.request("next", buildJsonObject { put("videoId", query.trackId) }, session())
@@ -161,7 +165,7 @@ object YtmLyricsParser {
             ?: node["text"]?.jsonPrimitive?.content.orEmpty()
 }
 
-/** Lyrics on desktop: the shared resolver over AMLL TTML, LRCLIB and YouTube Music. */
+/** Lyrics on desktop: the shared provider cascade + YouTube Music static text. */
 class DesktopLyrics(
     client: OkHttpClient,
     catalog: SharedOnlineCatalog,
@@ -184,8 +188,10 @@ class DesktopLyrics(
         }
     }
     private val resolver = LyricsResolver(
-        providers = listOf(AmlTtmlProvider(), LrcLibProvider(), DesktopYtmLyricsProvider(catalog, session)),
-        store = store)
+        providers = listOf(AmlTtmlProvider(), UnisonProvider(), LrcRedProvider(), LyricsPlusProvider(),
+            LrcLibProvider(), NetEaseProvider(), DesktopYtmLyricsProvider(catalog, session)),
+        store = store,
+        onError = { m, t -> cord.kasane.music.diagnostics.DiagLog.w("lyrics", m, t) })
 
     private fun Track.query() = LyricsQuery(id, title, artist, album,
         durationMs = durationSeconds.takeIf { it > 0 }?.let { (it * 1000).toLong() })
@@ -198,9 +204,12 @@ class DesktopLyrics(
         resolver.resolveState(track.query(), http, refresh)
 
     suspend fun candidatesFor(track: Track): List<Pair<LyricsCandidate, LyricsDocument?>> =
-        resolver.candidates(track.query(), http)
+        candidatesFor(track, track.title, track.artist)
+
+    /** Manual search: the user edits title/artist, the rest of the query stays the track's. */
+    suspend fun candidatesFor(track: Track, title: String, artist: String): List<Pair<LyricsCandidate, LyricsDocument?>> =
+        resolver.candidates(track.query().copy(title = title, artist = artist), http)
 
     suspend fun choose(trackId: String, candidate: LyricsCandidate) = resolver.choose(trackId, candidate)
-    suspend fun adjustOffset(trackId: String, deltaMs: Long) = resolver.adjustOffset(trackId, deltaMs)
     suspend fun stored(trackId: String): LyricsDocument? = store.stored(trackId)?.let(resolver::parseStored)
 }

@@ -43,8 +43,9 @@ class AmlTtmlProvider(
             if (LyricsMatch.normalize(e.title) != wanted && LyricsMatch.coreTitle(e.title) != core) return@mapNotNull null
             val score = artistScore(query.artist, e.artists)
             // Require at least one shared artist token when the artist is known —
-            // a bare title hit on a common word is a guess, not a match.
-            if (score <= 0 && query.artist.isNotBlank() && e.artists.isNotEmpty()) null
+            // a bare title hit on a common word is a guess, not a match. The relaxed
+            // pass still takes title-only hits; the resolver flags them uncertain.
+            if (score <= 0 && !query.relaxed && query.artist.isNotBlank() && e.artists.isNotEmpty()) null
             else e to score
         }.sortedByDescending { it.second }.map { it.first }
     }

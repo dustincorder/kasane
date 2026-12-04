@@ -36,8 +36,18 @@ class ConnectForegroundService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .build()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } catch (e: Exception) {
+            // KI-75: Android 12+ refuses a dataSync foreground service started (or sticky-
+            // restarted) from the background once the type's daily time budget is exhausted —
+            // ForegroundServiceStartNotAllowedException on the main thread killed the process
+            // about once an hour. Degrade instead of crashing: drop to a plain background
+            // service (the system may suspend it, but the app survives) and let the next
+            // foreground launch re-establish the foreground state.
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY

@@ -93,6 +93,8 @@ class ConnectManager(private val config: ConnectConfig) {
         var lastQueueRevSent = -1L
         var lastSeq = 0L
         var closed = false
+        /** Ordered executor for server-side player mutations (commands + handoffs). */
+        internal val ops = OpRunner(scope)
         val pending = ConcurrentHashMap<String, CompletableDeferred<Pair<Boolean, FrameError?>>>()
         val remoteState = MutableStateFlow<Frame.State?>(null)
         var lastRev = 0L
@@ -134,6 +136,10 @@ class ConnectManager(private val config: ConnectConfig) {
     private val _activeDevice = MutableStateFlow<String?>(null)
     /** The group performer's device id, or null while nothing plays anywhere. */
     val activeDevice: StateFlow<String?> = _activeDevice.asStateFlow()
+
+    /** Emitted when an incoming `takeover`/`handoff` was applied and this device is the performer. */
+    private val _incomingTransfers = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val incomingTransfers: kotlinx.coroutines.flow.SharedFlow<Unit> = _incomingTransfers
 
     private val unauthByIp = ConcurrentHashMap<String, Int>()
     @Volatile private var unauthTotal = 0
@@ -299,6 +305,7 @@ class ConnectManager(private val config: ConnectConfig) {
     private fun onSessionClosed(session: Session) {
         inbound.remove(session)
         expectedBySession.remove(session)
+        session.ops.close()
         if (!session.closed) {
             session.closed = true
             session.dead.complete(Unit)
@@ -381,12 +388,18 @@ class ConnectManager(private val config: ConnectConfig) {
                     arbiter.updateRemote(peer.id, merged.playback, merged.activeId, System.currentTimeMillis())
                     syncRoles()
                 }
+                if ((merged.playback == "playing" || merged.playback == "buffering")
+                    && merged.track != null && merged.track.id != previous?.track?.id
+                    && merged.track.source != "local") adapter.prefetchTrack(merged.track.id)
                 if (previous?.playback != merged.playback) refreshDevices()
             }
             is Frame.Command -> {
                 if (!server) return
                 if (!requireAuth(session, commandId = frame.id)) return
-                scope.launch { handleCommand(session, frame) }
+                session.ops.dispatch(OpRunner.kindFor(frame.action),
+                    onDropped = { session.link.send(Frame.Ack(frame.id, false, FrameError("superseded"))) }) {
+                    handleCommand(session, frame)
+                }
             }
             is Frame.Ack -> {
                 session.pending.remove(frame.id)?.complete(frame.ok to frame.error)
@@ -397,7 +410,10 @@ class ConnectManager(private val config: ConnectConfig) {
                     session.link.send(Frame.HandoffResult(frame.transferId, false, FrameError("unauthorized")))
                     return
                 }
-                scope.launch { handleHandoff(session, frame) }
+                session.ops.dispatch(OpRunner.LOAD,
+                    onDropped = { session.link.send(Frame.HandoffResult(frame.transferId, false, FrameError("superseded"))) }) {
+                    handleHandoff(session, frame)
+                }
             }
             is Frame.HandoffResult -> {
                 session.pending.remove("handoff:${frame.transferId}")
@@ -608,23 +624,31 @@ class ConnectManager(private val config: ConnectConfig) {
         }
     }
 
-    /** "You are now the group performer": adopt the snapshot, play, and claim the role. */
+    /** "You are now the group performer": claim first — the handoff's own "playing"
+     *  publish must see us as the claimant, else the old performer's held claim makes
+     *  [syncRoles] yield-pause what we just started. Released if the apply fails. */
     private suspend fun handleTakeover(session: Session, command: Frame.Command) {
         val args = command.args
         val queue = args["queue"]?.let {
             ConnectJson.json.decodeFromJsonElement<List<TrackMeta>>(it)
         } ?: emptyList()
-        adapter.handoff(Frame.Handoff(
-            transferId = args["transferId"]?.jsonPrimitive?.contentOrNull ?: command.id,
-            queue = queue,
-            index = args["index"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-            positionMs = args["positionMs"]?.jsonPrimitive?.longOrNull ?: 0,
-            playing = args["playing"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: true,
-            shuffle = args["shuffle"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false,
-            repeat = args["repeat"]?.jsonPrimitive?.contentOrNull ?: "off",
-        ))
         arbiter.claimLocal(System.currentTimeMillis())
+        try {
+            adapter.handoff(Frame.Handoff(
+                transferId = args["transferId"]?.jsonPrimitive?.contentOrNull ?: command.id,
+                queue = queue,
+                index = args["index"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+                positionMs = args["positionMs"]?.jsonPrimitive?.longOrNull ?: 0,
+                playing = args["playing"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: true,
+                shuffle = args["shuffle"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false,
+                repeat = args["repeat"]?.jsonPrimitive?.contentOrNull ?: "off",
+            ))
+        } catch (e: Exception) {
+            arbiter.releaseLocalClaim()
+            throw e
+        }
         syncRoles()
+        _incomingTransfers.tryEmit(Unit)
     }
 
     /** "Stand down; activeId plays from now on": pause and demote this device to listener. */
@@ -644,16 +668,28 @@ class ConnectManager(private val config: ConnectConfig) {
         session.link.send(Frame.Ack(id, ok, error))
     }
 
+    /** Same push shape as `takeover`: an accepted handoff makes this device the performer.
+     *  Claimed before the apply for the same reason — see [handleTakeover]. */
     private suspend fun handleHandoff(session: Session, request: Frame.Handoff) {
+        arbiter.claimLocal(System.currentTimeMillis())
         val result = try {
             adapter.handoff(request)
             null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            arbiter.releaseLocalClaim()
+            throw e
         } catch (e: CmdException) {
+            arbiter.releaseLocalClaim()
             FrameError(e.code, e.message)
         } catch (e: Exception) {
+            arbiter.releaseLocalClaim()
             FrameError("failed", e.message)
         }
         session.link.send(Frame.HandoffResult(request.transferId, result == null, result))
+        if (result == null) {
+            syncRoles()
+            _incomingTransfers.tryEmit(Unit)
+        }
     }
 
     // ---- state publishing ----------------------------------------------------

@@ -19,8 +19,12 @@ sealed interface DesktopHomeSection {
     data class Cards(override val key: String, override val title: String, val items: List<CatalogItem>, val more: String? = null) : DesktopHomeSection
     /** What this computer played recently. */
     data class RecentTracks(override val title: String, val tracks: List<Track>) : DesktopHomeSection { override val key = "recent" }
+    /** Music saved on this computer — the only shelf guaranteed to play with no network. */
+    data class SavedOffline(override val title: String, val tracks: List<Track>) : DesktopHomeSection { override val key = "saved" }
     /** Radios seeded from favourite artists in the history. */
     data class RadioSeeds(override val title: String, val seeds: List<Track>) : DesktopHomeSection { override val key = "radio-seeds" }
+    /** An offline-computed shelf (heavy rotation, recently added, your mix, local radio): every card queues the shelf. */
+    data class OfflineShelf(override val key: String, override val title: String, val tracks: List<Track>) : DesktopHomeSection
 }
 
 /**
@@ -37,14 +41,24 @@ internal object HomeComposer {
         remote: List<CatalogShelf>,
         topPlayed: List<Track>,
         recent: List<Track>,
+        saved: List<Track> = emptyList(),
+        offlineOnly: Boolean = false,
         local: Boolean = true,
+        signals: Map<String, cord.kasane.music.recommend.TrackSignal> = emptyMap(),
+        now: Long = 0L,
     ): List<DesktopHomeSection> {
         val shown = mutableSetOf<String>()
         fun fresh(tracks: List<Track>) = tracks.distinctBy { it.id }.filter { it.id !in shown }
         fun claim(tracks: List<Track>) = tracks.also { list -> list.forEach { shown += it.id } }
         val out = mutableListOf<DesktopHomeSection>()
 
-        val remoteShelves = remote.filter { it.items.isNotEmpty() }
+        // Home's own spec leads with "Listen again" (YouTube's history shelf): pull it ahead of
+        // whatever the feed happened to put first (e.g. a videos block), keeping the rest in order.
+        val remoteShelves = (if (offlineOnly) emptyList() else remote.filter { it.items.isNotEmpty() })
+            .let { shelves ->
+                val listenAgain = shelves.indexOfFirst { it.title.equals("Listen again", ignoreCase = true) }
+                if (listenAgain > 0) shelves.toMutableList().also { it.add(0, it.removeAt(listenAgain)) } else shelves
+            }
         // Same lead rule as Android: the shelf that opens the feed is mostly songs and becomes the cover grid.
         val leadShelf = remoteShelves.indexOfFirst { shelf ->
             shelf.items.count { it.kind == CatalogKind.SONG } * 2 >= shelf.items.size
@@ -63,19 +77,55 @@ internal object HomeComposer {
 
         val recentTracks = if (!local) emptyList() else fresh(recent).take(12).takeIf { it.size >= MIN_ROW_ITEMS }.orEmpty()
         val recentSection = if (recentTracks.isNotEmpty()) DesktopHomeSection.RecentTracks("Recently played", recentTracks) else null
-        if (recentSection != null && remoteShelves.isEmpty()) claim(recentTracks)
+        // Skip the claim under Offline Only: recent is never shown there, and claiming it would
+        // hide saved tracks that also appear in history.
+        if (recentSection != null && remoteShelves.isEmpty() && !offlineOnly) claim(recentTracks)
 
         val seedPool = if (local) topPlayed.filter { it.artist.isNotBlank() }.distinctBy { it.artist.lowercase() } else emptyList()
         val seeds = (seedPool.filter { it.id !in shown } + seedPool).distinctBy { it.id }.take(4)
-        val radio = if (seeds.size >= 2) DesktopHomeSection.RadioSeeds("Radio from your listening", seeds) else null
+        val radio = if (seeds.size >= 2 && !offlineOnly) DesktopHomeSection.RadioSeeds("Radio from your listening", seeds) else null
+        val savedSection = if (!local) null else fresh(saved).take(12).takeIf { it.size >= 2 || (offlineOnly && it.isNotEmpty()) }
+            ?.let { DesktopHomeSection.SavedOffline("Saved for offline", it) }
 
-        val localBlock = listOfNotNull(recentSection, radio)
+        // Same rule as Android: local sections trail the personalised opening, and lead only when
+        // there is nothing remote (guest, Offline Only, no network).
+        val localBlock = listOfNotNull(recentSection, radio, savedSection)
         var remoteSections = 0
         var localInserted = false
         fun insertLocal() { if (!localInserted) { localInserted = true; localBlock.forEach { if (it is DesktopHomeSection.RecentTracks) claim(it.tracks); out += it } } }
+        // Offline the shelf is the playlist: history rows would hold tracks with no downloaded
+        // bytes — unplayable, so nothing but saved music is offered (Android keeps recent because
+        // its Media3 cache can still replay it; the desktop's history has no such guarantee).
+        if (offlineOnly) {
+            // The offline home is the recommender's stage (spec §4): heavy rotation, recently
+            // played/added, the personal mix and a local radio — all computed over the saved
+            // collection, the only music guaranteed to play without a network.
+            val clock = if (now > 0) now else 1L
+            val engine = cord.kasane.music.recommend.RecommendationEngine
+            // These are independent lenses on the same collection and overlap by nature —
+            // heavy rotation IS mostly recently played. Unlike the online feed, no dedup here:
+            // hiding a track from one lens because another shows it would gut the sections.
+            val rotation = engine.heavyRotation(saved, signals, clock, 12)
+            if (rotation.size >= 3) out += DesktopHomeSection.OfflineShelf("heavy-rotation", "Heavy rotation", rotation)
+            val playedRecent = engine.recentlyPlayed(saved, signals, 12)
+            if (playedRecent.size >= 3) out += DesktopHomeSection.OfflineShelf("offline-recent", "Recently played", playedRecent)
+            savedSection?.let { out += it }
+            val added = engine.recentlyAdded(saved, signals, 12)
+            if (added.size >= 3) out += DesktopHomeSection.OfflineShelf("recently-added", "Recently added", added)
+            val mix = engine.personalMix(saved, signals, clock, 25)
+            if (mix.size >= 4) out += DesktopHomeSection.OfflineShelf("your-mix", "Your offline mix", mix)
+            val seed = rotation.firstOrNull()
+            if (seed != null) {
+                val radioTracks = engine.localRadio(seed, saved, signals, clock, 25)
+                if (radioTracks.size >= 4) out += DesktopHomeSection.OfflineShelf("local-radio", "Local radio — ${seed.artist}", radioTracks)
+            }
+            return out
+        }
         if (remoteShelves.isEmpty()) { quickSection?.let { out += it }; insertLocal(); return out }
         remoteShelves.forEachIndexed { index, shelf ->
-            val section = if (index == leadShelf) quickSection else classify(index, shelf, ::fresh)
+            // The lead shelf usually becomes the cover grid; when it cannot (too few playable
+            // items) it still renders as its own section instead of disappearing.
+            val section = if (index == leadShelf && quickSection != null) quickSection else classify(index, shelf, ::fresh)
             if (section != null) {
                 if (section is DesktopHomeSection.TrackRows) claim(section.tracks)
                 out += section; remoteSections++

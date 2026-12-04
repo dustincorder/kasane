@@ -136,6 +136,17 @@ class HomeOrderingTest {
         assertEquals(5, mixed.items.size)
     }
 
+    @Test fun listenAgainLeadsTheFeedEvenWhenDeeperShelvesPrecedeIt() {
+        // YouTube sometimes opens the feed with "Music videos for you"; Home's spec puts
+        // the history shelf first anyway.
+        val remote = listOf(
+            CatalogShelf("Music videos for you", listOf(video("v1"), video("v2"), video("v3"), video("v4"))),
+            CatalogShelf("Listen again", listOf(song("s1"), album("al1"), song("s2"))),
+            CatalogShelf("Song mixes", (1..5).map { song("m$it") }))
+        val titles = HomeComposer.build(remote, emptyList(), emptyList(), emptyList(), false).map { it.title }
+        assertEquals("Listen again", titles.first())
+    }
+
     @Test fun switchingMoodNeverReusesTheMainFeed() {
         val main = listOf(CatalogShelf("Quick picks", listOf("a", "b", "c").map(::song)))
         val mood = listOf(CatalogShelf("Energize", listOf("e1", "e2", "e3").map(::song)))

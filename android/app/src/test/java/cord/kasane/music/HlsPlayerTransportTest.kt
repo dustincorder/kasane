@@ -122,5 +122,34 @@ class HlsPlayerTransportTest {
             assertEquals(0, server.requestCount)
         }
     }
+    @Test fun resolvedStreamIsCachedUntilItsUrlNearsExpiry() = runBlocking {
+        var players = 0
+        val resolver = HlsPlayerResolver(OkHttpClient(), "https://www.youtube.com/youtubei/v1/player",
+            progressiveCheck = { _, _ -> true }, authenticatedPlayer = { players++; directResponse() })
+        val first = resolver.resolve("dQw4w9WgXcQ")
+        val second = resolver.resolve("dQw4w9WgXcQ")
+        assertTrue(first is ProgressiveStream)
+        assertSame(first, second)
+        assertEquals(1, players)
+    }
+    @Test fun prefetchWarmsTheCacheAndCoalescesWithTheRealResolve() = runBlocking {
+        var players = 0
+        val resolver = HlsPlayerResolver(OkHttpClient(), "https://www.youtube.com/youtubei/v1/player",
+            progressiveCheck = { _, _ -> true }, authenticatedPlayer = { players++; directResponse() })
+        resolver.prefetch("dQw4w9WgXcQ")
+        // The takeover resolve races the still-running prefetch: one player request, shared result.
+        val stream = resolver.resolve("dQw4w9WgXcQ")
+        assertTrue(stream is ProgressiveStream)
+        assertEquals(1, players)
+    }
+    @Test fun unavailableResultsAreNotCached() = runBlocking {
+        MockWebServer().use { server ->
+            repeat(2) { server.enqueue(MockResponse().setResponseCode(403)) }
+            val resolver = HlsPlayerResolver(OkHttpClient(), server.url("/player").toString())
+            assertTrue(resolver.resolve("dQw4w9WgXcQ") is UnavailableStream)
+            assertTrue(resolver.resolve("dQw4w9WgXcQ") is UnavailableStream)
+            assertEquals(2, server.requestCount)
+        }
+    }
 
 }

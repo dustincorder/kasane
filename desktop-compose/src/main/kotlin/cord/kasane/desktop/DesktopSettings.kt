@@ -37,6 +37,19 @@ data class Preferences(
     val crashReportsEnabled: Boolean = false,
     /** P4 opt-in placeholder — persisted now so the flag survives across launches. */
     val analyticsEnabled: Boolean = false,
+    /** Scrobbling target: "off" / "lastfm" / "listenbrainz" (ScrobbleService.key). */
+    /** Fade-out/fade-in seconds around track changes (0 = off); overlap crossfade needs a second decoder — see KI-71. */
+    val crossfadeSec: Double = 0.0,
+    val scrobbleService: String = "off",
+    /** Last.fm user's own API account + session; secrets stay in this local file, never logged. */
+    val lastfmApiKey: String = "",
+    val lastfmApiSecret: String = "",
+    val lastfmSessionKey: String = "",
+    val listenBrainzToken: String = "",
+    /** Custom scrobble server: base URL, API type (listenbrainz/lastfm/webhook), optional token. */
+    val scrobbleCustomUrl: String = "",
+    val scrobbleCustomType: String = "listenbrainz",
+    val scrobbleCustomToken: String = "",
 )
 
 /** The range the scale slider and Ctrl +/- allow. Values outside it — a hand-edited or corrupt
@@ -63,6 +76,22 @@ class DesktopSettings(private val file: File) {
         val text = json.encodeToString(Preferences.serializer(), next)
         tmp.writeText(text)
         if (!tmp.renameTo(file)) file.writeText(text)
+    }
+
+    /** Scrobbling settings → shared config. */
+    fun scrobbleConfig() = cord.kasane.music.scrobble.ScrobbleConfig(
+        service = cord.kasane.music.scrobble.ScrobbleService.fromKey(_prefs.value.scrobbleService),
+        lastfmApiKey = _prefs.value.lastfmApiKey,
+        lastfmApiSecret = _prefs.value.lastfmApiSecret,
+        lastfmSessionKey = _prefs.value.lastfmSessionKey,
+        listenBrainzToken = _prefs.value.listenBrainzToken,
+        customUrl = _prefs.value.scrobbleCustomUrl, customType = _prefs.value.scrobbleCustomType,
+        customToken = _prefs.value.scrobbleCustomToken)
+    fun setScrobbleConfig(config: cord.kasane.music.scrobble.ScrobbleConfig) = update {
+        it.copy(scrobbleService = config.service.key, lastfmApiKey = config.lastfmApiKey,
+            lastfmApiSecret = config.lastfmApiSecret, lastfmSessionKey = config.lastfmSessionKey,
+            listenBrainzToken = config.listenBrainzToken, scrobbleCustomUrl = config.customUrl,
+            scrobbleCustomType = config.customType, scrobbleCustomToken = config.customToken)
     }
 
     /** Shared session-mode contract — the guest choice survives restarts. */

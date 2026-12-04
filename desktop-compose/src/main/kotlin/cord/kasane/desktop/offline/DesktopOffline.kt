@@ -138,8 +138,14 @@ class DesktopOffline(
         val row = record(videoId) ?: return null
         if (row.cacheKey.isEmpty() || row.contentLength <= 0) return null
         val file = File(storeDir(row.pinned), row.cacheKey)
-        return if (file.isFile && file.length() >= row.contentLength) file else null
+        return if (file.isFile && file.length() >= row.contentLength && hasAudioHead(file)) file else null
     }
+
+    /** Every served container opens with a non-zero box header; a zeroed head means a
+     *  preallocated scratch file was committed without bytes — never hand that to the engine. */
+    private fun hasAudioHead(file: File): Boolean = runCatching {
+        file.inputStream().use { val b = ByteArray(4); it.read(b) == 4 && b.any { byte -> byte != 0.toByte() } }
+    }.getOrDefault(false)
 
     /** Saved tracks matching a local query — Offline Only search, same field set as Android. */
     fun searchSaved(query: String): List<Track> {
@@ -163,7 +169,10 @@ class DesktopOffline(
             val existing = record(track.id)
             if (existing?.pinned == true && existing.state != "failed") { already++; continue }
             upsert((existing ?: OfflineRecord(track.id)).copy(
-                pinned = true, state = "queued", failure = null, track = track, updatedAt = now()))
+                pinned = true, state = "queued", failure = null, track = track, updatedAt = now(),
+                // Committed ranges describe the cache store's scratch file; the saved download
+                // gets its own, so they must not travel into the new row.
+                ranges = emptyList(), bytesDone = 0))
             queued++
         }
         trigger.trySend(Unit)
@@ -290,9 +299,9 @@ class DesktopOffline(
     private fun verifySaved() {
         synchronized(indexLock) { index.records }.filter { it.state == "saved" || it.state == "cached" }.forEach { row ->
             val file = File(storeDir(row.pinned), row.cacheKey)
-            if (row.cacheKey.isEmpty() || !file.isFile || file.length() < row.contentLength) {
-                // A gone saved file is a user-visible failure; a gone cache entry just stops claiming replay.
-                if (row.pinned) upsert(row.copy(state = "failed", failure = "Saved audio is missing. Save it again."))
+            if (row.cacheKey.isEmpty() || !file.isFile || file.length() < row.contentLength || !hasAudioHead(file)) {
+                // A gone or damaged saved file is a user-visible failure; a gone cache entry just stops claiming replay.
+                if (row.pinned) upsert(row.copy(state = "failed", failure = "Saved audio is missing or damaged. Save it again."))
                 else mutate { it.copy(records = it.records.filterNot { r -> r.videoId == row.videoId }) }
             }
         }
@@ -375,9 +384,13 @@ class DesktopOffline(
     private suspend fun writeRanges(stream: ResolvedAudioStream, part: File, start: OfflineRecord,
         onProgress: (Long) -> Unit) = coroutineScope {
         val parts = chunks(stream.contentLength)
+        // Committed ranges stand for bytes inside THIS scratch file only — a row can carry
+        // ranges written into another store's part (a cached row later pinned), and those
+        // would leave zero holes in the renamed file, so they must re-fetch.
+        val committed = if (part.isFile && part.length() >= stream.contentLength)
+            start.ranges.chunked(2).map { it[0] to it[1] } else emptyList()
         RandomAccessFile(part, "rw").use { f -> f.setLength(stream.contentLength) }
         val channel = java.io.RandomAccessFile(part, "rw").channel
-        val committed = start.ranges.chunked(2).map { it[0] to it[1] }
         val fetched = java.util.concurrent.atomic.AtomicLong(committed.sumOf { it.second })
         val pending = parts.filter { (pos, len) -> committed.none { (cp, cl) -> cp <= pos && cp + cl >= pos + len } }
         pending.map { (position, length) ->

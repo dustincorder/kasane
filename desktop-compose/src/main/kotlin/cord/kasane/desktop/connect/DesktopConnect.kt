@@ -74,11 +74,12 @@ internal fun lanAddress(): InetAddress? {
     return all.filter { nif -> !nif.isVirtual && VIRTUAL_PREFIXES.none { nif.name.startsWith(it) } }.firstNotNullOfOrNull(::v4)
 }
 
-class DesktopConnect(player: DesktopPlayer, private val scope: CoroutineScope, dir: File, appVersion: String) {
+class DesktopConnect(player: DesktopPlayer, private val scope: CoroutineScope, dir: File, appVersion: String,
+    prefetch: (String) -> Unit = {}) {
     private val hostName = runCatching { InetAddress.getLocalHost().hostName }.getOrNull()?.substringBefore('.')?.takeIf { it.isNotBlank() } ?: "Linux PC"
     val identity: ConnectIdentity = loadIdentity(dir, hostName)
     val manager = ConnectManager(ConnectConfig(
-        identity = identity, adapter = DesktopPlayerAdapter(player, scope), trustFile = File(dir, "trusted.json"),
+        identity = identity, adapter = DesktopPlayerAdapter(player, scope, prefetch), trustFile = File(dir, "trusted.json"),
         appVersion = appVersion, platform = "linux", scope = scope))
     val remote = DesktopRemote(manager, player, scope)
     private var mdns: JmDNS? = null

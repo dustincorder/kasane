@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,6 +10,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,17 +19,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import cord.kasane.music.lyrics.LyricsDocument
 import cord.kasane.music.lyrics.LyricLine
+import cord.kasane.music.lyrics.LyricsCandidate
+import cord.kasane.music.lyrics.LyricsContentRating
+import cord.kasane.music.lyrics.LyricsDocument
+import cord.kasane.music.lyrics.LyricsRepository
 import cord.kasane.music.lyrics.LyricsSync
+import cord.kasane.music.lyrics.durationLabel
+import cord.kasane.music.lyrics.joinedWords
+import cord.kasane.music.lyrics.syncLabel
+import cord.kasane.music.model.Track
 import cord.kasane.music.ui.theme.*
+import cord.kasane.ui.components.KasaneEmptyState
+import cord.kasane.ui.components.WordSyncedLyricText
+import cord.kasane.ui.components.rememberSmoothLyricPositionMs
 import cord.kasane.ui.theme.*
+import kotlinx.coroutines.launch
 
 sealed interface LyricsState {
     data object Loading : LyricsState
@@ -37,20 +49,51 @@ sealed interface LyricsState {
 }
 
 /**
- * Synced-lyrics sheet: scrolls to the active line, highlights the active word inline, dims the rest,
- * tap a line to seek, ±250ms offset correction for shifted sources.
+ * Synced-lyrics sheet — the Android counterpart of the desktop LyricsPanel: scrolls to the
+ * active line, highlights the active word, tap a line to seek, ±250 ms offset correction, a
+ * translation toggle, and a Sources view with a manual search and text previews.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsSheet(
-    title: String,
+    track: Track,
     state: LyricsState,
     positionMs: Long,
+    lyrics: LyricsRepository,
     onDismiss: () -> Unit,
     onSeek: (Long) -> Unit = {},
-    onAdjustOffset: (Long) -> Unit = {},
-    onPickSource: () -> Unit = {},
+    onSourceChosen: (LyricsCandidate, LyricsDocument?) -> Unit = { _, _ -> },
+    /** Leading-silence of the playing file — folded into the sync offset (music-video intros). */
+    introOffsetMs: Long = 0,
+    isPlaying: Boolean = true,
 ) {
+    val scope = rememberCoroutineScope()
+    var sourcesOpen by remember(track.id) { mutableStateOf(false) }
+    var sources by remember(track.id) { mutableStateOf<List<Pair<LyricsCandidate, LyricsDocument?>>>(emptyList()) }
+    var sourcesLoading by remember(track.id) { mutableStateOf(false) }
+    // Manual search fields — seeded from the track every time the view opens.
+    var searchTitle by remember(track.id) { mutableStateOf("") }
+    var searchArtist by remember(track.id) { mutableStateOf("") }
+    // Translation lines are hidden until the user asks for them (LyricsDocument.showTranslations).
+    var showTranslations by remember(track.id) { mutableStateOf(false) }
+
+    val ready = (state as? LyricsState.Ready)?.let { r ->
+        if (introOffsetMs == 0L) r
+        else r.copy(document = r.document.copy(offsetMs = r.document.offsetMs + introOffsetMs))
+    }
+    val hasTranslations = ready != null && ready.document.lines.any {
+        it.translatedText != null || it.romanizedText != null
+    }
+
+    fun reloadSources() {
+        sourcesLoading = true
+        scope.launch {
+            sources = runCatching { lyrics.candidatesFor(track, searchTitle.trim(), searchArtist.trim()) }
+                .getOrDefault(emptyList())
+            sourcesLoading = false
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         // Lyrics are a reading surface — open expanded, never collapsed halfway.
@@ -61,72 +104,238 @@ fun LyricsSheet(
             Row(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("Lyrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (state is LyricsState.Ready && state.document.hasTiming) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = { onAdjustOffset(-250) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier.height(34.dp),
-                            ) { Text("−0.25s", style = MaterialTheme.typography.labelMedium) }
-                            TextButton(
-                                onClick = { onAdjustOffset(250) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier.height(34.dp),
-                            ) { Text("+0.25s", style = MaterialTheme.typography.labelMedium) }
-                        }
+                if (hasTranslations) {
+                    IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Outlined.Translate, "Show translations",
+                            modifier = Modifier.size(20.dp),
+                            tint = if (showTranslations) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 FilledTonalButton(
-                    onClick = onPickSource,
+                    onClick = {
+                        sourcesOpen = !sourcesOpen
+                        if (sourcesOpen) {
+                            searchTitle = track.title; searchArtist = track.artist
+                            if (!sourcesLoading) reloadSources()
+                        }
+                    },
                     shape = MaterialTheme.shapes.small,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     modifier = Modifier.height(34.dp),
                 ) { Text("Sources", style = MaterialTheme.typography.labelMedium) }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            when (state) {
-                LyricsState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when {
+                // The Sources view takes over the sheet body — on a phone there is no
+                // room to show it above the lyrics list like the desktop panel does.
+                sourcesOpen -> SourcesView(
+                    sources = sources,
+                    loading = sourcesLoading,
+                    current = ready?.document,
+                    searchTitle = searchTitle, onTitleChange = { searchTitle = it },
+                    searchArtist = searchArtist, onArtistChange = { searchArtist = it },
+                    onSearch = ::reloadSources,
+                    onChoose = { candidate, doc ->
+                        scope.launch {
+                            lyrics.choose(track.id, candidate)
+                            sourcesOpen = false
+                            onSourceChosen(candidate, doc)
+                        }
+                    },
+                )
+                state is LyricsState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
                 }
-                LyricsState.Absent -> Column(
-                    Modifier.fillMaxSize().padding(32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(Icons.Outlined.MusicNote, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("No lyrics available", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-                    Text("Try switching sources above if another provider has this song.", style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(top = 4.dp))
+                state is LyricsState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    KasaneEmptyState(
+                        icon = Icons.Outlined.MusicNote,
+                        title = "No lyrics available",
+                        subtitle = "Try Sources to search another lyrics provider manually.",
+                        actionLabel = "Open Sources",
+                        onAction = {
+                            sourcesOpen = true
+                            searchTitle = track.title; searchArtist = track.artist
+                            if (!sourcesLoading) reloadSources()
+                        },
+                        compact = true,
+                    )
                 }
-                LyricsState.Unavailable -> Column(
-                    Modifier.fillMaxSize().padding(32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(Icons.Outlined.MusicNote, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Lyrics could not be loaded", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-                    Text("Check the connection and reopen this panel to retry.", style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(top = 4.dp))
+                state is LyricsState.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    KasaneEmptyState(
+                        icon = Icons.Outlined.MusicNote,
+                        title = "Lyrics could not be loaded",
+                        subtitle = "Check your connection and reopen this panel to retry.",
+                        compact = true,
+                    )
                 }
-                is LyricsState.Ready -> SyncedLyricsList(state.document, positionMs, onSeek)
+                state is LyricsState.Ready -> SyncedLyricsList(
+                    state.document, positionMs,
+                    isPlaying = isPlaying,
+                    showTranslations = state.document.showTranslations || showTranslations,
+                    onSeek = onSeek)
+                else -> {}
+            }
+        }
+    }
+}
+
+/** Candidate list plus the manual search — technical detail lives here, not in the main lyrics view. */
+@Composable
+private fun SourcesView(
+    sources: List<Pair<LyricsCandidate, LyricsDocument?>>,
+    loading: Boolean,
+    current: LyricsDocument?,
+    searchTitle: String, onTitleChange: (String) -> Unit,
+    searchArtist: String, onArtistChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onChoose: (LyricsCandidate, LyricsDocument?) -> Unit,
+) {
+    var previewKey by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Manual search: title + artist edits, album/duration still come from the track.
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(
+                    value = searchTitle, onValueChange = onTitleChange, singleLine = true,
+                    label = { Text("Title", style = MaterialTheme.typography.bodySmall) },
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = searchArtist, onValueChange = onArtistChange, singleLine = true,
+                    label = { Text("Artist", style = MaterialTheme.typography.bodySmall) },
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            IconButton(onClick = onSearch, enabled = !loading, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Outlined.Search, "Search lyrics sources", modifier = Modifier.size(20.dp))
+            }
+        }
+        if (loading) {
+            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("Checking sources…", style = MaterialTheme.typography.bodySmallMuted)
+            }
+        } else if (sources.isEmpty()) {
+            Text("No sources found — try editing the search.", style = MaterialTheme.typography.bodySmallMuted,
+                modifier = Modifier.padding(vertical = 6.dp))
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                itemsIndexed(sources, key = { i, (c, _) -> "$i|${c.providerId}|${c.sourceRef}" }) { i, (candidate, doc) ->
+                    SourceRow(
+                        candidate = candidate, doc = doc,
+                        isCurrent = current != null && current.providerId == candidate.providerId
+                            && current.sourceRef == candidate.sourceRef,
+                        expanded = previewKey == "$i",
+                        onToggle = { previewKey = if (previewKey == "$i") null else "$i" },
+                        onChoose = { onChoose(candidate, doc) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SyncedLyricsList(document: LyricsDocument, positionMs: Long, onSeek: (Long) -> Unit) {
+private fun SourceRow(
+    candidate: LyricsCandidate,
+    doc: LyricsDocument?,
+    isCurrent: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onChoose: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = "Preview source", onClick = onToggle)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(candidate.providerLabel + candidate.mergedSources.size.let { if (it > 0) " (+$it)" else "" },
+                    style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    listOfNotNull(
+                        (doc?.syncKind ?: candidate.syncHint)?.let(::syncLabel),
+                        candidate.durationMs?.takeIf { it > 0 }?.let(::durationLabel),
+                        candidate.language?.uppercase(),
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmallMuted)
+            }
+            when (candidate.contentRating) {
+                LyricsContentRating.EXPLICIT -> RatingBadge("Explicit")
+                LyricsContentRating.CLEAN -> RatingBadge("Clean")
+                LyricsContentRating.UNKNOWN -> {}
+            }
+            if (candidate.uncertain) RatingBadge("Possible match")
+            if (isCurrent) {
+                Text("Current", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        candidate.attribution?.let {
+            Text(it, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (expanded) {
+            if (candidate.mergedSources.isNotEmpty()) {
+                Text("Identical record also found on ${candidate.mergedSources.joinToString(", ")}",
+                    style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(top = 6.dp))
+            }
+            if (doc == null || !doc.usable) {
+                Text("Couldn't read this record.", style = MaterialTheme.typography.bodySmallMuted,
+                    modifier = Modifier.padding(top = 6.dp))
+            } else {
+                Text(
+                    doc.lines.filter { it.text.isNotBlank() }.take(6).joinToString("\n") { it.text },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onChoose,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(32.dp)) {
+                        Text("Use this source", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RatingBadge(label: String) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.extraSmall) {
+        Text(label, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    }
+}
+
+@Composable
+private fun SyncedLyricsList(
+    document: LyricsDocument,
+    positionMs: Long,
+    isPlaying: Boolean,
+    showTranslations: Boolean,
+    onSeek: (Long) -> Unit,
+) {
     val listState = rememberLazyListState()
-    val active = if (document.hasTiming) LyricsSync.activeLine(document, positionMs) else -1
-    val inBreak = document.hasTiming && LyricsSync.inInstrumentalBreak(document, positionMs)
+    val hasWordSync = remember(document) { document.lines.any { it.words.isNotEmpty() } }
+    val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasWordSync)
+    val evalPosMs = if (hasWordSync) smoothPosState.value else positionMs
+    val active = if (document.hasTiming) LyricsSync.activeLine(document, evalPosMs) else -1
+    val inBreak = document.hasTiming && LyricsSync.inInstrumentalBreak(document, evalPosMs)
 
     LaunchedEffect(active) {
         if (active >= 0) listState.animateScrollToItem(active, scrollOffset = -220)
@@ -139,18 +348,20 @@ private fun SyncedLyricsList(document: LyricsDocument, positionMs: Long, onSeek:
     ) {
         itemsIndexed(document.lines, key = { i, line -> "$i|${line.startMs}" }) { i, line ->
             val isActive = i == active
-            val alpha = when {
+            val targetAlpha = when {
                 !document.hasTiming -> 1f
                 isActive -> 1f
                 i < active -> 0.45f
                 else -> 0.68f
             }
-            if (inBreak && isActive) {
-                InstrumentalBreakRow(alpha)
-            } else {
-                LyricLineRow(document, line, isActive, alpha, positionMs, onSeek)
+            val alpha by animateFloatAsState(targetAlpha, tween(200), label = "lyricAlpha")
+            when {
+                // A blank timed line is an instrumental break — one marker, not a row plus a marker.
+                line.isInstrumentalBreak -> if (document.hasTiming) InstrumentalBreakRow(alpha)
+                    else Spacer(Modifier.height(20.dp))
+                inBreak && isActive -> InstrumentalBreakRow(alpha)
+                else -> LyricLineRow(document, line, isActive, alpha, smoothPosState, showTranslations, onSeek)
             }
-            if (line.isInstrumentalBreak) InstrumentalBreakRow(alpha)
         }
     }
 }
@@ -171,15 +382,17 @@ private fun LyricLineRow(
     line: LyricLine,
     isActive: Boolean,
     alpha: Float,
-    positionMs: Long,
+    positionMsState: State<Long>,
+    showTranslations: Boolean,
     onSeek: (Long) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val bgAlpha by animateFloatAsState(if (isActive && document.hasTiming) 0.28f else 0f, tween(200), label = "lyricBg")
     Column(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(if (isActive && document.hasTiming) colors.secondaryContainer.copy(alpha = 0.28f) else Color.Transparent)
+            .background(if (bgAlpha > 0.005f) colors.secondaryContainer.copy(alpha = bgAlpha) else Color.Transparent)
             .alpha(alpha)
             .clickable(enabled = document.hasTiming, onClickLabel = "Seek to line") {
                 onSeek(LyricsSync.seekPosition(line, document.offsetMs))
@@ -188,33 +401,24 @@ private fun LyricLineRow(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (line.words.isNotEmpty() && isActive) {
-            val wordIndex = LyricsSync.activeWord(line, positionMs, document.offsetMs)
-            val styled = buildAnnotatedString {
-                line.words.forEachIndexed { idx, word ->
-                    val wordColor = when {
-                        idx < wordIndex -> colors.onSurface
-                        idx == wordIndex -> colors.primary
-                        else -> colors.onSurfaceVariant.copy(alpha = 0.6f)
-                    }
-                    withStyle(SpanStyle(color = wordColor)) {
-                        append(word.text)
-                    }
-                }
-            }
-            Text(
-                text = styled,
+            WordSyncedLyricText(
+                line = line,
+                positionMsState = positionMsState,
+                offsetMs = document.offsetMs,
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             )
         } else {
             Text(
-                text = line.text.ifBlank { "♪" },
+                text = line.text.ifBlank { joinedWords(line.words).ifBlank { "♪" } },
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = if (isActive || !document.hasTiming) FontWeight.SemiBold else FontWeight.Normal,
                 ),
                 color = if (isActive || !document.hasTiming) colors.onSurface else colors.onSurfaceVariant,
             )
         }
-        line.romanizedText?.let { Text(it, style = MaterialTheme.typography.bodySmallMuted) }
-        line.translatedText?.let { Text(it, style = MaterialTheme.typography.bodyMediumMuted) }
+        if (showTranslations) {
+            line.romanizedText?.let { Text(it, style = MaterialTheme.typography.bodySmallMuted) }
+            line.translatedText?.let { Text(it, style = MaterialTheme.typography.bodyMediumMuted) }
+        }
     }
 }

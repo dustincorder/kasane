@@ -1,5 +1,6 @@
 package cord.kasane.desktop
 
+import cord.kasane.music.connect.toMeta
 import cord.kasane.music.model.CatalogKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -87,6 +88,111 @@ fun runConnectSmoke(): Int {
     }
 }
 
+
+/**
+ * `--offline-smoke`: #30 — a Connect takeover arriving while the receiver is in Offline Only.
+ * Two real instances over the real TLS protocol: B's saved store is seeded with a real audio
+ * file (the headless verifier yields no savable stream, and the download byte-path is covered
+ * by DesktopOfflineTest end-to-end), then B goes offline and plays its local copy while A
+ * (online) transfers the same track and later an unsaved one. The saved track must keep playing
+ * from the local file, the unsaved one must surface the honest offline error — never mpv's
+ * "unrecognized file format" — and the saved bytes must stay intact throughout.
+ */
+fun runOfflineSmoke(): Int {
+    val rootB = createTempDirectory("kasane-ob").toFile()
+    val a = DesktopApp(audioOutput = "null", root = createTempDirectory("kasane-oa").toFile(), autoStartConnect = false)
+    var b: DesktopApp? = null
+    try {
+        val ca = a.connect ?: error("A: ${a.connectError}")
+        ca.manager.start()
+        return runBlocking {
+            val track = a.catalog.search("Daft Punk Around the World", CatalogKind.SONG, null).tracks.first()
+            // Seed B's saved store before the instance exists: the record and bytes a completed
+            // download would have written (a real WAV mpv can parse).
+            val wav = wavBytes(20)
+            val key = "ytm:${track.id}:140"
+            java.io.File(rootB, "offline/saved").mkdirs()
+            java.io.File(rootB, "offline/saved/$key").writeBytes(wav)
+            java.io.File(rootB, "offline/index.json").writeText(
+                """{"records":[{"videoId":"${track.id}","cacheKey":"$key","itag":140,"mimeType":"audio/wav",""" +
+                """"contentLength":${wav.size},"state":"saved","pinned":true,"bytesDone":${wav.size},"ranges":[],""" +
+                """"track":null,"updatedAt":1,"lastPlayedAt":1}],"transient":[]}""")
+            val appB = DesktopApp(audioOutput = "null", root = rootB, autoStartConnect = false)
+            b = appB
+            val cb = appB.connect ?: error("B: ${appB.connectError}")
+            cb.manager.start()
+            val confirmer = launch {
+                while (true) {
+                    for (m in listOf(ca.manager, cb.manager)) m.prompts.value.forEach { p -> m.confirmPairing(p.promptId, true) }
+                    delay(100)
+                }
+            }
+            withTimeout(30_000) { cb.manager.pair("127.0.0.1:${ca.manager.port}") }
+            withTimeout(30_000) {
+                ca.manager.devices.first { d -> d.any { it.id == cb.identity.deviceId && it.trusted } }
+                cb.manager.devices.first { d -> d.any { it.id == ca.identity.deviceId && it.trusted } }
+            }
+            println("paired A<->B")
+            ca.manager.connect("127.0.0.1:${cb.manager.port}") // no mDNS in the sandbox
+            delay(1_000)
+            val file = appB.offline.localFile(track.id) ?: error("seeded record did not survive startup verification")
+            val head = file.inputStream().use { it.readBytes().copyOf(64).toList() }
+            println("B saved ${track.title} (${file.length()} bytes), state=${appB.offline.record(track.id)?.state}")
+            appB.settings.update { it.copy(offlineOnly = true) }
+            withTimeout(10_000) { while (appB.offline.blockReason() == null) delay(100) }
+            // B plays its local copy in Offline Only — the owner scenario.
+            appB.player.playTrack(track)
+            withTimeout(30_000) { appB.player.state.first { it.isPlaying && it.positionSec > 1 } }
+            println("B plays local copy offline, no network")
+            // The exact incident shape: a takeover command for the saved track lands on offline B.
+            ca.manager.transferTo(cb.identity.deviceId, cord.kasane.music.connect.Frame.Handoff(
+                transferId = "saved-leg", queue = listOf(track.toMeta()), index = 0, positionMs = 5_000, playing = true))
+            delay(4_000)
+            val afterSaved = appB.player.state.value
+            val savedOk = afterSaved.current?.id == track.id && afterSaved.error == null
+            println("takeover saved track: playing=${afterSaved.isPlaying} error=${afterSaved.error} -> ${if (savedOk) "OK" else "FAIL"}")
+            // Now an unsaved track: a takeover whose queue B has no local copy of — the exact
+            // incident shape, a network track landing on an offline performer.
+            val other = a.catalog.search("Harder Better Faster Stronger", CatalogKind.SONG, null).tracks.first { it.id != track.id }
+            ca.manager.transferTo(cb.identity.deviceId, cord.kasane.music.connect.Frame.Handoff(
+                transferId = "unsaved-leg", queue = listOf(other.toMeta()),
+                index = 0, positionMs = 0, playing = true))
+            delay(4_000)
+            val afterUnsaved = appB.player.state.value
+            val honest = afterUnsaved.error?.contains("Offline") == true
+            val noMpvCorruption = afterUnsaved.error?.contains("unrecognized") != true
+            println("takeover unsaved track: error=${afterUnsaved.error} -> honest=$honest no-unrecognized=$noMpvCorruption")
+            // The saved file must be byte-identical and the track must still play locally.
+            val headAfter = file.inputStream().use { it.readBytes().copyOf(64).toList() }
+            val intact = file.length() > 0 && headAfter == head
+            appB.player.clearError()
+            appB.player.playTrack(track)
+            val replayOk = runCatching { withTimeout(20_000) { appB.player.state.first { it.isPlaying && it.positionSec > 0 } } }.isSuccess
+            println("saved file intact=$intact, local replay after failed takeover=$replayOk")
+            confirmer.cancel()
+            if (savedOk && honest && noMpvCorruption && intact && replayOk) 0 else 1
+        }
+    } finally {
+        runCatching { a.connect?.manager?.stop(); a.close() }
+        runCatching { b?.connect?.manager?.stop(); b?.close() }
+    }
+}
+
+/** Silence in a real RIFF/WAV container — mpv parses and plays it like any audio file. */
+private fun wavBytes(seconds: Int): ByteArray {
+    val rate = 8000
+    val dataLen = seconds * rate * 2
+    val out = java.io.ByteArrayOutputStream(44 + dataLen)
+    fun ascii(v: String) = out.write(v.toByteArray(Charsets.US_ASCII))
+    fun intLe(v: Int) { out.write(v and 0xff); out.write(v shr 8 and 0xff); out.write(v shr 16 and 0xff); out.write(v shr 24 and 0xff) }
+    fun shortLe(v: Int) { out.write(v and 0xff); out.write(v shr 8 and 0xff) }
+    ascii("RIFF"); intLe(36 + dataLen); ascii("WAVE")
+    ascii("fmt "); intLe(16); shortLe(1); shortLe(1)
+    intLe(rate); intLe(rate * 2); shortLe(2); shortLe(16)
+    ascii("data"); intLe(dataLen)
+    out.write(ByteArray(dataLen))
+    return out.toByteArray()
+}
 
 /** Rust CLI (rustls) pairs with desktop instance A and pauses it: proves the certificate and protocol interoperate. */
 private suspend fun rustInterop(cli: String, a: DesktopApp, ca: cord.kasane.desktop.connect.DesktopConnect): Boolean {

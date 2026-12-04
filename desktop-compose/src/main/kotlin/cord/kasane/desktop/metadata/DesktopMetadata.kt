@@ -64,7 +64,7 @@ class FileMetadataStore(private val file: File) : MetadataStore {
 /** JSON store + OkHttp transport for the shared MusicBrainz/CAA resolver (1 req/s throttle). */
 class DesktopMetadata(
     client: OkHttpClient,
-    store: MetadataStore,
+    private val store: MetadataStore,
     private val enabled: () -> Boolean = { true },
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = { System.currentTimeMillis() },
@@ -84,6 +84,9 @@ class DesktopMetadata(
         }
     }
     private val resolver = MetadataResolver(MusicBrainzProvider(), store)
+
+    /** Store-only read — never hits the network; the offline library browser uses it for genres. */
+    suspend fun stored(trackId: String): TrackMetadata? = store.get(trackId)
 
     suspend fun metadataFor(track: Track, refresh: Boolean = false): TrackMetadata? =
         resolver.metadataFor(MetadataQuery(track.id, track.title, track.artist, track.album,

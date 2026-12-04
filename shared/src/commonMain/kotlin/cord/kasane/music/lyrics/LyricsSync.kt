@@ -5,7 +5,7 @@ object LyricsSync {
 
     /** Index of the line active at [positionMs] after the user's offset; -1 before the first line. */
     fun activeLine(document: LyricsDocument, positionMs: Long): Int {
-        if (document.syncKind == LyricsSyncKind.UNSYNCED || document.lines.isEmpty()) return -1
+        if (document.syncKind == LyricsSyncKind.PLAIN || document.lines.isEmpty()) return -1
         val t = positionMs - document.offsetMs
         var lo = 0; var hi = document.lines.lastIndex; var result = -1
         while (lo <= hi) {

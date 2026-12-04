@@ -41,6 +41,7 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
     private val channel: SocketChannel
     private val writer: java.io.Writer
     private val json = Json { ignoreUnknownKeys = true }
+    private val silenceEnd = Regex("silence_end: (-?[0-9.]+) \\| silence_duration: (-?[0-9.]+)")
     private val _status = MutableStateFlow(AudioEngine.Status())
     override val status: StateFlow<AudioEngine.Status> = _status.asStateFlow()
     private val _events = MutableSharedFlow<AudioEngine.Event>(extraBufferCapacity = 16)
@@ -54,6 +55,9 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
             "--network-timeout=20",
             // HLS variants carry video; take the lowest so audio-only playback does not pull HD video.
             "--hls-bitrate=min",
+            // Silence boundaries are read from the filter's log lines (request_log_messages "v");
+            // a music video's muted intro becomes a lyrics offset via Status.introSilenceMs.
+            "--af-append=lavfi=[silencedetect=n=-45dB:d=0.5]",
         )
         audioOutput?.let { args += "--ao=$it" }
         process = try {
@@ -67,6 +71,9 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
         for ((id, name) in listOf("time-pos", "duration", "pause", "paused-for-cache", "idle-active", "volume").withIndex()) {
             send(JsonArray(listOf(JsonPrimitive("observe_property"), JsonPrimitive(id + 1), JsonPrimitive(name))))
         }
+        // silencedetect reports boundaries in the ffmpeg module's verbose log — mpv's af-metadata
+        // never carries lavfi.* keys in practice, so the log lines are the observable channel.
+        send(JsonArray(listOf(JsonPrimitive("request_log_messages"), JsonPrimitive("v"))))
     }
 
     private fun connect(): SocketChannel {
@@ -118,6 +125,14 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
                     "volume" -> _status.update { it.copy(volume = data?.doubleOrNull ?: it.volume) }
                 }
             }
+            "log-message" -> {
+                if (msg["prefix"]?.jsonPrimitive?.contentOrNull != "ffmpeg") return
+                val m = silenceEnd.find(msg["text"]?.jsonPrimitive?.contentOrNull ?: return) ?: return
+                val end = m.groupValues[1].toDoubleOrNull() ?: return
+                val duration = m.groupValues[2].toDoubleOrNull() ?: return
+                cord.kasane.music.playback.BoundarySilence.introFromStartSilence(end - duration, end)
+                    ?.let { ms -> _status.update { it.copy(introSilenceMs = ms) } }
+            }
             "end-file" -> when (msg["reason"]?.jsonPrimitive?.contentOrNull) {
                 "eof" -> _events.tryEmit(AudioEngine.Event.Ended)
                 "error" -> _events.tryEmit(AudioEngine.Event.Failed(msg["file_error"]?.jsonPrimitive?.contentOrNull ?: "playback error"))
@@ -139,7 +154,7 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
     override fun load(url: String, userAgent: String?, startSec: Double, play: Boolean) {
         command("set_property", "user-agent", userAgent ?: "")
         command("set_property", "pause", !play)
-        _status.update { it.copy(positionSec = startSec, durationSec = 0.0, buffering = true) }
+        _status.update { it.copy(positionSec = startSec, durationSec = 0.0, buffering = true, introSilenceMs = 0) }
         command("loadfile", url, "replace", -1, "start=${"%.3f".format(java.util.Locale.ROOT, startSec)}")
     }
 
@@ -153,7 +168,9 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
         runCatching { command("quit") }
         closed = true
         runCatching { channel.close() }
-        if (!process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
+        // destroyForcibly is unconditional: an interrupted waitFor must never strand the sound.
+        runCatching { if (!process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly() }
+            .onFailure { runCatching { process.destroyForcibly() } }
         runCatching { Files.deleteIfExists(socket); Files.deleteIfExists(dir) }
     }
 }

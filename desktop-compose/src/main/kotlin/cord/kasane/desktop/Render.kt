@@ -31,10 +31,65 @@ import java.io.File
  * sound) after starting real playback, and writes PNGs across screens, themes,
  * accents, interactive menus, and window sizes.
  */
+/** Saved-music index + cover + audio bytes written before DesktopApp reads them — gives the
+ *  offline Home shot real local sections (saved shelf + history) instead of an empty state.
+ *  Byte files are mandatory: startup `verifySaved` marks index rows without bytes as failed. */
+private fun seedOfflineFixture(root: File) {
+    val art = File(root, "offline/art").apply { mkdirs() }
+    val saved = File(root, "offline/saved").apply { mkdirs() }
+    val spec = listOf(
+        Pair("Offline Artist", "Saved Album"),
+        Pair("Offline Artist", "Saved Album"),
+        Pair("Second Artist", "Night Drive"),
+        Pair("Second Artist", "Night Drive"),
+        Pair("Kim Petras", "Feed the Beast"),
+        Pair("Kim Petras", null),
+        Pair("Offline Artist", "Saved Album"),
+        Pair("Second Artist", "Night Drive"),
+        Pair("Kim Petras", "Feed the Beast"),
+        Pair("Offline Artist", "Afterlight"),
+        Pair("Offline Artist", "Afterlight"),
+        Pair("Second Artist", "Afterlight"),
+        Pair("Kim Petras", null),
+        Pair("Offline Artist", "Afterlight"),
+    )
+    val records = spec.mapIndexed { i, (artist, album) ->
+        val n = i + 1
+        val id = "savedTrack%02d".format(n)
+        val key = "ytm:$id:140"
+        File(saved, key).writeBytes(ByteArray(1024) { it.toByte() })
+        File(art, "$id.img").writeBytes(solidPng(0x33691E + n * 0x201408))
+        val albumJson = album?.let { ",\"album\":\"$it\"" } ?: ""
+        """{"videoId":"$id","cacheKey":"$key","itag":140,"mimeType":"audio/webm","contentLength":1024,"state":"saved","pinned":true,"track":{"id":"$id","title":"Saved Song $n","artist":"$artist"$albumJson}}"""
+    }
+    File(root, "offline").mkdirs()
+    File(root, "offline/index.json").writeText("""{"records":[${records.joinToString(",")}],"transient":[]}""")
+    // Enriched genres for the offline browser's Genres view — store format of FileMetadataStore.
+    val genres = spec.mapIndexed { i, (artist, _) ->
+        val id = "savedTrack%02d".format(i + 1)
+        """"$id":{"genres":[${if (artist == "Kim Petras") "\"Pop\"" else "\"Synthwave\",\"Pop\""}]}"""
+    }
+    File(root, "metadata.json").writeText("{${genres.joinToString(",")}}")
+}
+
+private fun solidPng(rgb: Int): ByteArray {
+    val img = java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val g = img.createGraphics()
+    g.color = java.awt.Color(rgb)
+    g.fillRect(0, 0, 64, 64)
+    g.dispose()
+    val bytes = java.io.ByteArrayOutputStream()
+    javax.imageio.ImageIO.write(img, "png", bytes)
+    return bytes.toByteArray()
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
-fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
+fun runRender(out: File, scale: Double = 1.0): Int {
+    val root = kotlin.io.path.createTempDirectory("kasane-render").toFile()
+    seedOfflineFixture(root)
+    return DesktopApp(
     audioOutput = "null",
-    root = kotlin.io.path.createTempDirectory("kasane-render").toFile(),
+    root = root,
     autoStartConnect = false,
 ).use { app ->
     out.mkdirs()
@@ -71,6 +126,67 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     app.settings.update { it.copy(onboardingDone = true) }
     shot("1-home", 8_000)
 
+    // Player bar: hovering the track block resolves the artist into a primary-coloured page link,
+    // and a right-click opens the same track menu the rows use.
+    scene.sendPointerEvent(PointerEventType.Move, position = Offset(200f * scale.toFloat(), 815f * scale.toFloat()))
+    shot("5e-bar-artist-link", 4_000)
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset(200f * scale.toFloat(), 815f * scale.toFloat()), buttons = PointerButtons(isSecondaryPressed = true), button = PointerButton.Secondary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset(200f * scale.toFloat(), 815f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Secondary)
+    shot("5f-bar-track-menu", 1_000)
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset(700f * scale.toFloat(), 400f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset(700f * scale.toFloat(), 400f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    settle(300)
+    scene.sendPointerEvent(PointerEventType.Move, position = Offset(700f * scale.toFloat(), 30f * scale.toFloat()))
+
+    // Offline home: the Offline Only gate takes the same code path as a lost connection —
+    // banner + saved shelf only (history is unplayable and must not be offered).
+    (1..4).forEach { app.library.recordPlayed(cord.kasane.music.model.Track("recent$it", "Recent Song $it", "History Artist", album = "Album")) }
+    app.settings.update { it.copy(offlineOnly = true) }
+    shot("1c-home-offline", 2_500)
+    // Offline home presents the collection as an opened playlist (spec §4): the header Play button
+    // queues everything in order, a row tap queues the collection from that row.
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset((280 * scale).toFloat(), (250 * scale).toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset((280 * scale).toFloat(), (250 * scale).toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    settle(500)
+    println("OFFLINE-QUEUE size=${app.player.state.value.queue.size} index=${app.player.state.value.index} current=${app.player.state.value.current?.title}")
+    nav.queueOpen = true; shot("1e-offline-queue", 1_200); nav.queueOpen = false
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset((400 * scale).toFloat(), (400 * scale).toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset((400 * scale).toFloat(), (400 * scale).toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    settle(500)
+    println("OFFLINE-ROW-QUEUE size=${app.player.state.value.queue.size} index=${app.player.state.value.index} current=${app.player.state.value.current?.title}")
+    // Context menu on a saved row: "Start radio" must not be offered under Offline Only.
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset((400 * scale).toFloat(), (400 * scale).toFloat()), buttons = PointerButtons(isSecondaryPressed = true), button = PointerButton.Secondary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset((400 * scale).toFloat(), (400 * scale).toFloat()), buttons = PointerButtons(), button = PointerButton.Secondary)
+    shot("1f-offline-menu", 800)
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset((700 * scale).toFloat(), (500 * scale).toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset((700 * scale).toFloat(), (500 * scale).toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    settle(300)
+    // The card shelf no longer exists on offline home (the playlist-view superseded it); the shelf
+    // wheel-scroll and Show all behaviours on online home are covered by MANUAL_ACCEPTANCE.
+
+    // Offline library browser: the Saved tab stays fully navigable with no network —
+    // chip views Songs/Artists/Albums/Genres plus artist → album drill-down.
+    fun click(x: Float, y: Float) {
+        scene.sendPointerEvent(PointerEventType.Press, position = Offset(x * scale.toFloat(), y * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        scene.sendPointerEvent(PointerEventType.Release, position = Offset(x * scale.toFloat(), y * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    }
+    nav.tab = Tab.LIBRARY; nav.libraryTab = 1; settle(800)
+    click(215f, 200f); shot("3e-saved-artists", 800)          // Artists chip
+    click(250f, 405f); shot("3f-saved-artist", 800)           // first artist → albums + songs
+    click(250f, 250f); shot("3g-saved-album", 800)            // first album → album tracks
+    click(112f, 200f); settle(300)                            // back → artist
+    click(112f, 200f); settle(300)                            // back → artists root
+    click(300f, 200f); shot("3h-saved-albums", 800)           // Albums chip
+    click(390f, 200f); shot("3i-saved-genres", 800)           // Genres chip (enriched metadata)
+    click(250f, 405f); shot("3j-saved-genre", 800)            // first genre → genre tracks
+    click(112f, 200f); settle(300)                            // back → genres root
+    println("SAVED-BROWSE done")
+    nav.tab = Tab.HOME; nav.libraryTab = 0
+
+    app.offline.records.value.forEach { app.offline.remove(it.videoId) }
+    shot("1d-home-offline-empty", 1_500)
+    app.settings.update { it.copy(offlineOnly = false) }
+
     // Profile menu open
     scene.sendPointerEvent(PointerEventType.Press, position = Offset((40 * scale).toFloat(), (30 * scale).toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
     scene.sendPointerEvent(PointerEventType.Release, position = Offset((40 * scale).toFloat(), (30 * scale).toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
@@ -100,13 +216,44 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     samplePlaylist?.let { nav.stack = listOf(it); shot("3c-playlist", 3_000); nav.stack = emptyList() }
 
     nav.tab = Tab.SETTINGS; shot("4-settings", 2_000)
+    // Grouped settings: a root row opens its sub-screen, the header back arrow returns to the root.
+    click(400f, 192f); shot("4b-settings-appearance", 1_200)  // Appearance group
+    click(110f, 34f); settle(500)                             // back → root
+    click(400f, 264f); shot("4c-settings-storage", 1_200)     // Library & storage group
+    click(110f, 34f); shot("4d-settings-root-back", 800)      // back → root again
     nav.openProfile(); shot("8-profile", 2_000); nav.back()
     nav.tab = Tab.SEARCH; nav.searchQuery = ""; shot("9-search", 1_500)
     nav.searchQuery = "Massive Attack"; shot("9b-search-results", 3_000)
+    // Hover a track row: the byline's artist/album resolve into page links (primary paint).
+    scene.sendPointerEvent(PointerEventType.Move, position = Offset(400f * scale.toFloat(), 250f * scale.toFloat()))
+    shot("9c-track-row-links", 4_000)
+    val sampleArtist = runBlocking {
+        runCatching { app.catalog.search("Massive Attack", CatalogKind.ARTIST, null).shelves.flatMap { it.items }.firstOrNull { it.kind == CatalogKind.ARTIST } }.getOrNull()
+    }
+    sampleArtist?.let {
+        nav.stack = listOf(it)
+        shot("9d-artist-bio", 3_000)
+        click(140f, 447f); shot("9e-artist-bio-expanded", 1_500)   // "Show more" unfolds the full bio
+        nav.stack = emptyList()
+    }
+    // Card hover: the artwork dims and offers the corner play button plus the overflow menu.
+    nav.tab = Tab.HOME
+    scene.sendPointerEvent(PointerEventType.Move, position = Offset(160f * scale.toFloat(), 320f * scale.toFloat()))
+    shot("1g-card-hover-play", 1_500)
+    scene.sendPointerEvent(PointerEventType.Move, position = Offset(700f * scale.toFloat(), 30f * scale.toFloat()))
     nav.tab = Tab.SETTINGS; nav.connectOpen = true; shot("7-connect", 1_500); nav.back()
     nav.tab = Tab.HOME; nav.queueOpen = true; shot("6-queue-panel", 1_500); nav.queueOpen = false
     nav.tab = Tab.HOME; nav.nowPlaying = true; shot("5-now-playing", 3_000); nav.nowPlaying = false
-    nav.lyricsOpen = true; shot("5b-lyrics-panel", 20_000); nav.lyricsOpen = false
+    nav.lyricsOpen = true; shot("5b-lyrics-panel", 20_000)
+    // Sources view: search fields plus every candidate the providers can name.
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset(1240f * scale.toFloat(), 26f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset(1240f * scale.toFloat(), 26f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    shot("5c-lyrics-sources", 15_000)
+    // Expand the first candidate — text preview plus the "Use this source" action.
+    scene.sendPointerEvent(PointerEventType.Press, position = Offset(1100f * scale.toFloat(), 215f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+    scene.sendPointerEvent(PointerEventType.Release, position = Offset(1100f * scale.toFloat(), 215f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+    shot("5d-lyrics-source-preview", 1_500)
+    nav.lyricsOpen = false
 
     // Light theme + Coral/Teal accents verification
     mode = ThemeMode.LIGHT
@@ -174,17 +321,12 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     app.settings.update { it.copy(diagnosticsEnabled = true) }
     nav.tab = Tab.SETTINGS
     settle(600)
-    // Scroll the settings column to the bottom — diagnostics sits above About.
-    scene.sendPointerEvent(PointerEventType.Move, position = Offset(600f * scale.toFloat(), 400f * scale.toFloat()))
-    repeat(40) {
-        scene.sendPointerEvent(PointerEventType.Scroll, position = Offset(600f * scale.toFloat(), 400f * scale.toFloat()), scrollDelta = Offset(0f, 4f))
-        settle(60)
-    }
+    // Diagnostics live in the "Privacy & diagnostics" group — open it from the root list.
+    click(400f, 408f)
     shot("18-diagnostics", 1_000)
     // Nightly only: open the bundle preview list, then the first entry's redacted content.
     if (cord.kasane.desktop.BuildInfo.isNightly) {
-        scene.sendPointerEvent(PointerEventType.Press, position = Offset(360f * scale.toFloat(), 430f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
-        scene.sendPointerEvent(PointerEventType.Release, position = Offset(360f * scale.toFloat(), 430f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
+        click(400f, 590f)
         shot("18b-diagnostics-preview", 800)
         scene.sendPointerEvent(PointerEventType.Press, position = Offset(660f * scale.toFloat(), 400f * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
         scene.sendPointerEvent(PointerEventType.Release, position = Offset(660f * scale.toFloat(), 400f * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
@@ -192,4 +334,5 @@ fun runRender(out: File, scale: Double = 1.0): Int = DesktopApp(
     }
     scene.close()
     0
+}
 }

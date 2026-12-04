@@ -2,8 +2,13 @@ package cord.kasane.music.lyrics
 
 import kotlinx.serialization.Serializable
 
-/** How precisely the timing in a lyrics document can drive playback highlighting. */
-enum class LyricsSyncKind { UNSYNCED, LINE, WORD }
+/** How precisely the timing in a lyrics document can drive playback highlighting.
+ *  Declaration order is also the quality order used by the resolver. A provider that
+ *  ships no timings at all is PLAIN — timing is never fabricated. */
+enum class LyricsSyncKind { PLAIN, LINE, WORD, SYLLABLE }
+
+/** Evidence-based release variant of a lyrics record; UNKNOWN is the honest default. */
+enum class LyricsContentRating { UNKNOWN, EXPLICIT, CLEAN }
 
 @Serializable
 data class LyricWord(val text: String, val startMs: Long, val endMs: Long, val isBackground: Boolean = false)
@@ -39,9 +44,17 @@ data class LyricsDocument(
     val album: String? = null,
     /** User-applied timing correction, milliseconds; positive shifts lyrics later. */
     val offsetMs: Long = 0,
+    /** BCP-47-ish language code when the provider reports one ("en", "ru"); null when unknown. */
+    val language: String? = null,
+    /** Classified release variant — see [LyricsContentRating]; UNKNOWN unless evidence exists. */
+    val contentRating: LyricsContentRating = LyricsContentRating.UNKNOWN,
+    /** Translations/romanizations render only when the user opted in — OFF by default. */
+    val showTranslations: Boolean = false,
 ) {
     val usable: Boolean get() = lines.any { !it.isInstrumentalBreak }
-    val hasTiming: Boolean get() = syncKind != LyricsSyncKind.UNSYNCED
+    val hasTiming: Boolean get() = syncKind != LyricsSyncKind.PLAIN
+    /** All line texts joined — used by content classification, never for rendering. */
+    val plainText: String get() = lines.joinToString("\n") { it.text }
 }
 
 /** One result a provider can offer for a track — includes the raw payload for offline storage. */
@@ -50,9 +63,21 @@ data class LyricsCandidate(
     val providerLabel: String,
     val sourceRef: String?,
     val title: String?, val artist: String?, val album: String?, val durationMs: Long?,
-    /** Provider-native payload (LRC / enhanced LRC / TTML / JSON). Parsed lazily by the store. */
+    /** Provider-native payload (LRC / enhanced LRC / TTML / lyricsfile-YAML / JSON). Parsed lazily. */
     val rawFormat: String,
     val rawPayload: String,
+    /** Sync precision the provider claims for this record, before parsing the payload. */
+    val syncHint: LyricsSyncKind? = null,
+    /** Language code when the provider reports one. */
+    val language: String? = null,
+    /** Credit the provider's terms require us to show ("Unison — submitted by X", "lrc.red"). */
+    val attribution: String? = null,
+    /** Classified release variant — see [LyricsContentRating]; UNKNOWN unless evidence exists. */
+    val contentRating: LyricsContentRating = LyricsContentRating.UNKNOWN,
+    /** Other provider labels whose records collapsed into this candidate (identical content). */
+    val mergedSources: List<String> = emptyList(),
+    /** Relaxed-match hit surfaced only because strict matching found nothing — UI badges it. */
+    val uncertain: Boolean = false,
 ) {
     var parsed: LyricsDocument? = null
 }
@@ -65,6 +90,9 @@ data class LyricsQuery(
     val album: String? = null,
     val durationMs: Long? = null,
     val isrc: String? = null,
+    /** Internal plumbing: the resolver's second-chance pass relaxes provider-side
+     *  matching (title-only hits, artist gate off). Strict queries never set this. */
+    val relaxed: Boolean = false,
 )
 
 /**
@@ -86,7 +114,7 @@ interface LyricsProvider {
     suspend fun search(query: LyricsQuery, http: LyricsHttpTransport): List<LyricsCandidate> =
         listOfNotNull(fetch(query, http))
 
-    val supportedSyncKinds: Set<LyricsSyncKind> get() = setOf(LyricsSyncKind.LINE, LyricsSyncKind.UNSYNCED)
+    val supportedSyncKinds: Set<LyricsSyncKind> get() = setOf(LyricsSyncKind.LINE, LyricsSyncKind.PLAIN)
 }
 
 /** Persistence boundary: Android Room today, Compose Desktop JSON/file store via the same contract. */

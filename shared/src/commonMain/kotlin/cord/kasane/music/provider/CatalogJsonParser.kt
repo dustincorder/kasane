@@ -29,6 +29,8 @@ object CatalogJsonParser {
     private val TYPE_LABELS = setOf("Song", "Video", "Single", "EP", "Album", "Playlist", "Artist")
     private val BYLINE_SEPARATORS = setOf("•", "·")
     private val NOT_AN_ARTIST = Regex("(?i)\\b(plays?|views?|listeners?|subscribers?|songs?|tracks?)\\b|^\\d+(:\\d+)+$")
+    /** A trailing "• 12M views" audience figure inside a video byline. */
+    private val VIEWS_TAIL = Regex("(?i)\\s*[•·]\\s*[\\d.,]+\\s*[KMBkmb]?\\s+views?\\s*$")
 
     /** Splits a byline's runs at its "•"/"·" separators into groups: [artists], [album], [year/duration]... */
     internal fun bylineParts(source: JsonObject?): List<List<JsonObject>> {
@@ -122,7 +124,10 @@ object CatalogJsonParser {
         val duration = text(fixed).split(':').mapNotNull { it.toLongOrNull() }
             .fold(0L) { total, n -> total * 60 + n }.toDouble()
         val byline = if (row != null && type == CatalogKind.SONG) rowByline(columns) else null
-        return CatalogItem(id, type, title, if (row != null && type == CatalogKind.SONG) byline?.artist.orEmpty() else stripTypeLabel(text(subtitleObj)), ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album)
+        var subtitle = if (row != null && type == CatalogKind.SONG) byline?.artist.orEmpty() else stripTypeLabel(text(subtitleObj))
+        // Rows carry a trailing audience figure ("Channel • 12M views") — it is not a name, drop it.
+        subtitle = subtitle.replace(VIEWS_TAIL, "").trim()
+        return CatalogItem(id, type, title, subtitle, ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album)
     }
     private fun rows(value: JsonElement?, requested: CatalogKind? = null): List<CatalogItem> {
         val result = mutableListOf<CatalogItem>()

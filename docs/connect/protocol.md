@@ -67,6 +67,7 @@ The controller sends `{"type":"command","id":"<unique string>","seq":<u64>,"acti
 - **Sequence:** `seq` increases strictly within a connection. A frame with `seq ≤ last` is rejected with `replayed` and not executed.
 - **Duplicates:** the player remembers the last 256 command `id`s per peer device, across reconnects. A repeated `id` is acknowledged with the original result and not executed again. Controllers may therefore retry an unacknowledged command after a reconnect with the same `id`.
 - **Stale queue:** index-based actions carry `queueRev`. If it differs from the current one, they fail with `stale_queue`.
+- **Ordered application:** the player applies commands and handoffs strictly in frame order on a connection — never a stale snapshot after a newer command. A newer track/queue switch (`playTrack`, `playQueueIndex`, `takeover`, or a `handoff` frame) supersedes a queued or in-flight switch; a newer `seek` supersedes a queued one. A superseded command is acked `ok:false` with `superseded`, a superseded handoff gets `handoffResult{ok:false, "superseded"}` — retry with fresh intent if still wanted.
 
 | action | args |
 |---|---|
@@ -81,7 +82,7 @@ The controller sends `{"type":"command","id":"<unique string>","seq":<u64>,"acti
 | `takeover` | `queue` (TrackMeta[]), `index`, `positionMs`, `playing`, `shuffle`, `repeat`, optional `transferId` |
 | `yield` | `activeId` (the new performer; defaults to the sender's device id) |
 
-Error codes: `unauthorized`, `replayed`, `stale_queue`, `unsupported`, `unsupported_media`, `invalid_args`, `failed`.
+Error codes: `unauthorized`, `replayed`, `stale_queue`, `superseded`, `unsupported`, `unsupported_media`, `invalid_args`, `failed`.
 
 ## Handoff (source → target)
 1. The source controller sends `{"type":"handoff","transferId":"…","queue":[TrackMeta],"index":n,"positionMs":p,"playing":true,"shuffle":false,"repeat":"off"}`. `positionMs` is computed at send time.
@@ -89,6 +90,7 @@ Error codes: `unauthorized`, `replayed`, `stale_queue`, `unsupported`, `unsuppor
 3. The target replies `{"type":"handoffResult","transferId":"…","ok":true}`, or `ok:false` with an `error` (for example `unsupported_media` for `local:` tracks, or `failed`).
 4. The source pauses its own playback only after `ok:true`. If there is no result within 30 s, the source keeps playing and reports the failure.
 5. **Pull** ("play here" on the controller) uses the same semantics: the controller starts local playback from the snapshot it holds, and only after that succeeds sends `pause` to the remote player.
+6. **Warm-up:** a device that sees a connected peer's `state.track` playing MAY pre-resolve that track's stream in the background, so a later `takeover`/`handoff` starts from a warm resolver cache. This is a client-side optimization — the wire format is unchanged.
 
 ## Active device (roles)
 
@@ -98,7 +100,8 @@ A Connect group has **at most one performer** — the device whose speakers play
 - **Resolution** — deterministic, no cross-device clocks:
   1. An explicit claim wins while the claimed device holds the source: a local play intent, a processed `takeover`, or an adopted peer claim (`state.activeId` naming a device that reports `playing`/`paused`).
   2. Otherwise every device reporting `playing`/`buffering` is a candidate and the **lexicographically smallest device id** keeps playing; the rest must yield. Both sides compute the same loser from the same inputs.
-  3. **Source persistence:** once claimed, the device stays the accepted performer through `paused` and through track/queue edits — the role ends only on an explicit switch (`takeover`/`yield` accepted by another device), on the device going offline, or when it reports `idle`/`ended`/`error` (the source stopped itself). A claim pending its first `playing` state (takeover in flight) is honoured briefly (≈30 s), then dropped.
+  3. **Source persistence:** once claimed, the device stays the accepted performer through `paused` and through track/queue edits — the role ends only on an explicit switch (`takeover`/`yield` accepted by another device), on the device going offline, or when it reports `idle`/`ended`/`error` (the source stopped itself). A claim pending its first **post-claim** report (takeover in flight — a report that merely predates the claim is stale and cannot judge it) is honoured briefly (≈30 s), then dropped.
+  4. **Own claim is sticky:** a peer's `state.activeId` is adopted only when it does not displace this device's own claim — the old performer's frames keep saying `playing, activeId=me` until its pause lands, and they must not steal a takeover we just accepted. Adopted (non-self) claims may still be displaced by a held peer claim, so observers converge on transfers they only watch.
 - **Push ("play on Desktop"):** the controller sends `takeover` to the target with a snapshot (same payload shape as `handoff`). The target starts playback first and acks; only then does the source pause and demote itself to listener.
 - **Pull ("play here"):** the controller sends `yield` to the current performer naming itself in `activeId`; the performer pauses, demotes to listener and acks; the new device then plays and claims performer.
 - **Local play while remote performs:** the device must `yield` the remote performer BEFORE starting local playback.

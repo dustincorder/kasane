@@ -1,15 +1,18 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import cord.kasane.desktop.SystemScale
 import cord.kasane.ui.settings.AccentSource
 import cord.kasane.ui.theme.FallbackSeed
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -80,6 +84,8 @@ import kotlinx.serialization.json.put
 import kotlinx.coroutines.launch
 
 enum class Tab(val label: String) { HOME("Home"), SEARCH("Search"), LIBRARY("Library"), PROFILE("Account"), SETTINGS("Settings") }
+
+private enum class SidePane { QUEUE, LYRICS }
 
 /** Window-level navigation, so keyboard shortcuts work regardless of focus. */
 class Nav {
@@ -133,7 +139,7 @@ fun runUi() = application {
     val initial = remember { initialWindowSize(systemScale * (forcedScale ?: app.settings.prefs.value.uiScale)) }
     val window = rememberWindowState(size = initial)
     Window(onCloseRequest = { app.close(); exitApplication() }, state = window, title = cord.kasane.desktop.BuildInfo.appName,
-        icon = painterResource("kasane.png"), onKeyEvent = { e ->
+        icon = painterResource(cord.kasane.desktop.BuildInfo.windowIconResource), onKeyEvent = { e ->
             if (e.type != KeyEventType.KeyDown) return@Window false
             when {
                 e.key == Key.Spacebar && !nav.typing && !e.isCtrlPressed && !e.isAltPressed -> { nav.controls?.toggle(); true }
@@ -151,9 +157,33 @@ fun runUi() = application {
             }
         }) {
         val prefs by app.settings.prefs.collectAsState()
+        // Under KWin/XWayland the AWT peer can miss WM-driven resizes entirely (the component's
+        // size stays at the last value it set itself) — the Compose scene then paints only its
+        // old extent and the grown area stays black. State changes DO arrive, so on maximize we
+        // write the maximized bounds back through AWT and on restore return the last sane size;
+        // a WM that did deliver the resize simply sees the same numbers it already applied.
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            var restored = java.awt.Rectangle(this@Window.window.bounds)
+            this@Window.window.addComponentListener(object : java.awt.event.ComponentAdapter() {
+                override fun componentResized(e: java.awt.event.ComponentEvent) {
+                    if ((this@Window.window.extendedState and java.awt.Frame.MAXIMIZED_BOTH) == 0) {
+                        restored = java.awt.Rectangle(this@Window.window.bounds)
+                    }
+                }
+            })
+            this@Window.window.addWindowStateListener { e ->
+                val w = this@Window.window
+                if ((e.newState and java.awt.Frame.MAXIMIZED_BOTH) != 0) {
+                    val b = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                    if (w.bounds != b) w.bounds = b
+                } else if ((e.oldState and java.awt.Frame.MAXIMIZED_BOTH) != 0) {
+                    w.bounds = restored
+                }
+            }
+        }
         val artwork = remember { DesktopArtworkLoader(app.http) }
         val seed = if (prefs.accentSource == AccentSource.MANUAL) Color(prefs.accent) else FallbackSeed
-        KasaneTheme(prefs.theme, seed, artwork) {
+        KasaneTheme(prefs.theme, seed, artwork, dynamicAccents = prefs.accentSource == AccentSource.AUTO) {
             ScaledDensity(systemScale, forcedScale ?: prefs.uiScale) {
                 val density = LocalDensity.current
                 androidx.compose.runtime.LaunchedEffect(density.density) {
@@ -240,8 +270,26 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             override fun play(track: Track) = routed({ app.player.playTrack(track) }, "playTrack", trackArgs(track))
             override fun playNext(track: Track) = routed({ app.player.playNext(track) }, "playNext", trackArgs(track))
             override fun addToQueue(track: Track) = routed({ app.player.addToQueue(track) }, "addToQueue", trackArgs(track))
-            override fun startRadio(track: Track) = routed({ app.player.startRadio(track) }, "playTrack", trackArgs(track))
+            override fun startRadio(track: Track) {
+                // Belt and braces behind the hidden menu entry: radio pages need the network.
+                if (app.offline.offlineOnly) { app.player.notify("Radio needs a connection — Offline Only is on."); return }
+                routed({ app.player.startRadio(track) }, "playTrack", trackArgs(track))
+            }
             override fun open(item: CatalogItem) { nav.stack = nav.stack + item }
+            override fun playItem(item: CatalogItem) {
+                if (app.offline.offlineOnly) { app.player.notify("Offline Only is on — pages cannot load."); return }
+                app.scope.launch {
+                    val page = runCatching {
+                        if (item.kind == CatalogKind.PLAYLIST) app.catalog.playlist(item.id, null) else app.catalog.browse(item.id, null)
+                    }.getOrNull() ?: run { app.player.notify("Could not load tracks. Check your connection."); return@launch }
+                    val tracks = page.shelves.flatMap { it.items }.mapNotNull { it.track() }.distinctBy { it.id }
+                    if (tracks.isEmpty()) { app.player.notify("Nothing to play here yet."); return@launch }
+                    val id = target
+                    if (remote == null || remoteName == null || id == null) app.player.playCollection(tracks, 0, false)
+                    else runCatching { remote.manager.handoff(id, cord.kasane.music.connect.Frame.Handoff("",
+                        tracks.map { it.toMeta() }, 0, 0, true, false, "off")) }
+                }
+            }
             override fun playList(tracks: List<Track>, index: Int, shuffle: Boolean) {
                 val id = target
                 if (remote == null || remoteName == null || id == null) return app.player.playCollection(tracks, index, shuffle)
@@ -285,6 +333,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             }
             override fun removeOffline(track: Track) = app.offline.remove(track.id)
             override fun retryOffline(track: Track) = app.offline.retry(track.id)
+            override val offlineOnly: Boolean get() = app.offline.offlineOnly
         }
     }
     val controls = remember(remoteName, state.shuffle, state.repeat) {
@@ -316,8 +365,18 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
         } else if (cord.kasane.music.auth.SessionPolicy.showsOnboarding(prefs.onboardingDone, accountState)) {
             OnboardingScreen(app, onDone = {})
         } else Box(Modifier.fillMaxSize()) {
+            val activeSidePane: SidePane? = when {
+                nav.lyricsOpen && (state.current != null || nav.lyricsTrack != null) -> SidePane.LYRICS
+                nav.queueOpen -> SidePane.QUEUE
+                else -> null
+            }
+            var lastSidePane by remember { mutableStateOf(SidePane.QUEUE) }
+            if (activeSidePane != null) lastSidePane = activeSidePane
+
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.weight(1f)) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val sidePaneWidth = (maxWidth * 0.34f).coerceIn(260.dp, 388.dp)
+                Row(Modifier.fillMaxSize()) {
                     val railItemColors = NavigationRailItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         selectedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -383,7 +442,30 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         )
                     }
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Box(Modifier.weight(1f).fillMaxSize()) {
+                    // SCREEN_SPEC §Home: shelves live in a wider content pane capped near 1400 dp;
+                    // without the cap the pane is full width, beyond it the pane centres instead of
+                    // leaving a dead void on the right.
+                    Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
+                        val goToSearch: () -> Unit = {
+                            nav.nowPlaying = false
+                            nav.stack = emptyList()
+                            nav.connectOpen = false
+                            nav.tab = Tab.SEARCH
+                        }
+                        val goToHome: () -> Unit = {
+                            nav.nowPlaying = false
+                            nav.stack = emptyList()
+                            nav.connectOpen = false
+                            nav.tab = Tab.HOME
+                        }
+                        val goToSaved: () -> Unit = {
+                            nav.nowPlaying = false
+                            nav.stack = emptyList()
+                            nav.connectOpen = false
+                            nav.libraryTab = 1
+                            nav.tab = Tab.LIBRARY
+                        }
                         val top = nav.stack.lastOrNull()
                         if (top != null) {
                             Column(Modifier.fillMaxSize()) {
@@ -392,13 +474,13 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     onBack = { nav.back() },
                                 )
                                 saveable.SaveableStateProvider("browse:${nav.stack.size}:${top.id}") {
-                                    BrowseScreen(app, top, actions, openMore)
+                                    BrowseScreen(app, top, actions, openMore, onOpenSearch = goToSearch)
                                 }
                             }
                         } else Crossfade(nav.tab, animationSpec = tween(200), label = "tabSwitch") { tab ->
                             saveable.SaveableStateProvider(tab.name) {
                             when (tab) {
-                                Tab.HOME -> HomeScreen(app, actions, openMore)
+                                Tab.HOME -> HomeScreen(app, actions, openMore, onShowAllSaved = goToSaved, onOpenSearch = goToSearch)
                                 Tab.SEARCH -> SearchScreen(
                                     app = app,
                                     actions = actions,
@@ -406,8 +488,15 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     query = nav.searchQuery,
                                     onQueryChange = { nav.searchQuery = it },
                                     onTyping = { nav.typing = it },
+                                    onOpenSaved = goToSaved,
                                 )
-                                Tab.LIBRARY -> LibraryScreen(app, actions, nav.libraryTab) { nav.libraryTab = it }
+                                Tab.LIBRARY -> LibraryScreen(
+                                    app = app,
+                                    actions = actions,
+                                    tab = nav.libraryTab,
+                                    onOpenSearch = goToSearch,
+                                    onOpenHome = goToHome,
+                                ) { nav.libraryTab = it }
                                 Tab.PROFILE -> ProfileScreen(
                                     app = app,
                                     onBack = { nav.back() },
@@ -438,27 +527,45 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         }
                     }
                     }
-                    // Only one side panel at a time — two open panels would squeeze the content below usable width.
-                    AnimatedVisibility(
-                        nav.queueOpen && !nav.lyricsOpen,
-                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                        exit = slideOutHorizontally(tween(180)) { it } + fadeOut(tween(180)),
-                    ) {
-                        QueuePanel(state, controls, actions) { nav.queueOpen = false }
                     }
+                    // Single side-panel slot: expand/shrink animates layout width smoothly, and
+                    // switching Queue ↔ Lyrics crossfades in place without double-mounting panels.
                     AnimatedVisibility(
-                        nav.lyricsOpen && (state.current != null || nav.lyricsTrack != null),
-                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                        exit = slideOutHorizontally(tween(180)) { it } + fadeOut(tween(180)),
+                        visible = activeSidePane != null,
+                        enter = expandHorizontally(tween(200), expandFrom = androidx.compose.ui.Alignment.Start) + fadeIn(tween(180)),
+                        exit = shrinkHorizontally(tween(180), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(tween(140)),
                     ) {
-                        LyricsPanel(app, state, controls, track = nav.lyricsTrack) { nav.lyricsOpen = false; nav.lyricsTrack = null }
+                        Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                AnimatedContent(
+                                    targetState = lastSidePane,
+                                    transitionSpec = {
+                                        fadeIn(tween(130, delayMillis = 70)) togetherWith fadeOut(tween(90))
+                                    },
+                                    label = "sidePane",
+                                ) { pane ->
+                                    when (pane) {
+                                        SidePane.QUEUE -> QueuePanel(state, controls, actions) { nav.queueOpen = false }
+                                        SidePane.LYRICS -> LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
+                                            nav.lyricsOpen = false
+                                            nav.lyricsTrack = null
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-                if (state.queue.isNotEmpty()) PlayerBar(state, controls, actions, nav.queueOpen,
+                }
+                if (state.queue.isNotEmpty()) PlayerBar(state, controls, actions, activeSidePane == SidePane.QUEUE,
                     onToggleQueue = { nav.queueOpen = !nav.queueOpen; if (nav.queueOpen) nav.lyricsOpen = false },
                     onExpand = { if (state.current != null) nav.nowPlaying = true },
                     deviceButton = { DeviceButton(app, openSettings) }, deviceLabel = remoteName?.let { "Playing on $it" },
-                    lyricsOpen = nav.lyricsOpen, onToggleLyrics = { nav.lyricsOpen = !nav.lyricsOpen; nav.lyricsTrack = null; if (nav.lyricsOpen) nav.queueOpen = false })
+                    lyricsOpen = activeSidePane == SidePane.LYRICS, onToggleLyrics = { nav.lyricsOpen = !nav.lyricsOpen; nav.lyricsTrack = null; if (nav.lyricsOpen) nav.queueOpen = false })
             }
             AnimatedVisibility(
                 nav.nowPlaying && state.current != null,

@@ -1,6 +1,7 @@
 package cord.kasane.desktop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,7 +47,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MoreVert
@@ -107,7 +110,9 @@ import cord.kasane.music.provider.AccountCollection
 import cord.kasane.music.provider.CatalogJsonParser
 import cord.kasane.music.provider.PlaylistDestination
 import cord.kasane.ui.components.KasaneChoiceChip
+import cord.kasane.ui.components.KasaneEmptyState
 import cord.kasane.ui.components.LikedSongsArtwork
+import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.components.MenuEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -118,7 +123,20 @@ import kotlinx.serialization.json.put
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
-    data class Failed(val message: String) : Load<Nothing>
+    /** [offline] marks failures caused by missing connectivity — callers can swap to a local view. */
+    data class Failed(val message: String, val offline: Boolean = false) : Load<Nothing>
+}
+
+/** True when the failure means "no usable network" (or Offline Only refused the request). */
+private fun Throwable.isOfflineFailure(): Boolean {
+    var e: Throwable? = this
+    while (e != null) {
+        if (e is cord.kasane.music.provider.CatalogFailure)
+            return e.reason == cord.kasane.music.provider.CatalogFailureReason.NETWORK
+        if (e is java.io.IOException) return true
+        e = e.cause
+    }
+    return false
 }
 
 /** Runs [block] when [key] or the retry counter changes; failures become a message with Retry. */
@@ -129,7 +147,8 @@ fun <T> rememberLoad(vararg key: Any?, block: suspend () -> T): Pair<Load<T>, ()
         value = Load.Loading
         value = try { Load.Ready(block()) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             System.err.println("Catalog request failed: ${e::class.simpleName}")
-            Load.Failed("Couldn't load music. Check your connection and try again.")
+            if (e.isOfflineFailure()) Load.Failed("Couldn't load music. Check your connection and try again.", offline = true)
+            else Load.Failed("Couldn't load music. Check your connection and try again.")
         }
     }
     return state to { attempt++ }
@@ -138,31 +157,52 @@ fun <T> rememberLoad(vararg key: Any?, block: suspend () -> T): Pair<Load<T>, ()
 @Composable
 fun <T> LoadContent(load: Load<T>, retry: () -> Unit, content: @Composable (T) -> Unit) = when (load) {
     Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-    is Load.Failed -> Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(load.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(14.dp))
-        FilledTonalButton(onClick = retry, shape = MaterialTheme.shapes.small) { Text("Retry") }
+    is Load.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        KasaneEmptyState(
+            icon = Icons.Outlined.CloudOff,
+            title = if (load.offline) "Connection unavailable" else "Couldn't load music",
+            subtitle = load.message,
+            actionLabel = "Retry",
+            onAction = retry,
+        )
     }
     is Load.Ready -> content(load.value)
 }
 
 @Composable
-fun HomeScreen(app: DesktopApp, actions: Actions, onMore: (String) -> Unit) {
+fun HomeScreen(
+    app: DesktopApp,
+    actions: Actions,
+    onMore: (String) -> Unit,
+    onShowAllSaved: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
+) {
     val history by app.library.history.collectAsState()
     val currentId = app.player.state.collectAsState().value.current?.id
     val accountState by app.account.state.collectAsState()
     val signedIn = accountState is AccountState.SignedIn
+    val prefs by app.settings.prefs.collectAsState()
+    val offlineRecords by app.offline.records.collectAsState()
     var chip by remember { mutableStateOf<String?>(null) }
-    val (load, retry) = rememberLoad(chip, signedIn) {
+    // Saved tracks repoint to locally stored artwork so covers load without a connection.
+    val savedTracks = remember(offlineRecords) {
+        offlineRecords.filter { it.pinned && it.state == "saved" }.mapNotNull { it.track }
+            .map { t -> app.offline.savedArtwork(t.id)?.let { art -> t.copy(thumbnailUri = art) } ?: t }
+    }
+    val (load, retry) = rememberLoad(chip, signedIn, prefs.offlineOnly) {
+        // Offline Only never touches the network (Android parity) — the offline home takes over below.
+        if (prefs.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException()
         chip?.let { app.catalog.homeFiltered(app.account.session(), it) } ?: app.catalog.home(app.account.session())
     }
-    LoadContent(load, retry) { page ->
-        val sections = remember(page, history, chip) {
-            HomeComposer.build(page.shelves, app.library.topPlayed(), app.library.recentTracks(24), local = chip == null)
+    val l = load
+    if (l is Load.Failed && l.offline) {
+        OfflineHome(app, actions, currentId, savedTracks, onMore, offlineOnly = prefs.offlineOnly, retry, onShowAllSaved)
+        return
+    }
+    LoadContent(l, retry) { page ->
+        val sections = remember(page, history, chip, savedTracks) {
+            HomeComposer.build(page.shelves, app.library.topPlayed(), app.library.recentTracks(24),
+                saved = savedTracks, local = chip == null)
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
@@ -191,20 +231,172 @@ fun HomeScreen(app: DesktopApp, actions: Actions, onMore: (String) -> Unit) {
                 }
             }
             sections.forEach { section ->
-                item(key = section.key) {
-                    when (section) {
-                        is DesktopHomeSection.QuickPicks -> ShelfRow(CatalogShelf(section.title, section.items), actions, onMore)
-                        is DesktopHomeSection.Cards -> ShelfRow(CatalogShelf(section.title, section.items, section.more), actions, onMore)
-                        is DesktopHomeSection.TrackRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
-                        is DesktopHomeSection.RecentTracks -> ShelfRow(CatalogShelf(section.title, section.tracks.map {
-                            CatalogItem(it.id, CatalogKind.SONG, it.title, it.artist, it.thumbnailUri, it.durationSeconds, it.album)
-                        }), actions)
-                        is DesktopHomeSection.RadioSeeds -> RadioSeedsRow(section, actions)
+                item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
+            }
+            if (page.shelves.isEmpty() && sections.isEmpty()) {
+                item {
+                    KasaneEmptyState(
+                        icon = Icons.Outlined.LibraryMusic,
+                        title = "Start listening",
+                        subtitle = "Search for songs, albums, or artists — your picks, radios, and recommendations build up as you listen.",
+                        actionLabel = if (onOpenSearch != null) "Search music" else null,
+                        onAction = onOpenSearch,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One Home block, shared by the online feed and the offline view. */
+@Composable
+private fun HomeSectionBlock(section: DesktopHomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
+    when (section) {
+        is DesktopHomeSection.QuickPicks -> ShelfRow(CatalogShelf(section.title, section.items), actions, onMore)
+        is DesktopHomeSection.Cards -> ShelfRow(CatalogShelf(section.title, section.items, section.more), actions, onMore)
+        is DesktopHomeSection.TrackRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
+        is DesktopHomeSection.RecentTracks -> TrackShelf(section.title, section.tracks, actions)
+        // Downloads is a playlist: any card queues the whole saved collection in shelf order;
+        // the shelf is a capped preview — "Show all" opens the full Downloaded screen.
+        is DesktopHomeSection.SavedOffline -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true, onShowAll = onShowAllSaved)
+        is DesktopHomeSection.RadioSeeds -> RadioSeedsRow(section, actions)
+        is DesktopHomeSection.OfflineShelf -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true)
+    }
+}
+
+/** Cover-card shelf of plain tracks (recent plays, saved music). [asPlaylist] queues the whole
+ *  list from the tapped position — Downloads semantics. */
+@Composable
+private fun TrackShelf(title: String, tracks: List<Track>, actions: Actions, asPlaylist: Boolean = false, onShowAll: (() -> Unit)? = null) {
+    ShelfRow(CatalogShelf(title, tracks.map {
+        CatalogItem(it.id, CatalogKind.SONG, it.title, it.artist, it.thumbnailUri, it.durationSeconds, it.album)
+    }), actions, playTracks = tracks.takeIf { asPlaylist }, onShowAll = onShowAll)
+}
+
+/**
+ * Home when there is no usable network — or when Offline Only refuses every request: the same
+ * local sections Android's offline home shows, plus a way back. The connection is re-checked
+ * quietly so the feed returns on its own; Offline Only waits for the setting instead.
+ */
+@Composable
+private fun OfflineHome(
+    app: DesktopApp,
+    actions: Actions,
+    currentId: String?,
+    saved: List<Track>,
+    onMore: (String) -> Unit,
+    offlineOnly: Boolean,
+    retry: () -> Unit,
+    onShowAllSaved: (() -> Unit)? = null,
+) {
+    val history by app.library.history.collectAsState()
+    val offlineRecords by app.offline.records.collectAsState()
+    val likeStates by app.likes.states.collectAsState()
+    if (!offlineOnly) LaunchedEffect(Unit) {
+        while (true) { delay(15_000); retry() }
+    }
+    val sections = remember(history, saved, offlineRecords, likeStates) {
+        // Signals merge in one place: plays/skips/recency from history, the day a track was
+        // saved from its offline record, likes from the mirrored YouTube Music state.
+        val addedAt = offlineRecords.filter { it.pinned && it.state == "saved" }.associate { it.videoId to it.updatedAt }
+        val signals = app.library.signals().mapValues { (id, s) ->
+            s.copy(addedAt = addedAt[id] ?: 0L,
+                liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
+        } + addedAt.filterKeys { it !in app.library.signals() }.mapValues { (id, at) ->
+            cord.kasane.music.recommend.TrackSignal(id, addedAt = at,
+                liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
+        }
+        HomeComposer.build(emptyList(), app.library.topPlayed(), app.library.recentTracks(24),
+            saved = saved, offlineOnly = true, signals = signals, now = System.currentTimeMillis())
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Home", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = retry) {
+                    Icon(Icons.Outlined.Refresh, "Check connection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.CloudOff, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (offlineOnly) "Offline Only is on — Kasane plays music saved on this computer."
+                        else "You're offline — showing music saved on this computer.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (offlineOnly) TextButton(onClick = { app.settings.update { it.copy(offlineOnly = false) } }) { Text("Turn off") }
+                }
+            }
+        }
+        // The collection itself is the main content in offline mode — presented like an opened
+        // playlist (spec §4): header with aggregates and play/shuffle, then every track as a row.
+        // The card shelf of the same tracks would duplicate this, so the shelf section is skipped.
+        if (saved.isNotEmpty()) {
+            item(key = "offline-playlist-header") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(saved.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }, 120.dp, MaterialTheme.shapes.medium)
+                    Spacer(Modifier.width(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Saved for offline", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val totalSeconds = saved.sumOf { it.durationSeconds }.toLong()
+                        val hours = totalSeconds / 3600
+                        val minutes = (totalSeconds % 3600) / 60
+                        val durationLabel = if (hours > 0) "$hours hr $minutes min" else "$minutes min"
+                        Text(
+                            "${saved.size} tracks • $durationLabel",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { actions.playList(saved) },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.height(40.dp),
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Play", maxLines = 1, softWrap = false)
+                            }
+                            FilledTonalIconButton(
+                                onClick = { actions.playList(saved, shuffle = true) },
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.size(40.dp),
+                            ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                        }
                     }
                 }
             }
-            if (page.shelves.isEmpty() && sections.isEmpty()) {
-                item { Message("Play something — your picks and recommendations appear here.") }
+            itemsIndexed(saved, key = { _, t -> "offline-row:" + t.id }) { index, track ->
+                TrackRow(track, actions, index = index, current = currentId == track.id, onPlay = { actions.playList(saved, index) })
+            }
+        }
+        sections.filter { it.key != "saved" }.forEach { section ->
+            item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
+        }
+        if (sections.isEmpty()) {
+            item {
+                KasaneEmptyState(
+                    icon = Icons.Outlined.CloudOff,
+                    title = "Nothing saved on this computer yet",
+                    subtitle = if (offlineOnly) "Turn off Offline Only to browse YouTube Music and save songs for later."
+                    else "When you're back online, save songs from any track's menu — they'll play here without a connection.",
+                    actionLabel = if (offlineOnly) "Turn off Offline Only" else "Try again",
+                    onAction = if (offlineOnly) ({ app.settings.update { it.copy(offlineOnly = false) } }) else retry,
+                )
             }
         }
     }
@@ -226,7 +418,7 @@ private fun TrackRowsSection(
             if (more != null) TextButton(onClick = { onMore(more) }) { Text("See all") }
         }
         Spacer(Modifier.height(6.dp))
-        BoxWithConstraints(Modifier.widthIn(max = 1280.dp).fillMaxWidth().padding(horizontal = 12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             if (maxWidth >= 760.dp && tracks.size >= 4) {
                 val half = (tracks.size + 1) / 2
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -240,7 +432,7 @@ private fun TrackRowsSection(
                     }
                 }
             } else {
-                Column(Modifier.widthIn(max = 880.dp).fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
                     tracks.forEachIndexed { index, t ->
                         TrackRow(t, actions, index = index, current = currentId == t.id, onPlay = { actions.playList(tracks, index) })
                     }
@@ -290,6 +482,18 @@ private fun RadioSeedsRow(section: DesktopHomeSection.RadioSeeds, actions: Actio
     }
 }
 
+private val SEARCH_STARTER_QUERIES = listOf(
+    "Indie rock",
+    "Lo-fi beats",
+    "Electronic",
+    "J-Pop",
+    "Jazz",
+    "Classical",
+    "Hip-hop",
+    "Soundtracks",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     app: DesktopApp,
@@ -298,6 +502,7 @@ fun SearchScreen(
     query: String = "",
     onQueryChange: ((String) -> Unit)? = null,
     onTyping: (Boolean) -> Unit,
+    onOpenSaved: (() -> Unit)? = null,
 ) {
     var localText by remember { mutableStateOf(query) }
     val text = if (onQueryChange != null) query else localText
@@ -368,12 +573,101 @@ fun SearchScreen(
         }
 
         if (submitted.isBlank()) {
-            EmptyStateBlock(
-                icon = Icons.Outlined.Search,
-                title = if (prefs.offlineOnly) "Search saved music" else "Search YouTube Music",
-                subtitle = if (prefs.offlineOnly) "Offline Only looks through songs saved on this computer."
-                else "Find songs, albums, artists, playlists, and videos.",
-            )
+            if (prefs.offlineOnly) {
+                EmptyStateBlock(
+                    icon = Icons.Outlined.DownloadDone,
+                    title = "Search saved music",
+                    subtitle = "Offline Only searches through songs saved on this computer.",
+                    actionLabel = "Turn off Offline Only",
+                    onAction = { app.settings.update { it.copy(offlineOnly = false) } },
+                    secondaryActionLabel = if (onOpenSaved != null) "Open saved music" else null,
+                    onSecondaryAction = onOpenSaved,
+                )
+            } else {
+                val recentTracks = remember(current.current?.id) { app.library.recentTracks(8) }
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 28.dp),
+                ) {
+                    item(key = "starter-chips") {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                        ) {
+                            Column(
+                                Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(MaterialTheme.shapes.small)
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Search,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            "Explore YouTube Music",
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Text(
+                                            "Type an artist, song, or album above — or jump into a mood below.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    SEARCH_STARTER_QUERIES.forEach { preset ->
+                                        KasaneChoiceChip(
+                                            label = preset,
+                                            selected = false,
+                                            onClick = { setText(preset); submitted = preset },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (recentTracks.isNotEmpty()) {
+                        item(key = "recent-header") {
+                            Text(
+                                "Recently played",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
+                            )
+                        }
+                        itemsIndexed(recentTracks, key = { i, t -> "sr:$i:${t.id}" }) { i, track ->
+                            Box(Modifier.padding(horizontal = 12.dp)) {
+                                TrackRow(
+                                    track,
+                                    actions,
+                                    current = current.current?.id == track.id,
+                                    onPlay = { actions.playList(recentTracks, i) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             return@Column
         }
 
@@ -383,11 +677,15 @@ fun SearchScreen(
                 EmptyStateBlock(
                     icon = Icons.Outlined.Search,
                     title = "No saved song matches \"$submitted\"",
-                    subtitle = "Turn off Offline Only in Settings to search online.",
+                    subtitle = "Turn off Offline Only to search the full YouTube Music catalog.",
+                    actionLabel = "Clear search",
+                    onAction = { setText(""); submitted = "" },
+                    secondaryActionLabel = "Turn off Offline Only",
+                    onSecondaryAction = { app.settings.update { it.copy(offlineOnly = false) } },
                 )
             } else {
                 LazyColumn(
-                    Modifier.widthIn(max = 880.dp).fillMaxSize(),
+                    Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     itemsIndexed(saved, key = { i, t -> "s:$i:${t.id}" }) { i, track ->
@@ -411,11 +709,15 @@ fun SearchScreen(
                     icon = Icons.Outlined.Search,
                     title = "No results for \"$submitted\"",
                     subtitle = "Check the spelling or switch the category filter above.",
+                    actionLabel = "Clear search",
+                    onAction = { setText(""); submitted = "" },
+                    secondaryActionLabel = if (kind != CatalogKind.SONG) "Search in Songs" else null,
+                    onSecondaryAction = if (kind != CatalogKind.SONG) ({ kind = CatalogKind.SONG }) else null,
                 )
             } else if (kind in setOf(CatalogKind.ALBUM, CatalogKind.ARTIST, CatalogKind.PLAYLIST) && items.all { it.track() == null }) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 160.dp),
-                    modifier = Modifier.widthIn(max = 1240.dp).fillMaxSize(),
+                    modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -443,7 +745,7 @@ fun SearchScreen(
                 }
             } else {
                 LazyColumn(
-                    Modifier.widthIn(max = 880.dp).fillMaxSize(),
+                    Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     items(items, key = { it.kind.name + it.id }) { item ->
@@ -488,25 +790,18 @@ private fun EmptyStateBlock(
     subtitle: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
 ) {
-    Column(
-        Modifier.widthIn(max = 880.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 56.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp).widthIn(max = 420.dp),
-        )
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = onAction, shape = MaterialTheme.shapes.small) { Text(actionLabel) }
-        }
-    }
+    KasaneEmptyState(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        actionLabel = actionLabel,
+        onAction = onAction,
+        secondaryActionLabel = secondaryActionLabel,
+        onSecondaryAction = onSecondaryAction,
+    )
 }
 
 @Composable
@@ -532,7 +827,7 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                item.subtitle.ifBlank { item.kind.label },
+                item.displaySubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -544,7 +839,14 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
 }
 
 @Composable
-fun LibraryScreen(app: DesktopApp, actions: Actions, tab: Int, onTab: (Int) -> Unit) {
+fun LibraryScreen(
+    app: DesktopApp,
+    actions: Actions,
+    tab: Int,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenHome: (() -> Unit)? = null,
+    onTab: (Int) -> Unit,
+) {
     val usage by app.offline.usage.collectAsState()
     val current by app.player.state.collectAsState()
     val accountState by app.account.state.collectAsState()
@@ -588,9 +890,9 @@ fun LibraryScreen(app: DesktopApp, actions: Actions, tab: Int, onTab: (Int) -> U
             }
         }
         when {
-            signedIn && selected >= 2 -> AccountCollectionList(app, actions, AccountCollections[selected - 2], signedIn, current.current?.id)
-            selected == 0 -> HistoryTab(app, actions, signedIn, current.current?.id)
-            else -> DownloadsScreen(app, actions)
+            signedIn && selected >= 2 -> AccountCollectionList(app, actions, AccountCollections[selected - 2], signedIn, current.current?.id, onOpenSearch)
+            selected == 0 -> HistoryTab(app, actions, signedIn, current.current?.id, onOpenSearch, onOpenHome)
+            else -> DownloadsScreen(app, actions, onOpenSearch = onOpenSearch)
         }
     }
 }
@@ -602,7 +904,14 @@ internal val YtmLikedSongs = CatalogItem(cord.kasane.ui.components.LIKED_SONGS_P
  * includes mixes; the guest session shows this run's local plays grouped by day, memory-only.
  */
 @Composable
-private fun HistoryTab(app: DesktopApp, actions: Actions, signedIn: Boolean, currentId: String?) {
+private fun HistoryTab(
+    app: DesktopApp,
+    actions: Actions,
+    signedIn: Boolean,
+    currentId: String?,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenHome: (() -> Unit)? = null,
+) {
     val local by app.library.history.collectAsState()
     val (load, retry) = rememberLoad(signedIn) {
         if (!signedIn) null else CatalogJsonParser.page(
@@ -612,7 +921,7 @@ private fun HistoryTab(app: DesktopApp, actions: Actions, signedIn: Boolean, cur
     val remote = (load as? Load.Ready)?.value
     when {
         remote != null && remote.shelves.any { it.items.isNotEmpty() } -> LazyColumn(
-            Modifier.widthIn(max = 900.dp).fillMaxSize(),
+            Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
             remote.shelves.filter { it.items.isNotEmpty() }.forEach { shelf ->
@@ -627,27 +936,34 @@ private fun HistoryTab(app: DesktopApp, actions: Actions, signedIn: Boolean, cur
                 items(shelf.items, key = { "r|${it.kind}|${it.id}" }) { item ->
                     val track = item.track()
                     if (track != null) TrackRow(track, actions, current = currentId == track.id, onPlay = { actions.play(track) })
-                    else MixEntryRow(item.artwork, item.title, item.subtitle) { actions.open(item) }
+                    else MixEntryRow(item.artwork, item.title, item.displaySubtitle) { actions.open(item) }
                 }
             }
         }
         local.isEmpty() -> if (load is Load.Failed) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(load.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                FilledTonalButton(onClick = retry, shape = MaterialTheme.shapes.small) { Text("Retry") }
-            }
+            EmptyStateBlock(
+                icon = Icons.Outlined.CloudOff,
+                title = "Couldn't load history",
+                subtitle = load.message,
+                actionLabel = "Retry",
+                onAction = retry,
+            )
         } else {
             EmptyStateBlock(
                 icon = Icons.Outlined.History,
                 title = "Nothing played yet",
-                subtitle = "Songs and mixes you play appear here.",
+                subtitle = if (signedIn) "Songs, albums, and radio mixes you play appear here grouped by day."
+                else "Play something from Home or Search — or sign in to sync your YouTube Music history.",
+                actionLabel = if (onOpenSearch != null) "Search music" else null,
+                onAction = onOpenSearch,
+                secondaryActionLabel = if (!signedIn) "Sign in" else if (onOpenHome != null) "Explore Home" else null,
+                onSecondaryAction = if (!signedIn) ({ app.account.signIn(); Unit }) else onOpenHome,
             )
         }
         else -> {
             val days = groupHistoryByDay(local)
             LazyColumn(
-                Modifier.widthIn(max = 900.dp).fillMaxSize(),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 days.forEach { section ->
@@ -699,7 +1015,14 @@ private val AccountCollections = listOf(AccountCollection.PLAYLISTS, AccountColl
 
 /** One YouTube Music account collection rendered as an adaptive artwork grid. */
 @Composable
-private fun AccountCollectionList(app: DesktopApp, actions: Actions, collection: AccountCollection, signedIn: Boolean, currentId: String?) {
+private fun AccountCollectionList(
+    app: DesktopApp,
+    actions: Actions,
+    collection: AccountCollection,
+    signedIn: Boolean,
+    currentId: String?,
+    onOpenSearch: (() -> Unit)? = null,
+) {
     val (load, retry) = rememberLoad(collection, signedIn) { app.catalog.collection(collection, null) }
     LoadContent(load, retry) { page ->
         val server = page.shelves.flatMap { it.items }
@@ -711,10 +1034,12 @@ private fun AccountCollectionList(app: DesktopApp, actions: Actions, collection:
                 icon = Icons.Outlined.LibraryMusic,
                 title = "No saved items in this collection",
                 subtitle = "Items you save on YouTube Music appear here.",
+                actionLabel = if (onOpenSearch != null) "Search music" else null,
+                onAction = onOpenSearch,
             )
         } else if (tracks.size == items.size) {
             LazyColumn(
-                Modifier.widthIn(max = 900.dp).fillMaxSize(),
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 itemsIndexed(tracks, key = { i, it -> "$i:${it.id}" }) { i, track ->
@@ -724,7 +1049,7 @@ private fun AccountCollectionList(app: DesktopApp, actions: Actions, collection:
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 160.dp),
-                modifier = Modifier.widthIn(max = 1280.dp).fillMaxSize(),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -739,7 +1064,7 @@ private fun AccountCollectionList(app: DesktopApp, actions: Actions, collection:
 
 /** Album, playlist, artist or "more" page, rendered from the shared catalog model. */
 @Composable
-fun BrowseScreen(app: DesktopApp, item: CatalogItem, actions: Actions, onMore: (String) -> Unit) {
+fun BrowseScreen(app: DesktopApp, item: CatalogItem, actions: Actions, onMore: (String) -> Unit, onOpenSearch: (() -> Unit)? = null) {
     val current by app.player.state.collectAsState()
     val (load, retry) = rememberLoad(item.id) {
         val page = if (item.kind == CatalogKind.PLAYLIST) app.catalog.playlist(item.id, null) else app.catalog.browse(item.id, null)
@@ -748,7 +1073,7 @@ fun BrowseScreen(app: DesktopApp, item: CatalogItem, actions: Actions, onMore: (
         if (item.id == YtmLikedSongs.id) app.likes.seedLiked(page.shelves.flatMap { it.items }.mapNotNull { it.track()?.id })
         page
     }
-    LoadContent(load, retry) { page -> BrowseContent(app, item, page, actions, current.current?.id, onMore) }
+    LoadContent(load, retry) { page -> BrowseContent(app, item, page, actions, current.current?.id, onMore, onOpenSearch) }
 }
 
 /**
@@ -757,7 +1082,15 @@ fun BrowseScreen(app: DesktopApp, item: CatalogItem, actions: Actions, onMore: (
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: CatalogPage, actions: Actions, currentId: String?, onMore: (String) -> Unit) {
+private fun BrowseContent(
+    app: DesktopApp,
+    item: CatalogItem,
+    firstPage: CatalogPage,
+    actions: Actions,
+    currentId: String?,
+    onMore: (String) -> Unit,
+    onOpenSearch: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val artist = item.kind == CatalogKind.ARTIST
     val playlist = item.kind == CatalogKind.PLAYLIST
@@ -776,13 +1109,12 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
     // The system liked-songs playlist ships no cover — the heart tile stands in wherever a header would show one.
     val likedPlaceholder = item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID &&
         (firstPage.artwork ?: item.artwork).isNullOrBlank()
-    val tracks = remember(firstPage, extraPages, albumCover) {
-        (listOf(firstPage) + extraPages)
-            .flatMap { p -> p.shelves.flatMap { it.items } }
-            .mapNotNull { it.track() }
-            .distinctBy { it.id }
-            .map { t -> if (t.thumbnailUri.isNullOrBlank() && !albumCover.isNullOrBlank()) t.copy(thumbnailUri = albumCover) else t }
-    }
+    fun collectTracks(pages: List<CatalogPage>): List<Track> = pages
+        .flatMap { p -> p.shelves.flatMap { it.items } }
+        .mapNotNull { it.track() }
+        .distinctBy { it.id }
+        .map { t -> if (t.thumbnailUri.isNullOrBlank() && !albumCover.isNullOrBlank()) t.copy(thumbnailUri = albumCover) else t }
+    val tracks = remember(firstPage, extraPages, albumCover) { collectTracks(listOf(firstPage) + extraPages) }
     val carousels = firstPage.shelves.filter { s -> s.items.any { it.track() == null } }
 
     fun loadMore() {
@@ -830,7 +1162,7 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
                 } catch (e: CancellationException) { throw e
                 } catch (_: Exception) { bulkStatus = "Could not load all tracks."; return@launch }
             }
-            val all = tracks
+            val all = collectTracks(listOf(firstPage) + extraPages)
             bulkStatus = try { act(all) } catch (e: Exception) { e.message ?: "Could not $verb." }
             bulkStatus?.let { app.player.notify(it) }
             bulkStatus = null
@@ -978,14 +1310,24 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
                 Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (firstPage.description.isNotBlank()) {
+                var expanded by remember { mutableStateOf(false) }
+                var expandable by remember { mutableStateOf(false) }
                 Text(
                     firstPage.description,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 3,
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onTextLayout = { if (!expanded) expandable = it.hasVisualOverflow },
                     modifier = Modifier.padding(top = 4.dp).widthIn(max = 560.dp),
                 )
+                if (expandable || expanded) {
+                    TextButton(
+                        onClick = { expanded = !expanded },
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.heightIn(min = 36.dp),
+                    ) { Text(if (expanded) "Show less" else "Show more") }
+                }
             }
         }
     }
@@ -994,23 +1336,43 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
         val twoPane = maxWidth >= 1040.dp && tracks.isNotEmpty()
         if (twoPane) {
             Row(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier
-                        .width(324.dp)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .width(332.dp)
+                        .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
                 ) {
-                    if (likedPlaceholder) LikedSongsArtwork(Modifier.size(220.dp), MaterialTheme.shapes.large)
-                    else Artwork(firstPage.artwork ?: item.artwork, 220.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
-                    metadataBlock()
-                    headerActions()
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (likedPlaceholder) LikedSongsArtwork(Modifier.size(220.dp), MaterialTheme.shapes.large)
+                        else Artwork(firstPage.artwork ?: item.artwork, 220.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
+                        metadataBlock()
+                        headerActions()
+                    }
                 }
                 LazyColumn(
-                    Modifier.weight(1f).widthIn(max = 920.dp).fillMaxHeight(),
+                    Modifier.weight(1f).fillMaxHeight(),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp, start = 8.dp, end = 16.dp),
                 ) {
+                    if (displayedTracks.isEmpty() && findQuery.isNotBlank()) {
+                        item(key = "empty-filter") {
+                            KasaneEmptyState(
+                                icon = Icons.Outlined.Search,
+                                title = "No matching tracks",
+                                subtitle = "Nothing in this collection matches \"$findQuery\".",
+                                actionLabel = "Clear filter",
+                                onAction = { findQuery = "" },
+                                compact = true,
+                            )
+                        }
+                    }
                     itemsIndexed(displayedTracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
                         TrackRow(t, actions, index = i, current = currentId == t.id, onPlay = { actions.playList(displayedTracks, i) })
                     }
@@ -1023,17 +1385,56 @@ private fun BrowseContent(app: DesktopApp, item: CatalogItem, firstPage: Catalog
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
-                    Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(168.dp), MaterialTheme.shapes.large)
-                            else Artwork(firstPage.artwork ?: item.artwork, 168.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
-                            Box(Modifier.weight(1f)) { metadataBlock() }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 10.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                    ) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                if (likedPlaceholder) LikedSongsArtwork(Modifier.size(168.dp), MaterialTheme.shapes.large)
+                                else Artwork(firstPage.artwork ?: item.artwork, 168.dp, if (artist) CircleShape else MaterialTheme.shapes.large)
+                                Box(Modifier.weight(1f)) { metadataBlock() }
+                            }
+                            headerActions()
                         }
-                        headerActions()
+                    }
+                }
+                if (displayedTracks.isEmpty() && carousels.isEmpty()) {
+                    item(key = "empty-collection") {
+                        when {
+                            findQuery.isNotBlank() -> KasaneEmptyState(
+                                icon = Icons.Outlined.Search,
+                                title = "No matching tracks",
+                                subtitle = "Nothing in this collection matches \"$findQuery\".",
+                                actionLabel = "Clear filter",
+                                onAction = { findQuery = "" },
+                                compact = true,
+                            )
+                            item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID -> KasaneEmptyState(
+                                icon = Icons.Filled.Favorite,
+                                title = "No liked songs yet",
+                                subtitle = "Tap the heart on any song to collect your favorites here.",
+                                actionLabel = if (onOpenSearch != null) "Search music" else null,
+                                onAction = onOpenSearch,
+                                compact = true,
+                            )
+                            else -> KasaneEmptyState(
+                                icon = Icons.Outlined.LibraryMusic,
+                                title = "Nothing in this collection yet",
+                                subtitle = "Add songs from any track's menu to start building your playlist.",
+                                actionLabel = if (onOpenSearch != null) "Search music" else null,
+                                onAction = onOpenSearch,
+                                compact = true,
+                            )
+                        }
                     }
                 }
                 itemsIndexed(displayedTracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
-                    Box(Modifier.widthIn(max = 900.dp).padding(horizontal = 12.dp)) {
+                    Box(Modifier.padding(horizontal = 12.dp)) {
                         TrackRow(t, actions, index = i, current = currentId == t.id, onPlay = { actions.playList(displayedTracks, i) })
                     }
                 }

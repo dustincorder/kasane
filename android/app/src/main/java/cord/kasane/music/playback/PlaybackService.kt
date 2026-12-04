@@ -27,6 +27,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var persistence: AndroidPlaybackPersistence
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var historyRecordedForWindow = false
+    @Volatile private var silenceEpoch = 0L
     private var radioJob: Job? = null
     private var radioSeed: String? = null
     private var radioForced = false
@@ -165,7 +166,19 @@ class PlaybackService : MediaSessionService() {
                 else DefaultMediaSourceFactory(DefaultDataSource.Factory(this@PlaybackService))
                     .setLoadErrorHandlingPolicy(BoundedStreamLoadPolicy()).createMediaSource(item)
         }
-        player = ExoPlayer.Builder(this).setMediaSourceFactory(factory)
+        // SilenceTap sees decoded PCM: a music video's muted intro becomes a lyrics offset.
+        val silenceTap = SilenceTap { epoch, introMs ->
+            if (epoch == silenceEpoch) app.introSilenceMs.value = introMs ?: 0
+        }
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder()
+                    .setAudioProcessors(arrayOf(androidx.media3.exoplayer.audio.TeeAudioProcessor(silenceTap)))
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
+        }
+        player = ExoPlayer.Builder(this).setMediaSourceFactory(factory).setRenderersFactory(renderers)
             .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .setUsage(C.USAGE_MEDIA).build(), true)
             .setHandleAudioBecomingNoisy(true).build()
@@ -189,6 +202,10 @@ class PlaybackService : MediaSessionService() {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { recordHistory() }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                silenceEpoch = silenceTap.beginNewTrack()
+                app.introSilenceMs.value = 0
+                mediaItem?.let { app.scrobbler.trackStarted(
+                    cord.kasane.music.scrobble.ScrobbleTrack.of(mediaItemToTrack(it))) }
                 configureRadio(mediaItem)
                 historyRecordedForWindow = false
                 recordHistory()
@@ -201,6 +218,7 @@ class PlaybackService : MediaSessionService() {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { fillRadio() }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) fillRadio()
+                if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) app.scrobbler.trackStopped()
             }
         })
         // Restore the last session's queue/index/position/modes before the session exposes the
@@ -219,6 +237,9 @@ class PlaybackService : MediaSessionService() {
             while (true) {
                 delay(5000)
                 if (::player.isInitialized && player.isPlaying && !historyRecordedForWindow) maybeRecordHistory(app)
+                if (::player.isInitialized && player.isPlaying) app.scrobbler.playbackProgress(
+                    player.currentPosition / 1000.0,
+                    player.duration.let { if (it > 0) it / 1000.0 else 0.0 })
             }
         }
     }
@@ -258,12 +279,25 @@ class PlaybackService : MediaSessionService() {
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Keep active music and the session alive when the UI is dismissed.
-        if (!player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) stopSelf()
+        // Swiping Kasane out of recents stops playback and drops the notification, like YTM.
+        // stopSelf() alone is not enough: a surviving MediaController binding keeps the service
+        // and its player alive, so the player must be stopped first (state IDLE drops the
+        // foreground notification). Queue and position still persist via onDestroy. Pressing
+        // Home is not a task removal — the service keeps playing in the background.
+        android.util.Log.i("KasanePlayback", "event=task_removed")
+        mediaSession?.player?.let { player ->
+            // playWhenReady must go first: stop() alone leaves it true, and the persistence
+            // listener re-prepares any IDLE player with playWhenReady set (its headset/system
+            // resumption path) — playback would restart within milliseconds of the stop.
+            player.playWhenReady = false
+            player.stop()
+        }
+        stopSelf()
     }
     override fun onDestroy() {
         // Final synchronous write before the player and scope go away — a task-removal or a
         // clean stop loses nothing; a killed process loses at most the periodic window.
+        (application as? KasaneApplication)?.let { runCatching { it.scrobbler.trackStopped() } }
         if (::persistence.isInitialized) { persistence.flush(); persistence.close() }
         scope.cancel()
         mediaSession?.let { it.player.release(); it.release() }

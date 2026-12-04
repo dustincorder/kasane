@@ -16,6 +16,8 @@ data class HistoryEntry(
     /** "track" for played songs; "mix" records a radio started from the track so it can be relaunched. */
     val kind: String = "track",
     val plays: Int = 1,
+    /** Early abandons — the listener jumped away before half the track; feeds the offline recommender. */
+    val skips: Int = 0,
 )
 
 /**
@@ -40,12 +42,30 @@ class LocalLibrary(private val file: File) {
         _history.value = if (key == null) guestHistory else data.accounts[key].orEmpty()
     }
 
+    /** A manual jump away from [track] before the shared skip fraction — a negative signal, never persisted for mixes. */
+    @Synchronized
+    fun recordSkip(track: Track, now: Long = System.currentTimeMillis()) {
+        val list = (if (accountKey == null) guestHistory else data.accounts[accountKey].orEmpty())
+        val existing = list.firstOrNull { it.track.id == track.id && it.kind == "track" }
+        val entry = HistoryEntry(track, existing?.playedAt ?: 0L, "track", existing?.plays ?: 0, (existing?.skips ?: 0) + 1)
+        val next = listOf(entry) + list.filterNot { it.track.id == track.id && it.kind == "track" }
+        if (accountKey == null) guestHistory = next.take(MAX_ENTRIES) else save(next.take(MAX_ENTRIES))
+        _history.value = next.take(MAX_ENTRIES)
+    }
+
+    /** Per-track listening signals for the offline recommender — plays/skips/recency; likes and
+     *  added-at merge in from their own stores at the assembly point. */
+    fun signals(): Map<String, cord.kasane.music.recommend.TrackSignal> =
+        _history.value.filter { it.kind == "track" }.associate {
+            it.track.id to cord.kasane.music.recommend.TrackSignal(it.track.id, it.plays, it.skips, it.playedAt)
+        }
+
     @Synchronized
     fun recordPlayed(track: Track, kind: String = "track", now: Long = System.currentTimeMillis()) {
         val list = (if (accountKey == null) guestHistory else data.accounts[accountKey].orEmpty())
         val existing = list.firstOrNull { it.track.id == track.id && it.kind == kind }
         val next = listOf(
-            HistoryEntry(track, now, kind, (existing?.plays ?: 0) + 1)
+            HistoryEntry(track, now, kind, (existing?.plays ?: 0) + 1, existing?.skips ?: 0)
         ) + list.filterNot { it.track.id == track.id && it.kind == kind }
         if (accountKey == null) guestHistory = next.take(MAX_ENTRIES) else save(next.take(MAX_ENTRIES))
         _history.value = next.take(MAX_ENTRIES)

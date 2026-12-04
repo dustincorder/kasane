@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,7 +177,7 @@ fun ProfileScreen(
 ) {
     val state by app.account.state.collectAsState()
     val prefs by app.settings.prefs.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -193,12 +195,14 @@ fun ProfileScreen(
 
         Column(
             Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -257,27 +261,39 @@ fun ProfileScreen(
                 }
             }
 
-            if (onOpenLikes != null || onOpenHistory != null || onOpenDownloads != null || onOpenConnect != null || onOpenSettings != null) {
-                Column {
-                    onOpenLikes?.let { open ->
-                        ProfileQuickRow("Liked songs", "Your YouTube Music likes", Icons.Outlined.FavoriteBorder, open)
-                    }
-                    onOpenHistory?.let { open ->
-                        ProfileQuickRow("History", "Recently played songs and mixes", Icons.Outlined.History, open)
-                    }
-                    onOpenDownloads?.let { open ->
-                        ProfileQuickRow("Downloads", "Music saved for offline listening", Icons.Outlined.Download, open)
-                    }
-                    if (app.connect != null && onOpenConnect != null) {
-                        ProfileQuickRow(
+            val quickRows = buildList<Triple<String, String, Pair<ImageVector, () -> Unit>>> {
+                onOpenLikes?.let { add(Triple("Liked songs", "Your YouTube Music likes", Icons.Outlined.FavoriteBorder to it)) }
+                onOpenHistory?.let { add(Triple("History", "Recently played songs and mixes", Icons.Outlined.History to it)) }
+                onOpenDownloads?.let { add(Triple("Downloads", "Music saved for offline listening", Icons.Outlined.Download to it)) }
+                if (app.connect != null && onOpenConnect != null) {
+                    add(
+                        Triple(
                             "Kasane Connect",
                             if (prefs.connectEnabled) "On · ${app.connect.identity.deviceName}" else "Off",
-                            Icons.Outlined.Devices,
-                            onOpenConnect,
-                        )
-                    }
-                    onOpenSettings?.let { open ->
-                        ProfileQuickRow("Settings", "Appearance, interface scale, and devices", Icons.Outlined.Settings, open)
+                            Icons.Outlined.Devices to onOpenConnect,
+                        ),
+                    )
+                }
+                onOpenSettings?.let { add(Triple("Settings", "Appearance, interface scale, and devices", Icons.Outlined.Settings to it)) }
+            }
+            if (quickRows.isNotEmpty()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                ) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        quickRows.forEachIndexed { idx, (title, supporting, iconAndAction) ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                )
+                            }
+                            ProfileQuickRow(title, supporting, iconAndAction.first, iconAndAction.second)
+                        }
                     }
                 }
             }
@@ -291,9 +307,19 @@ private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector
     ListItem(
         headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
         supportingContent = { Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingContent = {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            }
+        },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = onClick),
     )
 }

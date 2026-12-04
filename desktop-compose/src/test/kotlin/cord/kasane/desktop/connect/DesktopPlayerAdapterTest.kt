@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -101,7 +102,8 @@ class DesktopPlayerAdapterTest {
         r.adapter.execute("seek", buildJsonObject { put("positionMs", 61_500L) })
         assertEquals(61.5, r.player.state.value.positionSec, 0.01)
         r.adapter.execute("setVolume", buildJsonObject { put("volume", 0.4) })
-        assertEquals(0.4f, r.player.state.value.volume)
+        r.scope.advanceUntilIdle() // a big jump ramps to the target instead of snapping
+        assertEquals(0.4f, r.player.state.value.volume, 0.01f)
         r.done()
     }
 

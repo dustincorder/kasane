@@ -36,6 +36,14 @@ class KasaneApplication : Application() {
 
     val remote = kotlinx.coroutines.flow.MutableStateFlow<cord.kasane.music.connect.RemoteController?>(null)
 
+    /** Leading-silence of the playing file detected by PlaybackService's SilenceTap — the lyrics
+     *  timeline shifts by this much (music-video intros); 0 on a normal track. */
+    val introSilenceMs = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** Scrobble pump fed by PlaybackService; the submitter follows the settings pick. */
+    lateinit var scrobbler: cord.kasane.music.scrobble.Scrobbler
+        private set
+
     lateinit var ytProvider: YouTubeMusicProvider
 
     /** Shared client with the offline gate; also used for watch-report pings. */
@@ -129,6 +137,15 @@ class KasaneApplication : Application() {
                 }
             },
         )
+
+        scrobbler = cord.kasane.music.scrobble.Scrobbler(applicationScope,
+            cord.kasane.music.scrobble.JsonScrobbleQueueStore(java.io.File(filesDir, "scrobbles.json")))
+        applicationScope.launch {
+            settings.scrobbleConfig.collect { config ->
+                scrobbler.submitter = config.submitter(httpClient)
+                scrobbler.scheduleFlush()
+            }
+        }
 
         playbackManager = PlaybackManager(
             context = applicationContext,

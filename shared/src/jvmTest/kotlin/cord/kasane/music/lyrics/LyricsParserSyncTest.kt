@@ -98,7 +98,7 @@ class LyricsParserSyncTest {
         val resolver = LyricsResolver(listOf(
             object : LyricsProvider { override val id = "plain-p"; override val label = "P"
                 override suspend fun fetch(q: LyricsQuery, http: LyricsHttpTransport) = plain
-                override val supportedSyncKinds = setOf(LyricsSyncKind.UNSYNCED) },
+                override val supportedSyncKinds = setOf(LyricsSyncKind.PLAIN) },
             object : LyricsProvider { override val id = "line-p"; override val label = "L"
                 override suspend fun fetch(q: LyricsQuery, http: LyricsHttpTransport) = line }),
             store)

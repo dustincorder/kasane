@@ -142,4 +142,46 @@ class MprisServerTest {
             rig.done(); proc.destroyForcibly()
         }
     }
+
+    /**
+     * mpris-proxy (the headset/AVRCP bridge) reacts to `NameOwnerChanged` by reading the
+     * object the moment the well-known name lands — if it is not exported yet, the player is
+     * marked broken and media keys never reach it. The object must answer before the name
+     * is claimed; regressing this ordering used to produce
+     * "/org/mpris/MediaPlayer2 is not an object provided by this process" on every launch.
+     */
+    @Test fun objectAnswersTheMomentTheNameIsClaimed() = runTest {
+        val daemon = daemon() ?: return@runTest
+        val (proc, address) = daemon
+        val rig = Rig(UnconfinedTestDispatcher())
+        try {
+            val client = DBusConnectionBuilder.forAddress(address).build()
+            val failures = java.util.concurrent.CopyOnWriteArrayList<String>()
+            val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+            client.addSigHandler(org.freedesktop.dbus.interfaces.DBus.NameOwnerChanged::class.java) { sig ->
+                if (sig.name != "org.mpris.MediaPlayer2.kasane" || sig.newOwner.isEmpty()) return@addSigHandler
+                repeat(20) {
+                    runCatching {
+                        // Query by the unique name: the defect under test is the exported
+                        // object missing at claim time; late delivery after teardown would
+                        // only produce a name-resolution error, which is not this bug.
+                        val props = client.getRemoteObject(sig.newOwner, MprisServer.OBJECT_PATH, Properties::class.java, false)
+                        if (props.Get<String>(MprisServer.ROOT_IFACE, "Identity") == "Kasane") answered.set(true)
+                    }.onFailure { if (it.message?.contains("not an object provided") == true) failures += it.message.orEmpty() }
+                    Thread.sleep(5)
+                }
+            }
+            MprisServer(rig.player, rig.scope, busAddress = address).use { mpris ->
+                assertTrue(mpris.start())
+                // Stay claimed well past the handler's ~100 ms probe window so a
+                // late-delivered signal cannot race teardown.
+                Thread.sleep(1200)
+            }
+            client.disconnect()
+            assertTrue(answered.get(), "client never saw the exported object when the name appeared")
+            assertTrue(failures.isEmpty(), "object was queried while unexported: ${failures.firstOrNull()}")
+        } finally {
+            rig.done(); proc.destroyForcibly()
+        }
+    }
 }

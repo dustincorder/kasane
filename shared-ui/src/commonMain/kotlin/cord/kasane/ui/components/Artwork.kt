@@ -58,6 +58,19 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
 const val LIKED_SONGS_PLAYLIST_ID = "VLLM"
 
 /**
+ * The subtitle a list row should show: system auto-playlists (Liked songs and friends) arrive with
+ * YouTube's raw "Auto playlist" byline — unhelpful — so they get the service credit YouTube Music
+ * itself displays; everything else keeps its own subtitle, falling back to the kind label.
+ */
+val cord.kasane.music.model.CatalogItem.displaySubtitle: String
+    get() = when {
+        id == LIKED_SONGS_PLAYLIST_ID -> "YouTube Music"
+        subtitle.isBlank() -> kind.label
+        subtitle.equals("Auto playlist", ignoreCase = true) -> "YouTube Music"
+        else -> subtitle
+    }
+
+/**
  * Tile for the system "Liked songs" playlist: it has no server cover of its own, so it gets a
  * heart on the accent container — same marker YouTube Music itself uses — instead of a generic note.
  */

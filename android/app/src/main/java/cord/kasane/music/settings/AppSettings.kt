@@ -63,6 +63,36 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     /** Radio fill for single songs and continuation after collections. */
     val autoplayFlow: StateFlow<Boolean> = autoplay.asStateFlow()
 
+    private val scrobble = MutableStateFlow(readScrobbleConfig())
+    /** Scrobbling target + credentials (device-local prefs; secrets never logged or exported). */
+    val scrobbleConfig: StateFlow<cord.kasane.music.scrobble.ScrobbleConfig> = scrobble.asStateFlow()
+
+    private fun readScrobbleConfig() = cord.kasane.music.scrobble.ScrobbleConfig(
+        service = cord.kasane.music.scrobble.ScrobbleService.fromKey(prefs.getString(SCROBBLE_SERVICE, null)),
+        lastfmApiKey = prefs.getString(LASTFM_API_KEY, null).orEmpty(),
+        lastfmApiSecret = prefs.getString(LASTFM_API_SECRET, null).orEmpty(),
+        lastfmSessionKey = prefs.getString(LASTFM_SESSION_KEY, null).orEmpty(),
+        listenBrainzToken = prefs.getString(LISTENBRAINZ_TOKEN, null).orEmpty(),
+        customUrl = prefs.getString(CUSTOM_SCROBBLE_URL, null).orEmpty(),
+        customType = prefs.getString(CUSTOM_SCROBBLE_TYPE, null) ?: "listenbrainz",
+        customToken = prefs.getString(CUSTOM_SCROBBLE_TOKEN, null).orEmpty())
+
+    fun setScrobbleConfig(config: cord.kasane.music.scrobble.ScrobbleConfig) {
+        prefs.edit()
+            .putString(SCROBBLE_SERVICE, config.service.key)
+            .putString(LASTFM_API_KEY, config.lastfmApiKey)
+            .putString(LASTFM_API_SECRET, config.lastfmApiSecret)
+            .putString(LASTFM_SESSION_KEY, config.lastfmSessionKey)
+            .putString(LISTENBRAINZ_TOKEN, config.listenBrainzToken)
+            .putString(CUSTOM_SCROBBLE_URL, config.customUrl)
+            .putString(CUSTOM_SCROBBLE_TYPE, config.customType)
+            .putString(CUSTOM_SCROBBLE_TOKEN, config.customToken)
+            .apply()
+        scrobble.value = config
+    }
+    fun setScrobbleService(service: cord.kasane.music.scrobble.ScrobbleService) =
+        setScrobbleConfig(scrobble.value.copy(service = service))
+
     private val diagnostics = MutableStateFlow(prefs.getBoolean(DIAGNOSTICS_ENABLED, false))
     private val crashReports = MutableStateFlow(prefs.getBoolean(CRASH_REPORTS_ENABLED, false))
     private val analytics = MutableStateFlow(prefs.getBoolean(ANALYTICS_ENABLED, false))
@@ -137,5 +167,13 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         const val DIAGNOSTICS_ENABLED = "diagnosticsEnabled"
         private const val CRASH_REPORTS_ENABLED = "crashReportsEnabled"
         private const val ANALYTICS_ENABLED = "analyticsEnabled"
+        private const val SCROBBLE_SERVICE = "scrobbleService"
+        private const val CUSTOM_SCROBBLE_URL = "scrobbleCustomUrl"
+        private const val CUSTOM_SCROBBLE_TYPE = "scrobbleCustomType"
+        private const val CUSTOM_SCROBBLE_TOKEN = "scrobbleCustomToken"
+        private const val LASTFM_API_KEY = "lastfmApiKey"
+        private const val LASTFM_API_SECRET = "lastfmApiSecret"
+        private const val LASTFM_SESSION_KEY = "lastfmSessionKey"
+        private const val LISTENBRAINZ_TOKEN = "listenBrainzToken"
     }
 }

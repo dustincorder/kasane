@@ -119,7 +119,7 @@ class VerifiedPlayerResolver(
         val url = applyVerification(format, prepared, token)
         val expires = url.queryParameter("expire")?.toLongOrNull()?.times(1000) ?: (now() + 5 * 60 * 60 * 1000)
         val (stats, watchtime) = StreamResponse.playbackTracking(root)
-        return VerifiedResult.Verified(ResolvedAudioStream(url.toString(), AUDIO_ITAG, format.mimeType, expires, format.contentLength,
+        return VerifiedResult.Verified(ResolvedAudioStream(url.toString(), format.itag, format.mimeType, expires, format.contentLength,
             playbackStatsUrl = stats, watchtimeUrl = watchtime), PROFILE)
     }
 
@@ -182,7 +182,7 @@ class VerifiedPlayerResolver(
 
     class UnplayableException(val status: String, reason: String) : Exception("Unplayable ($status): $reason")
 
-    class AudioFormat(val url: okhttp3.HttpUrl, val signature: String?, val signatureParam: String, val mimeType: String, val contentLength: Long)
+    class AudioFormat(val url: okhttp3.HttpUrl, val signature: String?, val signatureParam: String, val mimeType: String, val contentLength: Long, val itag: Int = AUDIO_ITAG)
 
     companion object {
         const val PROFILE = "WEB_REMIX_VERIFIED"
@@ -191,6 +191,7 @@ class VerifiedPlayerResolver(
         private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
         private const val WAA_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
         private const val AUDIO_ITAG = 140
+        private val AUDIO_ITAGS = listOf(140, 139, 251, 250, 249)
         private const val PLAYER_REFRESH_MS = 6L * 60 * 60 * 1000
         private const val INTEGRITY_MARGIN_MS = 10L * 60 * 1000
         private const val MAX_PLAYER_JS_BYTES = 8L * 1024 * 1024
@@ -210,8 +211,10 @@ class VerifiedPlayerResolver(
             if (status != "OK") throw UnplayableException(status.ifEmpty { "UNKNOWN" },
                 root.optJSONObject("playabilityStatus")?.optString("reason").orEmpty().ifEmpty { "no reason given" })
             val formats = root.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats") ?: JSONArray()
-            val format = (0 until formats.length()).map { formats.getJSONObject(it) }.firstOrNull { it.optInt("itag") == AUDIO_ITAG }
-                ?: throw VerificationException("no AAC audio format in the player response")
+            val all = (0 until formats.length()).map { formats.getJSONObject(it) }
+                .filter { it.optString("mimeType").startsWith("audio/") }
+            val format = AUDIO_ITAGS.firstNotNullOfOrNull { itag -> all.firstOrNull { it.optInt("itag") == itag } }
+                ?: throw VerificationException("no supported audio format in the player response")
             val direct = format.optString("url").takeIf { it.isNotEmpty() }
             var signature: String? = null
             var signatureParam = "sig"
@@ -227,7 +230,7 @@ class VerifiedPlayerResolver(
             if (!url.isHttps || !url.host.endsWith(".googlevideo.com")) throw VerificationException("unexpected audio host")
             return AudioFormat(url, signature, signatureParam,
                 format.optString("mimeType").substringBefore(';').trim().ifEmpty { "audio/mp4" },
-                format.optString("contentLength").toLongOrNull() ?: -1L)
+                format.optString("contentLength").toLongOrNull() ?: -1L, format.optInt("itag"))
         }
 
         internal fun applyVerification(format: AudioFormat, prepared: JSONObject, token: String): okhttp3.HttpUrl {

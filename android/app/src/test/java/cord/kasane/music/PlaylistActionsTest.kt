@@ -62,6 +62,30 @@ class PlaylistActionsTest {
             assertEquals(account.cookie,request.getHeader("Cookie"));assertEquals(1,server.requestCount)
         }
     }
+    /** Shape returned by playlist/get_add_to_playlist since ~Nov 2026 (verified live):
+     *  no containsSelectedVideos, no privacy, no onSelectCommand; every editable row offers
+     *  add + remove playlistEditEndpoints, membership is no longer reported. */
+    private fun liveShapeOption(playlist: String, remove: Boolean = false, serviceEndpoint: String? = null) = JSONObject("""{
+        "playlistAddToOptionRenderer":{"playlistId":"$playlist","title":{"runs":[{"text":"My real destination"}]},
+        "addToPlaylistServiceEndpoint":${serviceEndpoint ?: """{"playlistEditEndpoint":{"playlistId":"$playlist","actions":[{"addedVideoId":"$id","action":"ACTION_ADD_VIDEO","dedupeOption":"DEDUPE_OPTION_CHECK"}]}}"""}
+        ${if (remove) """, "removeFromPlaylistServiceEndpoint":{"playlistEditEndpoint":{"playlistId":"$playlist","actions":[{"action":"ACTION_REMOVE_VIDEO_BY_VIDEO_ID","removedVideoId":"$id"}]}}""" else ""}}}""")
+    @Test fun liveShapeRowsAreEditableAndMembershipStaysUnknown() {
+        // Every editable row now offers both add and remove endpoints — the remove endpoint is
+        // not a membership signal (it echoes the queried videoId), so alreadyAdded stays false
+        // and the server's DEDUPE_OPTION_CHECK dedupes on write.
+        val rows=org.json.JSONArray().put(liveShapeOption("PLowned",remove=true)).put(liveShapeOption("PLfresh"))
+        val result=PlaylistActionParser.destinations(JSONObject().put("contents",rows),id)
+        assertEquals(listOf("PLowned","PLfresh"),result.map {it.id})
+        assertFalse(result.any {it.alreadyAdded})
+    }
+    @Test fun liveShapeRowsWithoutAnEditEndpointAreNotOffered() {
+        // The live response carries Liked Music (likeEndpoint) and specials (feedbackEndpoint) — never editable.
+        val rows=org.json.JSONArray()
+            .put(liveShapeOption("PLfb",serviceEndpoint="""{"feedbackEndpoint":{"feedbackToken":"tok"}}"""))
+            .put(liveShapeOption("PLreal"))
+        val result=PlaylistActionParser.destinations(JSONObject().put("contents",rows),id)
+        assertEquals(listOf("PLreal"),result.map {it.id})
+    }
     @Test fun emptySuccessOrWrongVideoReceiptDoesNotBecomeConfirmedAddition() {
         for(response in listOf("{}","""{"status":"STATUS_SUCCEEDED"}""",
             """{"playlistEditVideoAddedResultData":{"videoId":"different01","setVideoId":"entry"}}""",

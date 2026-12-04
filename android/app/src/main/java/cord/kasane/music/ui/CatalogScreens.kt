@@ -38,6 +38,8 @@ import cord.kasane.music.data.CachedCatalogRepository
 import cord.kasane.music.data.CatalogCache
 import cord.kasane.music.ui.components.*
 import cord.kasane.music.ui.theme.*
+import cord.kasane.ui.components.KasaneEmptyState
+import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -61,7 +63,7 @@ fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
                     TrackArtwork(item.artwork, Modifier.size(148.dp))
                     Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                    Text(item.subtitle.ifBlank { item.kind.label }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -166,7 +168,12 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 Text(error!!, style = MaterialTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
                 TextButton(onClick = { revision++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Retry search") }
             }
-            items.isEmpty() -> SearchHint("No results for “${query.trim()}”", "Check the spelling or try a different ${category.label.lowercase().removeSuffix("s")} search.")
+            items.isEmpty() -> SearchHint(
+                "No results for “${query.trim()}”",
+                "Check the spelling or try a different ${category.label.lowercase().removeSuffix("s")} search.",
+                actionLabel = "Clear search",
+                onAction = { query = "" },
+            )
         }
         if (loading && items.isNotEmpty() && !showSuggestions) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (!showSuggestions && query.isNotBlank()) LazyColumn(Modifier.weight(1f)) {
@@ -274,12 +281,19 @@ internal fun isWideArtwork(url: String?): Boolean {
 internal fun Track.withCover(cover: String?): Track = if (thumbnailUri.isNullOrBlank() && !cover.isNullOrBlank()) copy(thumbnailUri = cover) else this
 
 @Composable
-private fun SearchHint(title: String, body: String) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Default.Search, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text(body, style = MaterialTheme.typography.bodyMediumMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
-    }
+private fun SearchHint(
+    title: String,
+    body: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    KasaneEmptyState(
+        icon = Icons.Default.Search,
+        title = title,
+        subtitle = body,
+        actionLabel = actionLabel,
+        onAction = onAction,
+    )
 }
 
 @Composable
@@ -288,7 +302,7 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
         TrackArtwork(item.artwork, Modifier.size(52.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-            Text(item.subtitle.ifBlank { item.kind.label }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
         }
         Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -640,10 +654,14 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 TextButton(onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
             }
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
-                Text(
-                    if (item.id.removePrefix("VL") == "LM") "Songs you like on YouTube Music appear here."
-                    else "No available items in this collection.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+                val isLiked = item.id.removePrefix("VL") == "LM"
+                KasaneEmptyState(
+                    icon = if (isLiked) Icons.Default.Favorite else Icons.Default.LibraryMusic,
+                    title = if (isLiked) "No liked songs yet" else "Nothing in this collection",
+                    subtitle = if (isLiked) "Songs you like on YouTube Music appear here."
+                    else "No available tracks were returned for this collection.",
+                    compact = true,
+                )
             }
             // The find bar lives with the list it filters, not with the header buttons.
             if (findOpen) item(key = "find") {

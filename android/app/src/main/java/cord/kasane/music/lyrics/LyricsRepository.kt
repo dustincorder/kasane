@@ -17,8 +17,16 @@ class RoomLyricsStore(private val dao: LyricsDao) : LyricsStore {
     override suspend fun stored(trackId: String) = dao.get(trackId)?.let {
         StoredLyrics(it.providerId, it.sourceRef, it.rawFormat, it.rawPayload, it.offsetMs, it.fetchedAtMs, it.userPicked)
     }
-    override suspend fun put(trackId: String, entry: StoredLyrics) =
-        dao.upsert(entry.toEntity(trackId))
+    override suspend fun put(trackId: String, entry: StoredLyrics) {
+        // The same record re-resolved keeps the user's offset and manual-choice flag —
+        // a provider refresh must not undo what the user configured (FileLyricsStore parity).
+        val previous = dao.get(trackId)
+        val sameSource = previous != null && previous.providerId == entry.providerId
+            && previous.rawPayload == entry.rawPayload
+        dao.upsert(entry.toEntity(trackId).copy(
+            offsetMs = if (sameSource) previous!!.offsetMs else entry.offsetMs,
+            userPicked = if (sameSource) previous!!.userPicked else entry.userPicked))
+    }
     override suspend fun setOffset(trackId: String, offsetMs: Long) = dao.setOffset(trackId, offsetMs)
     override suspend fun setChoice(trackId: String, entry: StoredLyrics) =
         dao.upsert(entry.toEntity(trackId).copy(userPicked = true))
@@ -26,7 +34,8 @@ class RoomLyricsStore(private val dao: LyricsDao) : LyricsStore {
         rawFormat, rawPayload, offsetMs, System.currentTimeMillis(), userPicked)
 }
 
-/** Lyrics on Android: LRCLIB first (timed LRC), YouTube Music static text as fallback. */
+/** Lyrics on Android: the shared provider cascade (Unison → lrc.red → LyricsPlus →
+ *  LRCLIB → NetEase → AMLL), YouTube Music static text as the last resort. */
 class LyricsRepository(
     database: KasaneDatabase,
     client: OkHttpClient,
@@ -47,8 +56,10 @@ class LyricsRepository(
     }
     private val store = RoomLyricsStore(database.lyricsDao())
     private val resolver = LyricsResolver(
-        providers = listOf(AmlTtmlProvider(), LrcLibProvider(), YtmLyricsProvider(catalog, session)),
-        store = store)
+        providers = listOf(AmlTtmlProvider(), UnisonProvider(), LrcRedProvider(), LyricsPlusProvider(),
+            LrcLibProvider(), NetEaseProvider(), YtmLyricsProvider(catalog, session)),
+        store = store,
+        onError = { msg, tr -> cord.kasane.music.diagnostics.DiagLog.w("lyrics", msg, tr) })
 
     private fun Track.query() = LyricsQuery(id, title, artist, album, durationMs = (durationSeconds * 1000).toLong())
 
@@ -63,7 +74,11 @@ class LyricsRepository(
         withContext(Dispatchers.Default) { resolver.resolveState(track.query(), http, refresh) }
 
     suspend fun candidatesFor(track: Track): List<Pair<LyricsCandidate, LyricsDocument?>> =
-        withContext(Dispatchers.Default) { resolver.candidates(track.query(), http) }
+        candidatesFor(track, track.title, track.artist)
+
+    /** Manual search: the user edits title/artist, the rest of the query stays the track's. */
+    suspend fun candidatesFor(track: Track, title: String, artist: String): List<Pair<LyricsCandidate, LyricsDocument?>> =
+        withContext(Dispatchers.Default) { resolver.candidates(track.query().copy(title = title, artist = artist), http) }
 
     suspend fun choose(trackId: String, candidate: LyricsCandidate) = resolver.choose(trackId, candidate)
     suspend fun adjustOffset(trackId: String, deltaMs: Long) = resolver.adjustOffset(trackId, deltaMs)

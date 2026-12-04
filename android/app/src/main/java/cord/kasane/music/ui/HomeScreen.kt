@@ -39,6 +39,7 @@ import cord.kasane.music.model.CatalogChip
 import cord.kasane.music.model.Track
 import cord.kasane.music.ui.components.*
 import cord.kasane.music.ui.theme.*
+import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.theme.*
 
 class HomeActions(
@@ -272,7 +273,7 @@ private fun CollectionCard(item: CatalogItem, width: Dp, onClick: () -> Unit) {
         TrackArtwork(item.artwork, Modifier.size(width), shape = MaterialTheme.shapes.medium)
         Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
-        Text(item.subtitle.ifBlank { item.kind.label }, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1,
+        Text(item.displaySubtitle, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
     }
 }
