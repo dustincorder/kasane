@@ -97,8 +97,9 @@ class AndroidAutomix(
                 .take(20)
                 .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
         }
+        val dayEpoch = System.currentTimeMillis() / 86_400_000L
         val scored = AutomixEngine.pickNext(currentMix,
-            (offlineCands + onlineCands).map { it.second }, settings, recent, targetMood, targetManual) ?: return null
+            (offlineCands + onlineCands).map { it.second }, settings, recent, targetMood, targetManual, dayEpoch = dayEpoch) ?: return null
         pickCount++
         lastPickLog = "pick ${scored.track.id} score=%.2f bpm=%.2f key=%.2f energy=%.2f mood=%.2f diversity=%.2f of %d cands (%d offline/%d online) [%s]".format(
             scored.score, scored.bpmScore, scored.keyScore, scored.energyScore, scored.moodScore,
@@ -110,6 +111,21 @@ class AndroidAutomix(
         val track = (onlineCands + offlineCands).firstOrNull { it.second.id == scored.track.id }?.first
             ?: return null
         return track to scored
+    }
+
+    /** Pair compatibility score (0..1) for transition explainability badges in the queue UI. */
+    fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double =
+        AutomixEngine.score(mixTrackOf(outgoing, online = false), mixTrackOf(incoming, online = false), settings).score
+
+    /** Analyses of a pair with the poisoned-defense already applied — shared by the
+     *  geometry and the execution planner so both see the same honest evidence. */
+    fun honestAnalyses(outgoingId: String, incomingId: String,
+        outgoingDurationHintSec: Double = 0.0): Pair<cord.kasane.music.analysis.TrackAnalysis?,
+        cord.kasane.music.analysis.TrackAnalysis?> {
+        val raw = analysis.analysis(outgoingId)
+        val out = raw?.takeUnless {
+            outgoingDurationHintSec > 0 && it.durationSec < outgoingDurationHintSec * 0.7 }
+        return out to analysis.analysis(incomingId)
     }
 
     /** Transition points for a pair — engine geometry over whatever analysis exists. */

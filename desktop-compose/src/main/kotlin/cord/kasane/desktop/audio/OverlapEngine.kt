@@ -45,6 +45,9 @@ class OverlapEngine(
     private inner class Instance(val engine: AudioEngine) {
         @Volatile var url: String? = null
         @Volatile var fadeFactor: Double = 1.0
+        /** Loudness-normalization linear gain for the transition — multiplies the user level
+         *  alongside the ramp factor. Reset on every load: normalization is per-transition. */
+        @Volatile var gainLinear: Double = 1.0
     }
 
     private var active = Instance(instanceFactory(audioOutput))
@@ -88,8 +91,49 @@ class OverlapEngine(
     }
 
     private fun applyVolume(inst: Instance) {
-        inst.engine.setVolume(userVolumePercent * inst.fadeFactor)
+        inst.engine.setVolume(userVolumePercent * inst.fadeFactor * inst.gainLinear)
     }
+
+    /** Observability for verification: the DSP commands actually sent, per transition. */
+    @Volatile var lastDspLog: String = ""
+        private set
+
+    /**
+     * Echo-out on the OUTGOING deck: mpv `aecho` with the tempo-synced delay/feedback —
+     * the tail recirculates while the volume ramp carries it out, so the exit keeps its
+     * rhythm instead of clamping shut. mpv applies af at runtime without a reload —
+     * the control granularity (whole-filter add/remove, no per-sample envelopes) is the
+     * documented limit of the mpv path: within it, this is the faithful execution.
+     */
+    fun applyEchoOut(delayMs: Int, feedback: Double) {
+        active.engine.command("af", "add", "aecho=0.8:0.7:$delayMs:$feedback")
+        lastDspLog = "echo-out aecho=${delayMs}ms/${"%.2f".format(feedback)} on outgoing"
+    }
+
+    /**
+     * Tempo-sync on the INCOMING deck: mpv `speed` with pitch correction. rubberband IS
+     * present in the system mpv (verified 0.42) but is NOT used — it must sit in the chain
+     * before playback starts and reallocating it mid-prime costs a decoder reinit; mpv's
+     * default pitch correction (scaletempo2 in 0.42) covers the ±6% window inaudibly for
+     * mixed music. Honest quality note in the matrix.
+     */
+    fun applyTempoSync(ratio: Double) {
+        // NO manual scaletempo af: mpv's default pitch correction auto-inserts it when speed
+        // departs from 1.0 — a second manual insertion would double-compensate the tempo.
+        standby?.engine?.setProperty("speed", ratio)
+        lastDspLog += " | tempo-sync speed=${"%.3f".format(ratio)} on incoming"
+    }
+
+    /** Loudness normalization for the transition: linear gain on the incoming deck. */
+    fun applyIncomingGain(gainDb: Double) {
+        standby?.let {
+            it.gainLinear = Math.pow(10.0, gainDb / 20.0)
+            applyVolume(it)
+            lastDspLog += " | loudness ${"%+.1f".format(gainDb)}dB on incoming"
+        }
+    }
+
+    /** A cut-class transition: the fade grid compresses to a beat sliver — same machinery. */
 
     override fun load(url: String, userAgent: String?, startSec: Double, play: Boolean) {
         val sb = standby
@@ -116,6 +160,8 @@ class OverlapEngine(
         standby?.engine?.stop()
         standby = null
         active.fadeFactor = 1.0
+        active.gainLinear = 1.0
+        active.engine.setProperty("speed", 1.0)
         active.engine.load(url, userAgent, startSec, play)
         applyVolume(active)
     }
@@ -148,6 +194,8 @@ class OverlapEngine(
         val inst = standby ?: Instance(instanceFactory(audioOutput)).also { standby = it }
         inst.url = url
         inst.fadeFactor = 0.0
+        inst.gainLinear = 1.0
+        inst.engine.setProperty("speed", 1.0) // the previous tenant's tempo-sync never leaks
         inst.engine.load(url, userAgent, startSec, play = false)
         inst.engine.setVolume(0.0)
     }
@@ -158,7 +206,7 @@ class OverlapEngine(
      * flip itself happens in [load] when the player's queue advance arrives (or immediately
      * through [load] of the same URL anytime later).
      */
-    fun beginOverlap(fadeSec: Double) {
+    fun beginOverlap(fadeSec: Double, tool: cord.kasane.music.automix.AutomixTools.TransitionTool = cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) {
         val sb = standby ?: return
         rampJob?.cancel()
         // Capture BOTH instances by reference: the player's EOF advance flips `active` mid-ramp
@@ -170,9 +218,11 @@ class OverlapEngine(
             val steps = (fadeSec * 20).toInt().coerceAtLeast(1) // 50ms automation grid
             val log = StringBuilder("ramp:")
             repeat(steps) { i ->
-                val t = (i + 1).toDouble() / steps
-                out.fadeFactor = cos(t * Math.PI / 2)
-                inc.fadeFactor = sin(t * Math.PI / 2)
+                val elapsed = (i + 1).toDouble() / steps * fadeSec
+                // Gain envelopes come from shared AutomixTools — per-tool shapes (beat-cut
+                // sliver, echo-out early duck), never a hand-rolled curve here.
+                out.fadeFactor = cord.kasane.music.automix.AutomixTools.gainOut(tool, elapsed, fadeSec)
+                inc.fadeFactor = cord.kasane.music.automix.AutomixTools.gainIn(tool, elapsed, fadeSec)
                 applyVolume(out)
                 applyVolume(inc)
                 if (i % (steps / 4).coerceAtLeast(1) == 0)

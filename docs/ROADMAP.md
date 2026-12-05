@@ -255,6 +255,31 @@ Android (два ExoPlayer); (2) проводка `TransitionPlanner` к реал
 во время перехода; (4) EQ/кривые громкости; (5) Smart Mix подбор; (6) запись переходов +
 слуховая приёмка; (7) Connect-кейс.
 
+**Прогресс 2026-12-05 (Sona-wave CORE, pure shared).** Идейный референс — разбор Sona
+(`github.com/nx-d1frnt/Sona`, лицензии нет — код не заимствован, реализация своя). Сделано в
+shared-ядре (обе платформы наследуют): Temperley-профили вместо Krumhansl (minor-bias
+воспроизведён и закрыт) + spectral-peak chroma с параболической интерполяцией + tuning
+compensation; per-section beat grids с даунбитами/фразами, локальный BPM в точках микса;
+beat/phrase snapping точек перехода (фраза>даунбит>бит, ±0.75с); эвристическая вокал-детекция
+(hints not separation) + vocal-aware cue selection; plan-quality предсказание перехода в
+скоринге подбора (vocal-safety/tempo-lock/harmony/coverage); anti-loop deterministic top-pool
++ daily jitter. Модель анализа v3 — кэш инвалидирован ключом версии, что заодно похоронило
+отравленные v2-записи KI-86.
+
+**Прогресс 2026-12-05 (Sona-wave ANDROID DSP, вечер).** Android-исполнение переходов живьём:
+shared `AutomixTools` (выбор CROSSFADE/BEAT_CUT/ECHO_OUT по BPM-gap/vocal-конфликту/сетке,
+tempo-sync решение ±6% с честным отказом >1%, loudness-gain per-transition, envelope-формы);
+`AutomixEchoProcessor` — свой feedback-echo в Media3 sink; `AutomixController` — execution plan
+на boundary, tempo-sync на standby до prepare, плавный отпуск скорости после handoff, loudness
+ramp; UI-данные mixTool/mixMatch в extras. Живьём на Mi Pad 4 (громкость 0): BEAT_CUT с план-логами
+на трёх границах (gap 8,3/7,7/18,8%, sync честно отказан), ECHO_OUT на реальной вокальной паре
+(vocal=1.00, beat-synced echo, loudness ×1.96) — сработал благодаря починенному порядку правил,
+чистые handoff без underrun; поймано и закрыто: format-инъекция `%` в прайм-логе. Остатки записаны
+в KI-89 (синтетика — плохой прокси вокала, tempo-sync позитив не покрыт живьём) и KI-90
+(media-кнопка после холодного старта). Осталось по спеку §4: desktop-DSP паритет (mpv/rubberband),
+vocal ducking, HPF riser, UI качества перехода (% Match — данные уже в extras), запись+слуховая
+приёмка.
+
 ### MI-5. Оптимизация и сравнительные тесты
 
 **Scope.** Бенчи по бюджетам MVP спека §5: размер кэша/трек, RAM анализатора, вес APK, CPU в

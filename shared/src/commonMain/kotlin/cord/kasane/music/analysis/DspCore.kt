@@ -53,6 +53,7 @@ class StreamingAnalyzer(
     private val im = FloatArray(fftSize)
     private val hann = FloatArray(fftSize) { (0.5f - 0.5f * cos(2.0 * PI * it / fftSize)).toFloat() }
     private var prevMag: FloatArray? = null
+    private var prevVoiceBandE: Double? = null
 
     // accumulators
     private var frames = 0L
@@ -62,6 +63,14 @@ class StreamingAnalyzer(
     private var energySum = 0.0
     private var peakAbs = 0f
     private val chromaSum = DoubleArray(12)
+    // tuning compensation: magnitude-weighted fractional pitch deviation (semitones, signed).
+    // Every partial of a globally detuned recording shifts by the same fraction — the weighted
+    // mean recovers it without ever storing a spectrum.
+    private var fracWeightedSum = 0.0
+    private var fracWeight = 0.0
+    // vocal heuristic per frame: voice-band ratio series + frame energy (hints, not separation)
+    private val voiceBandRatio = ArrayList<Float>()   // 300..3400Hz energy share per frame
+    private val voiceBandStability = ArrayList<Float>() // 1 - normalized frame-to-frame band energy delta
     private val onset = ArrayList<Float>()          // positive spectral flux per frame — bounded by duration/0.023s ≈ 43/s
     private val segEnergy = ArrayList<Float>()      // per-hop energy
     // BS.1770-ish: mean square per 400ms block for gating (simplified — no K-weighting filter, documented)
@@ -104,17 +113,50 @@ class StreamingAnalyzer(
         var e = 0.0; var cen = 0.0; var magSum = 0.0; var flux = 0.0
         val binHz = sampleRate.toDouble() / fftSize
         val prev = prevMag
+        var framePeakMag = 0f
         for (b in mag.indices) {
             val m = mag[b].toDouble()
             magSum += m; e += m * m; cen += b * m
             if (prev != null) { val d = m - prev[b]; if (d > 0) flux += d }
-            // chroma: fold bins 55Hz..4kHz into pitch classes
-            val hz = b * binHz
-            if (hz in 55.0..4000.0 && m > 0) {
-                val pc = ((12.0 * log2(hz / 440.0)).roundToInt() + 69) % 12
-                chromaSum[pc] += m
-            }
+            if (mag[b] > framePeakMag) framePeakMag = mag[b]
         }
+        // chroma: spectral peaks only, with parabolic interpolation of the peak position.
+        // At fft 2048/22kHz one bin is ~10.8Hz while a low-frequency semitone is narrower
+        // than that — folding every window-smeared bin by its center frequency misclassifies
+        // low notes by design; interpolating local maxima recovers the true partial frequency.
+        val peakFloor = framePeakMag * 0.02f
+        for (b in 1 until mag.size - 1) {
+            val m = mag[b]
+            if (m < peakFloor || m < mag[b - 1] || m < mag[b + 1]) continue
+            val hz = b * binHz
+            if (hz < 55.0 || hz > 4000.0) continue
+            val y0 = mag[b - 1].toDouble(); val y1 = m.toDouble(); val y2 = mag[b + 1].toDouble()
+            val denom = y0 - 2.0 * y1 + y2
+            val shift = if (abs(denom) > 1e-12) (0.5 * (y0 - y2) / denom).coerceIn(-0.5, 0.5) else 0.0
+            val hzExact = (b + shift) * binHz
+            if (hzExact < 40.0) continue
+            val exact = 12.0 * log2(hzExact / 440.0) + 69
+            val rounded = exact.roundToInt()
+            val pc = ((rounded % 12) + 12) % 12
+            chromaSum[pc] += y1
+            fracWeightedSum += (exact - rounded) * y1
+            fracWeight += y1
+        }
+        // voice-band statistics: 300..3400Hz share of frame energy + its time stability.
+        // Voice lives in the mid band and sustains; percussion spikes, bass sits below, hats above.
+        var bandE = 0.0; var bandTotal = 0.0
+        for (b in mag.indices) {
+            val hz = b * binHz; val m2 = mag[b].toDouble() * mag[b]
+            bandTotal += m2
+            if (hz in 300.0..3400.0) bandE += m2
+        }
+        val ratio = if (bandTotal > 0) (bandE / bandTotal).toFloat() else 0f
+        val prevBand = prevVoiceBandE
+        val stab = if (prevBand != null && bandE + prevBand > 1e-9)
+            (1.0 - abs(bandE - prevBand) / (bandE + prevBand)).toFloat().coerceIn(0f, 1f) else 0.5f
+        prevVoiceBandE = bandE
+        voiceBandRatio += ratio
+        voiceBandStability += stab
         prevMag = mag
         if (magSum > 0) centroidSum += cen / magSum
         if (magSum > 0) fluxNormSum += flux / magSum
@@ -143,11 +185,12 @@ class StreamingAnalyzer(
         val key = detectKey()
         val lufs = loudness()
         val energy = energyMetrics(meanCentroidHz)
+        val sections = beatSections(durSec)
         return TrackAnalysis(
             version = TrackAnalysis.ALGO_VERSION,
             durationSec = durSec.toFloat(),
-            bpm = bpmGrid?.first?.toFloat(),
-            beatPhaseSec = bpmGrid?.second?.toFloat() ?: -1f,
+            bpm = bpmGrid?.first?.toFloat() ?: sections.firstOrNull()?.bpm,
+            beatPhaseSec = bpmGrid?.second?.toFloat() ?: sections.firstOrNull()?.phaseSec ?: -1f,
             keyTonic = key?.first ?: -1,
             keyMinor = key?.second ?: false,
             keyConfidence = key?.third?.toFloat() ?: 0f,
@@ -161,7 +204,184 @@ class StreamingAnalyzer(
             moodConfidence = 0.3f, // spectral-proxy mood is a rough estimate — documented low confidence
             structure = structure(durSec),
             peakDb = (20.0 * log10(max(peakAbs, 1e-9f))).toFloat(),
+            beatSections = sections,
+            vocalSections = vocalSections(durSec),
+            tuningCents = (tuningOffsetSemis() * 100.0).toFloat(),
         )
+    }
+
+    /**
+     * Local tempo grids: the onset envelope is autocorrelated in overlapping ~12s windows,
+     * adjacent windows agreeing within 4% merge into sections. Phase is the grid offset
+     * maximizing onset-flux alignment; the downbeat ordinal maximizes flux on every 4th beat.
+     * Confidence is the normalized autocorrelation peak contrast — arrhythmic texture never
+     * produces one, it simply yields no section.
+     */
+    private fun beatSections(durSec: Double): List<BeatSection> {
+        val flux = onset
+        if (flux.size < 64) return emptyList()
+        val winFrames = (12.0 * fps).toInt().coerceAtLeast(48)
+        val hopFrames = winFrames / 2
+        val secPerFrame = 1.0 / fps
+        data class Win(val startF: Int, val bpm: Double, val conf: Double)
+        val wins = mutableListOf<Win>()
+        var at = 0
+        while (at + winFrames <= flux.size) {
+            val m = measureWindowTempo(flux, at, winFrames)
+            if (m != null) wins += Win(at, m.first, m.second)
+            at += hopFrames
+        }
+        if (wins.isEmpty()) return emptyList()
+        // merge adjacent windows whose tempo agrees within 4%
+        val out = mutableListOf<BeatSection>()
+        var runStart = wins[0].startF; var runEnd = wins[0].startF + winFrames
+        var runBpm = wins[0].bpm; var runConf = wins[0].conf; var runN = 1
+        fun flush() {
+            val bpm = runBpm / runN
+            val conf = (runConf / runN).coerceIn(0.0, 1.0)
+            if (conf < 0.45f) return
+            val startSec = runStart * secPerFrame
+            val endSec = min(runEnd * secPerFrame, durSec)
+            if (endSec - startSec < 4.0) return
+            val period = 60.0 / bpm
+            val phase = gridPhase(flux, runStart, runEnd, period)
+            val down = downbeatOrdinal(flux, runStart, runEnd, period, phase)
+            out += BeatSection(startSec.toFloat(), endSec.toFloat(), bpm.toFloat(),
+                phase.toFloat(), conf.toFloat(), down)
+        }
+        for (i in 1 until wins.size) {
+            val w = wins[i]
+            val meanBpm = runBpm / runN
+            if (abs(w.bpm - meanBpm) / meanBpm <= 0.04) {
+                runEnd = w.startF + winFrames; runBpm += w.bpm; runConf += w.conf; runN++
+            } else {
+                flush()
+                runStart = w.startF; runEnd = w.startF + winFrames
+                runBpm = w.bpm; runConf = w.conf; runN = 1
+            }
+        }
+        flush()
+        return out
+    }
+
+    /** Normalized autocorrelation tempo of one onset-envelope window, 60..200 BPM. */
+    private fun measureWindowTempo(flux: List<Float>, start: Int, len: Int): Pair<Double, Double>? {
+        var mean = 0.0
+        for (k in start until start + len) mean += flux[k]
+        mean /= len
+        if (mean <= 0) return null
+        var peak = 0f
+        for (k in start until start + len) if (flux[k] > peak) peak = flux[k]
+        if (peak < mean * 3.5f) return null
+        val minLag = (60.0 / 200.0 * fps).roundToInt().coerceAtLeast(1)
+        val maxLag = (60.0 / 60.0 * fps).roundToInt().coerceAtMost(len / 2)
+        if (maxLag <= minLag) return null
+        var bestLag = 0; var bestVal = 0.0; var sum = 0.0; var n = 0
+        for (lag in minLag..maxLag) {
+            var c = 0.0; var nn = 0
+            for (k in start until start + len - lag) { c += (flux[k] - mean) * (flux[k + lag] - mean); nn++ }
+            c /= nn; sum += c; n++
+            if (c > bestVal) { bestVal = c; bestLag = lag }
+        }
+        if (bestLag == 0 || bestVal <= 0) return null
+        val contrast = bestVal / (sum / n).coerceAtLeast(1e-12)
+        if (contrast < 1.28) return null
+        // contrast 1.28 → ~0.45 confidence, 2.0+ → ~1.0: steady club grids measure well above 2
+        val conf = (0.45 + (contrast - 1.28) * 0.75).coerceIn(0.0, 1.0)
+        return (60.0 * fps / bestLag) to conf
+    }
+
+    /** Grid phase: the offset within one period maximizing onset flux at grid positions. */
+    private fun gridPhase(flux: List<Float>, startF: Int, endF: Int, periodSec: Double): Double {
+        val periodF = periodSec * fps
+        val steps = periodF.roundToInt().coerceAtLeast(2)
+        var bestOff = 0; var bestScore = -1.0
+        for (off in 0 until steps) {
+            var acc = 0.0; var n = 0
+            var t = startF + off
+            while (t < endF && t < flux.size) { acc += flux[t]; n++; t += steps }
+            if (n > 0 && acc / n > bestScore) { bestScore = acc / n; bestOff = off }
+        }
+        return (startF + bestOff) / fps
+    }
+
+    /** Which beat ordinal of each 4-beat bar carries the most onset weight — the downbeat. */
+    private fun downbeatOrdinal(flux: List<Float>, startF: Int, endF: Int, periodSec: Double, phaseSec: Double): Int {
+        val periodF = periodSec * fps
+        val steps = periodF.roundToInt().coerceAtLeast(1)
+        val startGrid = (phaseSec * fps).roundToInt()
+        val acc = DoubleArray(4)
+        val cnt = IntArray(4)
+        var t = startGrid
+        var ord = 0
+        while (t < endF && t < flux.size) {
+            if (t >= startF) { acc[ord % 4] += flux[t]; cnt[ord % 4]++ }
+            t += steps; ord++
+        }
+        var best = 0
+        for (i in 1..3) if (cnt[i] > 0 && acc[i] / cnt[i] > acc[best] / max(1, cnt[best])) best = i
+        return best
+    }
+
+    /**
+     * Heuristic vocal-activity sections: sustained mid-band (300..3400Hz) energy share.
+     * Voice is continuous and mid-heavy; percussion spikes, bass sits below, hats above.
+     * Frame score = ratio × stability, smoothed over ~1s; regions above the adaptive cut
+     * (mean + 0.5σ of active frames) merge, gaps under 1.2s close, fragments under 2s drop.
+     * HONEST LIMIT: dense instrumental midrange (guitar walls, synth leads) imitates voice —
+     * scores are hints for transition planning, never source separation.
+     */
+    private fun vocalSections(durSec: Double): List<VocalSection> {
+        val n = voiceBandRatio.size
+        if (n < 32 || segEnergy.size != n) return emptyList()
+        val maxE = segEnergy.maxOrNull()?.takeIf { it > 0 } ?: return emptyList()
+        // per-frame hint, zeroed in silence
+        val raw = FloatArray(n) {
+            if (segEnergy[it] < maxE * 0.01f) 0f
+            else voiceBandRatio[it] * (0.45f + 0.55f * voiceBandStability[it])
+        }
+        val winF = max(1, (1.0 * fps).toInt())
+        val smooth = FloatArray(n) { i ->
+            var acc = 0f; var c = 0
+            for (k in max(0, i - winF / 2)..min(n - 1, i + winF / 2)) { acc += raw[k]; c++ }
+            acc / c
+        }
+        val active = smooth.filterIndexed { i, _ -> segEnergy[i] >= maxE * 0.01f }
+        if (active.isEmpty()) return emptyList()
+        val mean = active.average()
+        val varr = active.map { (it - mean) * (it - mean) }.average()
+        // Uniform texture (spread small vs level) defeats the adaptive cut by construction —
+        // mean+0.4σ always rejects half of an all-vocal track. Decide absolutely instead:
+        // sustained mid-band dominance IS voice; absence of it is instruments.
+        if (sqrt(varr) < 0.3 * mean) {
+            if (mean < 0.22) return emptyList()
+            val score = (mean * 2.2).coerceIn(0.0, 1.0).toFloat()
+            return listOf(VocalSection(0f, durSec.toFloat(), score))
+        }
+        val cut = mean + 0.4 * sqrt(varr)
+        val secPerFrame = 1.0 / fps
+        val out = mutableListOf<VocalSection>()
+        var regionStart = -1
+        var acc = 0.0; var cnt = 0
+        fun close(endIdx: Int) {
+            if (regionStart >= 0) {
+                val s = regionStart * secPerFrame; val e = endIdx * secPerFrame
+                if (e - s >= 2.0 && cnt > 0) out += VocalSection(s.toFloat(), e.toFloat(),
+                    ((acc / cnt) * 2.2).coerceIn(0.0, 1.0).toFloat())
+            }
+            regionStart = -1; acc = 0.0; cnt = 0
+        }
+        var lastAbove = -1
+        for (i in 0 until n) {
+            if (smooth[i] >= cut) {
+                if (regionStart < 0) regionStart = i
+                acc += smooth[i]; cnt++; lastAbove = i
+            } else if (regionStart >= 0 && i - lastAbove > 1.2 * fps) {
+                close(lastAbove + 1)
+            }
+        }
+        if (regionStart >= 0) close(lastAbove + 1)
+        return out
     }
 
     private fun beatGrid(): Pair<Double, Double>? {
@@ -191,13 +411,21 @@ class StreamingAnalyzer(
         return bpm to (first / fps)
     }
 
-    /** Krumhansl-Schmuckler key detection over the time-integrated chroma. */
+    /**
+     * Temperley key detection over the tuning-compensated time-integrated chroma.
+     * Why not Krumhansl-Schmuckler: the K-S profiles carry a mathematical bias toward minor —
+     * their minor profile's mean weighting over-fits mediant substitutions, so pop progressions
+     * like I-iii-vi-IV systematically misclassify as the mediant minor key (E major → G# minor).
+     * Temperley/Kostka-Payne probe-tone ratings equalize the major/minor mean weights and were
+     * validated on popular music; the published values below are the literature constants
+     * (Temperley 1999/2007), the same ones the Sona reference study recommends.
+     */
     private fun detectKey(): Triple<Int, Boolean, Double>? {
         val total = chromaSum.sum()
         if (total <= 0) return null
-        val c = DoubleArray(12) { chromaSum[it] / total }
-        val major = doubleArrayOf(6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
-        val minor = doubleArrayOf(6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
+        val c = tuningCompensatedChroma()
+        val major = doubleArrayOf(5.0, 2.0, 3.5, 2.0, 4.5, 4.0, 2.0, 4.5, 2.0, 3.5, 1.5, 4.0)
+        val minor = doubleArrayOf(5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 4.0, 1.5)
         fun corr(x: DoubleArray, y: DoubleArray): Double {
             val mx = x.average(); val my = y.average()
             var num = 0.0; var dx = 0.0; var dy = 0.0
@@ -215,6 +443,31 @@ class StreamingAnalyzer(
         }
         if (tonic < 0) return null
         return Triple(tonic, isMinor, ((best - second).coerceAtLeast(0.0) / 0.3).coerceAtMost(1.0))
+    }
+
+    /** Measured global tuning deviation in semitone fraction (−0.5..+0.5), 0 when immeasurable. */
+    private fun tuningOffsetSemis(): Double =
+        if (fracWeight > 0) (fracWeightedSum / fracWeight).coerceIn(-0.5, 0.5) else 0.0
+
+    /** Chroma rotated against the measured tuning offset: a sharp recording spreads energy
+     *  upward across nominal pitch classes; shifting the vector back by the fractional offset
+     *  (linear interpolation on the circle) re-centers partials on their true classes. */
+    private fun tuningCompensatedChroma(): DoubleArray {
+        val total = chromaSum.sum()
+        if (total <= 0) return DoubleArray(12)
+        val off = tuningOffsetSemis()
+        val norm = DoubleArray(12) { chromaSum[it] / total }
+        if (abs(off) < 0.02) return norm
+        val out = DoubleArray(12)
+        for (p in 0..11) {
+            // true pitch p was measured at position p + off — gather proportionally
+            val pos = p + off
+            val lo = floor(pos).toInt(); val frac = pos - lo
+            val a = ((lo % 12) + 12) % 12
+            val b = ((lo + 1) % 12 + 12) % 12
+            out[p] = norm[a] * (1 - frac) + norm[b] * frac
+        }
+        return out
     }
 
     /** Simplified BS.1770: mean-square blocks → absolute/relative gating → integrated loudness.

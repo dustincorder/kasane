@@ -12,11 +12,15 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import cord.kasane.desktop.DesktopSettings
 import cord.kasane.music.automix.AutomixSettings
+import cord.kasane.music.automix.AutomixTools
 import cord.kasane.music.automix.MixAggression
 import cord.kasane.music.automix.MixMode
 import cord.kasane.music.automix.MoodStrictness
+import cord.kasane.music.automix.SmartMixVibe
 import cord.kasane.ui.screens.AutomixSection
 import cord.kasane.ui.screens.automixSummary
+import cord.kasane.ui.screens.displayLabel
+import cord.kasane.ui.screens.formatTransitionPillText
 import cord.kasane.ui.settings.ThemeMode
 import cord.kasane.ui.theme.NightlyBlueSeed
 import okhttp3.OkHttpClient
@@ -37,6 +41,23 @@ class AutomixUiTest {
             "Smart Mix · 5s · Offline",
             automixSummary(AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 5.0, onlineCandidates = false)),
         )
+        assertEquals(
+            "Smart Mix · Night drive · 6s",
+            automixSummary(AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 6.0, vibe = SmartMixVibe.NIGHT_DRIVE)),
+        )
+
+        // Human-language transition tool labels — never raw enum names
+        assertEquals("Smooth blend", AutomixTools.TransitionTool.CROSSFADE.displayLabel)
+        assertEquals("Beat cut", AutomixTools.TransitionTool.BEAT_CUT.displayLabel)
+        assertEquals("Echo fade", AutomixTools.TransitionTool.ECHO_OUT.displayLabel)
+        val badge = AutomixTools.QueueTransitionInfo(
+            tool = AutomixTools.TransitionTool.ECHO_OUT,
+            matchPercent = 88,
+            bpm = 126,
+            autoAdded = true,
+        )
+        assertEquals("Auto · 88% match · Echo fade", formatTransitionPillText(badge, compact = false))
+        assertEquals("Auto · 88% · Echo fade", formatTransitionPillText(badge, compact = true))
 
         val file = File(createTempDirectory("automix-prefs").toFile(), "settings.json")
         val first = DesktopSettings(file)
@@ -46,6 +67,7 @@ class AutomixUiTest {
             aggression = MixAggression.EXPERIMENTAL,
             onlineCandidates = false,
             moodStrictness = MoodStrictness.STRICT,
+            vibe = SmartMixVibe.NIGHT_DRIVE,
         )
         first.setAutomixSettings(expected)
 
@@ -97,6 +119,14 @@ class AutomixUiTest {
             durationSec = 180.0,
             volume = 0f,
             autoAddedIds = setOf("id2"),
+            queueTransitionInfo = mapOf(
+                "id2" to AutomixTools.QueueTransitionInfo(
+                    tool = AutomixTools.TransitionTool.ECHO_OUT,
+                    matchPercent = 89,
+                    bpm = 128,
+                    autoAdded = true,
+                ),
+            ),
         )
         val noopControls = object : PlayerControls {
             override fun toggle() {}; override fun next() {}; override fun previous() {}
@@ -125,7 +155,12 @@ class AutomixUiTest {
             override fun retryOffline(track: cord.kasane.music.model.Track) {}
         }
         var dialogOpened = false
-        val cfg = AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 6.0, onlineCandidates = false)
+        val cfg = AutomixSettings(
+            mode = MixMode.SMART_MIX,
+            crossfadeSec = 6.0,
+            onlineCandidates = false,
+            vibe = SmartMixVibe.NIGHT_DRIVE,
+        )
         val scene = ImageComposeScene(1360, 760, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, cord.kasane.ui.theme.TetoRedSeed, loader, dynamicAccents = false) {
                 NowPlaying(
@@ -142,11 +177,22 @@ class AutomixUiTest {
             }
         }
         repeat(6) { scene.render(it * 16_000_000L) }
-        val shotDir = File("/tmp/kasane-automix-verify")
-        if (shotDir.isDirectory) {
-            val bytes = scene.render(100_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
-            if (bytes != null) File(shotDir, "02b-desktop-nowplaying-smartmix-and-auto-badge.png").writeBytes(bytes)
-        }
+        val shotDir = File("/tmp/kasane-automix-vibe-verify").apply { mkdirs() }
+        val bytes = scene.render(100_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
+        if (bytes != null) File(shotDir, "06-desktop-nowplaying-vibe-and-queue-explainability.png").writeBytes(bytes)
         scene.close()
+
+        val settingsScene = ImageComposeScene(720, 860, Density(1f)) {
+            KasaneTheme(ThemeMode.DARK, cord.kasane.ui.theme.TetoRedSeed, loader, dynamicAccents = false) {
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    AutomixSection(settings = cfg, onChange = {})
+                }
+            }
+        }
+        repeat(6) { settingsScene.render(it * 16_000_000L) }
+        settingsScene.render(100_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes?.let {
+            File(shotDir, "05-desktop-settings-vibe-nightdrive.png").writeBytes(it)
+        }
+        settingsScene.close()
     }
 }

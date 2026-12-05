@@ -44,7 +44,7 @@ fun QueueContent(
 ) {
     cord.kasane.ui.screens.QueueContent(
         QueueUiState(state.queue, state.queueIndex, state.upcomingOrder, state.isPlaying, state.isLoading, state.shuffleEnabled,
-            autoAddedIndices = state.autoAddedIndices),
+            autoAddedIndices = state.autoAddedIndices, transitionInfo = state.transitionInfo),
         onPlayIndex, onMove, onRemove, Modifier.heightIn(max = 640.dp).navigationBarsPadding(),
         trackMood = trackMood)
 }

@@ -39,6 +39,8 @@ class DesktopAutomix(
     @Volatile var pickCount: Int = 0
         private set
 
+    fun analysisFor(trackId: String) = analysis.analysisFor(trackId)
+
     fun mixTrackOf(track: Track, online: Boolean): MixTrack = MixTrack(
         id = track.id,
         artist = track.artist,
@@ -83,8 +85,13 @@ class DesktopAutomix(
                 .take(20)
                 .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
         }
+        val session = runCatching { intelligence.sessionMood.value }.getOrNull()
+        val targetMood = session?.vector?.takeIf { it.confidence > 0f }
+        val targetManual = session?.mode == cord.kasane.music.profile.MoodMode.MANUAL
+        val dayEpoch = System.currentTimeMillis() / 86_400_000L
         val scored = AutomixEngine.pickNext(currentMix,
-            (offlineCands + onlineCands).map { it.second }, settings, recent) ?: return null
+            (offlineCands + onlineCands).map { it.second }, settings, recent,
+            targetMood = targetMood, targetManual = targetManual, dayEpoch = dayEpoch) ?: return null
         pickCount++
         lastPickLog = "pick ${scored.track.id} score=%.2f bpm=%.2f key=%.2f energy=%.2f mood=%.2f diversity=%.2f of %d cands (%d offline/%d online)".format(
             scored.score, scored.bpmScore, scored.keyScore, scored.energyScore, scored.moodScore,
@@ -94,6 +101,11 @@ class DesktopAutomix(
             ?: return null
         return track to scored
     }
+
+    /** Pair compatibility for the transition plan's "% Match" display — same scoring the
+     *  picker uses, but for the concrete queue-adjacent pair. 0.5-neutral when unanalyzed. */
+    fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double =
+        AutomixEngine.score(mixTrackOf(outgoing, online = false), mixTrackOf(incoming, online = false), settings).score
 
     /**
      * Where the transition starts in each track. AUTOMIX/SMART_MIX read the analyses;

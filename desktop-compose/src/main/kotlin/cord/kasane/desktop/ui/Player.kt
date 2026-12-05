@@ -539,7 +539,15 @@ fun QueueList(
                 val current = state.queue.getOrNull(sections.currentIndex)
                 if (current != null) {
                     Box(Modifier.padding(horizontal = 6.dp)) {
-                        TrackRow(current, actions, current = true, showMoodTag = true, autoAdded = current.id in state.autoAddedIds, onPlay = {})
+                        TrackRow(
+                            current,
+                            actions,
+                            current = true,
+                            showMoodTag = true,
+                            autoAdded = current.id in state.autoAddedIds,
+                            transitionInfo = state.queueTransitionInfo[current.id],
+                            onPlay = {},
+                        )
                     }
                 }
             }
@@ -561,7 +569,15 @@ fun QueueList(
                     add(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline, group = 0) { controls.remove(queueIndex) })
                 }
                 Box(Modifier.padding(horizontal = 6.dp)) {
-                    TrackRow(track, actions, menuExtras = queueOps, showMoodTag = true, autoAdded = track.id in state.autoAddedIds, onPlay = { controls.playIndex(queueIndex) })
+                    TrackRow(
+                        track,
+                        actions,
+                        menuExtras = queueOps,
+                        showMoodTag = true,
+                        autoAdded = track.id in state.autoAddedIds,
+                        transitionInfo = state.queueTransitionInfo[track.id],
+                        onPlay = { controls.playIndex(queueIndex) },
+                    )
                 }
             }
             if (sections.played.isNotEmpty()) {

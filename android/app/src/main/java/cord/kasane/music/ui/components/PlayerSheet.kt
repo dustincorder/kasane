@@ -336,12 +336,14 @@ private fun FullContent(
     val mixAgg = appCtx?.settings?.automixAggression?.collectAsState()?.value ?: cord.kasane.music.automix.MixAggression.BALANCED
     val mixOnline = appCtx?.settings?.automixOnlineCandidates?.collectAsState()?.value ?: true
     val mixStrict = appCtx?.settings?.automixMoodStrictness?.collectAsState()?.value ?: cord.kasane.music.automix.MoodStrictness.BALANCED
+    val mixVibe = appCtx?.settings?.automixVibe?.collectAsState()?.value ?: cord.kasane.music.automix.SmartMixVibe.AUTO
     val automixCfg = cord.kasane.music.automix.AutomixSettings(
         mode = mixMode,
         crossfadeSec = mixFade,
         aggression = mixAgg,
         onlineCandidates = mixOnline,
         moodStrictness = mixStrict,
+        vibe = mixVibe,
     )
     if (automixDialogOpen && appCtx != null) {
         cord.kasane.ui.screens.AutomixQuickDialog(

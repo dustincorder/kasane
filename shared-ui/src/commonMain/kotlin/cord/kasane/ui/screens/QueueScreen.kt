@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import cord.kasane.music.automix.AutomixTools
 import cord.kasane.music.model.Track
 import cord.kasane.music.playback.QueuePolicy
 import cord.kasane.music.profile.MoodVector
@@ -60,6 +62,8 @@ data class QueueUiState(
     val shuffle: Boolean = false,
     /** Queue indices the Smart Mix engine appended — honest "Auto" marking, entry-level. */
     val autoAddedIndices: Set<Int> = emptySet(),
+    /** Per-queue-index transition explainability (BPM, % Match, TransitionTool, autoAdded). */
+    val transitionInfo: Map<Int, AutomixTools.QueueTransitionInfo> = emptyMap(),
 )
 
 /**
@@ -94,7 +98,9 @@ fun QueueContent(
     val haptics = LocalHapticFeedback.current
     val idsUnique = remember(state.queue) { state.queue.map { it.id }.toSet().size == state.queue.size }
     fun key(prefix: String, queueIndex: Int) = if (idsUnique) prefix + state.queue[queueIndex].id else "$prefix#$queueIndex"
-    Column(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val compactBadges = maxWidth < 560.dp
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -145,33 +151,28 @@ fun QueueContent(
                             Text("Remove", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }) {
-                        TrackListItem(track, onClick = { onPlayIndex(queueIndex) }, menu = menu,
+                        val rowTransition = state.transitionInfo[queueIndex]
+                            ?: if (queueIndex in state.autoAddedIndices) AutomixTools.QueueTransitionInfo(autoAdded = true) else null
+                        TrackListItem(
+                            track,
+                            onClick = { onPlayIndex(queueIndex) },
+                            menu = menu,
                             mood = trackMood?.invoke(track.id),
+                            subtitleExtra = rowTransition?.takeIf { it.hasAnySignal }?.let { info ->
+                                { QueueTransitionBadges(info = info, compact = compactBadges) }
+                            },
                             modifier = Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface),
-                            trailing = run {
-                                val drag: (@Composable () -> Unit)? = if (reorderable) ({
-                                    Icon(Icons.Default.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
-                                            onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                            onDragStopped = {
-                                                val start = dragStartIndex; dragStartIndex = null
-                                                val now = upNext.indexOf(queueIndex)
-                                                // Queue indices after the current item are contiguous in play order when shuffle is off.
-                                                if (start != null && now >= 0) onMove(start, sections.currentIndex + 1 + now)
-                                            }))
-                                }) else null
-                                // Smart Mix picks are honestly marked — the user never asked for
-                                // them, the queue must not pretend otherwise.
-                                val badge: (@Composable () -> Unit)? = if (queueIndex in state.autoAddedIndices) ({
-                                    AutoAddedQueueBadge(Modifier.padding(end = 4.dp))
-                                }) else null
-                                when {
-                                    badge != null && drag != null -> ({ Row(verticalAlignment = Alignment.CenterVertically) { badge(); drag() } })
-                                    badge != null -> badge
-                                    drag != null -> drag
-                                    else -> null
-                                }
-                            })
+                            trailing = if (reorderable) ({
+                                Icon(Icons.Default.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
+                                        onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                        onDragStopped = {
+                                            val start = dragStartIndex; dragStartIndex = null
+                                            val now = upNext.indexOf(queueIndex)
+                                            if (start != null && now >= 0) onMove(start, sections.currentIndex + 1 + now)
+                                        }))
+                            }) else null,
+                        )
                     }
                 }
             }
@@ -188,6 +189,7 @@ fun QueueContent(
                 }
             }
         }
+    }
     }
 }
 

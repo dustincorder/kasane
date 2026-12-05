@@ -43,6 +43,12 @@ data class PlayerState(
     val introOffsetMs: Long = 0,
     /** Queue entries Smart Mix picked itself — marked so the UI can show they were auto-added. */
     val autoAddedIds: Set<String> = emptySet(),
+    /** The tool executing/executed at the current boundary (UI badge data), null when none. */
+    val transitionTool: String? = null,
+    /** Pair compatibility percent for the transition badge ("% Match"), -1 when unknown. */
+    val transitionMatchPct: Int = -1,
+    /** Per-track queue transition explainability (BPM, % Match, tool, autoAdded) for Queue UI. */
+    val queueTransitionInfo: Map<String, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo> = emptyMap(),
 ) {
     val current: Track? get() = queue.getOrNull(index)
     val canNext: Boolean get() = index + 1 < queue.size || (repeat == RepeatMode.ALL && queue.isNotEmpty())
@@ -103,6 +109,7 @@ class DesktopPlayer(
     /** Observability for verification: the last transition/pick decision, explainable. */
     @Volatile var lastMixEvent: String = ""
         private set
+    private var mixPlan: cord.kasane.music.automix.AutomixTools.ExecutionPlan? = null
     private var mixPrimingFor: String? = null
     private var mixPreparedFor: String? = null
     private var mixOverlapStartedFor: String? = null
@@ -142,9 +149,37 @@ class DesktopPlayer(
                 primeOverlap(track, next, 0.0)
             return
         }
-        val fadeSec = settings.crossfadeSec
-        if (s.durationSec < fadeSec + 6.0) return // too short to mix meaningfully — plain cut
-        val points = if (settings.mode == MixMode.CROSSFADE) null else mix.pointsFor(track.id, next.id, fadeSec)
+        // The transition plan: tool auto-selection + tempo-sync + loudness from the shared
+        // AutomixTools core (Sona-wave). Computed once per pair — analyses are stable.
+        val baseFade = settings.crossfadeSec
+        val geoPoints = if (settings.mode == MixMode.CROSSFADE) null else mix.pointsFor(track.id, next.id, baseFade)
+        val pointsObj = cord.kasane.music.automix.TransitionPoints(
+            outroStartSec = geoPoints?.outroStartSec?.takeIf { it > 0.25 } ?: (s.durationSec - baseFade - 0.25).coerceAtLeast(0.0),
+            introStartSec = geoPoints?.introStartSec ?: 0.0,
+            fadeSec = geoPoints?.fadeSec ?: baseFade,
+            structureBased = geoPoints?.structureBased == true,
+            reason = geoPoints?.reason ?: "time-based")
+        if (mixPlan == null) {
+            val analyses = mix.takeIf { settings.mode != MixMode.CROSSFADE }
+            val outA = analyses?.let { analysisOfPair(track.id) }
+            val inA = analyses?.let { analysisOfPair(next.id) }
+            mixPlan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pointsObj)
+            // Surface planned transition explainability to the Queue UI right away
+            val pct = (mix.scorePair(track, next, settings) * 100).let { kotlin.math.round(it).toInt().coerceIn(1, 100) }
+            val nextBpm = analysisOfPair(next.id)?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val info = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
+                tool = mixPlan!!.tool,
+                matchPercent = pct,
+                bpm = nextBpm,
+                autoAdded = next.id in st.autoAddedIds,
+            )
+            _state.update { it.copy(queueTransitionInfo = it.queueTransitionInfo + (next.id to info)) }
+        }
+        val plan = mixPlan!!
+        val fadeSec = if (plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT)
+            0.3.coerceAtMost(baseFade) else baseFade
+        if (s.durationSec < fadeSec + 6.0 && plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) return // too short to mix meaningfully — plain cut
+        val points = geoPoints
         val outroStart = points?.outroStartSec?.takeIf { it > 0.25 }
             ?: (s.durationSec - fadeSec - 0.25).coerceAtLeast(0.0)
         val introStart = points?.introStartSec ?: 0.0
@@ -152,13 +187,23 @@ class DesktopPlayer(
             primeOverlap(track, next, introStart)
         if (mixPreparedFor == next.id && mixOverlapStartedFor != next.id && s.positionSec >= outroStart) {
             mixOverlapStartedFor = next.id
-            ov.beginOverlap(points?.fadeSec ?: fadeSec)
-            lastMixEvent = "overlap ${track.id}->${next.id} fade=${points?.fadeSec ?: fadeSec}s outro=${"%.1f".format(outroStart)}s structure=${points?.structureBased == true}"
+            // DSP execution of the shared plan — mpv audio filters and gain offsets on the decks.
+            if (plan.incomingSpeed != 1.0f) ov.applyTempoSync(plan.incomingSpeed.toDouble())
+            if (plan.incomingGain != 1.0f) ov.applyIncomingGain(20.0 * kotlin.math.log10(plan.incomingGain.toDouble()))
+            plan.echo?.let { ov.applyEchoOut(it.delayMs, it.feedback.toDouble()) }
+            ov.beginOverlap(fadeSec, plan.tool)
+            val pct = (mix.scorePair(track, next, settings) * 100).toInt()
+            _state.update { it.copy(transitionTool = plan.tool.name, transitionMatchPct = pct) }
+            lastMixEvent = "overlap ${track.id}->${next.id} tool=${plan.tool} fade=${"%.2f".format(fadeSec)}s outro=${"%.1f".format(outroStart)}s structure=${points?.structureBased == true} match=$pct% why=[${plan.reason}] gap=${"%.3f".format(plan.tempoGapRel)} vocal=${"%.2f".format(plan.vocalConflict)}"
             cord.kasane.music.diagnostics.DiagLog.i("Automix", lastMixEvent)
         }
     }
 
     private fun remaining(s: AudioEngine.Status) = s.durationSec - s.positionSec
+
+    /** Analysis-cache passthrough for plan computation — the glue owns the cache access. */
+    private fun analysisOfPair(trackId: String): cord.kasane.music.analysis.TrackAnalysis? =
+        automix?.analysisFor(trackId)
 
     /** Resolve-and-prime the incoming track on the standby instance; staleness-checked. */
     private fun primeOverlap(current: Track, next: Track, introStartSec: Double) {
@@ -196,7 +241,25 @@ class DesktopPlayer(
             if (picked == null) { lastMixEvent = "smartpick:none"; return@launch }
             val st = _state.value
             if (st.current?.id != current.id || st.index + 1 < st.queue.size) return@launch
-            _state.update { it.copy(queue = it.queue + picked.first, autoAddedIds = it.autoAddedIds + picked.first.id) }
+            val pts = mix.pointsFor(current.id, picked.first.id, settings.crossfadeSec)
+            val outA = analysisOfPair(current.id)
+            val inA = analysisOfPair(picked.first.id)
+            val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
+            val pct = (picked.second.score * 100).let { kotlin.math.round(it).toInt().coerceIn(1, 100) }
+            val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val badge = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
+                tool = plan.tool,
+                matchPercent = pct,
+                bpm = bpm,
+                autoAdded = true,
+            )
+            _state.update {
+                it.copy(
+                    queue = it.queue + picked.first,
+                    autoAddedIds = it.autoAddedIds + picked.first.id,
+                    queueTransitionInfo = it.queueTransitionInfo + (picked.first.id to badge),
+                )
+            }
             lastMixEvent = "smartpick ${picked.first.id} | ${mix.lastPickLog}"
         }
     }
@@ -339,6 +402,7 @@ class DesktopPlayer(
         mixPreparedFor = null
         mixOverlapStartedFor = null
         mixPrepJob?.cancel()
+        mixPlan = null
         _state.update { it.copy(isLoading = true, error = null, positionSec = startSec, durationSec = track.durationSeconds) }
         // Cut the outgoing stream BEFORE resolving the new one: the resolve can take seconds
         // (verified path, dead keep-alive) and the UI already names the new track — silence is

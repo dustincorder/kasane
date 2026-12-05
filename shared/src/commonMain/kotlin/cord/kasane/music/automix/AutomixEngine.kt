@@ -2,6 +2,7 @@ package cord.kasane.music.automix
 
 import cord.kasane.music.analysis.Segment
 import cord.kasane.music.analysis.TrackAnalysis
+import cord.kasane.music.profile.Mood
 import cord.kasane.music.profile.MoodVector
 import kotlin.math.abs
 import kotlin.math.exp
@@ -44,6 +45,50 @@ enum class MoodStrictness {
     LOOSE,
 }
 
+/**
+ * Vibe presets for Smart Mix (P2-11): a compositional mood target + soft acoustic envelope
+ * (tempo, energy, vocal presence, spectral brightness) layered on top of [MoodVector].
+ * [AUTO] adds no extra constraint and follows the active [cord.kasane.music.profile.SessionMood].
+ * Non-[AUTO] vibes strongly demote mismatched analyzed candidates while never hard-excluding
+ * them so a small offline library never stalls.
+ */
+enum class SmartMixVibe {
+    AUTO,
+    HIGH_ENERGY,
+    CHILL,
+    INSTRUMENTAL,
+    NIGHT_DRIVE;
+
+    /** Target [MoodVector] representing this vibe's emotional direction, or null for [AUTO]. */
+    fun targetMoodVector(): MoodVector? = when (this) {
+        AUTO -> null
+        HIGH_ENERGY -> MoodVector.of(
+            Mood.ENERGETIC to 0.55f,
+            Mood.EUPHORIC to 0.30f,
+            Mood.AGGRESSIVE to 0.15f,
+            confidence = 0.85f,
+        )
+        CHILL -> MoodVector.of(
+            Mood.RELAXED to 0.55f,
+            Mood.ATMOSPHERIC to 0.30f,
+            Mood.MELANCHOLIC to 0.15f,
+            confidence = 0.85f,
+        )
+        INSTRUMENTAL -> MoodVector.of(
+            Mood.FOCUSED to 0.50f,
+            Mood.ATMOSPHERIC to 0.35f,
+            Mood.RELAXED to 0.15f,
+            confidence = 0.85f,
+        )
+        NIGHT_DRIVE -> MoodVector.of(
+            Mood.ATMOSPHERIC to 0.45f,
+            Mood.MELANCHOLIC to 0.30f,
+            Mood.ENERGETIC to 0.25f,
+            confidence = 0.85f,
+        )
+    }
+}
+
 /** User-facing automix settings, persisted per platform; the semantics are shared. */
 data class AutomixSettings(
     val mode: MixMode = MixMode.OFF,
@@ -53,6 +98,8 @@ data class AutomixSettings(
     /** false = offline library only (spec: automix must work fully offline). */
     val onlineCandidates: Boolean = true,
     val moodStrictness: MoodStrictness = MoodStrictness.BALANCED,
+    /** Vibe preset steering Smart Mix selection (AUTO delegates to SessionMood). */
+    val vibe: SmartMixVibe = SmartMixVibe.AUTO,
 )
 
 /** What the engine needs to know about a candidate or the currently playing track. */
@@ -206,6 +253,78 @@ object AutomixEngine {
     // ---------------------------------------------------------------
 
     /**
+     * Soft acoustic frame multiplier for [SmartMixVibe] (0.28..1.10). Unanalyzed tracks get a
+     * mild neutral factor (0.72) rather than 1.0 or 0.0: analyzed matches win decisively, yet
+     * an unanalyzed library still plays.
+     */
+    fun vibeAcousticFit(vibe: SmartMixVibe, analysis: TrackAnalysis?): Double {
+        if (vibe == SmartMixVibe.AUTO) return 1.0
+        if (analysis == null) return 0.72
+        val energy = normalizeEnergy(analysis.energyDb)
+        val bpm = analysis.bpm?.toDouble()
+        val vocal = if (analysis.durationSec > 1f) analysis.vocalRisk(0f, analysis.durationSec) else null
+        return when (vibe) {
+            SmartMixVibe.AUTO -> 1.0
+            SmartMixVibe.HIGH_ENERGY -> {
+                val eFit = (0.35 + 0.75 * energy).coerceIn(0.35, 1.10)
+                val bFit = when {
+                    bpm == null -> 0.85
+                    bpm >= 116.0 || (bpm in 65.0..92.0 && energy >= 0.62) -> 1.05 // includes half-time bangers
+                    bpm >= 100.0 -> 0.78
+                    else -> 0.48
+                }
+                (eFit * bFit).coerceIn(0.28, 1.10)
+            }
+            SmartMixVibe.CHILL -> {
+                val eFit = (1.12 - 0.72 * energy).coerceIn(0.34, 1.08)
+                val bFit = when {
+                    bpm == null -> 0.90
+                    bpm in 55.0..114.0 -> 1.04
+                    bpm <= 126.0 -> 0.78
+                    else -> 0.46
+                }
+                (eFit * bFit).coerceIn(0.28, 1.10)
+            }
+            SmartMixVibe.INSTRUMENTAL -> {
+                val vFit = when {
+                    vocal == null -> 0.82
+                    vocal <= 0.12f -> 1.08
+                    vocal <= 0.28f -> 0.80
+                    else -> (1.0 - 0.72 * vocal).coerceIn(0.28, 0.75)
+                }
+                vFit
+            }
+            SmartMixVibe.NIGHT_DRIVE -> {
+                val bFit = when {
+                    bpm == null -> 0.85
+                    bpm in 90.0..138.0 -> 1.05
+                    bpm in 75.0..150.0 -> 0.82
+                    else -> 0.52
+                }
+                val darkFit = if (analysis.spectralCentroidHz in 1f..2300f) 1.05
+                else if (analysis.spectralCentroidHz > 3200f) 0.74 else 0.92
+                val modeFit = if (analysis.keyTonic >= 0 && analysis.keyMinor) 1.04 else 0.94
+                (bFit * darkFit * modeFit).coerceIn(0.30, 1.10)
+            }
+        }
+    }
+
+    /** Composes [SmartMixVibe]'s mood vector with the session [targetMood] when both are present. */
+    private fun effectiveMoodTarget(
+        vibe: SmartMixVibe,
+        targetMood: MoodVector?,
+        targetManual: Boolean,
+    ): Pair<MoodVector?, Boolean> {
+        val vibeVec = vibe.targetMoodVector() ?: return targetMood to targetManual
+        if (targetMood == null || !targetManual) return vibeVec to true
+        val blended = Mood.entries.indices.map { i ->
+            vibeVec.weights[i] * 0.70f + targetMood.weights[i] * 0.30f
+        }
+        val sum = blended.sum().takeIf { it > 0f } ?: 1f
+        return MoodVector(blended.map { it / sum }, maxOf(vibeVec.confidence, targetMood.confidence)) to true
+    }
+
+    /**
      * Scores one candidate against the currently playing track. Feature presence is weighted
      * honestly: an unanalyzed candidate scores on what little is known (never zero — it may be
      * the perfect mix, we just don't know) but always loses to a well-scored analyzed one.
@@ -213,29 +332,36 @@ object AutomixEngine {
     fun score(current: MixTrack, candidate: MixTrack, settings: AutomixSettings,
         recent: List<Triple<String, String, Long>> = emptyList(),
         targetMood: MoodVector? = null, targetManual: Boolean = false): ScoredCandidate {
+        val (effTargetMood, effTargetManual) = effectiveMoodTarget(settings.vibe, targetMood, targetManual)
         val ca = current.analysis; val na = candidate.analysis
         val diversity = diversityFactor(candidate.id, candidate.artist, recent)
 
-        val bpmScore = if (ca?.bpm != null && na?.bpm != null)
-            bpmCompatibility(ca.bpm.toDouble(), na.bpm.toDouble(), settings.aggression) else 0.5
+        // Tempo is compared WHERE THE MIX ACTUALLY HAPPENS, not as whole-track averages:
+        // the outgoing groove at its exit point against the incoming groove at its entry.
+        val points = if (ca != null && na != null)
+            transitionPoints(ca, na, settings.crossfadeSec) else null
+        val bpmA = if (ca != null) {
+            val pos = points?.outroStartSec?.toFloat() ?: ca.durationSec * 0.8f
+            ca.localBpm(pos) ?: ca.bpm
+        } else null
+        val bpmB = if (na != null) {
+            val pos = points?.introStartSec?.toFloat() ?: 0f
+            na.localBpm(pos) ?: na.bpm
+        } else null
+        val bpmScore = if (bpmA != null && bpmB != null)
+            bpmCompatibility(bpmA.toDouble(), bpmB.toDouble(), settings.aggression) else 0.5
         val keyScore = if (ca != null && na != null)
             keyCompatibility(ca.keyTonic, ca.keyMinor, na.keyTonic, na.keyMinor) else 0.5
         val energyScore = if (ca != null && na != null)
             energyCompatibility(normalizeEnergy(ca.energyDb), normalizeEnergy(na.energyDb), settings.aggression) else 0.5
 
-        // Mood has two honest jobs and they must not be confused:
-        //  - transition smoothness: affinity to what is PLAYING (a mix breathes continuously)
-        //  - direction: affinity to the session mood target — where the user wants to go.
-        // Without a target only smoothness exists (the pre-fix behavior — which is exactly why
-        // a manual Focused+Relaxed override changed nothing). With a MANUAL target the direction
-        // dominates per the strictness knob; AUTO inference steers softly.
         val compatMood = if (current.mood != null && candidate.mood != null)
             (current.mood affinityTo candidate.mood).toDouble().coerceIn(0.0, 1.0) else 0.5
-        val targetAff = if (targetMood != null && candidate.mood != null)
-            (targetMood affinityTo candidate.mood).toDouble().coerceIn(0.0, 1.0) else 0.5
+        val targetAff = if (effTargetMood != null && candidate.mood != null)
+            (effTargetMood affinityTo candidate.mood).toDouble().coerceIn(0.0, 1.0) else 0.5
         val moodScore = when {
-            targetMood == null -> compatMood
-            targetManual -> {
+            effTargetMood == null -> compatMood
+            effTargetManual -> {
                 val share = when (settings.moodStrictness) {
                     MoodStrictness.STRICT -> 0.85
                     MoodStrictness.BALANCED -> 0.70
@@ -246,26 +372,29 @@ object AutomixEngine {
             else -> compatMood * 0.65 + targetAff * 0.35  // AUTO — a lean, never a rule
         }
 
-        // confidence weighting: missing analysis tilts toward the neutral 0.5 rather than zero
         val confidence = if (na != null) 1.0 else 0.45
-        // A manual target promotes mood in the mix — the user asked for a direction, so it
-        // must outweigh feature noise; the feature weights compress proportionally.
-        val moodWeight = if (targetMood != null && targetManual) 0.35 else 0.20
+        val moodWeight = if (effTargetMood != null && effTargetManual) 0.35 else 0.20
         val featureScale = (1.0 - moodWeight) / 0.80
         val raw = 0.30 * featureScale * bpmScore + 0.25 * featureScale * keyScore +
             0.25 * featureScale * energyScore + moodWeight * moodScore
         var score = (raw * confidence + 0.5 * (1 - confidence)) * diversity
-        // STRICT manual gate: low target affinity sinks multiplicatively — provable demotion,
-        // never an exclusion (a two-track library must still play something).
-        if (targetMood != null && targetManual && settings.moodStrictness == MoodStrictness.STRICT)
+        if (effTargetMood != null && effTargetManual && settings.moodStrictness == MoodStrictness.STRICT)
             score *= 0.3 + 0.7 * targetAff
+        if (settings.vibe != SmartMixVibe.AUTO) {
+            score *= vibeAcousticFit(settings.vibe, na)
+        }
+        val quality = if (ca != null && na != null && points != null)
+            transitionQuality(ca, na, points) else null
+        if (quality != null) score *= 0.80 + 0.20 * quality.score
 
         val explanation = buildString {
             if (ca?.bpm != null && na?.bpm != null)
                 append("%.0f→%.0f BPM".format(ca.bpm, na.bpm))
             if (ca != null && na != null && ca.keyTonic >= 0 && na.keyTonic >= 0)
                 append(", ${ca.keyName}→${na.keyName}")
-            if (targetMood != null) append(", mood target aff=%.2f".format(targetAff))
+            if (settings.vibe != SmartMixVibe.AUTO) append(", vibe=${settings.vibe.name}")
+            if (effTargetMood != null) append(", mood target aff=%.2f".format(targetAff))
+            if (quality != null) append(", mix quality %.2f".format(quality.score))
             if (na == null) append("not analyzed — neutral score")
             if (diversity < 0.9) append(", recently played")
         }
@@ -278,15 +407,45 @@ object AutomixEngine {
      * collect: the offline library plus, when [AutomixSettings.onlineCandidates], online
      * radio/similar results. Returns null only when there is nothing to pick at all.
      */
+    /**
+     * Picks the next track for Smart Mix. [candidates] are everything the platform could
+     * collect: the offline library plus, when [AutomixSettings.onlineCandidates], online
+     * radio/similar results. Returns null only when there is nothing to pick at all.
+     *
+     * Anti-loop (P2-12/13): a strict argmax grooves a rut — the same "universally compatible"
+     * track wins every similar junction (live-observed on the verification stand). Instead:
+     *  - every score carries a small deterministic daily jitter (±0.03, seeded by candidate
+     *    id × dayEpoch) — the mix varies day to day but is reproducible within one
+     *  - the winner is drawn deterministically from the top pool within 0.045 of the best
+     *    jittered score, seeded by the current track id × dayEpoch — near-ties rotate
+     *    instead of pinning one winner, without ever becoming random noise
+     * Pass dayEpoch = 0 to disable rotation (tests, previews that must stay frozen).
+     */
     fun pickNext(current: MixTrack, candidates: List<MixTrack>, settings: AutomixSettings,
         recent: List<Triple<String, String, Long>> = emptyList(),
-        targetMood: MoodVector? = null, targetManual: Boolean = false): ScoredCandidate? =
-        candidates
+        targetMood: MoodVector? = null, targetManual: Boolean = false,
+        dayEpoch: Long = 0): ScoredCandidate? {
+        val scored = candidates
             .asSequence()
             .filter { it.id != current.id }
             .filter { settings.onlineCandidates || !it.online }
             .map { score(current, it, settings, recent, targetMood, targetManual) }
-            .maxByOrNull { it.score }
+            .toList()
+        if (scored.isEmpty()) return null
+        if (dayEpoch == 0L) return scored.maxByOrNull { it.score }
+        fun jitter(id: String): Double {
+            val h = (id.hashCode().toLong() * 31 + dayEpoch * 2654435761L)
+            val u = ((h xor (h ushr 33)) and 0xFFFF).toDouble() / 0xFFFF
+            return (u - 0.5) * 0.06
+        }
+        val jittered = scored.map { it to (it.score + jitter(it.track.id)).coerceIn(0.0, 1.0) }
+        val best = jittered.maxOf { it.second }
+        val pool = jittered.filter { it.second >= best - 0.045 }
+        if (pool.size == 1) return pool.first().first
+        val seed = (current.id.hashCode().toLong() * 31 + dayEpoch * 17)
+        val idx = Math.floorMod((seed xor (seed ushr 33)).toInt(), pool.size)
+        return pool.sortedBy { it.first.track.id }[idx].first
+    }
 
     // ---------------------------------------------------------------
     // Transition geometry — stage (а) API
@@ -336,13 +495,129 @@ object AutomixEngine {
                 incoming.structure.first().startSec.toDouble().coerceAtLeast(0.0)
             else -> 0.0
         }
-        val structureBased = outro != null || intro != null
-        val reason = when {
-            outro != null && intro != null -> "structure: outro→intro segments"
-            outro != null -> "structure: outro segment, linear start"
-            intro != null -> "structure: intro bed, duration fallback outro"
-            else -> "no confident structure — duration-based fallback"
+        // Vocal-aware exit adjustment (P0-4): a voice-over-voice overlap is the single most
+        // audible mixing failure — two lead vocals fighting never sounds like a blend. When
+        // both sides of the joint are vocally hot in the first overlap seconds, the exit
+        // point is re-searched within ±6s for the minimum voice×voice product, penalized by
+        // distance from the structural base point. Hints, never separation — the vocal
+        // detector is a heuristic, so this nudges, it never overrides structure entirely.
+        var outAdjusted = outroStart
+        var vocalAdjusted = false
+        if (outgoing != null && incoming != null && durationSec > 0.0) {
+            val inVoice = incoming.vocalRisk(introStart.toFloat(), (introStart + 3.0).toFloat())
+            if (inVoice != null && inVoice >= 0.20f) {
+                fun clash(outSec: Double): Double {
+                    val ov = outgoing.vocalRisk(outSec.toFloat(), (outSec + 3.0).toFloat()) ?: return Double.MAX_VALUE
+                    return ov.toDouble() * inVoice
+                }
+                val lower = maxOf(outroStart - 6.0, durationSec * 0.45)
+                val upper = minOf(outroStart + 6.0, durationSec - fadeSec - 0.5)
+                if (upper > lower) {
+                    var best = outroStart; var bestScore = clash(outroStart)
+                    var probe = lower
+                    while (probe <= upper) {
+                        val c = clash(probe)
+                        if (c < bestScore - 0.01) { bestScore = c; best = probe }
+                        probe += 0.5
+                    }
+                    if (best != outroStart && clash(best) < clash(outroStart) * 0.75) {
+                        outAdjusted = best; vocalAdjusted = true
+                    }
+                }
+            }
         }
-        return TransitionPoints(outroStart, introStart, fadeSec, structureBased, reason)
+        // Beat/phrase snapping (P0-5): fade boundaries land on the measured grid when one
+        // covers the position — phrase boundaries (≈16 beats) win over downbeats, downbeats
+        // over plain beats, inside a ±0.75s tolerance. Off-grid material (rubato, ambient)
+        // has no confident sections and simply keeps its structural/fallback points.
+        fun snap(analysis: TrackAnalysis, positionSec: Double): Pair<Double, Boolean> {
+            val section = analysis.beatSectionAt(positionSec.toFloat()) ?: return positionSec to false
+            val cands = section.snapCandidates((positionSec - 0.75).toFloat(), 1.5f)
+            if (cands.isEmpty()) return positionSec to false
+            val best = cands.minByOrNull { (t, prio) -> prio * 10_000 + (kotlin.math.abs(t - positionSec) * 1000).toInt() }
+                ?: return positionSec to false
+            return if (kotlin.math.abs(best.first - positionSec) <= 0.75) best.first.toDouble() to true
+                else positionSec to false
+        }
+        var snapped = false
+        var finalOut = outAdjusted
+        var finalIn = introStart
+        if (outgoing != null) { val s = snap(outgoing, outAdjusted); if (s.second) { finalOut = s.first; snapped = true } }
+        if (incoming != null) { val s = snap(incoming, introStart); if (s.second) { finalIn = s.first; snapped = true } }
+
+        val structureBased = outro != null || intro != null
+        val reason = buildString {
+            append(when {
+                outro != null && intro != null -> "structure: outro→intro segments"
+                outro != null -> "structure: outro segment, linear start"
+                intro != null -> "structure: intro bed, duration fallback outro"
+                else -> "no confident structure — duration-based fallback"
+            })
+            if (vocalAdjusted) append(", vocal-aware exit")
+            if (snapped) append(", beat-snapped")
+        }
+        return TransitionPoints(finalOut, finalIn, fadeSec, structureBased, reason)
+    }
+
+    // ---------------------------------------------------------------
+    // Transition quality prediction (P2-9) — scoring the mix BEFORE it plays
+    // ---------------------------------------------------------------
+
+    /** Predicted quality of one planned transition, 0..1, plus confidence in the evidence. */
+    data class TransitionQuality(val score: Double, val confidence: Double)
+
+    /**
+     * How well this exact pair mixes at these exact points — orthogonal to feature similarity:
+     * two tracks can be perfectly alike and still collide (lead vocals fighting through the
+     * whole overlap). Components, all honestly degraded when evidence is missing:
+     *  - vocal safety (0.40): voice×voice conflict integrated over 12 overlap samples,
+     *    weighted by the quieter deck's gain at each moment
+     *  - tempo lock (0.40): octave-folded local-BPM gap AT the mix positions; sustained
+     *    blends demand a tight lock, short cuts forgive — we only do sustained blends today
+     *  - harmony (0.20): Camelot compatibility, neutral when either key unknown
+     *  - coverage multiplier: material actually available vs the fade length
+     * Confidence reports evidence quality (beat grid strength, vocal measurement presence,
+     * key confidence) — consumers may weigh the prediction accordingly.
+     */
+    fun transitionQuality(from: TrackAnalysis, to: TrackAnalysis, points: TransitionPoints): TransitionQuality {
+        if (points.fadeSec <= 0.0 || points.outroStartSec < 0.0 || points.introStartSec < 0.0)
+            return TransitionQuality(0.0, 0.0)
+        val samples = 12
+        var conflict = 0.0
+        var vocalMeasured = 0
+        for (i in 0 until samples) {
+            val t = i.toDouble() / samples
+            val outPos = (points.outroStartSec + t * points.fadeSec).toFloat()
+            val inPos = (points.introStartSec + t * points.fadeSec).toFloat()
+            val win = (points.fadeSec / samples).coerceAtLeast(0.25).toFloat()
+            val ov = from.vocalRisk(outPos, outPos + win)
+            val iv = to.vocalRisk(inPos, inPos + win)
+            if (ov != null && iv != null) vocalMeasured++
+            // equal-power gains of the plain blend at this moment
+            val gOut = kotlin.math.cos(t * Math.PI / 2)
+            val gIn = kotlin.math.sin(t * Math.PI / 2)
+            conflict += (ov?.toDouble() ?: 0.3) * (iv?.toDouble() ?: 0.3) * minOf(gOut, gIn)
+        }
+        val vocalSafety = (1.0 - 2.0 * conflict / samples).coerceIn(0.0, 1.0)
+        val bpmA = from.localBpm(points.outroStartSec.toFloat()) ?: from.bpm
+        val bpmB = to.localBpm(points.introStartSec.toFloat()) ?: to.bpm
+        val tempo = if (bpmA != null && bpmB != null && bpmA > 0 && bpmB > 0) {
+            val a = bpmA.toDouble(); val b = bpmB.toDouble()
+            val gap = minOf(kotlin.math.abs(a - b), kotlin.math.abs(a - b * 2), kotlin.math.abs(a - b * 0.5)) / a
+            (1.0 - gap / 0.12).coerceIn(0.0, 1.0)
+        } else 0.4
+        val harmony = keyCompatibility(from.keyTonic, from.keyMinor, to.keyTonic, to.keyMinor)
+        val availOut = (from.durationSec - points.outroStartSec).coerceAtLeast(0.0)
+        val availIn = (to.durationSec - points.introStartSec).coerceAtLeast(0.0)
+        val coverage = (minOf(availOut, availIn) / points.fadeSec).coerceIn(0.0, 1.0)
+        val score = (tempo * 0.40 + vocalSafety * 0.40 + harmony * 0.20) * coverage
+        val gridConf = minOf(
+            from.beatSectionAt(points.outroStartSec.toFloat())?.confidence ?: 0f,
+            to.beatSectionAt(points.introStartSec.toFloat())?.confidence ?: 0f).toDouble()
+        val keyConf = if (from.keyTonic >= 0 && to.keyTonic >= 0)
+            minOf(from.keyConfidence, to.keyConfidence).toDouble() else 0.0
+        val confidence = (gridConf * 0.45 + (vocalMeasured.toDouble() / samples) * 0.40 + keyConf * 0.15)
+            .coerceIn(0.0, 1.0)
+        return TransitionQuality(score.coerceIn(0.0, 1.0), confidence)
     }
 }

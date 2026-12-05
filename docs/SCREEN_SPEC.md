@@ -227,12 +227,16 @@ keystore internals · auto-retry spinners with no cancel.
    Interface scale slider + Reset + Ctrl±/Ctrl0 hint.
 3. **Playback & Automix** — Autoplay; Automix mode selector (`Off` / `Gapless` /
    `Crossfade` / `Automix` / `Smart Mix`) with plain-language 1-line descriptions,
-   contextual fade-duration slider (`2–12 s`), Smart Mix matching style (`Smooth` /
-   `Balanced` / `Experimental`), and `Offline library only` candidate-source toggle;
-   quality/network choices *only if* they map to a user-visible outcome ("Download over
-   Wi-Fi only" — never codec names). Active non-`Off` modes show a compact status pill
-   in Now Playing (tappable to switch or turn off), and tracks appended by Smart Mix
-   carry a visible `Auto` badge in the queue.
+   contextual fade-duration slider (`2–12 s`), **Smart Mix vibe** selector (`Auto`
+   delegating to Session Mood · `High energy` · `Chill` · `Instrumental` · `Night drive`),
+   Smart Mix matching style (`Smooth` / `Balanced` / `Experimental`), manual mood
+   strength, and `Offline library only` candidate-source toggle; quality/network choices
+   *only if* they map to a user-visible outcome ("Download over Wi-Fi only" — never
+   codec names). Active non-`Off` modes show a compact status pill in Now Playing
+   (including the chosen vibe when set, tappable to switch or turn off). In the queue,
+   auto-picked and actively transitioning tracks show compact, jargon-free explainability
+   badges: measured `BPM` (only when analyzed), `% match` compatibility, and human-language
+   transition tool (`Smooth blend` / `Beat cut` / `Echo fade` — never raw enum names).
 4. **Library & storage** — Saved music (manage/downloads) · cache size limit ·
    export local data.
 5. **Devices** — Kasane Connect row → sub-screen (pairing, online devices, on/off lives

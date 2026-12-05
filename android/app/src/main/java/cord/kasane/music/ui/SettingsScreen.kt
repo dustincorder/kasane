@@ -473,6 +473,7 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
     val aggression by app.settings.automixAggression.collectAsState()
     val online by app.settings.automixOnlineCandidates.collectAsState()
     val strictness by app.settings.automixMoodStrictness.collectAsState()
+    val vibe by app.settings.automixVibe.collectAsState()
     var open by remember { mutableStateOf(false) }
     val current = cord.kasane.music.automix.AutomixSettings(
         mode = mode,
@@ -480,6 +481,7 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
         aggression = aggression,
         onlineCandidates = online,
         moodStrictness = strictness,
+        vibe = vibe,
     )
     ListItem(
         headlineContent = { Text("Automix", style = MaterialTheme.typography.titleSmall) },

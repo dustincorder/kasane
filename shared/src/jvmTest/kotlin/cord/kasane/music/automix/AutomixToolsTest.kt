@@ -1,0 +1,137 @@
+package cord.kasane.music.automix
+
+import cord.kasane.music.analysis.BeatSection
+import cord.kasane.music.analysis.TrackAnalysis
+import cord.kasane.music.analysis.VocalSection
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Execution-planning verification: tool selection matrix, tempo-sync ≤1% rule,
+ *  loudness clamping, envelope shapes. Pure shared — no players. */
+class AutomixToolsTest {
+
+    private fun analysis(bpm: Float = 120f, vocal: List<VocalSection> = emptyList(),
+        grid: Boolean = true, lufs: Float = -12f, dur: Float = 200f) = TrackAnalysis(
+        version = 3, durationSec = dur, bpm = bpm, keyTonic = 9, keyMinor = true, keyConfidence = 0.6f,
+        lufsI = lufs, energyDb = -12f,
+        beatSections = if (grid) listOf(BeatSection(0f, dur, bpm, 0f, 0.8f, 0)) else emptyList(),
+        vocalSections = vocal)
+
+    private fun points(outro: Double = 180.0, intro: Double = 0.0, fade: Double = 8.0) =
+        TransitionPoints(outro, intro, fade, true, "test")
+
+    // ---- tool selection ----
+
+    @Test fun `compatible pair picks crossfade`() {
+        val p = AutomixTools.planExecution(analysis(120f), analysis(121f), points())
+        assertEquals(AutomixTools.TransitionTool.CROSSFADE, p.tool)
+        assertNull(p.echo)
+    }
+
+    @Test fun `wide tempo gap picks beat cut`() {
+        val p = AutomixTools.planExecution(analysis(120f), analysis(140f), points())
+        assertEquals(AutomixTools.TransitionTool.BEAT_CUT, p.tool)
+        assertTrue(p.reason.contains("tempo gap"))
+    }
+
+    @Test fun `octave-equivalent tempo gap does NOT trigger beat cut`() {
+        // 120 vs 240 — grooves lock 1:2 without stretch; folded gap ≈ 0
+        val p = AutomixTools.planExecution(analysis(120f), analysis(240f), points())
+        assertEquals(AutomixTools.TransitionTool.CROSSFADE, p.tool)
+    }
+
+    @Test fun `voice-on-voice overlap picks echo out`() {
+        val hot = listOf(VocalSection(0f, 200f, 0.8f))
+        val p = AutomixTools.planExecution(analysis(120f, vocal = hot), analysis(121f, vocal = hot), points())
+        assertEquals(AutomixTools.TransitionTool.ECHO_OUT, p.tool)
+        assertTrue("echo beat-synced: ${p.echo?.delayMs}", p.echo!!.delayMs in 400..600) // 500ms at 120bpm
+    }
+
+    @Test fun `no confident grid falls back to crossfade even with wide tempo gap`() {
+        val p = AutomixTools.planExecution(analysis(120f, grid = false), analysis(140f, grid = false), points())
+        assertEquals(AutomixTools.TransitionTool.CROSSFADE, p.tool)
+    }
+
+    @Test fun `missing analyses degrade to plain crossfade honestly`() {
+        val p = AutomixTools.planExecution(null, null, points())
+        assertEquals(AutomixTools.TransitionTool.CROSSFADE, p.tool)
+        assertEquals(1.0f, p.incomingSpeed)
+        assertEquals(1.0f, p.incomingGain)
+    }
+
+    // ---- tempo-sync rule ----
+
+    @Test fun `sync applies when gap small and reports honest ratio`() {
+        val (speed, synced) = AutomixTools.tempoSyncRatio(120.0, 124.0)
+        assertTrue(synced)
+        assertEquals(120.0 / 124.0, speed.toDouble(), 0.001)
+    }
+
+    @Test fun `sync applies partially when clamped residual stays within 1 percent`() {
+        // gap 6.5% — clamped stretch 6% leaves 0.5% residual: tight enough to lock
+        val (speed, synced) = AutomixTools.tempoSyncRatio(120.0, 127.8)
+        assertTrue("residual small — should sync", synced)
+        assertEquals(0.94f, speed, 0.001f)
+    }
+
+    @Test fun `sync honestly refuses when residual exceeds 1 percent`() {
+        // gap 8% — clamp leaves ~2%: drifts instead of locking, honest 1.0
+        val (speed, synced) = AutomixTools.tempoSyncRatio(120.0, 129.6)
+        assertFalse(synced)
+        assertEquals(1.0f, speed)
+    }
+
+    @Test fun `sync refuses garbage input`() {
+        assertEquals(1.0f, AutomixTools.tempoSyncRatio(0.0, 120.0).first)
+        assertEquals(1.0f, AutomixTools.tempoSyncRatio(120.0, -5.0).first)
+    }
+
+    // ---- loudness ----
+
+    @Test fun `louder incoming attenuates toward outgoing`() {
+        val g = AutomixTools.loudnessIncomingGain(-14f, -8f) // incoming 6dB louder
+        assertTrue("attenuate: $g", g < 0.51f && g > 0.49f) // ≈ -6dB
+    }
+
+    @Test fun `quieter incoming boosts within clamp`() {
+        val g = AutomixTools.loudnessIncomingGain(-10f, -13f) // incoming 3dB quieter
+        assertTrue("boost: $g", g in 1.3f..1.5f)
+    }
+
+    @Test fun `extreme mismatch clamps at 6dB`() {
+        val g = AutomixTools.loudnessIncomingGain(-8f, -30f)
+        assertTrue("clamped: $g", g <= 2.0f)
+    }
+
+    // ---- envelopes ----
+
+    @Test fun `crossfade envelope is the equal-power identity`() {
+        for (t in listOf(0.0, 2.0, 4.0, 6.0, 8.0)) {
+            assertEquals(AutomixTiming.rampFactors(t / 8.0).first,
+                AutomixTools.gainOut(AutomixTools.TransitionTool.CROSSFADE, t, 8.0), 0.001)
+        }
+    }
+
+    @Test fun `beat cut compresses the transition into a quarter second`() {
+        val tool = AutomixTools.TransitionTool.BEAT_CUT
+        assertEquals(1.0, AutomixTools.gainOut(tool, 0.0, 8.0), 0.001)
+        assertEquals(0.0, AutomixTools.gainOut(tool, 0.26, 8.0), 0.001)
+        assertEquals(1.0, AutomixTools.gainIn(tool, 0.09, 8.0), 0.001)
+        // the rest of the fade window: outgoing silent, incoming full — no long blend
+        assertEquals(0.0, AutomixTools.gainOut(tool, 4.0, 8.0), 0.001)
+        assertEquals(1.0, AutomixTools.gainIn(tool, 4.0, 8.0), 0.001)
+    }
+
+    @Test fun `echo out ducks the voice early but keeps power decay through the fade`() {
+        val tool = AutomixTools.TransitionTool.ECHO_OUT
+        val early = AutomixTools.gainOut(tool, 1.5, 8.0)
+        val crossfadeAtSame = AutomixTools.gainOut(AutomixTools.TransitionTool.CROSSFADE, 1.5, 8.0)
+        assertTrue("voice leaves earlier than crossfade: $early vs $crossfadeAtSame",
+            early < crossfadeAtSame * 0.6)
+        assertEquals(0.0, AutomixTools.gainOut(tool, 8.0, 8.0), 0.001)
+    }
+}

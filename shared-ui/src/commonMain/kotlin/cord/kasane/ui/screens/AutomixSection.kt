@@ -43,9 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.automix.AutomixSettings
+import cord.kasane.music.automix.AutomixTools
 import cord.kasane.music.automix.MixAggression
 import cord.kasane.music.automix.MixMode
 import cord.kasane.music.automix.MoodStrictness
+import cord.kasane.music.automix.SmartMixVibe
 import cord.kasane.ui.components.KasaneChoiceChip
 import cord.kasane.ui.components.KasaneSlider
 import kotlin.math.roundToInt
@@ -98,6 +100,32 @@ val MoodStrictness.plainDescription: String
         MoodStrictness.LOOSE -> "Treats your manual mood as a gentle hint."
     }
 
+val SmartMixVibe.displayTitle: String
+    get() = when (this) {
+        SmartMixVibe.AUTO -> "Auto"
+        SmartMixVibe.HIGH_ENERGY -> "High energy"
+        SmartMixVibe.CHILL -> "Chill"
+        SmartMixVibe.INSTRUMENTAL -> "Instrumental"
+        SmartMixVibe.NIGHT_DRIVE -> "Night drive"
+    }
+
+val SmartMixVibe.plainDescription: String
+    get() = when (this) {
+        SmartMixVibe.AUTO -> "Follows your session mood automatically or from your manual mood pick."
+        SmartMixVibe.HIGH_ENERGY -> "Upbeat tempo and high-impact tracks for workouts and club flow."
+        SmartMixVibe.CHILL -> "Laid-back, warm, unhurried grooves."
+        SmartMixVibe.INSTRUMENTAL -> "Prefers low-vocal beats and textures for focus."
+        SmartMixVibe.NIGHT_DRIVE -> "Steady mid-tempo pulse with dark, atmospheric character."
+    }
+
+/** Human-language transition tool label — never leaks raw enum names into UI. */
+val AutomixTools.TransitionTool.displayLabel: String
+    get() = when (this) {
+        AutomixTools.TransitionTool.CROSSFADE -> "Smooth blend"
+        AutomixTools.TransitionTool.BEAT_CUT -> "Beat cut"
+        AutomixTools.TransitionTool.ECHO_OUT -> "Echo fade"
+    }
+
 /** Compact one-line summary for Settings rows and player status pills. */
 fun automixSummary(settings: AutomixSettings): String {
     val secs = settings.crossfadeSec.roundToInt().coerceIn(2, 12)
@@ -107,7 +135,9 @@ fun automixSummary(settings: AutomixSettings): String {
         MixMode.CROSSFADE -> "Crossfade · ${secs}s"
         MixMode.AUTOMIX -> "Automix · ${secs}s"
         MixMode.SMART_MIX -> buildString {
-            append("Smart Mix · ${secs}s")
+            append("Smart Mix")
+            if (settings.vibe != SmartMixVibe.AUTO) append(" · ${settings.vibe.displayTitle}")
+            append(" · ${secs}s")
             if (!settings.onlineCandidates) append(" · Offline")
         }
     }
@@ -259,6 +289,28 @@ fun AutomixSection(
         }
 
         if (settings.mode == MixMode.SMART_MIX) {
+            HorizontalDivider(color = colors.outlineVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Mix vibe", style = MaterialTheme.typography.titleSmall)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SmartMixVibe.entries.forEach { vibe ->
+                        KasaneChoiceChip(
+                            label = vibe.displayTitle,
+                            selected = settings.vibe == vibe,
+                            onClick = { onChange(settings.copy(vibe = vibe)) },
+                        )
+                    }
+                }
+                Text(
+                    settings.vibe.plainDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+
             HorizontalDivider(color = colors.outlineVariant)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Matching style", style = MaterialTheme.typography.titleSmall)
@@ -415,32 +467,92 @@ fun AutomixQuickDialog(
     )
 }
 
+/** Formats the concise transition text inside [QueueTransitionBadges] (pure helper for tests & UI). */
+fun formatTransitionPillText(info: AutomixTools.QueueTransitionInfo, compact: Boolean): String? {
+    val parts = buildList {
+        if (info.autoAdded) add("Auto")
+        info.matchPercent?.takeIf { it in 1..100 }?.let { pct ->
+            add(if (compact) "$pct%" else "$pct% match")
+        }
+        info.tool?.let { add(it.displayLabel) }
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/**
+ * Compact, single-line queue explainability badges (P2-10):
+ * - Neutral `124 BPM` capsule when measured tempo is known (omitted when unanalyzed).
+ * - Tonal `[⇄ Auto · 88% match · Smooth blend]` capsule (adapts to `[⇄ Auto · 88% · Smooth blend]`
+ *   on [compact] <560 dp widths so phone rows and narrow side-panes stay crisp and uncluttered).
+ */
+@Composable
+fun QueueTransitionBadges(
+    info: AutomixTools.QueueTransitionInfo?,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    if (info == null || !info.hasAnySignal) return
+    val colors = MaterialTheme.colorScheme
+    val bpmValue = info.bpm?.takeIf { it > 0 }
+    val pillText = formatTransitionPillText(info, compact)
+    if (bpmValue == null && pillText == null) return
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (bpmValue != null) {
+            Surface(
+                color = colors.surfaceContainerHigh,
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+            ) {
+                Text(
+                    "$bpmValue BPM",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                )
+            }
+        }
+        if (pillText != null) {
+            Surface(
+                color = if (info.autoAdded) colors.primaryContainer.copy(alpha = 0.80f) else colors.secondaryContainer.copy(alpha = 0.80f),
+                shape = RoundedCornerShape(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.CompareArrows,
+                        contentDescription = null,
+                        modifier = Modifier.size(11.dp),
+                        tint = if (info.autoAdded) colors.onPrimaryContainer else colors.onSecondaryContainer,
+                    )
+                    Text(
+                        pillText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (info.autoAdded) colors.onPrimaryContainer else colors.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Compact, unmistakable queue badge marking tracks appended automatically by Smart Mix. */
 @Composable
 fun AutoAddedQueueBadge(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        color = colors.primaryContainer.copy(alpha = 0.78f),
-        shape = RoundedCornerShape(6.dp),
+    QueueTransitionBadges(
+        info = AutomixTools.QueueTransitionInfo(autoAdded = true),
+        compact = true,
         modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.CompareArrows,
-                contentDescription = "Auto-added by Smart Mix",
-                modifier = Modifier.size(11.dp),
-                tint = colors.onPrimaryContainer,
-            )
-            Text(
-                "Auto",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onPrimaryContainer,
-                maxLines = 1,
-            )
-        }
-    }
+    )
 }

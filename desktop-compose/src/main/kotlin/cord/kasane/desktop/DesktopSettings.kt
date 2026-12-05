@@ -54,6 +54,8 @@ data class Preferences(
     val mixOnlineCandidates: Boolean = true,
     /** How strongly a manual session mood steers Smart Mix: STRICT / BALANCED / LOOSE. */
     val mixMoodStrictness: String = "BALANCED",
+    /** Smart Mix vibe preset: AUTO / HIGH_ENERGY / CHILL / INSTRUMENTAL / NIGHT_DRIVE. */
+    val mixVibe: String = "AUTO",
     val scrobbleService: String = "off",
     /** Last.fm user's own API account + session; secrets stay in this local file, never logged. */
     val lastfmApiKey: String = "",
@@ -112,6 +114,7 @@ class DesktopSettings(private val file: File) {
             mixAggression = cfg.aggression.name,
             mixOnlineCandidates = cfg.onlineCandidates,
             mixMoodStrictness = cfg.moodStrictness.name,
+            mixVibe = cfg.vibe.name,
         )
     }
 
@@ -122,6 +125,7 @@ class DesktopSettings(private val file: File) {
             aggression = runCatching { cord.kasane.music.automix.MixAggression.valueOf(p.mixAggression) }.getOrDefault(cord.kasane.music.automix.MixAggression.BALANCED),
             onlineCandidates = p.mixOnlineCandidates,
             moodStrictness = runCatching { cord.kasane.music.automix.MoodStrictness.valueOf(p.mixMoodStrictness) }.getOrDefault(cord.kasane.music.automix.MoodStrictness.BALANCED),
+            vibe = runCatching { cord.kasane.music.automix.SmartMixVibe.valueOf(p.mixVibe) }.getOrDefault(cord.kasane.music.automix.SmartMixVibe.AUTO),
         )
 
         fun scrobbleConfigOf(p: Preferences) = cord.kasane.music.scrobble.ScrobbleConfig(

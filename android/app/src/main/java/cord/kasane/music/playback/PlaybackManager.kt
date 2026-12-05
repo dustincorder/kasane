@@ -26,6 +26,8 @@ data class PlaybackUiState(
     /** Queue indices appended by the Smart Mix engine — honest "Kasane chose this" marking.
      *  Entry-level state, not a track fact: the same track queued by hand is not marked. */
     val autoAddedIndices: Set<Int> = emptySet(),
+    /** Per-queue-index transition explainability (BPM, % Match, TransitionTool, autoAdded). */
+    val transitionInfo: Map<Int, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo> = emptyMap(),
 )
 
 internal fun shouldPauseOnToggle(playWhenReady: Boolean, state: Int, hasError: Boolean): Boolean =
@@ -99,6 +101,34 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
             autoAddedIndices = (0 until player.mediaItemCount)
                 .filter { player.getMediaItemAt(it).mediaMetadata.extras?.getBoolean("automix") == true }
                 .toSet(),
+            transitionInfo = buildMap {
+                for (i in 0 until player.mediaItemCount) {
+                    val mediaItem = player.getMediaItemAt(i)
+                    val busEntry = AutomixLiveBadgeBus.byMediaId[mediaItem.mediaId]
+                    val extras = mediaItem.mediaMetadata.extras
+                    val isAuto = (extras?.getBoolean("automix", false) == true) || (busEntry?.autoAdded == true)
+                    val tool = cord.kasane.music.automix.AutomixTools.TransitionTool.fromNameOrNull(extras?.getString("mixTool"))
+                        ?: busEntry?.tool
+                    val matchRaw = extras?.getFloat("mixMatch", -1f) ?: -1f
+                    val matchPct = if (matchRaw > 0f) kotlin.math.round(matchRaw * 100f).toInt().coerceIn(1, 100)
+                        else busEntry?.matchPercent
+                    val bpm = extras?.getInt("mixBpm", -1)?.takeIf { it > 0 } ?: busEntry?.bpm
+                    if (isAuto || tool != null || matchPct != null || bpm != null) {
+                        put(i, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
+                            tool = tool,
+                            matchPercent = matchPct,
+                            bpm = bpm,
+                            autoAdded = isAuto,
+                        ))
+                    }
+                }
+                AutomixLiveBadgeBus.upcoming?.let { (idx, live) ->
+                    if (idx in 0 until player.mediaItemCount) {
+                        val prev = get(idx)
+                        put(idx, live.copy(autoAdded = live.autoAdded || prev?.autoAdded == true))
+                    }
+                }
+            },
             canSkipNext = player.hasNextMediaItem(), canSkipPrevious = player.hasPreviousMediaItem() || player.currentPosition > 3000)
     }
     private fun upcoming(player: Player): List<Int> {

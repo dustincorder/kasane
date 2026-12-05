@@ -30,6 +30,9 @@ interface AudioEngine : AutoCloseable {
 
     /** Play [url] from [startSec]; [userAgent] must match the client the URL was issued to. */
     fun load(url: String, userAgent: String?, startSec: Double, play: Boolean)
+    /** Raw command/property escape hatches for DSP tooling — mpv implements, fakes may no-op. */
+    fun command(vararg args: String) {}
+    fun setProperty(name: String, value: Double) {}
     fun setPaused(paused: Boolean)
     fun seek(sec: Double)
     fun setVolume(percent: Double)

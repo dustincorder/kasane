@@ -171,13 +171,17 @@ class PlaybackService : MediaSessionService() {
         // only survives in the discontinuity's oldPosition; capture it there, use within a second
         var preJumpPositionMs = -1L
         var preJumpAtMs = 0L
+        // Automix DSP stage: beat-synced echo + smoothed loudness gain, inert unless a
+        // transition engages it — bit-transparent passthrough otherwise.
+        val automixDsp = AutomixEchoProcessor()
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder()
                     .setAudioProcessors(arrayOf(
                         androidx.media3.exoplayer.audio.TeeAudioProcessor(silenceTap),
-                        androidx.media3.exoplayer.audio.TeeAudioProcessor(analysisTap)))
+                        androidx.media3.exoplayer.audio.TeeAudioProcessor(analysisTap),
+                        automixDsp))
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }
@@ -261,14 +265,23 @@ class PlaybackService : MediaSessionService() {
         // audio-focus handling — overlapping two focus-holding players would fight.
         val androidAutomix = AndroidAutomix(app.analysisController, app.offline, app.localLibrary,
             app.profileManager, app.database.trackDao(), app.ytProvider)
-        automixController = AutomixController(app, player, scope, androidAutomix) {
+        automixController = AutomixController(app, player, scope, androidAutomix, automixDsp) {
             val sbNetwork = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(15000)
             var sbPlayer: ExoPlayer? = null
             val sbFactory = buildMediaSourceFactory(app, sbNetwork) {
                 sbPlayer?.let { (it.currentMediaItem?.mediaId to it.currentPosition) } ?: (null to 0L)
             }
-            ExoPlayer.Builder(this).setMediaSourceFactory(sbFactory)
+            val sbDsp = AutomixEchoProcessor().also { automixController?.standbyDsp = it }
+            val sbRenderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+                override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
+                    enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder()
+                        .setAudioProcessors(arrayOf(sbDsp))
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
+            }
+            ExoPlayer.Builder(this).setMediaSourceFactory(sbFactory).setRenderersFactory(sbRenderers)
                 .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(C.USAGE_MEDIA).build(), false)
                 .build().also {

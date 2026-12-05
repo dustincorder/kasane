@@ -76,6 +76,7 @@ fun TrackListItem(
     isLoading: Boolean = false,
     menu: List<MenuEntry> = emptyList(),
     mood: MoodVector? = null,
+    subtitleExtra: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -115,6 +116,11 @@ fun TrackListItem(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 TrackMoodTag(mood, compact = true, singleLabelWhenCompact = true)
+            }
+            if (subtitleExtra != null) {
+                Box(Modifier.padding(top = 3.dp)) {
+                    subtitleExtra()
+                }
             }
         }
         if (menu.isNotEmpty()) Box {

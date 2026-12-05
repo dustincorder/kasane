@@ -25,6 +25,8 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--stream-smoke") exitDesktop(runStreamSmoke())
     if (args.firstOrNull() == "--automix-smoke") exitDesktop(runAutomixSmoke())
     if (args.firstOrNull() == "--local-smoke") exitDesktop(runLocalSmoke())
+    if (args.firstOrNull() == "--dsp-smoke") exitDesktop(runDspSmoke())
+    if (args.firstOrNull() == "--key-probe") exitDesktop(runKeyProbe())
     if (args.firstOrNull() == "--idle") exitDesktop(runIdle(args.getOrElse(1) { "60" }.toIntOrNull() ?: 60))
     if (args.firstOrNull() == "--mpris") exitDesktop(runMpris(args.getOrElse(1) { "60" }.toIntOrNull() ?: 60, args.getOrNull(2)))
     if (args.firstOrNull() == "--smoke") exitDesktop(runSmoke(args.drop(1).joinToString(" ").ifBlank { "Daft Punk Around the World" }))

@@ -101,13 +101,14 @@ import cord.kasane.music.model.Track
 import cord.kasane.music.profile.MoodVector
 import cord.kasane.music.provider.CloudLikeState
 import cord.kasane.music.provider.TrackLinks
+import cord.kasane.music.automix.AutomixTools
 import cord.kasane.ui.components.LikedSongsArtwork
 import cord.kasane.ui.components.TrackMoodTag
 import cord.kasane.ui.components.buildCollectionMenuEntries
 import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.components.isCollectionMenuEligible
 import cord.kasane.ui.components.MenuEntry
-import cord.kasane.ui.screens.AutoAddedQueueBadge
+import cord.kasane.ui.screens.QueueTransitionBadges
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 
@@ -369,6 +370,7 @@ fun TrackRow(
     menuExtras: List<MenuEntry> = emptyList(),
     showMoodTag: Boolean = false,
     autoAdded: Boolean = false,
+    transitionInfo: AutomixTools.QueueTransitionInfo? = null,
     onPlay: () -> Unit = { actions.play(track) },
 ) {
     val hover = remember { MutableInteractionSource() }
@@ -444,9 +446,14 @@ fun TrackRow(
                         val mood = remember(track.id) { actions.trackMood(track.id) }
                         TrackMoodTag(mood, compact = true, singleLabelWhenCompact = true)
                     }
-                    if (autoAdded) {
-                        AutoAddedQueueBadge()
-                    }
+                }
+                val badgeInfo = transitionInfo ?: if (autoAdded) AutomixTools.QueueTransitionInfo(autoAdded = true) else null
+                if (badgeInfo != null && badgeInfo.hasAnySignal) {
+                    QueueTransitionBadges(
+                        info = badgeInfo,
+                        compact = true,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
             val state = actions.likeState(track.id)

@@ -158,6 +158,8 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
         command("loadfile", url, "replace", -1, "start=${"%.3f".format(java.util.Locale.ROOT, startSec)}")
     }
 
+    override fun command(vararg args: String) = command(*(args as Array<out Any>))
+    override fun setProperty(name: String, value: Double) = command("set_property", name, value)
     override fun setPaused(paused: Boolean) = command("set_property", "pause", paused)
     override fun seek(sec: Double) = command("seek", sec, "absolute")
     override fun setVolume(percent: Double) = command("set_property", "volume", percent.coerceIn(0.0, 100.0))

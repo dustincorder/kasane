@@ -151,6 +151,9 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     private val mixStrictnessFlow = MutableStateFlow(prefs.getString(MIX_STRICTNESS, null)
         ?.let { runCatching { cord.kasane.music.automix.MoodStrictness.valueOf(it) }.getOrNull() }
         ?: cord.kasane.music.automix.MoodStrictness.BALANCED)
+    private val mixVibeFlow = MutableStateFlow(prefs.getString(MIX_VIBE, null)
+        ?.let { runCatching { cord.kasane.music.automix.SmartMixVibe.valueOf(it) }.getOrNull() }
+        ?: cord.kasane.music.automix.SmartMixVibe.AUTO)
 
     /** Automix modes (spec §4): Off/Gapless/Crossfade/Automix/Smart Mix. */
     val automixMode: StateFlow<cord.kasane.music.automix.MixMode> = mixModeFlow.asStateFlow()
@@ -166,11 +169,14 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     val automixMoodStrictness: StateFlow<cord.kasane.music.automix.MoodStrictness> = mixStrictnessFlow.asStateFlow()
     fun setAutomixMoodStrictness(value: cord.kasane.music.automix.MoodStrictness) { prefs.edit().putString(MIX_STRICTNESS, value.name).apply(); mixStrictnessFlow.value = value }
 
-    /** The assembled engine settings snapshot — one read, consistent across all four knobs. */
+    val automixVibe: StateFlow<cord.kasane.music.automix.SmartMixVibe> = mixVibeFlow.asStateFlow()
+    fun setAutomixVibe(value: cord.kasane.music.automix.SmartMixVibe) { prefs.edit().putString(MIX_VIBE, value.name).apply(); mixVibeFlow.value = value }
+
+    /** The assembled engine settings snapshot — one read, consistent across all five knobs. */
     fun automixSettings() = cord.kasane.music.automix.AutomixSettings(
         mode = mixModeFlow.value, crossfadeSec = mixCrossfadeFlow.value,
         aggression = mixAggressionFlow.value, onlineCandidates = mixOnlineFlow.value,
-        moodStrictness = mixStrictnessFlow.value)
+        moodStrictness = mixStrictnessFlow.value, vibe = mixVibeFlow.value)
 
     fun applyAutomixSettings(cfg: cord.kasane.music.automix.AutomixSettings) {
         setAutomixMode(cfg.mode)
@@ -178,6 +184,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         setAutomixAggression(cfg.aggression)
         setAutomixOnlineCandidates(cfg.onlineCandidates)
         setAutomixMoodStrictness(cfg.moodStrictness)
+        setAutomixVibe(cfg.vibe)
     }
 
     /** Timestamp of the last OTA check — backs the shared checker's rate limit. */
@@ -221,6 +228,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val MIX_AGGRESSION = "automixAggression"
         private const val MIX_ONLINE = "automixOnlineCandidates"
         private const val MIX_STRICTNESS = "automixMoodStrictness"
+        private const val MIX_VIBE = "automixVibe"
         private const val SESSION_MODE = "sessionMode"
         private const val LAST_UPDATE_CHECK_MS = "lastUpdateCheckMs"
         /** Public: the early crash handler reads this key before AppSettings exists. */

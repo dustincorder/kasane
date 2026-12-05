@@ -38,14 +38,24 @@ import kotlinx.coroutines.launch
  * GAPLESS needs no machinery on Media3: consecutive same-format timeline items already play
  * gaplessly — the honest platform truth, documented in the matrix.
  */
+/** Shared live transition badge bus so [PlaybackManager] surfaces both Smart Mix picks and immediate upcoming transitions. */
+object AutomixLiveBadgeBus {
+    @Volatile var upcoming: Pair<Int, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo>? = null
+    val byMediaId: java.util.concurrent.ConcurrentHashMap<String, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo> =
+        java.util.concurrent.ConcurrentHashMap()
+}
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AutomixController(
     private val app: KasaneApplication,
     private val player: ExoPlayer,
     private val scope: CoroutineScope,
     private val automix: AndroidAutomix,
+    private val mainDsp: AutomixEchoProcessor,
     private val standbyFactory: () -> ExoPlayer,
 ) {
+    /** The standby deck's own DSP stage — wired by the service when the factory builds one. */
+    @Volatile var standbyDsp: AutomixEchoProcessor? = null
     private var standby: ExoPlayer? = null
     private var rampJob: Job? = null
     private var handoffJob: Job? = null
@@ -55,12 +65,20 @@ class AutomixController(
      *  primes/fades exactly once even when the watcher ticks hundreds of times over it. */
     private var primedFor: String? = null
     private var fadeStartedFor: String? = null
+    private var badgePlannedFor: String? = null
     private var overlapOutgoing: String? = null
     private var overlapIncomingIndex: Int = -1
     private var userVolumeAtFade: Float = 1f
     private var fadeStartRealtimeMs: Long = 0L
     private var fadeSecActive: Double = 0.0
     private val smartPickedFor = mutableSetOf<String>()
+
+    /** The execution plan of the active (or last completed) transition — observability for
+     *  verification and the queue badge data source. */
+    @Volatile var lastPlan: cord.kasane.music.automix.AutomixTools.ExecutionPlan? = null
+        private set
+    @Volatile var activePlan: cord.kasane.music.automix.AutomixTools.ExecutionPlan? = null
+        private set
 
     /** The volume the user actually chose, while an overlap is ramping the real player volume.
      *  Null outside overlaps — persistence reads this so a crash mid-fade never restores a
@@ -94,6 +112,22 @@ class AutomixController(
                     // "ramp complete out=0,00" lines landing after the handoff).
                     rampJob?.cancel()
                     player.seekTo(target)
+                    // Tempo-release: the overlap ran with the incoming deck stretched onto the
+                    // outgoing groove; snapping back to 1.0 mid-track is an audible pitch-corrected
+                    // jump, so the main player inherits the ratio and glides back over ~5s.
+                    val syncedSpeed = activePlan?.takeIf { it.tempoSynced }?.incomingSpeed ?: 1f
+                    if (syncedSpeed != 1f) {
+                        player.setPlaybackSpeed(syncedSpeed)
+                        scope.launch {
+                            val steps = 20
+                            for (i in 1..steps) {
+                                delay(250)
+                                if (!player.isPlaying) break
+                                player.setPlaybackSpeed((syncedSpeed + (1f - syncedSpeed) * i / steps))
+                            }
+                            player.setPlaybackSpeed(1f)
+                        }
+                    }
                     // Restore synchronously, not in the job: the next boundary's fade can start
                     // within milliseconds on short chained tracks, and it must never capture
                     // the ramped-down residue as the user's volume (live-caught: userVol=6e-17).
@@ -116,9 +150,13 @@ class AutomixController(
                 } else {
                     player.volume = userVolumeAtFade
                 }
+                activePlan?.let { lastPlan = it }
+                activePlan = null
+                standbyDsp?.gainTarget = 1f
                 clearOverlap()
             } else {
                 // Manual skip/seek/track change mid-overlap: clean cancel, honest restart.
+                if (player.playbackParameters.speed != 1f) player.setPlaybackSpeed(1f)
                 cancelOverlap("manual transition reason=$reason")
             }
         }
@@ -154,13 +192,19 @@ class AutomixController(
         rampJob?.cancel(); handoffJob?.cancel()
         standby?.let { runCatching { it.stop(); it.release() } }
         standby = null
+        standbyDsp?.gainTarget = 1f
+        mainDsp.echoMix = 0f
+        mainDsp.inputEngaged = false
+        activePlan?.let { lastPlan = it }
+        activePlan = null
         if (overlapOutgoing != null) player.volume = userVolumeAtFade
         clearOverlap()
     }
 
     private fun clearOverlap() {
         overlapOutgoing = null; overlapIncomingIndex = -1
-        primedFor = null; fadeStartedFor = null
+        primedFor = null; fadeStartedFor = null; badgePlannedFor = null
+        AutomixLiveBadgeBus.upcoming = null
     }
 
     private fun settings() = app.settings.automixSettings()
@@ -223,12 +267,61 @@ class AutomixController(
             points.outroStartSec, points.introStartSec, fadeSec, durationMs / 1000.0) ?: return
         val positionSec = player.currentPosition / 1000.0
 
+        // Publish transition explainability for the upcoming pair right away (once per boundary+vibe/mode)
+        // so opening Queue at any point in the song shows the planned tool, % match, and measured BPM.
+        val badgeKey = "$boundaryKey:${mode.name}:${settings().vibe.name}"
+        if (badgePlannedFor != badgeKey) {
+            badgePlannedFor = badgeKey
+            val (outA, inA) = if (mode == MixMode.CROSSFADE) null to automix.honestAnalyses(outgoingTrack.id, incomingTrack.id).second
+            else automix.honestAnalyses(outgoingTrack.id, incomingTrack.id, durationMs / 1000.0)
+            val previewPlan = if (mode == MixMode.CROSSFADE) {
+                cord.kasane.music.automix.AutomixTools.planExecution(null, null, points)
+            } else {
+                cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, points)
+            }
+            val pct = kotlin.math.round(automix.scorePair(outgoingTrack, incomingTrack, settings()) * 100).toInt().coerceIn(1, 100)
+            val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val isAuto = incoming.mediaMetadata.extras?.getBoolean("automix") == true ||
+                AutomixLiveBadgeBus.byMediaId[incoming.mediaId]?.autoAdded == true
+            AutomixLiveBadgeBus.upcoming = nextIndex to cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
+                tool = previewPlan.tool,
+                matchPercent = pct,
+                bpm = bpm,
+                autoAdded = isAuto,
+            )
+        }
+
         if (positionSec >= schedule.primeAtSec && primedFor != boundaryKey && fadeStartedFor != boundaryKey) {
             primedFor = boundaryKey
-            primeStandby(incoming, schedule.introStartSec)
-            lastDecisionLog = "primed $boundaryKey outro=%.1f intro=%.1f fade=%.1fs structure=${points.structureBased} (${points.reason})".format(
-                points.outroStartSec, points.introStartSec, fadeSec)
+            // Execution planning (wave 3): the tool, tempo-sync ratio, loudness scalar and echo
+            // parameters derive from the SAME honest analyses as the geometry — computed once
+            // per boundary at prime time, never re-decided mid-overlap.
+            val (outA, inA) = automix.honestAnalyses(outgoingTrack.id, incomingTrack.id, durationMs / 1000.0)
+            val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, points)
+            activePlan = plan
+            val pct = kotlin.math.round(automix.scorePair(outgoingTrack, incomingTrack, settings()) * 100).toInt().coerceIn(1, 100)
+            val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val isAuto = incoming.mediaMetadata.extras?.getBoolean("automix") == true
+            AutomixLiveBadgeBus.upcoming = nextIndex to cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
+                tool = plan.tool,
+                matchPercent = pct,
+                bpm = bpm,
+                autoAdded = isAuto,
+            )
+            primeStandby(incoming, schedule.introStartSec, plan)
+            // NOTE: never run composite strings containing plan.reason through .format() again —
+            // the reason text carries literal '%' characters ("gap 45.9% beyond sync range")
+            // which a second format pass misreads as conversions (live-caught "Conversion = b").
+            val outroS = "%.1f".format(points.outroStartSec)
+            val introS = "%.1f".format(points.introStartSec)
+            val fadeS = "%.1f".format(fadeSec)
+            lastDecisionLog = "primed $boundaryKey outro=$outroS intro=$introS fade=${fadeS}s structure=${points.structureBased} tool=${plan.tool} (${plan.reason})"
             android.util.Log.i("KasaneAutomix", lastDecisionLog)
+            val inGainS = "%.2f".format(plan.incomingGain)
+            val gapS = "%.1f".format(plan.tempoGapRel * 100)
+            val vocalS = "%.2f".format(plan.vocalConflict)
+            android.util.Log.i("KasaneAutomix", "plan $boundaryKey: tool=${plan.tool} sync=${plan.incomingSpeed} synced=${plan.tempoSynced} " +
+                "inGain=$inGainS gap=$gapS% vocal=$vocalS echo=${plan.echo?.delayMs ?: 0}ms")
         }
 
         if (positionSec >= schedule.fadeStartSec && fadeStartedFor != boundaryKey && primedFor == boundaryKey) {
@@ -237,15 +330,22 @@ class AutomixController(
         }
     }
 
-    private fun primeStandby(incoming: MediaItem, introStartSec: Double) {
+    private fun primeStandby(incoming: MediaItem, introStartSec: Double,
+        plan: cord.kasane.music.automix.AutomixTools.ExecutionPlan) {
         runCatching { standby?.release() }
         val sb = standbyFactory()
         sb.volume = 0f
+        // Tempo-sync BEFORE prepare: Sonic pitch-preserving stretch locks the incoming groove
+        // onto the outgoing tempo for the overlap — 1.0 honestly when the ≤1% rule failed.
+        sb.setPlaybackSpeed(plan.incomingSpeed)
         sb.setMediaItem(incoming)
         sb.seekTo((introStartSec * 1000).toLong())
         sb.prepare()
         sb.playWhenReady = false
         standby = sb
+        // Loudness normalization starts neutral and ramps toward the scalar over the fade —
+        // the gain stage is in the standby's own DSP processor (player.volume can't boost).
+        standbyDsp?.gainTarget = 1f
     }
 
     private fun beginFade(boundaryKey: String, incomingIndex: Int, schedule: AutomixTiming.Schedule) {
@@ -255,22 +355,47 @@ class AutomixController(
         userVolumeAtFade = player.volume
         fadeSecActive = schedule.fadeSec
         fadeStartRealtimeMs = System.currentTimeMillis()
+        val plan = activePlan ?: cord.kasane.music.automix.AutomixTools.planExecution(null, null,
+            cord.kasane.music.automix.TransitionPoints(0.0, 0.0, schedule.fadeSec, false, "no plan"))
+        // ECHO_OUT engages the main deck's feedback echo: input feeds the line while the
+        // direct voice ducks, then the input closes at fade end and the tail rings out in tempo.
+        plan.echo?.let { ep ->
+            mainDsp.applyDelay(ep.delayMs)
+            mainDsp.echoFeedback = ep.feedback
+            mainDsp.echoDamping = ep.damping
+            mainDsp.echoMix = ep.mix
+            mainDsp.inputEngaged = true
+        }
         sb.playWhenReady = true
-        android.util.Log.i("KasaneAutomix", "fade start $boundaryKey fade=${schedule.fadeSec}s userVol=$userVolumeAtFade")
+        android.util.Log.i("KasaneAutomix", "fade start $boundaryKey fade=${schedule.fadeSec}s tool=${plan.tool} userVol=$userVolumeAtFade")
         rampJob = scope.launch {
             while (isActive) {
                 val elapsed = (System.currentTimeMillis() - fadeStartRealtimeMs) / 1000.0
                 val t = (elapsed / schedule.fadeSec).coerceIn(0.0, 1.0)
-                val (outF, inF) = AutomixTiming.rampFactors(t)
-                player.volume = userVolumeAtFade * outF.toFloat()
-                sb.volume = userVolumeAtFade * inF.toFloat()
+                val outF = cord.kasane.music.automix.AutomixTools.gainOut(plan.tool, elapsed, schedule.fadeSec)
+                val inF = cord.kasane.music.automix.AutomixTools.gainIn(plan.tool, elapsed, schedule.fadeSec)
+                player.volume = (userVolumeAtFade * outF).toFloat()
+                sb.volume = (userVolumeAtFade * inF).toFloat()
+                // loudness scalar rides the fade: neutral at the start, full correction by the end
+                standbyDsp?.gainTarget = 1f + (plan.incomingGain - 1f) * t.toFloat()
                 if (t >= 1.0) {
-                    lastRampLog = "ramp complete out=%.2f in=%.2f after %.1fs".format(outF, inF, elapsed)
+                    lastRampLog = "ramp complete tool=${plan.tool} out=%.2f in=%.2f after %.1fs".format(outF, inF, elapsed)
                     android.util.Log.i("KasaneAutomix", lastRampLog)
+                    val echoPlan = plan.echo
+                    if (echoPlan != null) {
+                        // close the input — the tail keeps ringing through feedback alone,
+                        // then decays below audibility inside ~8 beats (feedback^8 < -50dB)
+                        mainDsp.inputEngaged = false
+                        scope.launch {
+                            delay((echoPlan.delayMs * 8).toLong().coerceAtMost(6000))
+                            if (mainDsp.echoMix == echoPlan.mix) mainDsp.echoMix = 0f
+                        }
+                    }
                     break
                 }
                 if ((elapsed * 10).toInt() % 10 == 0) {  // ~1Hz observability sample
-                    lastRampLog = "ramp t=%.2f out=%.2f in=%.2f".format(t, outF, inF)
+                    lastRampLog = "ramp t=%.2f tool=${plan.tool} out=%.2f in=%.2f gain=%.2f".format(t, outF, inF,
+                        standbyDsp?.gainTarget ?: 1f)
                     android.util.Log.i("KasaneAutomix", lastRampLog)
                 }
                 delay(AutomixTiming.RAMP_TICK_MS)
@@ -316,12 +441,30 @@ class AutomixController(
                 return@launch
             }
             val (track, scored) = result
+            // Explainability outward (spec: tool + % match available to the queue UI): the plan
+            // is pair-specific and computable right now — the pick knows both sides. An unanalyzed
+            // side honestly degrades to the plain crossfade, which is exactly what will execute.
+            val fadeSec = settings().crossfadeSec
+            val pts = automix.pointsFor(currentTrack.id, track.id, fadeSec)
+            val (outA, inA) = automix.honestAnalyses(currentTrack.id, track.id)
+            val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
             // Never fight the user's radio machinery — the pick appends past everything and is
             // marked so the queue can honestly show it was chosen, not asked for.
+            val pickBpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val pickPct = kotlin.math.round(scored.score * 100).toInt().coerceIn(1, 100)
+            AutomixLiveBadgeBus.byMediaId[track.id] = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
+                tool = plan.tool,
+                matchPercent = pickPct,
+                bpm = pickBpm,
+                autoAdded = true,
+            )
             val item = PlaybackService.trackToMediaItem(track).buildUpon()
                 .setMediaMetadata(PlaybackService.trackToMediaItem(track).mediaMetadata.buildUpon()
                     .setExtras(android.os.Bundle(PlaybackService.trackToMediaItem(track).mediaMetadata.extras ?: android.os.Bundle()).apply {
                         putBoolean("automix", true)
+                        putString("mixTool", plan.tool.name)
+                        putFloat("mixMatch", scored.score.toFloat())
+                        inA?.bpm?.takeIf { it > 0f }?.let { putInt("mixBpm", kotlin.math.round(it).toInt()) }
                     }).build())
                 .build()
             player.addMediaItem(item)
