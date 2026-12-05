@@ -259,21 +259,44 @@ protocol names · a setting that changes nothing visible · cards around every r
 
 ---
 
-## Adaptivity (Android, normative)
+## Adaptivity & Tiling Degradation (Android & Desktop, normative)
 
 Layout density follows the width, never the pixel count — reference is tablet YouTube
-Music, where covers stay small and wide screens fit more columns.
+Music, where covers stay small and wide screens fit more columns. Both platforms share the
+same three width classes (`< 600 dp` compact, `600–840 dp` medium, `≥ 840 dp` expanded)
+plus a `< 440 dp` short-height guard so tiling compositors (`niri`, Sway, Hyprland) that
+force arbitrary window geometry never produce crashes or unreachable controls.
 
 - **Artwork never inflates with the screen.** Cards sized from `screenWidthDp` must cap:
   hero/wide cards ≤ 480 dp, shelf tiles stay at their phone size and wide screens fit
   more columns instead (Quick picks: 3 columns on phones, `width / 176 dp` beyond).
   Row-list paging columns cap at 460 dp.
 - **Player.** Cover cap by width class: < 600 dp — width-driven (phone feel),
-  600–840 — 340 dp, ≥ 840 — 380 dp. Controls live in a centered column ≤ 620 dp;
-  the freed width is margin, never more artwork or stretched buttons.
+  600–840 — 340 dp, ≥ 840 — 380 dp (up to 436 dp on wide desktop). Controls live in a
+  centered column ≤ 620 dp; the freed width is margin, never stretched buttons.
 - **Detail heroes** keep the existing caps (cover ≤ 168 dp, actions ≤ 520 dp).
-- Phone layouts are the baseline: caps must not engage below tablet widths, so narrow
+- **Phone layouts are the baseline:** caps must not engage below tablet widths, so narrow
   screens are pixel-identical to the pre-adaptive layout.
+- **Priority survival on forced desktop resize (tiling WMs):**
+  1. *Primary navigation & core transport (`Play/Pause`, `Queue`, `Expand/Minimize`, `Back`)
+     survive last* and must never clip off-screen at any size.
+  2. *Secondary status chrome yields first:* in `PlayerBar`, inline background-work/automix
+     text pills yield below `1140–1320 dp`, inline volume slider yields below `920 dp`, and
+     below `560 dp` `PlayerBar` compacts into a `62 dp` mini-player (`Cover + Title` +
+     `Play/Pause` + `Next` + `Queue` + `Expand`). All yielded controls remain reachable
+     inside `Now Playing`.
+  3. *Shell navigation:* `< 600 dp` window width switches Desktop's left `NavigationRail`
+     to a `56 dp` bottom `NavigationBar` (freeing `80 dp` width); at `≥ 600 dp` with
+     `< 460 dp` height, `NavigationRail` scrolls vertically and hides item labels so
+     `Settings` never clips off the bottom.
+  4. *Side panels (`Queue` / `Lyrics`):* below `840 dp` window width (in both the main
+     shell and `Now Playing`), `Queue` and `Lyrics` present as a bounded overlay drawer
+     instead of squeezing the primary pane toward zero width.
+  5. *Short-height tiles (`< 440 dp` height):* `Now Playing` keeps side-by-side layout
+     whenever width ≥ `540 dp` and scrolls its control deck vertically; pinned collection
+     headers (`BrowseContent`, `OfflineHome`) compact to a single-row bar so track lists
+     always retain scrollable height. Floating WMs receive an advisory `480×360 dp`
+     minimum window size.
 
 ## Cross-screen requirements
 

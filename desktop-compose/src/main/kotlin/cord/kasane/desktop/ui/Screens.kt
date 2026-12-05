@@ -391,14 +391,25 @@ private fun OfflineHome(
         HomeComposer.build(emptyList(), app.library.topPlayed(), app.library.recentTracks(24),
             saved = saved, offlineOnly = true, signals = signals, now = System.currentTimeMillis())
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
-        item {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 560.dp
+        val short = maxHeight < 420.dp
+        val hPad = if (compact) 12.dp else 24.dp
+
+        Column(Modifier.fillMaxSize()) {
+            // Static pinned top header so scrolling saved tracks never leaves a headless tile
             Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+                Modifier.fillMaxWidth().padding(start = hPad, end = hPad - 4.dp, top = if (short) 6.dp else 12.dp, bottom = if (short) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Home", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(
+                    "Home",
+                    style = if (short) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 if (sessionMood != null && onOpenMood != null) {
                     SessionMoodChip(
                         session = sessionMood,
@@ -406,87 +417,137 @@ private fun OfflineHome(
                         onResetToAuto = onResetMood,
                     )
                 }
-                IconButton(onClick = retry) {
+                IconButton(onClick = retry, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Outlined.Refresh, "Check connection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-        item {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            ) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.CloudOff, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        if (offlineOnly) "Offline Only is on — Kasane plays music saved on this computer."
-                        else "You're offline — showing music saved on this computer.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (offlineOnly) TextButton(onClick = { app.settings.update { it.copy(offlineOnly = false) } }) { Text("Turn off") }
-                }
-            }
-        }
-        // The collection itself is the main content in offline mode — presented like an opened
-        // playlist (spec §4): header with aggregates and play/shuffle, then every track as a row.
-        // The card shelf of the same tracks would duplicate this, so the shelf section is skipped.
-        if (saved.isNotEmpty()) {
-            item(key = "offline-playlist-header") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Artwork(saved.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }, 120.dp, MaterialTheme.shapes.medium)
-                    Spacer(Modifier.width(18.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Saved for offline", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val totalSeconds = saved.sumOf { it.durationSeconds }.toLong()
-                        val hours = totalSeconds / 3600
-                        val minutes = (totalSeconds % 3600) / 60
-                        val durationLabel = if (hours > 0) "$hours hr $minutes min" else "$minutes min"
-                        Text(
-                            "${saved.size} tracks • $durationLabel",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { actions.playList(saved) },
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.height(40.dp),
-                            ) {
-                                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Play", maxLines = 1, softWrap = false)
+
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 4.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.CloudOff, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (offlineOnly) "Offline Only is on — playing saved music."
+                                else "You're offline — showing saved music.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (offlineOnly) {
+                                TextButton(
+                                    onClick = { app.settings.update { it.copy(offlineOnly = false) } },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                ) { Text("Turn off", maxLines = 1, softWrap = false) }
                             }
-                            FilledTonalIconButton(
-                                onClick = { actions.playList(saved, shuffle = true) },
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.size(40.dp),
-                            ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
                         }
                     }
                 }
-            }
-            itemsIndexed(saved, key = { _, t -> "offline-row:" + t.id }) { index, track ->
-                TrackRow(track, actions, index = index, current = currentId == track.id, onPlay = { actions.playList(saved, index) })
-            }
-        }
-        sections.filter { it.key != "saved" }.forEach { section ->
-            item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
-        }
-        if (sections.isEmpty()) {
-            item {
-                KasaneEmptyState(
-                    icon = Icons.Outlined.CloudOff,
-                    title = "Nothing saved on this computer yet",
-                    subtitle = if (offlineOnly) "Turn off Offline Only to browse YouTube Music and save songs for later."
-                    else "When you're back online, save songs from any track's menu — they'll play here without a connection.",
-                    actionLabel = if (offlineOnly) "Turn off Offline Only" else "Try again",
-                    onAction = if (offlineOnly) ({ app.settings.update { it.copy(offlineOnly = false) } }) else retry,
-                )
+                if (saved.isNotEmpty()) {
+                    item(key = "offline-playlist-header") {
+                        val coverSize = when {
+                            short -> 52.dp
+                            compact -> 76.dp
+                            else -> 112.dp
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = if (short) 8.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Artwork(saved.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }, coverSize, MaterialTheme.shapes.medium)
+                            Spacer(Modifier.width(if (compact) 12.dp else 18.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "Saved for offline",
+                                    style = if (short || compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val totalSeconds = saved.sumOf { it.durationSeconds }.toLong()
+                                val hours = totalSeconds / 3600
+                                val minutes = (totalSeconds % 3600) / 60
+                                val durationLabel = if (hours > 0) "$hours hr $minutes min" else "$minutes min"
+                                Text(
+                                    "${saved.size} tracks • $durationLabel",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                                if (!short) {
+                                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = { actions.playList(saved) },
+                                            shape = MaterialTheme.shapes.small,
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(36.dp),
+                                        ) {
+                                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Play", maxLines = 1, softWrap = false)
+                                        }
+                                        FilledTonalIconButton(
+                                            onClick = { actions.playList(saved, shuffle = true) },
+                                            shape = MaterialTheme.shapes.small,
+                                            modifier = Modifier.size(36.dp),
+                                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                                    }
+                                }
+                            }
+                            if (short) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Button(
+                                        onClick = { actions.playList(saved) },
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(34.dp),
+                                    ) {
+                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Play", maxLines = 1, softWrap = false)
+                                    }
+                                    FilledTonalIconButton(
+                                        onClick = { actions.playList(saved, shuffle = true) },
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.size(34.dp),
+                                    ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(16.dp)) }
+                                }
+                            }
+                        }
+                    }
+                    itemsIndexed(saved, key = { _, t -> "offline-row:" + t.id }) { index, track ->
+                        Box(Modifier.padding(horizontal = if (compact) 4.dp else 12.dp)) {
+                            TrackRow(track, actions, index = index, current = currentId == track.id, onPlay = { actions.playList(saved, index) })
+                        }
+                    }
+                }
+                sections.filter { it.key != "saved" }.forEach { section ->
+                    item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
+                }
+                if (sections.isEmpty()) {
+                    item {
+                        KasaneEmptyState(
+                            icon = Icons.Outlined.CloudOff,
+                            title = "Nothing saved on this computer yet",
+                            subtitle = if (offlineOnly) "Turn off Offline Only to browse YouTube Music and save songs for later."
+                            else "When you're back online, save songs from any track's menu — they'll play here without a connection.",
+                            actionLabel = if (offlineOnly) "Turn off Offline Only" else "Try again",
+                            onAction = if (offlineOnly) ({ app.settings.update { it.copy(offlineOnly = false) } }) else retry,
+                            compact = short || compact,
+                        )
+                    }
+                }
             }
         }
     }
@@ -1690,23 +1751,60 @@ private fun BrowseContent(
                 }
             }
         } else {
-            // Static pinned header above the scrollable track list even in narrow (<760dp) desktop windows
+            val shortTile = maxHeight < 420.dp
+            val compactTile = maxWidth < 520.dp
             Column(Modifier.fillMaxSize()) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = if (compactTile) 10.dp else 20.dp, vertical = if (shortTile) 4.dp else 8.dp)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(104.dp), MaterialTheme.shapes.medium)
-                            else Artwork(firstPage.artwork ?: item.artwork, 104.dp, if (artist) CircleShape else MaterialTheme.shapes.medium)
-                            Box(Modifier.weight(1f)) { metadataBlock() }
+                    if (shortTile) {
+                        // Ultra-compact single-row pinned bar on short tiles (<420dp) so track list stays scrollable
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(44.dp), MaterialTheme.shapes.small)
+                            else Artwork(firstPage.artwork ?: item.artwork, 44.dp, if (artist) CircleShape else MaterialTheme.shapes.small)
+                            Column(Modifier.weight(1f)) {
+                                Text(firstPage.title.ifBlank { item.title }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (firstPage.subtitle.isNotBlank()) {
+                                    Text(firstPage.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (tracks.isNotEmpty()) {
+                                Button(
+                                    onClick = { actions.playList(displayedTracks) },
+                                    shape = MaterialTheme.shapes.small,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(32.dp),
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Play", maxLines = 1, softWrap = false)
+                                }
+                                FilledTonalIconButton(
+                                    onClick = { actions.playList(displayedTracks, shuffle = true) },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.size(32.dp),
+                                ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(16.dp)) }
+                            }
                         }
-                        HeaderActions(stacked = false)
+                    } else {
+                        val coverSz = if (compactTile) 76.dp else 104.dp
+                        Column(Modifier.padding(if (compactTile) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (likedPlaceholder) LikedSongsArtwork(Modifier.size(coverSz), MaterialTheme.shapes.medium)
+                                else Artwork(firstPage.artwork ?: item.artwork, coverSz, if (artist) CircleShape else MaterialTheme.shapes.medium)
+                                Box(Modifier.weight(1f)) { metadataBlock() }
+                            }
+                            HeaderActions(stacked = compactTile)
+                        }
                     }
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {

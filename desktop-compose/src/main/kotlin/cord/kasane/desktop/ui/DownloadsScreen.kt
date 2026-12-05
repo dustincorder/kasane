@@ -5,7 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +77,7 @@ private sealed interface SavedBrowse {
  * The saved collection browses by Songs/Artists/Albums/Genres like Apple Music's library —
  * genres appear only where enriched metadata actually names them.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit)? = null) {
     val records by app.offline.records.collectAsState()
@@ -100,9 +104,11 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
     var stack by remember { mutableStateOf(listOf<SavedBrowse>(SavedBrowse.Songs)) }
     val browse = stack.last()
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compactPad = if (maxWidth < 560.dp) 12.dp else 24.dp
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
     ) {
         item {
             Surface(
@@ -110,10 +116,10 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 6.dp)
+                    .padding(horizontal = compactPad, vertical = 6.dp)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
             ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(
                             Modifier
@@ -128,29 +134,40 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             Text(
                                 "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
                                 style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 "Temporary cache ${DesktopOffline.formatBytes(usage.tempBytes)} of ${DesktopOffline.formatBytes(usage.tempLimitBytes)}" +
                                     if (usage.replayableCount > 0) " · ${usage.replayableCount} songs replay offline" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    }
+                    if (saved.isNotEmpty() || busy.isNotEmpty() || usage.tempBytes > 0) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             if (saved.isNotEmpty()) {
                                 Button(onClick = { actions.playList(savedTracks) }, shape = MaterialTheme.shapes.small) {
                                     Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Play saved")
+                                    Text("Play saved", maxLines = 1, softWrap = false)
                                 }
                             }
                             if (busy.isNotEmpty()) {
-                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = MaterialTheme.shapes.small) { Text("Cancel all") }
+                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = MaterialTheme.shapes.small) {
+                                    Text("Cancel all", maxLines = 1, softWrap = false)
+                                }
                             }
                             if (usage.tempBytes > 0) {
                                 OutlinedButton(onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, shape = MaterialTheme.shapes.small) {
-                                    Text("Clear cache")
+                                    Text("Clear cache", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -165,7 +182,10 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                         )
                     }
                     if (saved.isNotEmpty() && stack.size == 1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             FilterChip(
                                 selected = browse == SavedBrowse.Songs,
                                 onClick = { stack = listOf(SavedBrowse.Songs) },
@@ -314,6 +334,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                 }
             }
         }
+    }
     }
 }
 

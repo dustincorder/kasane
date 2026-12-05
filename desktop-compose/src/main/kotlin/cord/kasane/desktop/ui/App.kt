@@ -8,9 +8,14 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,6 +28,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -39,6 +46,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -217,8 +227,8 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
     }
 }
 
-const val MIN_WIDTH_DP = 720
-const val MIN_HEIGHT_DP = 520
+const val MIN_WIDTH_DP = 480
+const val MIN_HEIGHT_DP = 360
 
 /** 10 % steps between 75 % and 250 %, for Ctrl +/-. */
 fun stepScale(current: Float, direction: Int): Float =
@@ -447,76 +457,93 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
 
             Column(Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val sidePaneWidth = (maxWidth * 0.34f).coerceIn(260.dp, 388.dp)
+                val winWidth = maxWidth
+                val winHeight = maxHeight
+                val compactNav = winWidth < 600.dp
+                val overlaySidePane = winWidth < 840.dp
+                val shortRail = winHeight < 480.dp
+                val sidePaneWidth = if (overlaySidePane) {
+                    (winWidth - 16.dp).coerceIn(180.dp, 360.dp).coerceAtLeast(1.dp)
+                } else {
+                    (winWidth * 0.32f).coerceIn(268.dp, 388.dp)
+                }
+
+                Box(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxSize()) {
-                    val railItemColors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                    )
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        header = {
-                            ProfileMenu(
-                                app = app,
-                                selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
-                                onAccount = { nav.openProfile() },
-                                onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 0; nav.tab = Tab.LIBRARY },
-                                onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
-                                onConnect = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = true },
-                                onSettings = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = false },
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.width(32.dp).padding(bottom = 4.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                            )
-                        },
-                        modifier = Modifier.width(80.dp).fillMaxHeight(),
-                    ) {
-                        listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY).forEach { t ->
-                            val selected = nav.tab == t
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false },
-                                label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
-                                colors = railItemColors,
-                                icon = {
-                                    Icon(
-                                        when (t) {
-                                            Tab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-                                            Tab.SEARCH -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
-                                            Tab.LIBRARY -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
-                                            else -> Icons.Outlined.Home
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                },
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        val settingsSelected = nav.tab == Tab.SETTINGS
-                        NavigationRailItem(
-                            selected = settingsSelected,
-                            onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
-                            label = { Text(Tab.SETTINGS.label, style = MaterialTheme.typography.labelMedium) },
-                            colors = railItemColors,
-                            icon = {
-                                Icon(
-                                    if (settingsSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            },
-                            modifier = Modifier.padding(bottom = 8.dp),
+                    if (!compactNav) {
+                        val railItemColors = NavigationRailItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                         )
+                        NavigationRail(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            header = {
+                                ProfileMenu(
+                                    app = app,
+                                    selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
+                                    onAccount = { nav.openProfile() },
+                                    onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 0; nav.tab = Tab.LIBRARY },
+                                    onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
+                                    onConnect = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = true },
+                                    onSettings = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = false },
+                                )
+                                if (!shortRail) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.width(32.dp).padding(bottom = 4.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
+                            },
+                            modifier = Modifier.width(if (shortRail) 64.dp else 80.dp).fillMaxHeight(),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            ) {
+                                listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY).forEach { t ->
+                                    val selected = nav.tab == t
+                                    NavigationRailItem(
+                                        selected = selected,
+                                        onClick = { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false },
+                                        label = if (shortRail) null else ({ Text(t.label, style = MaterialTheme.typography.labelMedium) }),
+                                        colors = railItemColors,
+                                        icon = {
+                                            Icon(
+                                                when (t) {
+                                                    Tab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+                                                    Tab.SEARCH -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
+                                                    Tab.LIBRARY -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
+                                                    else -> Icons.Outlined.Home
+                                                },
+                                                contentDescription = t.label,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        },
+                                    )
+                                }
+                                if (!shortRail) Spacer(Modifier.height(16.dp))
+                                val settingsSelected = nav.tab == Tab.SETTINGS
+                                NavigationRailItem(
+                                    selected = settingsSelected,
+                                    onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
+                                    label = if (shortRail) null else ({ Text(Tab.SETTINGS.label, style = MaterialTheme.typography.labelMedium) }),
+                                    colors = railItemColors,
+                                    icon = {
+                                        Icon(
+                                            if (settingsSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                            contentDescription = Tab.SETTINGS.label,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    },
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            }
+                        }
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    // SCREEN_SPEC §Home: shelves live in a wider content pane capped near 1400 dp;
-                    // without the cap the pane is full width, beyond it the pane centres instead of
-                    // leaving a dead void on the right.
                     Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
                         val goToSearch: () -> Unit = {
@@ -609,10 +636,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     }
                     }
                     }
-                    // Single side-panel slot: expand/shrink animates layout width smoothly, and
-                    // switching Queue ↔ Lyrics crossfades in place without double-mounting panels.
+                    // Inline side-panel on ≥840 dp windows; on narrower windows it renders as an overlay drawer below
                     AnimatedVisibility(
-                        visible = activeSidePane != null,
+                        visible = activeSidePane != null && !overlaySidePane,
                         enter = expandHorizontally(tween(200), expandFrom = androidx.compose.ui.Alignment.Start) + fadeIn(tween(180)),
                         exit = shrinkHorizontally(tween(180), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(tween(140)),
                     ) {
@@ -641,6 +667,40 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         }
                     }
                 }
+                if (overlaySidePane && activeSidePane != null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { nav.queueOpen = false; nav.lyricsOpen = false; nav.lyricsTrack = null },
+                    )
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = overlaySidePane && activeSidePane != null,
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
+                    enter = slideInHorizontally(tween(180)) { it } + fadeIn(tween(150)),
+                    exit = slideOutHorizontally(tween(150)) { it } + fadeOut(tween(120)),
+                ) {
+                    Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            when (lastSidePane) {
+                                SidePane.QUEUE -> QueuePanel(state, controls, actions) { nav.queueOpen = false }
+                                SidePane.LYRICS -> LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
+                                    nav.lyricsOpen = false
+                                    nav.lyricsTrack = null
+                                }
+                            }
+                        }
+                    }
+                }
+                }
                 }
                 val automixCfg = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
                 if (state.queue.isNotEmpty()) PlayerBar(state, controls, actions, activeSidePane == SidePane.QUEUE,
@@ -656,6 +716,53 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                             showWhenOff = false,
                         )
                     })
+                // Compact bottom NavigationBar when window width < 600 dp (tiling column / phone-width)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 600.dp) {
+                        val showLabels = maxWidth >= 380.dp && maxHeight >= 300.dp
+                        val barColors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        )
+                        Column {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.height(if (showLabels) 60.dp else 48.dp),
+                            ) {
+                                listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY, Tab.SETTINGS, Tab.PROFILE).forEach { t ->
+                                    val selected = nav.tab == t
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = {
+                                            if (t == Tab.PROFILE) nav.openProfile()
+                                            else { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false }
+                                        },
+                                        icon = {
+                                            Icon(
+                                                when (t) {
+                                                    Tab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
+                                                    Tab.SEARCH -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
+                                                    Tab.LIBRARY -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
+                                                    Tab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
+                                                    Tab.PROFILE -> Icons.Outlined.AccountCircle
+                                                },
+                                                contentDescription = t.label,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        },
+                                        label = if (showLabels) ({ Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }) else null,
+                                        colors = barColors,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             val automixCfgForOverlay = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
             AnimatedVisibility(
