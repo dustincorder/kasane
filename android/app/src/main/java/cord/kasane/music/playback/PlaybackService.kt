@@ -178,17 +178,38 @@ class PlaybackService : MediaSessionService() {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder()
-                    .setAudioProcessors(arrayOf(
-                        androidx.media3.exoplayer.audio.TeeAudioProcessor(silenceTap),
-                        androidx.media3.exoplayer.audio.TeeAudioProcessor(analysisTap),
-                        automixDsp))
-                    .setEnableFloatOutput(enableFloatOutput)
+                    .setAudioProcessorChain(MusicAudioProcessorChain(
+                        arrayOf(androidx.media3.exoplayer.audio.TeeAudioProcessor(silenceTap),
+                            androidx.media3.exoplayer.audio.TeeAudioProcessor(analysisTap)),
+                        arrayOf(EqualizerProcessor { app.settings.equalizer.value }, automixDsp)))
+                    .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }
         player = ExoPlayer.Builder(this).setMediaSourceFactory(factory).setRenderersFactory(renderers)
             .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .setUsage(C.USAGE_MEDIA).build(), true)
             .setHandleAudioBecomingNoisy(true).build()
+        scope.launch {
+            app.settings.skipSilence.collect { player.skipSilenceEnabled = it }
+        }
+        scope.launch {
+            while (isActive) {
+                delay(150)
+                val id = player.currentMediaItem?.mediaId ?: continue
+                val duration = player.duration / 1000.0
+                if (app.settings.skipNonMusic.value) {
+                    app.musicSegments.request(id)
+                    player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let {
+                        app.musicSegments.request(player.getMediaItemAt(it).mediaId)
+                    }
+                }
+                val intervals = (if (app.settings.skipNonMusic.value) app.musicSegments.intervals(id, duration) else emptyList()) +
+                    (if (app.settings.skipSilence.value) app.analysisController.analysis(id)?.silence.orEmpty() else emptyList())
+                val target = cord.kasane.music.playback.MusicTimeline.skipTarget(player.currentPosition / 1000.0, duration, intervals)
+                if (target != null && player.isPlaying && AutomixLiveBadgeBus.transition?.progress?.let { it > 0 } != true)
+                    player.seekTo((minOf(target, (duration - 0.01).coerceAtLeast(0.0)) * 1000).toLong())
+            }
+        }
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
         observeAutoplay(app)
@@ -220,7 +241,8 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val awayPosition = if (System.currentTimeMillis() - preJumpAtMs < 1000 && preJumpPositionMs >= 0)
                     preJumpPositionMs else player.duration.coerceAtLeast(0) // AUTO — ended at duration
-                recorder.transitionAway(awayPosition, reason, mediaItem?.mediaId)
+                recorder.transitionAway(awayPosition, reason, mediaItem?.mediaId,
+                    automaticMix = automixController?.isInternalHandoff == true)
                 preJumpPositionMs = -1
                 silenceEpoch = silenceTap.beginNewTrack()
                 player.currentMediaItem?.mediaId?.let { analysisTap.beginTrack(it) }
@@ -263,8 +285,18 @@ class PlaybackService : MediaSessionService() {
         // Automix stage 2: the standby player factory mirrors the main player's media source
         // factory (same resolution, same cache) minus the analysis/silence taps and WITHOUT
         // audio-focus handling — overlapping two focus-holding players would fight.
+        val analysisDownload = cord.kasane.music.analysis.AnalysisDownload(app.httpClient, java.io.File(cacheDir, "analysis-input"))
         val androidAutomix = AndroidAutomix(app.analysisController, app.offline, app.localLibrary,
-            app.profileManager, app.database.trackDao(), app.ytProvider)
+            app.profileManager, app.database.trackDao(), app.ytProvider,
+            requestAnalysis = { tracks -> tracks.filter { !it.isLocal && it.durationSeconds in 1.0..900.0 }.forEach { track ->
+                app.analysisController.requestOnline(track.id, analysisDownload,
+                    allowed = { !app.settings.offlineOnly.value && app.settings.automixSettings().onlineCandidates &&
+                        app.settings.automixSettings().mode in setOf(cord.kasane.music.automix.MixMode.AUTOMIX, cord.kasane.music.automix.MixMode.SMART_MIX) }) {
+                    val resolved = app.ytProvider.hlsResolver.resolveForSave(track.id)
+                    val direct = resolved as? cord.kasane.music.provider.ProgressiveStream
+                    direct?.let { cord.kasane.music.analysis.AnalysisDownload.Source(it.audio.url) }
+                }
+            } })
         automixController = AutomixController(app, player, scope, androidAutomix, automixDsp) {
             val sbNetwork = androidx.media3.datasource.DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(15000).setReadTimeoutMs(15000)
@@ -277,14 +309,16 @@ class PlaybackService : MediaSessionService() {
                 override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                     androidx.media3.exoplayer.audio.DefaultAudioSink.Builder()
-                        .setAudioProcessors(arrayOf(sbDsp))
-                        .setEnableFloatOutput(enableFloatOutput)
+                        .setAudioProcessorChain(MusicAudioProcessorChain(emptyArray(),
+                            arrayOf(EqualizerProcessor { app.settings.equalizer.value }, sbDsp)))
+                        .setEnableFloatOutput(false)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
             }
             ExoPlayer.Builder(this).setMediaSourceFactory(sbFactory).setRenderersFactory(sbRenderers)
                 .setAudioAttributes(AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(C.USAGE_MEDIA).build(), false)
                 .build().also {
+                    it.skipSilenceEnabled = app.settings.skipSilence.value
                     it.trackSelectionParameters = it.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
                     sbPlayer = it

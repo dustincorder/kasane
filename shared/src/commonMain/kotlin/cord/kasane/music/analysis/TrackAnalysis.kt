@@ -125,6 +125,7 @@ data class TrackAnalysis(
     /** Global tuning deviation in cents (−50..+50) folded into the chroma, 0 when on pitch
      *  or immeasurable. Key correlation is pre-compensated for it. */
     val tuningCents: Float = 0f,
+    val silence: List<cord.kasane.music.playback.SkipInterval> = emptyList(),
 ) {
     /** Vocal-activity coverage of [startSec..endSec]: 0..1 mean hint strength, null when
      *  nothing measured in range — unknown is absent, not zero. */
@@ -169,6 +170,6 @@ data class TrackAnalysis(
 
     companion object {
         /** Bump on any algorithm change — cache invalidates by key prefix. */
-        const val ALGO_VERSION = 3
+        const val ALGO_VERSION = 4
     }
 }

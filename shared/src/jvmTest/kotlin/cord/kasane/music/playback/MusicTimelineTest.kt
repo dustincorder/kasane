@@ -1,0 +1,38 @@
+package cord.kasane.music.playback
+
+import cord.kasane.music.automix.TransitionPoints
+import kotlin.test.*
+
+class MusicTimelineTest {
+    @Test fun `scene intervals merge and skip in original media coordinates`() {
+        val scene = listOf(SkipInterval(0.0, 10.0), SkipInterval(9.0, 15.0), SkipInterval(90.0, 100.0))
+        assertEquals(15.0, MusicTimeline.skipTarget(0.0, 100.0, scene))
+        assertEquals(100.0, MusicTimeline.skipTarget(95.0, 100.0, scene))
+        assertNull(MusicTimeline.skipTarget(20.0, 100.0, scene))
+        assertNull(MusicTimeline.skipTarget(0.0, 100.0, listOf(SkipInterval(0.0, 100.0))))
+        assertTrue(MusicTimeline.normalized(listOf(SkipInterval(Double.NaN, 10.0)), 100.0).isEmpty())
+    }
+    @Test fun `overlap avoids both video outro and incoming spoken intro`() {
+        val p = TransitionPoints(92.0, 0.0, 8.0, false, "test")
+        val safe = assertNotNull(MusicTimeline.constrain(p, 100.0, 100.0,
+            listOf(SkipInterval(85.0, 100.0)), listOf(SkipInterval(0.0, 12.0))))
+        assertTrue(safe.outroStartSec + safe.fadeSec < 85.0)
+        assertEquals(12.0, safe.introStartSec)
+        assertNull(MusicTimeline.constrain(p, 10.0, 10.0,
+            listOf(SkipInterval(2.0, 9.0)), emptyList()))
+    }
+    @Test fun `absolute silence detector protects low level music and leaves edges`() {
+        val detector = SilenceIntervals(1000)
+        repeat(1500) { detector.sample(0f) }
+        repeat(2000) { detector.sample(0.004f) } // -48dB is quiet music, not silence
+        repeat(2000) { detector.sample(0f) }
+        repeat(1000) { detector.sample(0.1f) }
+        repeat(1000) { detector.sample(0f) }
+        val intervals = detector.result()
+        assertEquals(3, intervals.size)
+        assertEquals(0.0, intervals[0].startSec)
+        assertEquals(1.4, intervals[0].endSec, 0.02)
+        assertTrue(intervals[1].startSec >= 3.5)
+        assertEquals(intervals, detector.result(), "reading results is idempotent")
+    }
+}

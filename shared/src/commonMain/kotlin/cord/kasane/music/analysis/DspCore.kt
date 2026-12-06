@@ -56,6 +56,7 @@ class StreamingAnalyzer(
     private var prevVoiceBandE: Double? = null
 
     // accumulators
+    private val silence = cord.kasane.music.playback.SilenceIntervals(sampleRate)
     private var frames = 0L
     private var samples = 0L
     private var fluxSum = 0.0
@@ -86,6 +87,7 @@ class StreamingAnalyzer(
         val end = offset + length
         while (i < end) {
             val s = pcm[i]
+            silence.sample(s)
             val a = abs(s)
             if (a > peakAbs) peakAbs = a
             blockMsAcc += s * s
@@ -207,6 +209,7 @@ class StreamingAnalyzer(
             beatSections = sections,
             vocalSections = vocalSections(durSec),
             tuningCents = (tuningOffsetSemis() * 100.0).toFloat(),
+            silence = silence.result(),
         )
     }
 

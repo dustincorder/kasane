@@ -120,7 +120,149 @@
 
 ## Отсутствует на всех клиентах
 
-Таймер сна, эквалайзер (спек §6 — строка в «Офлайн и локальные файлы»), SponsorBlock,
+Таймер сна, импорт/экспорт пресетов эквалайзера (базовый EQ см. обновление ниже), SponsorBlock,
 локальные плейлисты, рекомендации на основе прослушиваний (спек §4), фоновый анализ музыки
 (спек §5 — математика `S/commonMain/.../mix/` не подключена), gapless/crossfade,
 AI-провайдеры (есть только пустой трейт в `R/kasane-core/src/traits.rs`).
+
+## Material 3 Expressive redesign — 2026-12-06
+
+| Area | Android | Compose Desktop | Verification |
+|---|---|---|---|
+| Shared visual system | MaterialExpressiveTheme, Google Sans Flex base/emphasized type, MaterialKolor palette routing | Same shared-ui implementation | MonetThemeTest / SystemThemeTest, both builds, real screenshots |
+| Native expressive controls | Loading/WavyProgress, state-based Slider, morphing Button/IconButton, ToggleButton, connected choices, SegmentedListItem switches | Same shared components | Native component compilation, actual Appearance/onboarding/transport captures |
+| Navigation and surfaces | ShortNavigationBar, gesture-driven Now Playing/bottom sheets | Rail with compact degradation; persistent player; bounded side panels; Settings category pane; native grouped context menus | Emulator scenarios, Xvfb render, live niri/XWayland resize/scale |
+| Motion | Shared expressive springs, actual player sheet settle and lyrics | Shared screen/panel/player springs and lyrics | Real emulator video; Xvfb frame sequences/MP4 |
+| Screens | Home/Offline Home, Search, Library, collection headers, Settings, onboarding, Lyrics, queue, Connect and menus consume shared system | Same screen families; desktop-specific density/input retained | Key screens captured; authenticated remote operations not re-exercised |
+| Existing accents | Five Monet styles, custom accents, wallpaper, OLED retained | Same plus matugen adapter retained | Theme tests, Appearance screenshots; no change to palette providers |
+
+Dependency upgrade is isolated from the pre-upgrade checkpoint in
+`build/handoff/md3e-checkpoints/dependencies/upgrade-from-checkpoint.diff`.
+Before UI source is preserved in `pre-upgrade/working-tree.tar.gz`; its desktop replay
+uses the same offline render fixture. Current stable minimum for the full common API set:
+CMP Material3 1.13.0; Android Material3 1.5.0. See design-system.md for pinned stack and
+compatibility flags. Room processor update has no schema/migration changes.
+
+Evidence root: `build/handoff/md3e-evidence/`. `native-before/` and `native-after/` contain
+actual rendered/Desktop and emulator screenshots; comparisons and videos are derived from
+those frames. `final-verification.log` is the final sequential Gradle gate, including Android
+unit tests. Device playback uses an imported silent local MP3; existing guest/offline/local
+state survived the in-place APK and Room processor upgrade. No physical user device touched.
+
+`DesktopBackgroundWorkTest` was host-dependent: production CPU/battery pause gates could
+exceed its deadline. Only the test now injects idle CPU / AC power, preserving assertions and
+production analysis. Evidence: `test-analysis.txt`, `test-cause.diff`.
+
+Limits: niri exercised through XWayland, not a native Wayland backend. Software-render
+frame timings are diagnostic, not a hardware jank benchmark. Live account/network and Rust
+interop opt-in tests remain skipped; this UI work does not claim new protocol verification.
+
+Final transport ergonomics: Android Lyrics/Queue/output sit together in the bottom thumb
+zone, with activity/Automix status outside that action row. Native tonal previous/next are
+used on Android; Desktop retains lower-emphasis native plain IconButtons. The shared primary
+play morph is unchanged. Offscreen RectList failures also reproduced with plain controls;
+final Desktop evidence therefore uses an actual AWT window under Xvfb + x11grab, alongside
+the earlier four-viewport captures and live niri resize/scale evidence.
+
+Appearance's OLED and surface-tint rows also consume the shared segmented switch (whole-row
+activation), completing the common Settings wiring. Android OLED was checked by actual
+screenshot canvas pixels `(0,0,0)`, five palette styles were exercised, and the Offline Home
+CTA was exercised from offline to loaded public Home and back to Offline Only.
+
+Saved-library Songs/Artists/Albums/Genres selectors on Desktop also use the common native
+ToggleButton wrapper, matching Android library choice controls; track rows retain their
+compact density. Final actual-window evidence is `native-after/desktop-live/library-saved.png`.
+
+
+## AutoMix / device equalizer update (2026-12-06)
+
+This section supersedes the old queue-preservation / natural-EOF handoff descriptions above.
+Owner explicitly permits ranking/reordering future queue entries in AUTOMIX and SMART_MIX,
+online and offline. Current entry/history are preserved; OFF/CROSSFADE/GAPLESS retain order.
+Both clients rank up to 25 future entries using the shared pair/mood/transition scorer; new
+analyses and session mood invalidate the selection. Plan quality has stronger evidence-weighted
+influence; tempo stretching requires a confident local grid at BOTH transition points.
+
+- Desktop: prepared-run identity replaces URL equality on automatic handoff. The audible
+  incoming mpv becomes active at fade completion (or outgoing EOF), without resolve/reload.
+  Seek resets preparation/run flags; stale deck collectors are rejected. Ramps pause with
+  playback/buffering; tempo glides back to normal after handoff.
+- Android: fade completion advances the main timeline to the standby's live position, with
+  internal seek separated from user cancellation. Standby remains audible while main position
+  begins progressing. This is still a two-player position handoff, NOT promotion of the same
+  ExoPlayer instance; native phone listening verification is required before claiming gap-free
+  parity with Desktop. Ramp progress follows incoming audio position, not wall-clock time.
+- Both: shared live outgoing/incoming/progress drives cover blending; the incoming cover begins
+  loading during preparation. Main metadata advances at fade completion rather than waiting
+  for the old track's natural end. Three nearby queued tracks can receive bounded online
+  look-ahead analysis (one decoder, 32MiB/file, 45s download budget, no persistent audio copies).
+  Offline Only / disabled online candidates prevent network analysis. Existing local analysis
+  remains available. Failed/unsupported inputs stay unknown; no proprietary Spotify score
+  formula is claimed. Look-ahead can consume additional network data; HLS/SABR-only inputs
+  may remain unanalyzed. Known limitation: failed look-ahead is not retried until restart.
+- Equalizer: shared five peaking bands (60/230/910/3600/14000Hz, Q1.4, ±12dB), Flat/Bass/Voice/
+  Warm/Bright presets, enable/reset, device-local persisted settings, automatic boost headroom.
+  Android PCM16 processor uses shared RBJ filter math in main + standby sinks, with 20ms
+  coefficient smoothing; disabled/flat bypass is transparent. Desktop installs/removes only
+  named kasane-eq lavfi filters on both decks, preserving silence/transition filters.
+  Shared EqualizerSection lives in Playback settings on both clients; Connect remote EQ
+  control, preset file import/export and per-output profiles are not implemented.
+- Desktop mini-player: secondary status chips have their own bounded row above utilities,
+  preventing them from consuming volume/Queue/Lyrics/device/expand control width.
+
+Evidence: `build/handoff/automix-eq/` (verification logs, real mpv integration XML/log,
+UI captures and final report). Shared equalizer spectral/identity/safety tests, Android PCM
+adapter tests, bounded-download tests, overlap pause/rearm/promotion tests are included.
+Spotify research: `build/handoff/automix-research/spotify-apk/FINDINGS.md`; no Spotify code copied.
+
+
+AutoMix feedback parity: planned handoff records COMPLETION on both clients (Android's
+internal timeline SEEK must not become negative SKIP feedback); a cancelled/manual transition
+retains normal user-skip semantics. Verified by ListeningRecorderTest and the real Desktop
+player test's exactly-one-completion assertion.
+Android emulator live proof (private API35 AVD, music volume=0): two generated local WAVs,
+restored queue, 2s overlap, incoming title/artwork change, live position continues 2.33→5.76s
+without zero reset. Bass settings survived process restart; Reset kept EQ enabled with flat
+bands; actual Media3 playback ran while changing the EQ. Captures and video are in
+`build/handoff/automix-eq/`. This is not physical-device acoustic/gap measurement.
+
+Transition cancellation: Desktop serializes queue edits, seek and prepared-deck adoption;
+a cancellation racing a completed promotion first adopts the audible deck. Mode Off cancels
+while paused. Android invalidates preparation after playlist/shuffle changes and Repeat One,
+and keys a boundary by both media IDs. Native Desktop regression exercises paused Off,
+manual Next, seek/rearm and continued incoming position.
+
+
+### Audio completion: presets, skip policy and saved artwork (2026-12-06)
+
+- Both clients: custom named EQ presets persist locally; save/apply/delete and native document
+  import/export use shared versioned `kasane-equalizer` JSON (five frequencies, gains/preamp only).
+  Imports validate size/version/bands/finite gains/names before changing state. Name collisions
+  retain both curves with a numbered suffix. Export includes saved presets (or current sound
+  if none are saved); no account/settings secrets. No new dependencies.
+- Both clients: automatic `music_offtopic` skipping uses read-only hash-prefix SponsorBlock
+  requests, duration checks and persistent marker cache. Markers acquired online work offline;
+  Offline Only prevents requests. Only music non-music sections, not generic intro/outro tags,
+  are used. Unmarked scenes cannot be inferred reliably and remain unchanged. The setting can
+  disable the feature. Offline saves/playback/next-track preparation populate the cache.
+- Shared analysis v4 records conservative absolute near-silence intervals (peak <= -60dBFS,
+  >=0.8s, 100ms musical-edge padding), distinct from relative-energy structure/voice hints.
+  Both timelines skip analyzed intervals with original media coordinates. Android additionally
+  uses native Media3 silence skipping on both decks, before EQ, with a conservative threshold
+  and original frame accounting. AutoMix constrains the entire fade to a contiguous musical
+  region, including incoming tempo headroom. Separate switches disable silence/non-music skip.
+- Saved covers request the 1200px source bucket, validate decoded image data and bounded size,
+  publish to content-addressed local files, then repoint metadata. Failed replacement preserves
+  the old image. Legacy saved covers are repaired on an online startup / exit from Offline Only
+  using their remote source or matching seed metadata from the catalog; no destructive audio
+  re-download. Already-offline missing source/markers require a later online refresh.
+- Tiling startup requests the work area once and accepts the compositor's assigned rectangle
+  without forcing maximized state.
+  The non-reparenting fix runs before AWT; the
+  KWin floating-window bounds workaround is bypassed under tiling and no minimum-size hint
+  prevents the compositor assigning a smaller tile. No user shell command/window rule required.
+
+Source references: https://wiki.sponsor.ajay.app/w/API_Docs,
+https://wiki.sponsor.ajay.app/w/Music%3A_Non-Music_Section,
+https://github.com/niri-wm/niri/wiki/Application-Issues.
+Final proof and deployment results: `build/handoff/audio-completion/REPORT.md`.

@@ -8,7 +8,8 @@ plugins {
 
 android {
     namespace = "cord.kasane.music"
-    compileSdk = 35
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "cord.kasane.music"
@@ -53,8 +54,8 @@ android {
         // handshake reflects into java.net, which the Connect socket tests use.
         unitTests.all { it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED") }
         managedDevices {
-            devices {
-                create<com.android.build.api.dsl.ManagedVirtualDevice>("kasaneApi35") {
+            localDevices {
+                create("kasaneApi35") {
                     device = "Pixel 6"
                     apiLevel = 35
                     systemImageSource = "aosp"
@@ -73,9 +74,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+
 
     signingConfigs {
         create("release") {
@@ -145,7 +144,7 @@ gradle.taskGraph.whenReady {
 dependencies {
     implementation(project(":shared"))
     implementation(project(":ui"))
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
 
     implementation("androidx.activity:activity-compose:1.10.0")
@@ -158,7 +157,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3:1.5.0")
 
     // Seed-based Material 3 palettes for the fallback and custom accents (HCT, same algorithm as Material You)
     implementation("com.materialkolor:material-kolor:2.1.1")
@@ -176,7 +175,7 @@ dependencies {
     implementation("androidx.media3:media3-common:$media3Version")
 
     // Room
-    val roomVersion = "2.6.1"
+    val roomVersion = "2.8.5"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
@@ -207,4 +206,8 @@ tasks.named("preBuild") {
             throw GradleException("Missing ${verifierBundle.path}: run `npm ci && npm run build:verifier` in the repository root.")
         }
     }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }

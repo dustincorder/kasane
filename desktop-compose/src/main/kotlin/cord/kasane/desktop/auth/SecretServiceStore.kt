@@ -26,7 +26,7 @@ class SecretServiceStore(
     private fun f(name: String): Function = lib.getFunction(name)
 
     private val schema: Pointer = f("secret_schema_new").invokePointer(
-        arrayOf(schemaName, 0, "service", 0, null)) // SECRET_SCHEMA_NONE, one STRING attribute
+        arrayOf<Any?>(schemaName, 0, "service", 0, null)) // SECRET_SCHEMA_NONE, one STRING attribute
         ?: throw IOException("libsecret rejected the session schema")
 
     @Synchronized

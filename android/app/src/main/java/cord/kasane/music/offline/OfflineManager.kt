@@ -75,9 +75,12 @@ class OfflineManager(
     private val scope: CoroutineScope,
     /** Called after a track is fully saved — e.g. to enrich metadata in the background. */
     private val onTrackSaved: suspend (String) -> Unit = {},
+    private val recoverArtworkUrl: suspend (String) -> String? = { null },
 ) : OfflinePlayback {
     private val app = context.applicationContext
     private val trigger = Channel<Unit>(Channel.CONFLATED)
+    private val mutableArtwork = MutableStateFlow<Map<String, String>>(emptyMap())
+    val artwork = mutableArtwork.asStateFlow()
     private val mutableProgress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
     private val mutableUsage = MutableStateFlow(StorageUsage())
     @Volatile private var activeId: String? = null
@@ -101,8 +104,32 @@ class OfflineManager(
     override val offlineOnly: Boolean get() = settings.offlineOnly.value
 
     init {
+        scope.launch(Dispatchers.IO) {
+            dao.observePinned().collect { rows ->
+                val images = rows.mapNotNull { row -> trackDao.getTrackById(row.videoId)?.thumbnailUri
+                    ?.takeIf { it.startsWith("file:") }?.let { row.videoId to it } }.toMap()
+                mutableArtwork.value = images
+            }
+        }
         transientFailures += transientPrefs.getStringSet("ids", emptySet()).orEmpty()
         scope.launch(Dispatchers.IO) { workerLoop() }
+        scope.launch(Dispatchers.IO) {
+            settings.offlineOnly.collect { offline ->
+                if (!offline) for (row in dao.observePinnedSnapshot()) {
+                    if (settings.offlineOnly.value) break
+                    if (!row.complete) continue
+                    val track = trackDao.getTrackById(row.videoId) ?: continue
+                    val uri = track.thumbnailUri
+                    if (uri != null && uri.contains("-hq-")) continue
+                    val sourceFile = File(app.filesDir, "offline-artwork/${row.videoId}.source")
+                    val url = uri?.takeIf { it.startsWith("https://") }
+                        ?: sourceFile.takeIf { it.isFile }?.readText()
+                        ?: runCatching { recoverArtworkUrl(row.videoId) }.getOrNull()
+                    if (url != null) saveArtworkFrom(row.videoId, url)
+                    delay(150)
+                }
+            }
+        }
         scope.launch { combine(settings.offlineOnly, settings.wifiOnlyDownloads) { a, b -> a to b }.drop(1).collect { trigger.trySend(Unit) } }
         scope.launch { settings.cacheLimitMb.drop(1).collect { withContext(Dispatchers.IO) { stores.evictor.trim(stores.temp) }; refreshUsage() } }
         runCatching {
@@ -410,15 +437,17 @@ class OfflineManager(
     suspend fun saveArtworkFrom(videoId: String, url: String) {
         val track = trackDao.getTrackById(videoId) ?: return
         val dir = File(app.filesDir, "offline-artwork").apply { mkdirs() }
-        val file = File(dir, "$videoId.img")
         try {
-            http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                val body = response.body ?: return
-                if (!response.isSuccessful || body.contentLength() > DownloadPlan.MAX_ARTWORK_BYTES) return
-                file.outputStream().use { out -> body.byteStream().copyTo(out) }
-            }
-            trackDao.insertTrack(track.copy(thumbnailUri = android.net.Uri.fromFile(file).toString()))
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { file.delete() }
+            val file = cord.kasane.music.provider.ArtworkDownload.save(http, url, dir, videoId + "-hq") { bytes ->
+                val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                options.outWidth > 0 && options.outHeight > 0
+            } ?: return
+            File(dir, "$videoId.source").writeText(url)
+            val uri = android.net.Uri.fromFile(file).toString()
+            trackDao.insertTrack(track.copy(thumbnailUri = uri))
+            mutableArtwork.value = mutableArtwork.value + (videoId to uri)
+        } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
 
     private fun isMetered(): Boolean = runCatching { app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)

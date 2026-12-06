@@ -2,6 +2,7 @@ package cord.kasane.music.ui.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import cord.kasane.ui.theme.KasaneMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -362,7 +363,7 @@ private fun SyncedLyricsList(
             if (kotlin.math.abs(delta) > 4f) {
                 listState.animateScrollBy(
                     value = delta,
-                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                    animationSpec = KasaneMotion.spatialDefault(),
                 )
             }
         } else {
@@ -396,7 +397,7 @@ private fun SyncedLyricsList(
 
 @Composable
 private fun InstrumentalBreakRow(targetAlpha: Float) {
-    val alphaState = animateFloatAsState(targetAlpha, tween(280, easing = FastOutSlowInEasing), label = "breakAlpha")
+    val alphaState = animateFloatAsState(targetAlpha, KasaneMotion.effectsDefault(), label = "breakAlpha")
     Text(
         "• • •",
         style = MaterialTheme.typography.headlineSmall,
@@ -418,15 +419,14 @@ private fun LyricLineRow(
     onSeek: (Long) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val alphaState = animateFloatAsState(targetAlpha, tween(300, easing = FastOutSlowInEasing), label = "lyricAlpha")
     val scaleState = animateFloatAsState(
         targetValue = if (!document.hasTiming || isActive) 1f else 0.96f,
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        animationSpec = KasaneMotion.spatialFast(),
         label = "lyricScale",
     )
     val bgAlphaState = animateFloatAsState(
         targetValue = if (isActive && document.hasTiming) 0.24f else 0f,
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
+        animationSpec = KasaneMotion.effectsDefault(),
         label = "lyricBg",
     )
     val pillBase = colors.secondaryContainer
@@ -437,7 +437,6 @@ private fun LyricLineRow(
                 val s = scaleState.value
                 scaleX = s
                 scaleY = s
-                alpha = alphaState.value
                 transformOrigin = TransformOrigin(0f, 0.5f)
             }
             .drawBehind {

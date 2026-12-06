@@ -105,7 +105,7 @@ Tauri/Rust-клиент заморожен (решение D1): сборка т�
 ## Запрещено
 
 - Любые `connected*AndroidTest` (заблокированы в Gradle), `adb uninstall`, `pm clear`.
-- Установка на телефон — только `scripts/android-safe-install.sh <serial> <apk>` и только по просьбе
+- Установка на телефон — только `scripts/android-safe-install.sh <serial> <apk>` (stable `cord.kasane.music` или nightly `cord.kasane.music.nightly`, одинаковая подпись, версия не ниже установленной) и только по просьбе
   владельца. Подробности: `docs/incidents/android-test-data-loss.md`.
 - Автотесты, которые меняют данные реального аккаунта YouTube.
 

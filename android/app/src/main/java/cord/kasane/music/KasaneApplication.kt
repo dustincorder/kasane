@@ -84,6 +84,9 @@ class KasaneApplication : Application() {
     lateinit var updates: cord.kasane.music.update.AndroidUpdates
         private set
 
+    lateinit var musicSegments: cord.kasane.music.playback.MusicSegments
+        private set
+
     lateinit var diagnostics: cord.kasane.music.diagnostics.AndroidDiagnostics
         private set
 
@@ -109,6 +112,8 @@ class KasaneApplication : Application() {
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .addInterceptor(cord.kasane.music.offline.OfflineGateInterceptor { settings.offlineOnly.value })
             .build()
+        musicSegments = cord.kasane.music.playback.MusicSegments(filesDir, httpClient, applicationScope,
+            allowed = { !settings.offlineOnly.value && settings.skipNonMusic.value })
         diagnostics = cord.kasane.music.diagnostics.AndroidDiagnostics(this, settings, httpClient, applicationScope)
         localLibrary = cord.kasane.music.locallibrary.LocalLibraryManager(this)
         ytProvider = YouTubeMusicProvider(
@@ -144,7 +149,9 @@ class KasaneApplication : Application() {
             network = androidx.media3.datasource.DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(15000),
             http = httpClient,
             scope = applicationScope,
+            recoverArtworkUrl = { id -> ytProvider.catalog.radioPage(id).tracks.firstOrNull { it.id == id }?.thumbnailUri },
             onTrackSaved = { id ->
+                if (settings.skipNonMusic.value) musicSegments.request(id)
                 database.trackDao().getTrackById(id)?.let { track ->
                     metadata.enrichIfMissing(track)
                     runCatching { lyrics.lyricsFor(track) } // persist lyrics offline alongside the audio
@@ -200,6 +207,7 @@ class KasaneApplication : Application() {
             ytProvider = ytProvider,
             canRecordHistory = { settings.historyRecordingEnabled(accountRepository.session() != null) },
             historyOwner = { if (accountRepository.session() != null) "account" else "guest" },
+            artwork = { offline.artwork.value },
         )
 
         updates = cord.kasane.music.update.AndroidUpdates.create(

@@ -7,7 +7,8 @@ plugins {
 
 android {
     namespace = "cord.kasane.ui"
-    compileSdk = 35
+    compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -16,14 +17,15 @@ android {
 }
 
 kotlin {
-    androidTarget { compilations.all { kotlinOptions.jvmTarget = "17" } }
-    jvm { compilations.all { kotlinOptions.jvmTarget = "17" } }
+    androidTarget { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+    jvm { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     sourceSets {
         commonMain.dependencies {
             api(project(":shared"))
             api(compose.runtime)
             api(compose.foundation)
-            api(compose.material3)
+            api(compose.components.resources)
+            api("org.jetbrains.compose.material3:material3:1.13.0")
             api(compose.materialIconsExtended)
             api("com.materialkolor:material-kolor:2.1.1")
             api("sh.calvin.reorderable:reorderable:2.5.1")
@@ -34,4 +36,9 @@ kotlin {
             implementation(compose.desktop.uiTestJUnit4)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "cord.kasane.ui.resources"
+    publicResClass = true
 }

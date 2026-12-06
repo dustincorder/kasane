@@ -107,7 +107,7 @@ fun WordSyncedLyricText(
     val sungColor = colors.onSurface
     val activeColor = colors.primary
     // Opaque blend keeps offscreen glyph alpha at 1.0 so SrcIn overlays render at full contrast.
-    val upcomingColor = lerp(colors.surfaceContainerLow, colors.onSurfaceVariant, 0.58f).copy(alpha = 1f)
+    val upcomingColor = colors.onSurfaceVariant
 
     val prepared = remember(line.words) {
         val inlineWs = wordsCarryInlineWhitespace(line.words)

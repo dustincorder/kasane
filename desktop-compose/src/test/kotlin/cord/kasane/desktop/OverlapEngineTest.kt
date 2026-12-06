@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +28,7 @@ private class FakeEngine : AudioEngine {
     fun emitStatus(s: AudioEngine.Status) { _status.value = s }
     override fun load(url: String, userAgent: String?, startSec: Double, play: Boolean) {
         log += "load:$url@$startSec"; pausedNow = !play
+        _status.value = AudioEngine.Status(positionSec = startSec, durationSec = 200.0, idle = false, paused = !play)
     }
     override fun setPaused(paused: Boolean) { pausedNow = paused; log += "pause:$paused" }
     override fun seek(sec: Double) { log += "seek:$sec" }
@@ -82,7 +85,7 @@ class OverlapEngineTest {
             incomingVols.last() >= incomingVols.maxOrNull()!! - 1.0)
         assertTrue("incoming monotonically rises overall: $incomingVols",
             incomingVols.last() > incomingVols.first())
-        assertTrue(engine.lastRampLog, engine.lastRampLog.startsWith("ramp:"))
+        assertTrue("promotion leaves incoming at full gain", fakes[1].volumes.last() == 100.0)
     }
 
     @Test
@@ -96,4 +99,40 @@ class OverlapEngineTest {
         assertTrue("standby stopped", fakes[1].log.contains("stop"))
         assertTrue("active volume restored", fakes[0].volumes.last() == 100.0)
     }
+    @Test
+    fun `tagged run promotes at fade end without a second URL resolve or load`() = harness { engine, fakes, scope ->
+        val completed = mutableListOf<String>()
+        val collector = scope.launch { engine.events.collect { if (it is AudioEngine.Event.TransitionComplete) completed += it.identity } }
+        delay(30)
+        engine.load("signed-A", null, 0.0, true)
+        engine.prepareOverlap("signed-B-v1", null, 12.0, "run1:B")
+        engine.beginOverlap(0.15)
+        delay(400)
+        assertEquals(listOf("run1:B"), completed)
+        assertEquals(listOf("load:signed-B-v1@12.0"), fakes[1].log.filter { it.startsWith("load") })
+        assertEquals(12.0, engine.status.value.positionSec, 0.001)
+        assertTrue(fakes[0].log.contains("close"))
+        collector.cancel()
+    }
+
+    @Test
+    fun `pause freezes overlap and seek can prepare the same pair again`() = harness { engine, fakes, _ ->
+        engine.load("A", null, 0.0, true)
+        engine.prepareOverlap("B", null, 0.0, "run1:B")
+        engine.beginOverlap(1.0)
+        delay(100)
+        engine.setPaused(true)
+        delay(70)
+        val progress = engine.transitionProgress
+        delay(150)
+        assertEquals(progress, engine.transitionProgress)
+        engine.seek(190.0)
+        engine.setPaused(false)
+        engine.prepareOverlap("B", null, 0.0, "run2:B")
+        engine.beginOverlap(0.1)
+        delay(300)
+        assertEquals(3, fakes.size)
+        assertTrue(fakes[2].volumes.last() == 100.0)
+    }
+
 }

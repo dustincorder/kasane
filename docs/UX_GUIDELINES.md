@@ -92,11 +92,17 @@ Same Kasane look (tokens in `design-system.md`), but desktop is not a stretched 
 - No arbitrary count caps ("show 5 items") as UX — content flows by scenario; shelves
   scroll horizontally, lists vertically.
 
-## 9. Motion & feedback
+## 9. Motion & feedback (MD3E Spring Physics)
 
-- Fast (150–300 ms), purposeful: tap feedback, sheet slide, progress on artwork edge.
+- Physics-driven springs (`KasaneMotion` in `shared-ui`), never linear/bezier `tween` for
+  spatial movement: fast spatial springs (`ζ=0.72, k=1400`) for press squish and corner
+  morphing, default spatial springs (`ζ=0.78, k=680`) for panels and Now Playing, and
+  critically damped effects springs (`ζ=1.0`) for opacity and color transitions.
+- Shape morphing encodes state: Play button morphs Circle (paused) ↔ Squircle (playing);
+  chips morph rounded-rect (idle) ↔ pill (selected).
 - Every action acknowledges immediately — disabled-looking dead buttons are a defect.
-- Loading that blocks interaction gets a cancel path.
+- Page/catalog loading uses the contained `KasaneLoadingIndicator`; linear progress/buffering
+  uses `KasaneWavyProgressIndicator`. Loading that blocks interaction gets a cancel path.
 
 ## 10. Accessibility is required, not polish
 

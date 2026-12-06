@@ -77,7 +77,7 @@ class PlayerSheetState(private val scope: CoroutineScope) {
     val progress = Animatable(0f).apply { updateBounds(0f, 1f) }
     val isExpanded: Boolean get() = progress.targetValue >= 0.5f
     val isVisibleExpanded: Boolean get() = progress.value > 0.02f
-    private val spec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    private val spec = cord.kasane.ui.theme.KasaneMotion.spatialSlow<Float>()
     fun expand() { scope.launch { progress.animateTo(1f, spec) } }
     fun collapse() { scope.launch { progress.animateTo(0f, spec) } }
     internal suspend fun dragTo(value: Float) { progress.snapTo(value.coerceIn(0f, 1f)) }
@@ -181,7 +181,7 @@ private fun Modifier.swipeToSkip(
             -1 -> if (canNext) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onNext() }
             1 -> if (canPrev) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onPrevious() }
         }
-        scope.launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
+        scope.launch { offsetX.animateTo(0f, cord.kasane.ui.theme.KasaneMotion.spatialSlow()) }
     })
 }
 
@@ -239,7 +239,7 @@ fun PlayerSheet(
                 // One artwork element for both states: it grows and travels, it is never swapped.
                 val coverSwipe = remember(track.id) { Animatable(0f) }
                 val coverPx = with(density) { cover.roundToPx() }
-                CoverArtwork(track, state.queueIndex, g.coverSize, state.isPlaying || state.isLoading, p,
+                CoverArtwork(track, state.liveTransition, state.queueIndex, g.coverSize, state.isPlaying || state.isLoading, p,
                     Modifier.offset(g.coverX, g.coverY).graphicsLayer { translationX = coverSwipe.value }
                         .swipeToSkip(p > 0.5f, state.canSkipNext, state.canSkipPrevious, coverSwipe,
                             minDistancePx = coverPx * 0.3f, flingPxPerSec = with(density) { 400.dp.toPx() },
@@ -252,19 +252,19 @@ fun PlayerSheet(
 }
 
 @Composable
-private fun CoverArtwork(track: Track, queueIndex: Int, size: Dp, playing: Boolean, progress: Float, modifier: Modifier, pixels: Int) {
+private fun CoverArtwork(track: Track, transition: cord.kasane.music.automix.LiveTransition?, queueIndex: Int, size: Dp, playing: Boolean, progress: Float, modifier: Modifier, pixels: Int) {
     // Changing track slides the cover in the direction of travel; the scale only breathes when the sheet is open.
     val breathe by androidx.compose.animation.core.animateFloatAsState(if (playing || progress < 0.5f) 1f else 0.94f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "cover")
+        cord.kasane.ui.theme.KasaneMotion.spatialDefault(), label = "cover")
     AnimatedContent(
         targetState = track.id to queueIndex, modifier = modifier.size(size).graphicsLayer { scaleX = breathe; scaleY = breathe },
         transitionSpec = {
             val forward = targetState.second >= initialState.second
-            (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { if (forward) it / 3 else -it / 3 } + fadeIn()) togetherWith
-                (slideOutHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { if (forward) -it / 3 else it / 3 } + fadeOut())
+            (slideInHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { if (forward) it / 3 else -it / 3 } + fadeIn()) togetherWith
+                (slideOutHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { if (forward) -it / 3 else it / 3 } + fadeOut())
         }, label = "coverSwap"
     ) { _ ->
-        TrackArtwork(track.thumbnailUri, Modifier.fillMaxSize(), shape = RoundedCornerShape(lerp(8f, 16f, progress).dp), minPixels = pixels)
+        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, transition, Modifier.fillMaxSize(), shape = RoundedCornerShape(lerp(8f, 16f, progress).dp), minPixels = pixels)
     }
 }
 
@@ -371,9 +371,6 @@ private fun FullContent(
                     style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
             }
             Row(Modifier.align(Alignment.CenterEnd)) {
-                actions.openLyrics?.let { open ->
-                    IconButton(onClick = open) { Icon(Icons.Outlined.Lyrics, "Lyrics") }
-                }
                 Box {
                     IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More options") }
                     val playerExtras = if (appCtx != null) listOf(
@@ -394,7 +391,7 @@ private fun FullContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(track.id, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "titles") { _ ->
                 Column {
-                    Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = MaterialTheme.typography.headlineLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Real metadata only: the track's own names, completed by the linked names YouTube supplied. Nothing generic.
                     val artistLink = links?.artist
                     val artistName = track.artist.takeIf { it.isNotBlank() } ?: artistLink?.title
@@ -435,6 +432,7 @@ private fun FullContent(
         val position = state.currentPositionMs.coerceIn(0, duration.coerceAtLeast(1))
         var scrub by remember(track.id) { mutableStateOf<Float?>(null) }
         cord.kasane.ui.components.KasaneSlider(
+            expressive = true,
             value = scrub ?: if (duration > 0) position.toFloat() / duration else 0f,
             enabled = duration > 0,
             onValueChange = { scrub = it },
@@ -451,32 +449,19 @@ private fun FullContent(
             IconButton(onClick = actions.shuffle, modifier = Modifier.semantics { stateDescription = if (state.shuffleEnabled) "On" else "Off" }) {
                 Icon(Icons.Default.Shuffle, "Shuffle", tint = if (state.shuffleEnabled) colors.primary else colors.onSurfaceVariant)
             }
-            IconButton(onClick = actions.previous, enabled = state.canSkipPrevious, modifier = Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
-            val corner by animateDpAsState(if (state.isPlaying) 36.dp else 24.dp, spring(stiffness = Spring.StiffnessMediumLow), label = "playShape")
-            FilledIconButton(onClick = actions.togglePlay, modifier = Modifier.size(72.dp), shape = RoundedCornerShape(corner)) {
-                if (state.isLoading) CircularProgressIndicator(color = colors.onPrimary, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
-                else Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (state.isPlaying) "Pause" else "Play", Modifier.size(36.dp))
-            }
-            IconButton(onClick = actions.next, enabled = state.canSkipNext, modifier = Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, "Next track", Modifier.size(34.dp)) }
+            FilledTonalIconButton(onClick = actions.previous, enabled = state.canSkipPrevious, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
+            cord.kasane.ui.components.KasaneMorphPlayButton(
+                isPlaying = state.isPlaying, isLoading = state.isLoading,
+                onClick = actions.togglePlay, size = 72.dp, iconSize = 36.dp,
+            )
+            FilledTonalIconButton(onClick = actions.next, enabled = state.canSkipNext, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, "Next track", Modifier.size(34.dp)) }
             IconButton(onClick = actions.repeat, modifier = Modifier.semantics { stateDescription = when (state.repeatMode) { 1 -> "Repeat one"; 2 -> "Repeat all"; else -> "Off" } }) {
                 Icon(if (state.repeatMode == 1) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat",
                     tint = if (state.repeatMode != 0) colors.primary else colors.onSurfaceVariant)
             }
         }
         Spacer(Modifier.weight(1f))
-        // Queue access sits at the bottom and spans the width, so either thumb reaches it without stretching to the top.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Which device plays, bottom-left like Spotify; a tap opens Connect.
-            if (onOpenDevices != null) {
-                TextButton(onClick = onOpenDevices, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Devices, null, Modifier.size(18.dp),
-                        tint = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
-                    Spacer(Modifier.width(8.dp))
-                    Text(remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone", maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
-                }
-                Spacer(Modifier.width(8.dp))
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             (LocalContext.current.applicationContext as? cord.kasane.music.KasaneApplication)?.let { app ->
                 BackgroundWorkChip(app.backgroundWork.bus)
                 Spacer(Modifier.width(4.dp))
@@ -488,7 +473,26 @@ private fun FullContent(
                     Spacer(Modifier.width(6.dp))
                 }
             }
-            FilledTonalButton(onClick = actions.openQueue, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+        }
+        // Lyrics, queue and output stay in the thumb zone; status chips never squeeze their targets.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Which device plays, bottom-left like Spotify; a tap opens Connect.
+            if (onOpenDevices != null) {
+                FilledTonalIconButton(onClick = onOpenDevices, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
+                    Icon(Icons.Outlined.Devices, remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone",
+                        tint = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            actions.openLyrics?.let { open ->
+                cord.kasane.ui.components.KasaneButton(onClick = open,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.filledTonalButtonColors()) {
+                    Icon(Icons.Outlined.Lyrics, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Lyrics", maxLines = 1)
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            cord.kasane.ui.components.KasaneButton(onClick = actions.openQueue,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.filledTonalButtonColors()) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(if (state.queue.size > 1) "Up next · ${state.queue.size}" else "Up next", maxLines = 1)
             }

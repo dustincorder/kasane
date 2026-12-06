@@ -128,6 +128,20 @@ class DesktopAnalysis(
         }
     }
 
+    private val lookAheadIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    fun requestOnline(trackId: String, download: cord.kasane.music.analysis.AnalysisDownload,
+        allowed: () -> Boolean, resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source) {
+        if (cache.has(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
+        if (inFlight.add(trackId)) workEvents?.jobSubmitted()
+        orchestrator.submit(AnalysisJob(trackId, AnalysisPriority.FOREGROUND) { sink, cancelled ->
+            val stop = { cancelled() || !allowed() }
+            if (stop()) false else runCatching {
+                val source = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(20000) { resolve() } }
+                download.decode(source, stop) { file -> decodeStream(file, sink, stop) }
+            }.getOrDefault(false)
+        })
+    }
+
     fun analysisFor(trackId: String): TrackAnalysis? = cache.get(trackId)
 
     fun close() = orchestrator.shutdown()

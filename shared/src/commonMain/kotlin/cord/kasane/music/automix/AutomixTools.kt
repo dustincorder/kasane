@@ -24,6 +24,12 @@ import kotlin.math.sin
  */
 object AutomixTools {
 
+    fun measuredMatchPercent(from: TrackAnalysis?, to: TrackAnalysis?, score: Double): Int? =
+        if (from == null || to == null || !score.isFinite() ||
+            from.durationSec <= 0f || to.durationSec <= 0f ||
+            from.energyDb <= -65f || to.energyDb <= -65f) null
+        else kotlin.math.round(score * 100).toInt().coerceIn(0, 100)
+
     enum class TransitionTool {
         CROSSFADE,
         BEAT_CUT,
@@ -135,7 +141,9 @@ object AutomixTools {
         val conflict = if (outVoice != null && inVoice != null) outVoice * inVoice else 0f
         val gridConf = from?.beatSectionAt(points.outroStartSec.toFloat())?.confidence ?: 0f
 
-        val (speed, synced) = if (bpmA != null && bpmB != null)
+        val incomingGridConf = to?.beatSectionAt(points.introStartSec.toFloat())?.confidence ?: 0f
+        // A plausible whole-track BPM is not evidence of beat-lock at the cue points.
+        val (speed, synced) = if (bpmA != null && bpmB != null && gridConf >= 0.45f && incomingGridConf >= 0.45f)
             tempoSyncRatio(bpmA.toDouble(), bpmB.toDouble()) else 1.0f to false
         val inGain = if (from != null && to != null)
             loudnessIncomingGain(from.lufsI, to.lufsI) else 1.0f

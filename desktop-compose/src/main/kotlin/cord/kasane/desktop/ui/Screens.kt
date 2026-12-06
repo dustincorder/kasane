@@ -58,7 +58,7 @@ import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -160,7 +160,7 @@ fun <T> rememberLoad(vararg key: Any?, block: suspend () -> T): Pair<Load<T>, ()
 
 @Composable
 fun <T> LoadContent(load: Load<T>, retry: () -> Unit, content: @Composable (T) -> Unit) = when (load) {
-    Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cord.kasane.ui.components.KasaneLoadingIndicator() }
     is Load.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         KasaneEmptyState(
             icon = Icons.Outlined.CloudOff,
@@ -272,7 +272,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Home", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    Text("Home", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
                     if (sessionMood != null && onOpenMood != null) {
                         SessionMoodChip(
                             session = sessionMood,
@@ -754,7 +754,7 @@ fun SearchScreen(
                     icon = Icons.Outlined.DownloadDone,
                     title = "Search saved music",
                     subtitle = "Offline Only searches through songs saved on this computer.",
-                    actionLabel = "Turn off Offline Only",
+                    actionLabel = "Browse music",
                     onAction = { app.settings.update { it.copy(offlineOnly = false) } },
                     secondaryActionLabel = if (onOpenSaved != null) "Open saved music" else null,
                     onSecondaryAction = onOpenSaved,
@@ -1468,41 +1468,14 @@ private fun BrowseContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (stacked) {
                 // Full-width Row 1: [Play (weight 1f)] [Shuffle] [Radio/Mix] — zero dead gap on the right.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (tracks.isNotEmpty()) {
-                        Button(
-                            onClick = { actions.playList(displayedTracks) },
-                            shape = MaterialTheme.shapes.small,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1f).height(40.dp),
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Play", maxLines = 1, softWrap = false)
-                        }
-                        FilledTonalIconButton(
-                            onClick = { actions.playList(displayedTracks, shuffle = true) },
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.size(40.dp),
-                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
-                    }
-                    if (radioSeed != null) {
-                        FilledTonalButton(
-                            onClick = { actions.startRadio(radioSeed) },
-                            shape = MaterialTheme.shapes.small,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = if (tracks.isEmpty()) Modifier.fillMaxWidth().height(40.dp) else Modifier.height(40.dp),
-                        ) {
-                            Icon(Icons.Outlined.Radio, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
-                        }
-                    }
-                }
+                cord.kasane.ui.components.KasaneConnectedCollectionActions(
+                    onPlay = if (tracks.isNotEmpty()) ({ actions.playList(displayedTracks) }) else null,
+                    onShuffle = if (tracks.isNotEmpty()) ({ actions.playList(displayedTracks, shuffle = true) }) else null,
+                    radioLabel = if (artist) "Mix" else "Radio",
+                    radioIcon = Icons.Outlined.Radio,
+                    onRadio = radioSeed?.let { seed -> { actions.startRadio(seed) } },
+                    modifier = Modifier.fillMaxWidth(), height = 40.dp,
+                )
                 // Full-width Row 2: [Save offline (weight 1f)] [Find] [Sort] [More]
                 if (tracks.isNotEmpty()) {
                     Row(

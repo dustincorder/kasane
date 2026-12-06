@@ -134,4 +134,17 @@ class AutomixToolsTest {
             early < crossfadeAtSame * 0.6)
         assertEquals(0.0, AutomixTools.gainOut(tool, 8.0, 8.0), 0.001)
     }
+    @Test fun `unknown analysis never presents neutral score as measured match`() {
+        assertNull(AutomixTools.measuredMatchPercent(null, analysis(120f), 0.5))
+        assertNull(AutomixTools.measuredMatchPercent(analysis(120f).copy(energyDb = -100f), analysis(120f), 0.5))
+        assertNull(AutomixTools.measuredMatchPercent(analysis(120f), null, 0.5))
+        assertEquals(83, AutomixTools.measuredMatchPercent(analysis(120f), analysis(121f), 0.83))
+        assertEquals(0, AutomixTools.measuredMatchPercent(analysis(120f), analysis(121f), 0.0))
+    }
+    @Test fun `tempo stretch requires both cue grids`() {
+        val plan = AutomixTools.planExecution(analysis(120f), analysis(121f, grid = false), points())
+        assertFalse(plan.tempoSynced)
+        assertEquals(1f, plan.incomingSpeed)
+    }
+
 }

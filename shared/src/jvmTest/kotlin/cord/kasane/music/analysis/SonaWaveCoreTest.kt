@@ -194,10 +194,10 @@ class SonaWaveCoreTest {
 
     // ---- size budget ----
 
-    @Test fun `v3 analysis of long rhythmic track stays within 10KB`() {
+    @Test fun `current analysis of long rhythmic track stays within 10KB`() {
         val r = analyze(clickTrain(120.0, 240f))
         val json = kotlinx.serialization.json.Json.encodeToString(TrackAnalysis.serializer(), r)
         assertTrue("size ${json.length}B", json.length <= 10 * 1024)
-        assertEquals(3, r.version)
+        assertEquals(TrackAnalysis.ALGO_VERSION, r.version)
     }
 }

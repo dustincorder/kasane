@@ -6,6 +6,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import cord.kasane.ui.resources.Res
+import cord.kasane.ui.resources.google_sans_flex
+import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -53,13 +56,26 @@ val KasaneShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Extended Material 3 Expressive shape tokens beyond the 5-slot M3 [Shapes] container. */
+object ExpressiveShapes {
+    val pill = RoundedCornerShape(percent = 50)
+    val largeIncreased = RoundedCornerShape(20.dp)
+    val heroCard = RoundedCornerShape(24.dp)
+    val connectedInner = RoundedCornerShape(6.dp)
+}
+
 private fun style(size: Int, line: Int, weight: FontWeight, spacing: Double) = TextStyle(
     fontFamily = FontFamily.SansSerif, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp,
 )
 
-/** Colours come from the theme, never from the type scale, so every role works in light, dark and dynamic schemes. */
+/**
+ * Material 3 Expressive type scale: bold, tight-tracked focal headlines (`displaySmall` /
+ * `headlineLarge` / `headlineMedium`) paired with crisp, legible list and label styles.
+ */
 val KasaneTypography = Typography(
-    headlineLarge = style(32, 40, FontWeight.Bold, -0.5),
+    displayMedium = style(42, 48, FontWeight.ExtraBold, -1.0),
+    displaySmall = style(36, 42, FontWeight.ExtraBold, -0.8),
+    headlineLarge = style(32, 38, FontWeight.ExtraBold, -0.6),
     headlineMedium = style(26, 32, FontWeight.Bold, -0.4),
     headlineSmall = style(22, 28, FontWeight.Bold, -0.3),
     titleLarge = style(20, 26, FontWeight.SemiBold, -0.2),
@@ -305,5 +321,48 @@ fun applyAmoledIfNeeded(scheme: ColorScheme, amoled: Boolean, tinted: Boolean): 
  * or seed-derived Monet scheme and desktop passes [seedColorScheme]; shape and type scales are common.
  */
 @Composable
+private fun expressiveTypography(): Typography {
+    val family = FontFamily(
+        Font(Res.font.google_sans_flex, FontWeight.Normal),
+        Font(Res.font.google_sans_flex, FontWeight.Medium),
+        Font(Res.font.google_sans_flex, FontWeight.SemiBold),
+        Font(Res.font.google_sans_flex, FontWeight.Bold),
+        Font(Res.font.google_sans_flex, FontWeight.ExtraBold),
+    )
+    return KasaneTypography.copy(
+        displayLarge = KasaneTypography.displayLarge.copy(fontFamily = family),
+        displayMedium = KasaneTypography.displayMedium.copy(fontFamily = family),
+        displaySmall = KasaneTypography.displaySmall.copy(fontFamily = family),
+        headlineLarge = KasaneTypography.headlineLarge.copy(fontFamily = family),
+        headlineMedium = KasaneTypography.headlineMedium.copy(fontFamily = family),
+        headlineSmall = KasaneTypography.headlineSmall.copy(fontFamily = family),
+        titleLarge = KasaneTypography.titleLarge.copy(fontFamily = family),
+        titleMedium = KasaneTypography.titleMedium.copy(fontFamily = family),
+        titleSmall = KasaneTypography.titleSmall.copy(fontFamily = family),
+        bodyLarge = KasaneTypography.bodyLarge.copy(fontFamily = family),
+        bodyMedium = KasaneTypography.bodyMedium.copy(fontFamily = family),
+        bodySmall = KasaneTypography.bodySmall.copy(fontFamily = family),
+        labelLarge = KasaneTypography.labelLarge.copy(fontFamily = family),
+        labelMedium = KasaneTypography.labelMedium.copy(fontFamily = family),
+        labelSmall = KasaneTypography.labelSmall.copy(fontFamily = family),
+        displayLargeEmphasized = KasaneTypography.displayLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        displayMediumEmphasized = KasaneTypography.displayMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        displaySmallEmphasized = KasaneTypography.displaySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        headlineLargeEmphasized = KasaneTypography.headlineLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        headlineMediumEmphasized = KasaneTypography.headlineMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        headlineSmallEmphasized = KasaneTypography.headlineSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        titleLargeEmphasized = KasaneTypography.titleLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        titleMediumEmphasized = KasaneTypography.titleMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        titleSmallEmphasized = KasaneTypography.titleSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        bodyLargeEmphasized = KasaneTypography.bodyLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        bodyMediumEmphasized = KasaneTypography.bodyMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        bodySmallEmphasized = KasaneTypography.bodySmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        labelLargeEmphasized = KasaneTypography.labelLarge.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        labelMediumEmphasized = KasaneTypography.labelMedium.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+        labelSmallEmphasized = KasaneTypography.labelSmall.copy(fontFamily = family, fontWeight = FontWeight.Bold),
+    )
+}
+
+@Composable
 fun KasaneMaterialTheme(colorScheme: ColorScheme, content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = colorScheme, typography = KasaneTypography, shapes = KasaneShapes, content = content)
+    androidx.compose.material3.MaterialExpressiveTheme(colorScheme = colorScheme, motionScheme = KasaneMotion.scheme, typography = expressiveTypography(), shapes = KasaneShapes, content = content)

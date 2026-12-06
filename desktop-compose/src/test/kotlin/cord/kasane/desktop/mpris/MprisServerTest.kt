@@ -1,5 +1,6 @@
 package cord.kasane.desktop.mpris
 
+import cord.kasane.desktop.BuildInfo
 import cord.kasane.desktop.audio.AudioEngine
 import cord.kasane.desktop.library.LocalLibrary
 import cord.kasane.desktop.playback.DesktopPlayer
@@ -38,6 +39,7 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MprisServerTest {
+    private val busName = "org.mpris.MediaPlayer2.kasane${BuildInfo.nightlySuffix}"
     private fun track(id: String) = Track(id, "Title $id", "Artist $id", album = "Album", durationSeconds = 200.0)
 
     private class FakeEngine : AudioEngine {
@@ -100,13 +102,13 @@ class MprisServerTest {
             MprisServer(rig.player, rig.scope, busAddress = address).use { mpris ->
                 assertTrue(mpris.start())
                 val client = DBusConnectionBuilder.forAddress(address).build()
-                val props = client.getRemoteObject("org.mpris.MediaPlayer2.kasane",
+                val props = client.getRemoteObject(busName,
                     MprisServer.OBJECT_PATH, Properties::class.java, false)
-                val remote = client.getRemoteObject("org.mpris.MediaPlayer2.kasane",
+                val remote = client.getRemoteObject(busName,
                     MprisServer.OBJECT_PATH, RemotePlayer::class.java, false)
 
                 assertEquals("Stopped", props.Get<String>(MprisServer.PLAYER_IFACE, "PlaybackStatus"))
-                assertEquals("Kasane", props.Get<String>(MprisServer.ROOT_IFACE, "Identity"))
+                assertEquals(BuildInfo.appName, props.Get<String>(MprisServer.ROOT_IFACE, "Identity"))
                 assertEquals(true, props.Get<Boolean>(MprisServer.PLAYER_IFACE, "CanControl"))
 
                 rig.player.playCollection(listOf(track("t1"), track("t2")))
@@ -159,14 +161,14 @@ class MprisServerTest {
             val failures = java.util.concurrent.CopyOnWriteArrayList<String>()
             val answered = java.util.concurrent.atomic.AtomicBoolean(false)
             client.addSigHandler(org.freedesktop.dbus.interfaces.DBus.NameOwnerChanged::class.java) { sig ->
-                if (sig.name != "org.mpris.MediaPlayer2.kasane" || sig.newOwner.isEmpty()) return@addSigHandler
+                if (sig.name != busName || sig.newOwner.isEmpty()) return@addSigHandler
                 repeat(20) {
                     runCatching {
                         // Query by the unique name: the defect under test is the exported
                         // object missing at claim time; late delivery after teardown would
                         // only produce a name-resolution error, which is not this bug.
                         val props = client.getRemoteObject(sig.newOwner, MprisServer.OBJECT_PATH, Properties::class.java, false)
-                        if (props.Get<String>(MprisServer.ROOT_IFACE, "Identity") == "Kasane") answered.set(true)
+                        if (props.Get<String>(MprisServer.ROOT_IFACE, "Identity") == BuildInfo.appName) answered.set(true)
                     }.onFailure { if (it.message?.contains("not an object provided") == true) failures += it.message.orEmpty() }
                     Thread.sleep(5)
                 }

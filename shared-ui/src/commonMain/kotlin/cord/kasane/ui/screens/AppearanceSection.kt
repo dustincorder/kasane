@@ -129,12 +129,10 @@ fun AppearanceSection(
             }
 
             if (onPureBlack != null && mode != ThemeMode.LIGHT) {
-                ListItem(
-                    headlineContent = { Text("Pure black background", style = MaterialTheme.typography.titleSmall) },
-                    supportingContent = { Text("True #000000 canvas in dark mode for OLED screens", style = MaterialTheme.typography.bodySmallMuted) },
-                    trailingContent = { Switch(checked = pureBlack, onCheckedChange = onPureBlack) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.padding(horizontal = 0.dp),
+                cord.kasane.ui.components.KasaneSettingsSwitch(
+                    title = "Pure black background",
+                    summary = "True #000000 canvas in dark mode for OLED screens",
+                    checked = pureBlack, onChange = onPureBlack,
                 )
             }
 
@@ -314,16 +312,10 @@ fun AppearanceSection(
 
                     if (onTintSurfaces != null) {
                         Spacer(Modifier.height(2.dp))
-                        ListItem(
-                            headlineContent = { Text("Tint surfaces with accent", style = MaterialTheme.typography.titleSmall) },
-                            supportingContent = {
-                                Text(
-                                    "Blend a subtle Monet tint into backgrounds and bars instead of neutral charcoal",
-                                    style = MaterialTheme.typography.bodySmallMuted,
-                                )
-                            },
-                            trailingContent = { Switch(checked = tintSurfaces, onCheckedChange = onTintSurfaces) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        cord.kasane.ui.components.KasaneSettingsSwitch(
+                            title = "Tint surfaces with accent",
+                            summary = "Blend a subtle Monet tint into backgrounds and bars instead of neutral charcoal",
+                            checked = tintSurfaces, onChange = onTintSurfaces,
                         )
                     }
                 }
@@ -346,22 +338,33 @@ fun AppearanceSection(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSegmentedControl(mode: ThemeMode, onMode: (ThemeMode) -> Unit, modifier: Modifier = Modifier) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        ThemeMode.entries.forEachIndexed { index, item ->
-            SegmentedButton(
-                selected = mode == item,
-                onClick = { onMode(item) },
-                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-            ) {
-                Text(
-                    when (item) {
+    BoxWithConstraints(modifier) {
+        val stacked = maxWidth < 220.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val items: @Composable (Modifier) -> Unit = { itemModifier ->
+            ThemeMode.entries.forEachIndexed { index, item ->
+                androidx.compose.material3.ToggleButton(
+                    checked = mode == item,
+                    onCheckedChange = { onMode(item) },
+                    modifier = itemModifier,
+                    shapes = when {
+                        stacked -> androidx.compose.material3.ToggleButtonDefaults.shapesFor(androidx.compose.material3.ToggleButtonDefaults.size)
+                        index == 0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        index == ThemeMode.entries.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                ) {
+                    Text(when (item) {
                         ThemeMode.SYSTEM -> "System"
                         ThemeMode.LIGHT -> "Light"
                         ThemeMode.DARK -> "Dark"
-                    },
-                    maxLines = 1,
-                )
+                    }, maxLines = 1)
+                }
             }
+        }
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.fillMaxWidth()) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.weight(1f)) }
         }
     }
 }

@@ -14,10 +14,10 @@ import kotlin.math.pow
  *  - [GAPLESS] — no silence between tracks, no overlap
  *  - [CROSSFADE] — fixed-length equal-power fade between consecutive queue items, no analysis
  *  - [AUTOMIX] — analyzed transitions of the user's own queue: beat/structure-aware fade
- *    points, tempo locking where justified; never picks music
+ *    points, tempo locking where justified; may reorder forthcoming entries
  *  - [SMART_MIX] — AUTOMIX plus the engine selects the next track itself once the user's
- *    manual queue runs out (spec: the manual queue is never modified without permission —
- *    smart picks are appended past its end, never inserted)
+ *    manual queue runs out. Owner-approved upcoming-queue ranking applies in both automatic modes;
+ *    the current item and listening history remain fixed
  */
 enum class MixMode { OFF, GAPLESS, CROSSFADE, AUTOMIX, SMART_MIX }
 
@@ -385,7 +385,11 @@ object AutomixEngine {
         }
         val quality = if (ca != null && na != null && points != null)
             transitionQuality(ca, na, points) else null
-        if (quality != null) score *= 0.80 + 0.20 * quality.score
+        if (quality != null) {
+            // Musical join quality must affect selection, not merely decorate a similarity score.
+            val evidence = quality.confidence.coerceIn(0.0, 1.0)
+            score *= 0.65 + 0.35 * (quality.score * evidence + 0.5 * (1.0 - evidence))
+        }
 
         val explanation = buildString {
             if (ca?.bpm != null && na?.bpm != null)

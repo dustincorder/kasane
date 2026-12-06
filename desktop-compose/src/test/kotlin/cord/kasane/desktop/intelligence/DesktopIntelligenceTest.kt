@@ -35,7 +35,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `play then completion aggregates into profile`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val intel = make(dir, MemCache())
         intel.recordEvent(ev(ListenEventType.PLAY, "t1", artist = "Artist1"))
         intel.recordEvent(ev(ListenEventType.COMPLETION, "t1", artist = "Artist1", pos = 180_000))
@@ -48,7 +48,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `second play in session becomes a replay`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val intel = make(dir, MemCache())
         intel.recordEvent(ev(ListenEventType.PLAY, "t1"))
         intel.recordEvent(ev(ListenEventType.PLAY, "t1", at = 1_000_100L))
@@ -59,7 +59,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `early skip is a negative signal, late skip nearly neutral`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val intel = make(dir, MemCache())
         intel.recordEvent(ev(ListenEventType.PLAY, "bad"))
         intel.recordEvent(ev(ListenEventType.SKIP, "bad", pos = 10_000, dur = 200_000)) // 5% — early
@@ -75,7 +75,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `persistence round-trips through the file`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val cache = MemCache()
         val first = make(dir, cache)
         first.recordEvent(ev(ListenEventType.COMPLETION, "t9", artist = "Nine", pos = 100_000, dur = 100_000))
@@ -89,7 +89,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `mood tagging derives from the analysis cache and memoizes`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val cache = MemCache()
         val intel = make(dir, cache)
         assertNull(intel.moodFor("unknown"), "un-analyzed track has no mood — absent, not neutral")
@@ -108,7 +108,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `session mood follows completions and manual override wins until reset`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val cache = MemCache()
         cache.map["calm"] = TrackAnalysis(version = 1, durationSec = 200f, bpm = 70f,
             energyDb = -30f, arousal = 0.2f, valence = 0.5f, danceability = 0.1f, keyTonic = 0, keyMinor = false)
@@ -133,7 +133,7 @@ class DesktopIntelligenceTest {
 
     @Test
     fun `skip contributes nothing to session mood`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val cache = MemCache()
         cache.map["x"] = TrackAnalysis(version = 1, durationSec = 200f, bpm = 140f, energyDb = -10f,
             arousal = 0.9f, valence = 0.9f, danceability = 0.9f)

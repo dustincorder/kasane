@@ -34,6 +34,7 @@ class AndroidAutomix(
     private val profile: ProfileManager,
     private val trackDao: TrackDao,
     private val ytProvider: YouTubeMusicProvider,
+    private val requestAnalysis: (List<Track>) -> Unit = {},
 ) {
     /** Explainability for verification: the last selection with its full score breakdown. */
     @Volatile var lastPickLog: String = ""
@@ -114,6 +115,17 @@ class AndroidAutomix(
     }
 
     /** Pair compatibility score (0..1) for transition explainability badges in the queue UI. */
+    fun selectionRevision(upcoming: List<Track>): Int =
+        31 * upcoming.map { analysis.analysis(it.id) }.hashCode() + profile.sessionMood.value.hashCode()
+    fun bestQueued(current: Track, upcoming: List<Track>, settings: AutomixSettings): String? {
+        requestAnalysis(upcoming.take(3))
+        val session = profile.sessionMood.value
+        return cord.kasane.music.automix.AutomixEngine.pickNext(
+            mixTrackOf(current, false), upcoming.map { mixTrackOf(it, false) }, settings,
+            targetMood = session.vector.takeIf { it.confidence > 0f },
+            targetManual = session.mode == cord.kasane.music.profile.MoodMode.MANUAL)?.track?.id
+    }
+
     fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double =
         AutomixEngine.score(mixTrackOf(outgoing, online = false), mixTrackOf(incoming, online = false), settings).score
 

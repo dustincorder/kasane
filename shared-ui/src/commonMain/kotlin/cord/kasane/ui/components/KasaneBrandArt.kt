@@ -190,7 +190,7 @@ fun KasaneEmptyState(
         Spacer(Modifier.height(16.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
             color = colors.onSurface,
             textAlign = TextAlign.Center,
         )
@@ -206,16 +206,16 @@ fun KasaneEmptyState(
             )
         }
         if ((actionLabel != null && onAction != null) || (secondaryActionLabel != null && onSecondaryAction != null)) {
-            Row(
-                modifier = Modifier.padding(top = 18.dp),
+            androidx.compose.foundation.layout.FlowRow(
+                modifier = Modifier.padding(top = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (actionLabel != null && onAction != null) {
-                    FilledTonalButton(
+                    androidx.compose.material3.Button(
                         onClick = onAction,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(40.dp),
+                        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(actionLabel)
                     }
@@ -224,7 +224,7 @@ fun KasaneEmptyState(
                     OutlinedButton(
                         onClick = onSecondaryAction,
                         shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(40.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(secondaryActionLabel)
                     }
@@ -525,24 +525,5 @@ fun KasaneOnboardingToggle(
     showDivider: Boolean = false,
     onChange: (Boolean) -> Unit,
 ) {
-    Column {
-        if (showDivider) {
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            )
-        }
-        ListItem(
-            headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-            supportingContent = {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-    }
+    KasaneSettingsSwitch(title, subtitle, checked, onChange = onChange)
 }

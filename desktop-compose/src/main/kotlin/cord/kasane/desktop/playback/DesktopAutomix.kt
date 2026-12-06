@@ -31,6 +31,9 @@ class DesktopAutomix(
     private val radio: RadioSource,
     /** Imported local music tracks — offline candidates on equal footing with saved music. */
     private val localTracks: () -> List<Track> = { emptyList() },
+    private val skippedIntervals: (String, Double) -> List<cord.kasane.music.playback.SkipInterval> = { _, _ -> emptyList() },
+    private val requestSegments: (String) -> Unit = {},
+    private val requestAnalysis: (List<Track>) -> Unit = {},
 ) {
     /** Explainability for verification and debugging: the last selection with its breakdown. */
     @Volatile var lastPickLog: String = ""
@@ -39,6 +42,7 @@ class DesktopAutomix(
     @Volatile var pickCount: Int = 0
         private set
 
+    val analysisRevision: Int get() = 31 * analysis.analyses.value.hashCode() + intelligence.sessionMood.value.hashCode()
     fun analysisFor(trackId: String) = analysis.analysisFor(trackId)
 
     fun mixTrackOf(track: Track, online: Boolean): MixTrack = MixTrack(
@@ -102,6 +106,16 @@ class DesktopAutomix(
         return track to scored
     }
 
+    /** Rank only forthcoming entries; history/current are owned by the player. */
+    fun bestQueued(current: Track, upcoming: List<Track>, settings: AutomixSettings): String? {
+        requestAnalysis(upcoming.take(3))
+        val session = intelligence.sessionMood.value
+        return AutomixEngine.pickNext(mixTrackOf(current, false),
+            upcoming.map { mixTrackOf(it, false) }, settings,
+            targetMood = session.vector.takeIf { it.confidence > 0f },
+            targetManual = session.mode == cord.kasane.music.profile.MoodMode.MANUAL)?.track?.id
+    }
+
     /** Pair compatibility for the transition plan's "% Match" display — same scoring the
      *  picker uses, but for the concrete queue-adjacent pair. 0.5-neutral when unanalyzed. */
     fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double =
@@ -114,4 +128,11 @@ class DesktopAutomix(
      */
     fun pointsFor(outgoingId: String, incomingId: String, fadeSec: Double): TransitionPoints =
         AutomixEngine.transitionPoints(analysis.analysisFor(outgoingId), analysis.analysisFor(incomingId), fadeSec)
+
+    fun safePoints(points: TransitionPoints, outgoing: Track, incoming: Track, duration: Double): TransitionPoints? {
+        requestSegments(outgoing.id); requestSegments(incoming.id)
+        return cord.kasane.music.playback.MusicTimeline.constrain(points, duration,
+            analysis.analysisFor(incoming.id)?.durationSec?.toDouble() ?: incoming.durationSeconds,
+            skippedIntervals(outgoing.id, duration), skippedIntervals(incoming.id, incoming.durationSeconds))
+    }
 }

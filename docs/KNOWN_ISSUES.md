@@ -1102,3 +1102,48 @@
 **Не исключено:** реальная слышимая заикание в overlap на медленных соединениях — нужен аудио-захват для вердикта о слышимости.
 
 **Обход:** нет; смягчение — более ранний priming (окно уже fade+6с) или предзагрузка большей части входящего трека.
+
+
+### MD3E toolchain compatibility (2026-12-06)
+
+AGP 9.3.1 uses `android.newDsl=false` / `android.builtInKotlin=false` to retain the
+existing KMP Android integration. These documented compatibility modes must be replaced
+before an independent AGP 10 migration. Room 2.8.5 is a KSP2 processor compatibility update;
+no database schema or destructive migration was introduced. Native Wayland rendering and
+physical Android frame pacing were not verified by the MD3E run (niri uses XWayland;
+Android evidence uses the private SwiftShader emulator). Evidence and exact gates are in
+`build/handoff/md3e-evidence/README.md`.
+
+Desktop offscreen render limitation: CMP 1.13.0 `ImageComposeScene` intermittently throws
+`LayoutNode ... not found in RectList` during player expansion / content remeasurement.
+The failure also reproduced with plain secondary IconButtons, so tonal-button causality is
+not established. Final visual verification uses the real AWT application window under
+private Xvfb with x11grab, plus live niri/XWayland resize/scale evidence. Existing successful
+offscreen frames remain diagnostic evidence, not a claim that the harness is reliable.
+Failure log: `build/handoff/md3e-evidence/native-icon-shape-render-failure.log`.
+Related upstream bookkeeping issue: https://issuetracker.google.com/issues/549552303
+(the exact upstream trigger is not proven identical).
+
+
+## AutoMix / EQ verification boundary (2026-12-06)
+
+- Android's main MediaSession still owns a fixed ExoPlayer. AutoMix transfers the live standby
+  position to it rather than swapping the audible player instance; physical-device gap/jitter
+  measurement remains required. Desktop promotes the actual prepared instance.
+- Bounded online look-ahead analyzes three near-future candidates, not every track of an
+  arbitrarily long queue. Unsupported HLS/SABR-only candidates and failed requests stay unknown;
+  failed online look-ahead currently retries on process restart only. Offline Only stays local.
+- Superseded by audio-completion: cached SponsorBlock music_offtopic skipping and conservative
+  silence trimming are now integrated. Unmarked scenes remain unknown; no voice/music classifier
+  is claimed. First-play Desktop silence detection depends on analysis becoming available.
+- EQ controls apply locally, not to a remote Connect performer. Portable custom preset
+  import/export is now integrated; per-output profiles remain missing. Desktop filter replacement is buffer-granular and can
+  differ from Android's 20ms coefficient smoothing under rapid EQ dragging.
+- Superseded by audio-completion: tiling startup placement/WM geometry ownership and high-resolution
+  saved artwork acquisition/legacy repair are addressed. A source-less cover already offline
+  still requires an online metadata refresh. Refreshed artwork also projects into an already
+  restored queue without reloading audio.
+- The analysis worker startup had an existing check/start race outside its mutex: concurrent
+  submissions could create multiple decoders. Enqueue/start and empty-queue ownership release
+  now happen under the same mutex; the priority regression test gates the first decode and
+  checks both actual priority order and maximum concurrent decoder count=1.

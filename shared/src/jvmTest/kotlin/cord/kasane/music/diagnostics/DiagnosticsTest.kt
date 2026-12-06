@@ -20,7 +20,7 @@ class DiagnosticsTest {
     private val info = DiagnosticsInfo("Kasane", "0.2.1-alpha", "stable", "desktop", "Linux", "6.1")
 
     @BeforeTest fun setUp() {
-        dir = createTempDir()
+        dir = kotlin.io.path.createTempDirectory().toFile()
     }
 
     @AfterTest fun tearDown() {

@@ -22,7 +22,10 @@ done
 badging="$($aapt_bin dump badging "$apk")"
 package="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<<"$badging" | head -1)"
 candidate_version="$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" <<<"$badging" | head -1)"
-[[ "$package" == "cord.kasane.music" ]] || { echo "Refusing non-release Kasane package: $package" >&2; exit 3; }
+case "$package" in
+  cord.kasane.music|cord.kasane.music.nightly) ;;
+  *) echo "Refusing non-release Kasane package: $package" >&2; exit 3 ;;
+esac
 [[ "$candidate_version" =~ ^[0-9]+$ ]] || { echo "Could not read candidate versionCode." >&2; exit 3; }
 
 device_state="$($adb_bin devices -l | awk -v s="$serial" '$1 == s { print $2; exit }')"

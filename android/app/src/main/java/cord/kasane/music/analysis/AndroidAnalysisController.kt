@@ -94,6 +94,21 @@ class AndroidAnalysisController(
         cache.put(trackId, analysis, pcmBytesEstimate.coerceAtLeast(1))
     }
 
+    private val lookAheadIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    fun requestOnline(trackId: String, download: cord.kasane.music.analysis.AnalysisDownload,
+        allowed: () -> Boolean, resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source?) {
+        if (cache.has(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
+        submitJob(AnalysisJob(trackId, AnalysisPriority.FOREGROUND) { sink, cancelled ->
+            val stop = { cancelled() || !allowed() }
+            if (stop()) false else runCatching {
+                val source = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(20000) { resolve() } }
+                source != null && download.decode(source, stop) { file ->
+                    OfflineDecode.decode(file, AnalysisTap.TARGET_RATE, sink, stop)
+                }
+            }.getOrDefault(false)
+        })
+    }
+
     fun analysis(trackId: String): TrackAnalysis? = cache.get(trackId)
 
     /** Scan the saved collection and queue background decode for everything not yet analyzed.

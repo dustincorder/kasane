@@ -70,6 +70,35 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     /** Radio fill for single songs and continuation after collections. */
     val autoplayFlow: StateFlow<Boolean> = autoplay.asStateFlow()
 
+    private val eq = MutableStateFlow(runCatching {
+        kotlinx.serialization.json.Json.decodeFromString<cord.kasane.music.audio.EqualizerSettings>(
+            prefs.getString("equalizer", null) ?: "{}")
+    }.getOrDefault(cord.kasane.music.audio.EqualizerSettings()).sanitized())
+    val equalizer: StateFlow<cord.kasane.music.audio.EqualizerSettings> = eq.asStateFlow()
+    fun setEqualizer(value: cord.kasane.music.audio.EqualizerSettings) {
+        val safe = value.sanitized()
+        prefs.edit().putString("equalizer", kotlinx.serialization.json.Json.encodeToString(
+            cord.kasane.music.audio.EqualizerSettings.serializer(), safe)).apply()
+        eq.value = safe
+    }
+
+    private val nonMusic = MutableStateFlow(prefs.getBoolean("skip_non_music", true))
+    val skipNonMusic = nonMusic.asStateFlow()
+    fun setSkipNonMusic(value: Boolean) { prefs.edit().putBoolean("skip_non_music", value).apply(); nonMusic.value = value }
+    private val silenceSkip = MutableStateFlow(prefs.getBoolean("skip_silence", true))
+    val skipSilence = silenceSkip.asStateFlow()
+    fun setSkipSilence(value: Boolean) { prefs.edit().putBoolean("skip_silence", value).apply(); silenceSkip.value = value }
+
+    private val eqPresets = MutableStateFlow(runCatching {
+        cord.kasane.music.audio.EqualizerPresets.decode(prefs.getString("equalizer_presets", null) ?: "")
+    }.getOrDefault(emptyList()))
+    val equalizerPresets = eqPresets.asStateFlow()
+    fun setEqualizerPresets(value: List<cord.kasane.music.audio.SavedEqualizerPreset>) {
+        val safe = cord.kasane.music.audio.EqualizerPresets.validate(value)
+        prefs.edit().putString("equalizer_presets", cord.kasane.music.audio.EqualizerPresets.encode(safe)).apply()
+        eqPresets.value = safe
+    }
+
     private val scrobble = MutableStateFlow(readScrobbleConfig())
     /** Scrobbling target + credentials (device-local prefs; secrets never logged or exported). */
     val scrobbleConfig: StateFlow<cord.kasane.music.scrobble.ScrobbleConfig> = scrobble.asStateFlow()

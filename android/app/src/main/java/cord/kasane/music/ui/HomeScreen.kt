@@ -54,6 +54,7 @@ class HomeActions(
     val openSaved: () -> Unit,
     val refresh: () -> Unit,
     val openShelf: (title: String, browseId: String) -> Unit = { _, _ -> },
+    val goOnline: (() -> Unit)? = null,
 )
 
 /**
@@ -136,10 +137,10 @@ fun HomeScreen(
                     HomeMessage("Home couldn't load", error, "Try again", actions.refresh)
                 }
                 sections.isEmpty() && offlineOnly -> item(key = "offline-empty") {
-                    HomeMessage("Nothing saved yet", "Offline Only shows music saved on this device. Save songs or playlists while online to listen here.", null, null)
+                    HomeMessage("Nothing saved yet", "Save music while online, then listen here without a connection.", if (actions.goOnline != null) "Browse music" else null, actions.goOnline)
                 }
                 sections.isEmpty() -> item(key = "empty") {
-                    HomeMessage("Start listening", "Search for something you like. Home fills with your shortcuts, radios and recommendations as you listen.", "Search", actions.openSearch)
+                    HomeMessage("Start listening", "Search for something you like. Home fills with your shortcuts, radios and recommendations as you listen.", "Search", actions.openSearch, Icons.Default.Search)
                 }
             }
             if (sections.isNotEmpty() && error != null) item(key = "stale") {
@@ -383,13 +384,13 @@ private fun Modifier.androidxClickable(source: MutableInteractionSource, label: 
     this.clickable(interactionSource = source, indication = ripple(), onClickLabel = label, onClick = onClick)
 
 @Composable
-private fun HomeMessage(title: String, body: String, action: String?, onAction: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(if (action == null) Icons.Outlined.CloudOff else Icons.Default.Search, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text(body, style = MaterialTheme.typography.bodyMediumMuted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
-        if (action != null && onAction != null) FilledTonalButton(onClick = onAction, modifier = Modifier.padding(top = 16.dp), shape = MaterialTheme.shapes.small) { Text(action) }
-    }
+private fun HomeMessage(
+    title: String, body: String, action: String?, onAction: (() -> Unit)?,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.CloudOff,
+) {
+    cord.kasane.ui.components.KasaneEmptyState(
+        icon = icon, title = title, subtitle = body, actionLabel = action, onAction = onAction,
+    )
 }
 
 /** Placeholder blocks with the real section geometry, so content does not jump when it arrives. */

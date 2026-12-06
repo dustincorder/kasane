@@ -1,45 +1,32 @@
 package cord.kasane.ui.components
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Proportional Material 3 slider for media seek, volume, and settings controls.
- * Replaces Material 3 1.3's 16dp-thick track + 44dp vertical bar thumb with a clean
- * pill track and circular thumb while retaining full M3 Slider semantics and keyboard support.
+ * Native state-based Material 3 slider for media seek, volume, and settings.
+ * Keeps native pointer, keyboard and accessibility behavior with density-aware dimensions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +36,7 @@ fun KasaneSlider(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     compact: Boolean = false,
+    expressive: Boolean = false,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
@@ -56,87 +44,43 @@ fun KasaneSlider(
     inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val dragged by interactionSource.collectIsDraggedAsState()
-    val pressed by interactionSource.collectIsPressedAsState()
-    val focused by interactionSource.collectIsFocusedAsState()
-    val active = enabled && (hovered || dragged || pressed || focused)
-
-    val trackHeight by animateDpAsState(
-        targetValue = if (active) (if (compact) 5.dp else 6.dp) else 4.dp,
-        label = "sliderTrackHeight",
+    val state = remember(steps, valueRange) {
+        androidx.compose.material3.SliderState(value = value, steps = steps, trackRange = valueRange)
+    }
+    state.value = value
+    val colors = androidx.compose.material3.SliderDefaults.colors(
+        thumbColor = activeColor, activeTrackColor = activeColor, inactiveTrackColor = inactiveColor,
     )
-    val thumbSize by animateDpAsState(
-        targetValue = when {
-            !enabled -> if (compact) 8.dp else 10.dp
-            dragged || pressed -> if (compact) 14.dp else 16.dp
-            hovered || focused -> if (compact) 12.dp else 14.dp
-            compact -> 10.dp
-            else -> 12.dp
-        },
-        label = "sliderThumbSize",
-    )
-    val colors = MaterialTheme.colorScheme
-    val resolvedActive = if (enabled) activeColor else colors.onSurface.copy(alpha = 0.38f)
-    val resolvedInactive = if (enabled) inactiveColor else colors.onSurface.copy(alpha = 0.12f)
-
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
-        modifier = modifier
-            .hoverable(interactionSource)
-            .height(if (compact) 24.dp else 32.dp),
-        enabled = enabled,
-        valueRange = valueRange,
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
+        enabled = enabled,
+        colors = colors,
         interactionSource = interactionSource,
+        modifier = modifier.height(if (compact) 32.dp else 48.dp),
         thumb = {
-            Box(
-                modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (dragged || focused) {
-                    Surface(
-                        shape = CircleShape,
-                        color = resolvedActive.copy(alpha = 0.18f),
-                        modifier = Modifier.size(if (compact) 20.dp else 24.dp),
-                    ) {}
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = resolvedActive,
-                    modifier = Modifier.size(thumbSize),
-                ) {}
-            }
+            androidx.compose.material3.SliderDefaults.Thumb(
+                interactionSource = interactionSource, colors = colors, enabled = enabled,
+                thumbSize = androidx.compose.ui.unit.DpSize(4.dp, if (compact) 24.dp else 40.dp),
+            )
         },
         track = { sliderState ->
-            val range = (sliderState.valueRange.endInclusive - sliderState.valueRange.start).coerceAtLeast(0.0001f)
-            val fraction = ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
-            Canvas(Modifier.fillMaxWidth().height(trackHeight)) {
-                val h = size.height
-                val radius = CornerRadius(h / 2f, h / 2f)
-                drawRoundRect(
-                    color = resolvedInactive,
-                    topLeft = Offset.Zero,
-                    size = Size(size.width, h),
-                    cornerRadius = radius,
+            if (expressive) {
+                KasaneWavyProgressIndicator(
+                    progress = { (state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f) },
+                    color = activeColor, trackColor = inactiveColor,
                 )
-                val activeWidth = size.width * fraction
-                if (activeWidth > 0f) {
-                    drawRoundRect(
-                        color = resolvedActive,
-                        topLeft = Offset.Zero,
-                        size = Size(activeWidth.coerceAtLeast(h.coerceAtMost(size.width)), h),
-                        cornerRadius = radius,
-                    )
-                }
+            } else {
+                androidx.compose.material3.SliderDefaults.Track(sliderState = sliderState, colors = colors, enabled = enabled)
             }
         },
     )
 }
 
-/** Shared Material 3 choice/filter chip: tonal primary container when selected, outlined when idle. */
+/**
+ * Shared choice/filter control with native selected and pressed shape morphing.
+ */
 @Composable
 fun KasaneChoiceChip(
     label: String,
@@ -147,32 +91,20 @@ fun KasaneChoiceChip(
     leadingIcon: (@Composable () -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
+    val src = interactionSource ?: remember { MutableInteractionSource() }
+    androidx.compose.material3.ToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
         enabled = enabled,
         modifier = modifier,
-        interactionSource = interactionSource,
-        leadingIcon = leadingIcon,
-        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
-        shape = MaterialTheme.shapes.small,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color.Transparent,
-            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            disabledLabelColor = MaterialTheme.colorScheme.outline,
-            disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = enabled,
-            selected = selected,
-            borderColor = MaterialTheme.colorScheme.outlineVariant,
-            selectedBorderColor = Color.Transparent,
-        ),
-    )
+        interactionSource = src,
+    ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge)
+    }
 }
 
 /** Unified circular avatar for signed-in identity or guest state across Android and Desktop. */

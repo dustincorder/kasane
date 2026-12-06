@@ -57,10 +57,21 @@ private fun seedOfflineFixture(root: File) {
         val n = i + 1
         val id = "savedTrack%02d".format(n)
         val key = "ytm:$id:140"
-        File(saved, key).writeBytes(ByteArray(1024) { it.toByte() })
+        val audio = if (System.getenv("KASANE_MD3E_EVIDENCE") == "1") {
+            // Real silent PCM fixture: exercise presentation without network or speakers.
+            val pcm = ByteArray(8000 * 2 * 120)
+            java.io.ByteArrayOutputStream().apply {
+                val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                header.put("RIFF".toByteArray()).putInt(36 + pcm.size).put("WAVEfmt ".toByteArray())
+                header.putInt(16).putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+                header.put("data".toByteArray()).putInt(pcm.size)
+                write(header.array()); write(pcm)
+            }.toByteArray()
+        } else ByteArray(1024) { it.toByte() }
+        File(saved, key).writeBytes(audio)
         File(art, "$id.img").writeBytes(solidPng(0x33691E + n * 0x201408))
         val albumJson = album?.let { ",\"album\":\"$it\"" } ?: ""
-        """{"videoId":"$id","cacheKey":"$key","itag":140,"mimeType":"audio/webm","contentLength":1024,"state":"saved","pinned":true,"track":{"id":"$id","title":"Saved Song $n","artist":"$artist"$albumJson}}"""
+        """{"videoId":"$id","cacheKey":"$key","itag":140,"mimeType":"audio/webm","contentLength":${audio.size},"state":"saved","pinned":true,"track":{"id":"$id","title":"Saved Song $n","artist":"$artist"$albumJson}}"""
     }
     File(root, "offline").mkdirs()
     File(root, "offline/index.json").writeText("""{"records":[${records.joinToString(",")}],"transient":[]}""")
@@ -70,6 +81,10 @@ private fun seedOfflineFixture(root: File) {
         """"$id":{"genres":[${if (artist == "Kim Petras") "\"Pop\"" else "\"Synthwave\",\"Pop\""}]}"""
     }
     File(root, "metadata.json").writeText("{${genres.joinToString(",")}}")
+    if (System.getenv("KASANE_MD3E_EVIDENCE") == "1") {
+        File(root, "settings.json").writeText("""{"sessionMode":"GUEST","offlineOnly":true,"volume":0.0}""")
+        File(root, "lyrics.json").writeText("""{"savedTrack01":{"providerId":"local","rawFormat":"lrc","rawPayload":"[00:00.00]A quiet start\n[00:06.00]The music stays with you\n[00:12.00]Another line begins\n[00:18.00]A little room to listen","userPicked":true}}""")
+    }
 }
 
 private fun solidPng(rgb: Int): ByteArray {
@@ -93,9 +108,13 @@ fun runRender(out: File, scale: Double = 1.0): Int {
     autoStartConnect = false,
 ).use { app ->
     out.mkdirs()
+    val offlineEvidence = System.getenv("KASANE_MD3E_EVIDENCE") == "1"
+    app.player.setVolume(0f)
+    if (!offlineEvidence) {
     val track = runBlocking { app.catalog.search("Massive Attack Teardrop", CatalogKind.SONG, null).tracks.first() }
     app.player.playTrack(track)
     runBlocking { withTimeout(30_000) { app.player.state.first { it.isPlaying && it.queue.size > 5 } } }
+    }
     val nav = Nav()
     val loader = DesktopArtworkLoader(app.http)
     var mode by mutableStateOf(ThemeMode.DARK)
@@ -103,7 +122,9 @@ fun runRender(out: File, scale: Double = 1.0): Int {
 
     // The canvas stays 1320x860 px while the scale goes to the density: the dp viewport
     // shrinks to 1320/scale, so renders show the same layout a scaled user actually sees.
-    val scene = ImageComposeScene(1320, 860, Density(1f)) {
+    val evidenceWidth = System.getenv("KASANE_RENDER_WIDTH")?.toIntOrNull()?.coerceIn(360, 2560) ?: 1320
+    val evidenceHeight = System.getenv("KASANE_RENDER_HEIGHT")?.toIntOrNull()?.coerceIn(320, 1600) ?: 860
+    val scene = ImageComposeScene(evidenceWidth, evidenceHeight, Density(1f)) {
         val prefs = app.settings.prefs.value
         KasaneTheme(
             mode = mode,
@@ -131,6 +152,61 @@ fun runRender(out: File, scale: Double = 1.0): Int {
         println("wrote ${File(out, "$name.png")}")
     }
 
+    if (offlineEvidence) {
+        shot("onboarding", 800)
+        app.settings.update { it.copy(onboardingDone = true, offlineOnly = true) }
+        app.player.playCollection(app.offline.records.value.mapNotNull { it.track })
+        shot("home-offline", 1500)
+        nav.tab = Tab.LIBRARY; shot("library", 800)
+        fun frames(name: String, change: () -> Unit) {
+            change()
+            val renderNanos = mutableListOf<Long>()
+            repeat(40) { i ->
+                settle(16)
+                val started = System.nanoTime()
+                val frame = scene.render(t)
+                renderNanos += System.nanoTime() - started
+                frame.encodeToData(EncodedImageFormat.PNG)?.let {
+                    File(out, "%s-%03d.png".format(name, i)).writeBytes(it.bytes)
+                }
+            }
+            File(out, "$name-render-nanos.txt").writeText(renderNanos.joinToString("\n"))
+        }
+        frames("player-expand") { nav.nowPlaying = true }
+        frames("player-collapse") { nav.nowPlaying = false }
+        frames("queue-expand") { nav.queueOpen = true }
+        frames("queue-collapse") { nav.queueOpen = false }
+        nav.lyricsOpen = true
+        shot("lyrics", 1000)
+        nav.lyricsOpen = false
+        nav.libraryTab = 1
+        shot("library-saved", 800)
+        if (evidenceWidth >= 1000) {
+            val barPoint = Offset(100f, evidenceHeight - 35f)
+            scene.sendPointerEvent(PointerEventType.Move, position = barPoint)
+            settle(100)
+            scene.sendPointerEvent(PointerEventType.Press, position = barPoint, buttons = PointerButtons(isSecondaryPressed = true), button = PointerButton.Secondary)
+            scene.sendPointerEvent(PointerEventType.Release, position = barPoint, buttons = PointerButtons(), button = PointerButton.Secondary)
+            shot("track-menu", 700)
+            scene.sendPointerEvent(PointerEventType.Press, position = Offset(900f, 40f), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+            scene.sendPointerEvent(PointerEventType.Release, position = Offset(900f, 40f), buttons = PointerButtons(), button = PointerButton.Primary)
+        }
+        nav.tab = Tab.SEARCH
+        shot("search", 800)
+        nav.tab = Tab.SETTINGS
+        shot("settings", 800)
+        // Exercise the real category click, not a parallel settings mock.
+        scene.sendPointerEvent(PointerEventType.Press, position = Offset(400f, 180f), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        scene.sendPointerEvent(PointerEventType.Release, position = Offset(400f, 180f), buttons = PointerButtons(), button = PointerButton.Primary)
+        shot("settings-category", 800)
+        nav.connectOpen = true
+        shot("connect", 800)
+        nav.connectOpen = false
+        nav.tab = Tab.PROFILE
+        shot("profile", 800)
+        scene.close()
+        return@use 0
+    }
     shot("0-onboarding", 1_500)
     app.settings.update { it.copy(onboardingDone = true) }
     shot("1-home", 8_000)

@@ -22,6 +22,7 @@ interface AudioEngine : AutoCloseable {
 
     sealed interface Event {
         data object Ended : Event
+        data class TransitionComplete(val identity: String) : Event
         data class Failed(val reason: String) : Event
     }
 

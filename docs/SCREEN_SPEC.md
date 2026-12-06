@@ -315,3 +315,88 @@ force arbitrary window geometry never produce crashes or unreachable controls.
 - **Counts** are informative ("Liked songs · 137"), never fake limits.
 - **Provenance:** cloud vs local vs saved items stay visually distinguishable
   (badge/subtitle), per `OfflineBadges` — provenance ≠ internals.
+
+## Shared expressive foundation
+
+Tab content uses critically damped `KasaneMotion.effectsDefault`; desktop queue/panel
+and Now Playing overlay movement uses `spatialDefault`. Both lyric views use shared
+spatial springs for geometry and effects springs for opacity. Preserve all existing
+window degradation and tablet breakpoints. Expressive shapes must not increase the
+minimum width needed by player controls.
+
+Collection header playback actions use connected shared controls: primary Play,
+tonal Shuffle/Mix. Android retains the separate More action and 48 dp targets.
+Main transport uses the same shared pause/play morph on both clients.
+
+Now Playing: primary transport is visibly dominant (72 dp on roomy layouts), expanded
+seek is wavy; compact-height layouts retain reduced controls. Desktop persistent bar
+centres transport/timeline on the window at >=1080 dp using equal side regions.
+
+### Ergonomic refinement (2026-12-06)
+
+Concept images are direction boards, not pixel specifications. Preserve existing navigation
+and playback workflows. Expanded transport is 72 dp (46 dp in short Desktop layouts),
+not an oversized standalone showcase. Now Playing side pane is bounded to 280–360 dp.
+Volume is a compact centred utility row (maximum 280 dp), not a full-width bordered card.
+Lyrics, queue and device actions must remain explicit and accessible; secondary status
+chrome must yield before transport on narrow windows.
+
+Short portrait Desktop Now Playing reserves height for transport before sizing artwork;
+under 620 dp stage height in single-column mode it uses the compact control deck. Artwork
+may shrink before transport scrolls out of view. This complements the <440 dp short-window
+and <560 dp mini-player degradation rules; it does not change navigation breakpoints.
+
+
+### Native Expressive integration (2026-12-06)
+
+Both clients use the common MaterialExpressiveTheme, bundled Google Sans Flex and
+MotionScheme.expressive. Android compact navigation uses ShortNavigationBar; Desktop
+retains its rail/bottom-navigation degradation, keyboard shortcuts and persistent player.
+The Android gesture-driven player settles with spatialSlow; Desktop overlays/panels use
+spatialDefault. Native controls own press/selection state motion rather than per-screen tweens.
+
+Settings and onboarding use whole-row switch targets; Appearance uses connected native
+ToggleButtons, stacking theme choices at narrow widths / large font scales. Desktop category
+navigation stays visible at content widths >=1000 dp (224 dp pane). Context menu groups
+are native shaped groups; the menu scrolls within a bounded 520 dp height. Track rows stay
+flowing rows, not a wall of cards. Offline Home's empty state offers “Browse music” to leave
+Offline Only through the existing setting, alongside explicit explanation of saved music.
+
+Android expanded Now Playing places Lyrics and Queue beside the output-device button at the
+bottom. All remain >=48 dp targets; activity/Automix status occupies its own row, never
+reducing those targets. The focal title uses headlineLargeEmphasized; Desktop roomy titles
+use displaySmallEmphasized. Android previous/next use native tonal morphing icon controls; Desktop retains lower-emphasis
+native IconButtons for those secondary actions.
+Shuffle/repeat stay lower-emphasis controls and Play remains the single primary action.
+
+
+### Sound and live mixing (2026-12-06)
+
+Playback settings includes one shared device Equalizer section: whole-row enable switch,
+wrapping preset choices, five labelled horizontal sliders (±12dB) and Reset. It remains
+scrollable on phones and short windows. Boosting bands reserves gain headroom automatically;
+turning EQ off preserves the saved curve. This controls the local device's audio only.
+
+During AutoMix, artwork blends the actual outgoing/incoming pair according to live audio
+progress. Preload incoming art during prepare. Do not wait for the outgoing natural EOF to
+show the incoming identity after a completed fade. Seeking cancels/re-arms the active run.
+AUTOMIX/SMART_MIX may reorder the upcoming queue (explicit owner decision); current/history
+stay fixed. Display match percentage only when both analyses exist; unknown is not 50% match.
+
+Desktop's fixed side regions must reserve the entire utility row for controls. Secondary
+activity/Automix/device text occupies a bounded, horizontally scrollable row above it; these
+labels cannot push the volume slider or transport outside the window.
+
+
+### Portable sound presets and automatic trimming
+
+Playback settings keeps custom presets next to the factory choices: select a saved name to
+apply it, Save preset names the current curve, Delete confirms removal, Import uses the OS
+file picker, Export writes a portable JSON document. Import errors preserve all existing
+curves and the current sound. Existing names are never silently overwritten. The whole
+section scrolls; actions wrap on phones and short desktop tiles.
+
+Skip silence and Skip non-music sections are separate, effective switches. The latter's
+supporting text names SponsorBlock and offline marker availability. Both are automatic once
+enabled; everyday playback needs no per-track trimming workflow. Do not claim unmarked
+spoken scenes have been recognized by the energy/vocal heuristic.

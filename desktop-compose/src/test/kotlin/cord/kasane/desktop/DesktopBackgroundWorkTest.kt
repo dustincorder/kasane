@@ -26,7 +26,8 @@ class DesktopBackgroundWorkTest {
     @Before fun setUp() {
         dir = Files.createTempDirectory("bw-test").toFile()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        analysis = DesktopAnalysis(dir)
+        // Counter wiring must not depend on host battery or CPU pressure during builds.
+        analysis = DesktopAnalysis(dir, cpuLoad = { 0.0 }, onBattery = { false })
     }
 
     @After fun tearDown() {

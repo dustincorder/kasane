@@ -113,6 +113,24 @@ fun SettingsScreen(
     val activeDownloads = records.count { it.state == "downloading" || it.state == "queued" }
     var group by remember { mutableStateOf<SettingsGroup?>(null) }
 
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 1000.dp
+        Row(Modifier.fillMaxSize()) {
+            if (wide && group != null) {
+                Column(
+                    Modifier.width(224.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 16.dp))
+                    SettingsGroup.entries.forEach { destination ->
+                        cord.kasane.ui.components.KasaneChoiceChip(
+                            label = destination.title, selected = group == destination,
+                            onClick = { group = destination }, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
     when (group) {
         SettingsGroup.GENERAL -> SettingsSubScreen(SettingsGroup.GENERAL, { group = null }) {
             SettingsSection("Account") {
@@ -215,6 +233,13 @@ fun SettingsScreen(
                     settings = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs),
                     onChange = app.settings::setAutomixSettings,
                 )
+                cord.kasane.ui.components.KasaneSettingsSwitch("Skip non-music sections", "Use SponsorBlock music-video markers; saved markers work offline", prefs.skipNonMusic) {
+                    app.settings.update { p -> p.copy(skipNonMusic = it) }
+                }
+                cord.kasane.ui.components.KasaneSettingsSwitch("Skip silence", "Automatically pass analyzed silent sections", prefs.skipSilence) {
+                    app.settings.update { p -> p.copy(skipSilence = it) }
+                }
+                EqualizerSettingsSection(app.settings)
             }
         }
 
@@ -276,13 +301,9 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = {
-                            if (usage.tempLimitBytes > 0) (usage.tempBytes.toFloat() / usage.tempLimitBytes).coerceIn(0f, 1f) else 0f
-                        },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(MaterialTheme.shapes.extraSmall),
-                        gapSize = 0.dp,
-                        drawStopIndicator = {},
+                    cord.kasane.ui.components.KasaneWavyProgressIndicator(
+                        progress = { if (usage.tempLimitBytes > 0) (usage.tempBytes.toFloat() / usage.tempLimitBytes).coerceIn(0f, 1f) else 0f },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     if (prefs.cacheEnabled) {
                         Text(
@@ -412,6 +433,10 @@ fun SettingsScreen(
 
         null -> SettingsRootList(app, prefs, account, usage) { group = it }
     }
+            }
+        }
+    }
+
 }
 
 /** Root list of settings groups with summaries — the Android SettingsRoot pattern. */
@@ -559,19 +584,7 @@ private fun SectionRule() {
 
 @Composable
 private fun SettingSwitch(title: String, supporting: String, checked: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = {
-            Text(
-                supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        trailingContent = { Switch(checked, onCheckedChange = { if (enabled) onToggle() }, enabled = enabled) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(enabled = enabled, onClick = onToggle),
-    )
+    cord.kasane.ui.components.KasaneSettingsSwitch(title, supporting, checked, enabled, { onToggle() })
 }
 
 /**

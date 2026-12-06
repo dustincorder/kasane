@@ -41,7 +41,7 @@ object TilingWm {
         if (env("KASANE_FORCE_NONREPARENTING") != "1" && !isTilingSession(env)) return "reparenting-wm"
         return runCatching {
             val libc = NativeLibrary.getInstance("c")
-            libc.getFunction("setenv").invokeInt(arrayOf("_JAVA_AWT_WM_NONREPARENTING", "1", 1))
+            libc.getFunction("setenv").invokeInt(arrayOf<Any>("_JAVA_AWT_WM_NONREPARENTING", "1", 1))
             "applied"
         }.getOrElse { "failed: ${it.message}" }
     }

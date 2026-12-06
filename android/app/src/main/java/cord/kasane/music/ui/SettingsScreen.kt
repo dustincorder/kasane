@@ -48,12 +48,7 @@ fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) 
 
 @Composable
 fun SettingsSwitchRow(title: String, summary: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = { Text(summary, style = MaterialTheme.typography.bodySmall) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange, enabled = enabled) },
-        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-    )
+    cord.kasane.ui.components.KasaneSettingsSwitch(title, summary, checked, enabled, onChange)
 }
 
 internal enum class SettingsDestination(val title: String, val icon: ImageVector) {
@@ -144,6 +139,11 @@ fun SettingsScreen(
                     app.settings.setAutoplay(it)
                 }
                 AutomixSettingsRows(app)
+                val skipNonMusic by app.settings.skipNonMusic.collectAsState()
+                val skipSilence by app.settings.skipSilence.collectAsState()
+                SettingsSwitchRow("Skip non-music sections", "Use SponsorBlock music-video markers; saved markers work offline", skipNonMusic, onChange = app.settings::setSkipNonMusic)
+                SettingsSwitchRow("Skip silence", "Automatically pass silent sections", skipSilence, onChange = app.settings::setSkipSilence)
+                cord.kasane.music.ui.components.EqualizerSettingsSection(app.settings)
             }
             SettingsSection("Scrobbling") {
                 val scrobbleConfig by app.settings.scrobbleConfig.collectAsState()

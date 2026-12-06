@@ -151,7 +151,9 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
     // KASANE_UI_SCALE is the last-resort override: it replaces the stored preference, so a window
     // that cannot open with the saved scale can be launched without editing the config file.
     val forcedScale = remember { envUiScale() }
-    val initial = remember { initialWindowSize(systemScale * (forcedScale ?: app.settings.prefs.value.uiScale)) }
+    val tiling = remember { cord.kasane.desktop.TilingWm.isTilingSession(System::getenv) }
+    val initial = remember { initialWindowSize(systemScale * (forcedScale ?: app.settings.prefs.value.uiScale), tiling) }
+    // Tiling WMs own the assigned rectangle; a maximized request can lock a column's width.
     val window = rememberWindowState(size = initial)
     Window(onCloseRequest = { app.close(); exitApplication() }, state = window, title = cord.kasane.desktop.BuildInfo.appName,
         icon = painterResource(cord.kasane.desktop.BuildInfo.windowIconResource), onKeyEvent = { e ->
@@ -178,6 +180,7 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
         // write the maximized bounds back through AWT and on restore return the last sane size;
         // a WM that did deliver the resize simply sees the same numbers it already applied.
         androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (tiling) return@LaunchedEffect // WM configure events are authoritative in tiling sessions.
             var restored = java.awt.Rectangle(this@Window.window.bounds)
             this@Window.window.addComponentListener(object : java.awt.event.ComponentAdapter() {
                 override fun componentResized(e: java.awt.event.ComponentEvent) {
@@ -216,7 +219,7 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                     val bounds = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
                     val minW = (MIN_WIDTH_DP * density.density).toInt()
                     val minH = (MIN_HEIGHT_DP * density.density).toInt()
-                    this@Window.window.minimumSize = if (bounds != null) {
+                    this@Window.window.minimumSize = if (tiling) java.awt.Dimension(1, 1) else if (bounds != null) {
                         java.awt.Dimension(minW.coerceAtMost(bounds.width), minH.coerceAtMost(bounds.height))
                     } else java.awt.Dimension(minW, minH)
                 }
@@ -242,14 +245,17 @@ fun envUiScale(env: Map<String, String> = System.getenv()): Float? =
     env["KASANE_UI_SCALE"]?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
 
 /** About 1320x860 dp, never more than 90 % of the screen, so a scaled UI still opens fully on screen. */
-private fun initialWindowSize(effective: Double): DpSize {
+private fun initialWindowSize(effective: Double, fillWorkArea: Boolean = false): DpSize {
     val screen = runCatching { java.awt.Toolkit.getDefaultToolkit().screenSize }.getOrNull() ?: java.awt.Dimension(1280, 800)
     val awt = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX }.getOrDefault(1.0)
         .let { if (it.isFinite() && it > 0.01) it else 1.0 }
     // Window sizes are in AWT units; the UI draws at awt * effective-if-not-already-applied.
     val density = (if (awt > 1.01) awt else effective).let { if (it.isFinite() && it > 0.01) it else 1.0 }
-    val w = minOf(1320.0 * density, screen.width * 0.9) / awt
-    val h = minOf(860.0 * density, screen.height * 0.9) / awt
+    // Request the usable work area in tiling sessions, then accept every WM configure.
+    // This is an initial size hint only: no maximized state or fixed-size constraint.
+    val work = if (fillWorkArea) runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull() else null
+    val w = if (work != null) work.width / awt else minOf(1320.0 * density, screen.width * 0.9) / awt
+    val h = if (work != null) work.height / awt else minOf(860.0 * density, screen.height * 0.9) / awt
     return DpSize(
         (if (w.isFinite()) w else 1280.0).coerceAtLeast(240.0).dp,
         (if (h.isFinite()) h else 800.0).coerceAtLeast(240.0).dp,
@@ -576,7 +582,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     BrowseScreen(app, top, actions, openMore, onOpenSearch = goToSearch)
                                 }
                             }
-                        } else Crossfade(nav.tab, animationSpec = tween(200), label = "tabSwitch") { tab ->
+                        } else Crossfade(nav.tab, animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(), label = "tabSwitch") { tab ->
                             saveable.SaveableStateProvider(tab.name) {
                             when (tab) {
                                 Tab.HOME -> HomeScreen(
@@ -639,8 +645,8 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     // Inline side-panel on ≥840 dp windows; on narrower windows it renders as an overlay drawer below
                     AnimatedVisibility(
                         visible = activeSidePane != null && !overlaySidePane,
-                        enter = expandHorizontally(tween(200), expandFrom = androidx.compose.ui.Alignment.Start) + fadeIn(tween(180)),
-                        exit = shrinkHorizontally(tween(180), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(tween(140)),
+                        enter = expandHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), expandFrom = androidx.compose.ui.Alignment.Start) + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
+                        exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
                         Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
                             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -651,7 +657,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 AnimatedContent(
                                     targetState = lastSidePane,
                                     transitionSpec = {
-                                        fadeIn(tween(130, delayMillis = 70)) togetherWith fadeOut(tween(90))
+                                        fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()) togetherWith fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault())
                                     },
                                     label = "sidePane",
                                 ) { pane ->
@@ -681,8 +687,8 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = overlaySidePane && activeSidePane != null,
                     modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
-                    enter = slideInHorizontally(tween(180)) { it } + fadeIn(tween(150)),
-                    exit = slideOutHorizontally(tween(150)) { it } + fadeOut(tween(120)),
+                    enter = slideInHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it } + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
+                    exit = slideOutHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it } + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                 ) {
                     Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -767,8 +773,8 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             val automixCfgForOverlay = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
             AnimatedVisibility(
                 nav.nowPlaying && state.current != null,
-                enter = slideInVertically(tween(220)) { it / 6 } + fadeIn(tween(220)),
-                exit = slideOutVertically(tween(180)) { it / 6 } + fadeOut(tween(180)),
+                enter = slideInVertically(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it / 6 } + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
+                exit = slideOutVertically(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it / 6 } + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
             ) {
                 NowPlaying(
                     state = state,

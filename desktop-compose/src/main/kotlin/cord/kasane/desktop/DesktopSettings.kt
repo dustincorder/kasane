@@ -43,6 +43,10 @@ data class Preferences(
     val analyticsEnabled: Boolean = false,
     /** Scrobbling target: "off" / "lastfm" / "listenbrainz" (ScrobbleService.key). */
     /** Fade-out/fade-in seconds around track changes (0 = off); superseded by a non-OFF mix mode. */
+    val equalizer: cord.kasane.music.audio.EqualizerSettings = cord.kasane.music.audio.EqualizerSettings(),
+    val skipNonMusic: Boolean = true,
+    val skipSilence: Boolean = true,
+    val equalizerPresets: List<cord.kasane.music.audio.SavedEqualizerPreset> = emptyList(),
     val crossfadeSec: Double = 0.0,
     /** Automix mode: OFF / GAPLESS / CROSSFADE / AUTOMIX / SMART_MIX (shared MixMode names). */
     val mixMode: String = "OFF",
@@ -77,6 +81,7 @@ const val MIN_UI_SCALE = 0.75f
 const val MAX_UI_SCALE = 2.5f
 
 fun Preferences.sanitized(): Preferences = copy(
+    equalizer = equalizer.sanitized(),
     uiScale = if (uiScale.isFinite()) uiScale.coerceIn(MIN_UI_SCALE, MAX_UI_SCALE) else 1f,
 )
 

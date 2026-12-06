@@ -94,4 +94,12 @@ class ListeningRecorderTest {
         assertTrue(profile.trackAffinity("hated", 1_000_000) < 0)
         assertEquals(1.0, profile.skipRate("hated"), 0.01)
     }
+    @Test fun `planned overlap handoff is completion rather than negative skip feedback`() {
+        val (recorder, events) = harness()
+        recorder.trackStarted("outgoing", "artist", 200_000)
+        recorder.transitionAway(160_000, Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, "incoming", automaticMix = true)
+        assertEquals(ListenEventType.COMPLETION, events.last().type)
+        assertTrue(events.none { it.type == ListenEventType.SKIP })
+    }
+
 }

@@ -70,8 +70,10 @@ class AnalysisOrchestrator(
             lock.withLock {
                 queue += (seq++ to job)
                 queue.sortWith(compareBy({ it.second.priority }, { it.first }))
+                // Enqueue and worker ownership must be atomic: simultaneous submissions
+                // otherwise both observe no worker and start two concurrent decoders.
+                if (worker == null) worker = scope.launch { run() }
             }
-            if (worker?.isActive != true) worker = scope.launch { run() }
         }
     }
 
@@ -92,7 +94,9 @@ class AnalysisOrchestrator(
 
     private suspend fun run() {
         while (true) {
-            val job = lock.withLock { queue.removeFirstOrNull()?.second } ?: break
+            val job = lock.withLock {
+                queue.removeFirstOrNull()?.second.also { if (it == null) worker = null }
+            } ?: break
             if (lock.withLock { job.trackId in cancelled }) {
                 lock.withLock { cancelled -= job.trackId }
                 continue

@@ -60,8 +60,8 @@ fun StorageContent(
                 else "${plural(usage.replayableCount, "song")} can replay offline now. ") +
                 "These are not in Saved music and are removed oldest-first when the cache is full.",
                 style = MaterialTheme.typography.bodySmallMuted)
-            LinearProgressIndicator(progress = { if (usage.tempLimitBytes > 0) (usage.tempBytes.toFloat() / usage.tempLimitBytes).coerceIn(0f, 1f) else 0f },
-                modifier = Modifier.fillMaxWidth(), gapSize = 0.dp, drawStopIndicator = {})
+            cord.kasane.ui.components.KasaneWavyProgressIndicator(progress = { if (usage.tempLimitBytes > 0) (usage.tempBytes.toFloat() / usage.tempLimitBytes).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.fillMaxWidth())
             Text("Maximum size", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OfflinePolicy.CACHE_PRESETS_MB.forEach { mb -> KasaneChoiceChip(OfflinePolicy.limitLabel(mb), limitMb == mb, { onLimit(mb) }, enabled = cacheOn) }

@@ -64,6 +64,8 @@ data class OfflineRecord(
     val track: Track? = null,
     val updatedAt: Long = 0,
     val lastPlayedAt: Long = 0,
+    val artworkSource: String? = null,
+    val artworkRevision: Int = 0,
 ) {
     val badge: OfflineBadge? get() = when {
         pinned && state == "saved" -> OfflineBadge.SAVED
@@ -94,6 +96,7 @@ class DesktopOffline(
     /** Runs after a pinned track is fully saved — metadata/lyrics enrichment, best-effort. */
     private val onSaved: suspend (Track) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val recoverArtworkUrl: suspend (Track) -> String? = { null },
 ) {
     private val savedDir = File(root, "offline/saved").apply { mkdirs() }
     private val tempDir = File(root, "offline/temp").apply { mkdirs() }
@@ -124,6 +127,21 @@ class DesktopOffline(
         scope.launch(Dispatchers.IO) { workerLoop() }
         scope.launch {
             settings.prefs.collect { p -> if (p.cacheLimitMb > 0) trigger.trySend(Unit) }
+        }
+        scope.launch(Dispatchers.IO) {
+            settings.prefs.collect { p ->
+                if (!p.offlineOnly) {
+                    val old = synchronized(indexLock) { index.records.filter { it.pinned && it.state == "saved" && it.artworkRevision < 1 } }
+                    for (row in old) {
+                        if (settings.prefs.value.offlineOnly) break
+                        val track = row.track ?: continue
+                        val url = row.artworkSource ?: track.thumbnailUri?.takeIf { it.startsWith("https://") }
+                            ?: runCatching { recoverArtworkUrl(track) }.getOrNull()
+                        if (url != null) saveArtworkFrom(row.videoId, url)
+                        delay(150)
+                    }
+                }
+            }
         }
     }
 
@@ -177,7 +195,9 @@ class DesktopOffline(
     }
 
     /** Local artwork for a saved track, kept as an app-private file like on Android. */
-    fun savedArtwork(videoId: String): String? = File(artDir, "$videoId.img").takeIf { it.isFile }?.toURI()?.toString()
+    fun savedArtwork(videoId: String): String? = record(videoId)?.track?.thumbnailUri?.takeIf {
+        it.startsWith("file:") && runCatching { File(java.net.URI(it)).isFile }.getOrDefault(false)
+    } ?: File(artDir, "$videoId.img").takeIf { it.isFile }?.toURI()?.toString()
 
     // ---- Actions --------------------------------------------------------------------------------------
 
@@ -441,31 +461,23 @@ class DesktopOffline(
         channel.close()
     }
 
-    /** Official cover wins for saved tracks: replaces the artwork file and repoints the record. */
+    /** High-resolution cover is validated and published under a content-addressed URI. */
     suspend fun saveArtworkFrom(videoId: String, url: String) {
-        val file = File(artDir, "$videoId.img")
         try {
-            http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                val body = response.body ?: return
-                if (!response.isSuccessful || body.contentLength() > MAX_ARTWORK_BYTES) return
-                file.outputStream().use { body.byteStream().copyTo(it) }
-            }
+            val file = cord.kasane.music.provider.ArtworkDownload.save(http, url, artDir, videoId) { bytes ->
+                runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).use { it.width > 0 && it.height > 0 } }.getOrDefault(false)
+            } ?: return
             record(videoId)?.let { row ->
-                row.track?.let { upsert(row.copy(track = it.copy(thumbnailUri = file.toURI().toString()), updatedAt = now())) }
+                row.track?.let { upsert(row.copy(track = it.copy(thumbnailUri = file.toURI().toString()),
+                    artworkSource = url, artworkRevision = 1, updatedAt = now())) }
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
 
     private suspend fun saveArtwork(videoId: String) {
-        val url = record(videoId)?.track?.thumbnailUri?.takeIf { it.startsWith("https://") } ?: return
-        val file = File(artDir, "$videoId.img")
-        try {
-            http.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                val body = response.body ?: return
-                if (!response.isSuccessful || body.contentLength() > MAX_ARTWORK_BYTES) return
-                file.outputStream().use { body.byteStream().copyTo(it) }
-            }
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { file.delete() }
+        val row = record(videoId) ?: return
+        val url = row.artworkSource ?: row.track?.thumbnailUri?.takeIf { it.startsWith("https://") } ?: return
+        saveArtworkFrom(videoId, url)
     }
 
     // ---- Index & stores ---------------------------------------------------------------------------------

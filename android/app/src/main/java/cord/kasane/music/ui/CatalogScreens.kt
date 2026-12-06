@@ -577,15 +577,13 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 // One clear primary action; Shuffle and More are icon buttons so they never claim half the screen.
                 val actions: @Composable () -> Unit = {
                     if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { onPlay(displayedTracks, false) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-                            Icon(Icons.Default.PlayArrow, null, Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)); Text("Play", style = MaterialTheme.typography.labelLarge)
-                        }
-                        FilledTonalIconButton(onClick = { onPlay(displayedTracks, true) }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
-                            Icon(Icons.Default.Shuffle, "Shuffle play")
-                        }
-                        if (page?.radioPlaylistId != null) FilledTonalIconButton(onClick = onMix, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
-                            Icon(Icons.Default.Radio, "Start mix")
-                        }
+                        cord.kasane.ui.components.KasaneConnectedCollectionActions(
+                            onPlay = { onPlay(displayedTracks, false) },
+                            onShuffle = { onPlay(displayedTracks, true) },
+                            radioLabel = "Mix", radioIcon = Icons.Default.Radio,
+                            onRadio = if (page?.radioPlaylistId != null) onMix else null,
+                            modifier = Modifier.weight(1f), height = 48.dp,
+                        )
                         FilledTonalIconButton(onClick = { more = true }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
                             Icon(Icons.Default.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
                         }

@@ -215,26 +215,35 @@ class AudioAnalysisEngineTest {
         val cache = FileAnalysisCache(dir)
         val order = java.util.concurrent.CopyOnWriteArrayList<String>()
         val latch = java.util.concurrent.CountDownLatch(3)
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val active = java.util.concurrent.atomic.AtomicInteger()
+        val maximumActive = java.util.concurrent.atomic.AtomicInteger()
         val orch = AnalysisOrchestrator(cache, sampleRate = SR, onResult = { id, _ ->
             order += id; latch.countDown()
         })
-        val tiny = sine(440.0, 2f, 0.5f)
         fun job(id: String, p: AnalysisPriority) = AnalysisJob(id, p) { sink, _ ->
-            var pos = 0
-            while (pos < tiny.size) {
-                val l = min(4096, tiny.size - pos); sink(tiny.copyOfRange(pos, pos + l)); pos += l
-                Thread.sleep(3) // realistic decode pacing — submissions land while first job decodes
-            }
-            true
+            val concurrent = active.incrementAndGet()
+            maximumActive.updateAndGet { maxOf(it, concurrent) }
+            try {
+                if (id == "bg1") { started.countDown(); check(release.await(10, java.util.concurrent.TimeUnit.SECONDS)) }
+                sink(sine(440.0, 2f, 0.5f))
+                true
+            } finally { active.decrementAndGet() }
         }
-        // submit background first in same burst, then playback — playback must sort ahead of
-        // anything still queued
-        orch.submit(job("bg1", AnalysisPriority.BACKGROUND))
-        orch.submit(job("bg2", AnalysisPriority.BACKGROUND))
-        orch.submit(job("pb", AnalysisPriority.PLAYBACK))
-        assertTrue(latch.await(15, java.util.concurrent.TimeUnit.SECONDS))
-        assertTrue("playback before bg2: $order", order.indexOf("pb") < order.indexOf("bg2"))
-        orch.shutdown()
+        try {
+            orch.submit(job("bg1", AnalysisPriority.BACKGROUND))
+            assertTrue(started.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            orch.submit(job("bg2", AnalysisPriority.BACKGROUND))
+            orch.submit(job("pb", AnalysisPriority.PLAYBACK))
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(10000) { while (orch.pendingCount < 2) kotlinx.coroutines.delay(10) }
+            }
+            release.countDown()
+            assertTrue(latch.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(listOf("bg1", "pb", "bg2"), order.toList())
+            assertEquals("exactly one decoder owns the worker", 1, maximumActive.get())
+        } finally { release.countDown(); orch.shutdown(); dir.deleteRecursively() }
     }
 
     @Test fun `cancellation prevents result`() {

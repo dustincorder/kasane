@@ -56,14 +56,15 @@ class ListeningRecorder(
      *  - manual seek away (SEEK) → SKIP with position — early/late derived in shared core
      *  - same item restarting after an end or near-end → REPLAY
      */
-    fun transitionAway(positionMs: Long, reason: Int, nextMediaId: String?) {
+    fun transitionAway(positionMs: Long, reason: Int, nextMediaId: String?, automaticMix: Boolean = false) {
         val id = currentId ?: return
         val ts = localTs()
+        val automatic = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || automaticMix
         when {
-            reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && nextMediaId == id ->
+            automatic && nextMediaId == id ->
                 emit(ListeningEvent(ListenEventType.REPLAY, id, currentArtist, positionMs, currentDurationMs,
                     timestampMs = ts, sessionId = session()))
-            reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ->
+            automatic ->
                 emit(ListeningEvent(ListenEventType.COMPLETION, id, currentArtist,
                     currentDurationMs, currentDurationMs, timestampMs = ts, sessionId = session()))
             nextMediaId == id && endedNaturally ->

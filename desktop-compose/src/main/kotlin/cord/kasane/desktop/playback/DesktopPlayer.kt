@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.UUID
@@ -44,6 +46,7 @@ data class PlayerState(
     /** Queue entries Smart Mix picked itself — marked so the UI can show they were auto-added. */
     val autoAddedIds: Set<String> = emptySet(),
     /** The tool executing/executed at the current boundary (UI badge data), null when none. */
+    val liveTransition: cord.kasane.music.automix.LiveTransition? = null,
     val transitionTool: String? = null,
     /** Pair compatibility percent for the transition badge ("% Match"), -1 when unknown. */
     val transitionMatchPct: Int = -1,
@@ -79,9 +82,18 @@ class DesktopPlayer(
     private val overlap: OverlapEngine? = null,
     /** Shared-automix glue: candidates, selection, transition points. Null keeps every mode inert. */
     private val automix: DesktopAutomix? = null,
+    private val skippedIntervals: (String, Double) -> List<cord.kasane.music.playback.SkipInterval> = { _, _ -> emptyList() },
+    private val requestSegments: (String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    /** Artwork refresh changes presentation only; it never reloads the stream or timeline. */
+    fun refreshArtwork(overrides: Map<String, String>) {
+        fun art(t: Track) = overrides[t.id]?.let { t.copy(thumbnailUri = it) } ?: t
+        _state.update { s -> s.copy(queue = s.queue.map(::art), liveTransition = s.liveTransition?.let {
+            it.copy(outgoing = art(it.outgoing), incoming = art(it.incoming)) }) }
+    }
 
     /** Queue entries started as a radio context, and the context that may still append to it. */
     private var radioContext: String? = null
@@ -104,12 +116,29 @@ class DesktopPlayer(
     // Automix stage 2 — true overlap transitions over the dual-mpv facade
     // ---------------------------------------------------------------
 
-    /** Persisted automix configuration, pushed from settings; OFF leaves playback untouched. */
+    private val mixLock: Any = this
+    /** Settings changes must cancel even when a paused engine emits no status ticks. */
     @Volatile var mixSettings: AutomixSettings = AutomixSettings()
+        set(value) {
+            synchronized(mixLock) {
+                if (field == value) return@synchronized
+                field = value
+                if (value.mode == MixMode.OFF) cancelMix()
+            }
+        }
     /** Observability for verification: the last transition/pick decision, explainable. */
     @Volatile var lastMixEvent: String = ""
         private set
+    @Volatile private var seeking = false
+    @Volatile private var seekTarget: Double? = null
+    @Volatile private var seekRequestedAt = 0L
+    private var mixGeneration = 0L
+    private var preparedIdentity: String? = null
+    private var preparedStream: PlaybackStream? = null
+    private var rankedQueueKey: List<String>? = null
     private var mixPlan: cord.kasane.music.automix.AutomixTools.ExecutionPlan? = null
+    private var mixSafeGeometry: cord.kasane.music.automix.TransitionPoints? = null
+    private var mixPlanFor: Pair<String, String>? = null
     private var mixPrimingFor: String? = null
     private var mixPreparedFor: String? = null
     private var mixOverlapStartedFor: String? = null
@@ -123,30 +152,63 @@ class DesktopPlayer(
      *  - GAPLESS: the next track waits primed+paused on the standby instance; the EOF advance
      *    flips in place — the gap is the IPC round trip, not a stream resolve
      *  - CROSSFADE: time-based points, the user queue's order
-     *  - AUTOMIX: analysis-derived outro/intro points where the cache has them, honest
-     *    time-based fallback where it does not — unanalyzed tracks still mix
+     *  - AUTOMIX: rank forthcoming entries using pair/mood quality, then analysis-derived
+     *    outro/intro points; honest time-based fallback when analysis is unavailable
      *  - SMART_MIX: AUTOMIX transitions plus engine-driven continuation at the end of a
      *    finite queue; the pick is appended and marked auto-added
      * Manual skips/seeks pass through loadCurrent/seek and cancel cleanly inside the facade.
      */
-    private fun maybeMix(s: AudioEngine.Status) {
+    private fun maybeMix(s: AudioEngine.Status) { synchronized(mixLock) {
+        if (seeking || seekTarget != null) return
         val ov = overlap ?: return
         val mix = automix ?: return
         val settings = mixSettings
-        if (settings.mode == MixMode.OFF) return
+        val incoming = _state.value.queue.getOrNull(_state.value.index + 1)
+        val progress = ov.transitionProgress ?: if (mixPreparedFor != null) 0f else null
+        val outgoing = _state.value.current
+        if (progress != null && outgoing != null && incoming != null)
+            _state.update { it.copy(liveTransition = cord.kasane.music.automix.LiveTransition(outgoing, incoming, progress)) }
+        if (settings.mode == MixMode.OFF) {
+            if (mixPreparedFor != null || mixPrimingFor != null) { resetMix(); ov.cancelOverlap() }
+            return
+        }
         if (s.idle || s.paused || s.durationSec <= 0) return
         val st = _state.value
         val track = st.current ?: return
         if (st.repeat == RepeatMode.ONE) return
+        if (settings.mode == MixMode.AUTOMIX || settings.mode == MixMode.SMART_MIX) {
+            val key = st.queue.drop(st.index).map { it.id } + settings.toString() + mix.analysisRevision.toString()
+            if (rankedQueueKey != key && mixPrimingFor == null && mixPreparedFor == null) {
+                val upcoming = st.queue.drop(st.index + 1).take(25)
+                val best = mix.bestQueued(track, upcoming, settings)
+                if (best != null && best != upcoming.firstOrNull()?.id) {
+                    val at = (st.index + 1 until minOf(st.queue.size, st.index + 26)).firstOrNull { st.queue[it].id == best } ?: -1
+                    if (at > st.index + 1) {
+                        val reordered = st.queue.toMutableList().apply { add(st.index + 1, removeAt(at)) }
+                        _state.update { if (it.queue == st.queue && it.index == st.index) it.copy(queue = reordered) else it }
+                        rankedQueueKey = reordered.drop(st.index).map { it.id } + settings.toString() + mix.analysisRevision.toString()
+                        mixPlan = null
+                        return
+                    }
+                }
+                rankedQueueKey = key
+            }
+        }
         var next = st.queue.getOrNull(st.index + 1)
         if (next == null && st.repeat == RepeatMode.ALL && st.queue.size > 1) next = st.queue[0]
         if (next == null) {
+            if (mixPreparedFor != null || mixPrimingFor != null) { resetMix(); ov.cancelOverlap() }
             if (settings.mode == MixMode.SMART_MIX) triggerSmartPick(track, settings)
             return
         }
+        if ((mixPreparedFor != null && mixPreparedFor != next.id) ||
+            (mixPrimingFor != null && mixPrimingFor != next.id)) {
+            resetMix(); ov.cancelOverlap(); return
+        }
         if (settings.mode == MixMode.GAPLESS) {
             if (remaining(s) <= PREP_LEAD_SEC && mixPrimingFor != next.id && mixPreparedFor != next.id)
-                primeOverlap(track, next, 0.0)
+                primeOverlap(track, next, cord.kasane.music.playback.MusicTimeline.skipTarget(0.0, next.durationSeconds,
+                    skippedIntervals(next.id, next.durationSeconds)) ?: 0.0)
             return
         }
         // The transition plan: tool auto-selection + tempo-sync + loudness from the shared
@@ -158,14 +220,17 @@ class DesktopPlayer(
             introStartSec = geoPoints?.introStartSec ?: 0.0,
             fadeSec = geoPoints?.fadeSec ?: baseFade,
             structureBased = geoPoints?.structureBased == true,
-            reason = geoPoints?.reason ?: "time-based")
+            reason = geoPoints?.reason ?: "time-based").let { mix.safePoints(it, track, next, s.durationSec) } ?: return
+        if (mixSafeGeometry != null && mixSafeGeometry != pointsObj && mixOverlapStartedFor == null) cancelMix()
+        mixSafeGeometry = pointsObj
         if (mixPlan == null) {
             val analyses = mix.takeIf { settings.mode != MixMode.CROSSFADE }
             val outA = analyses?.let { analysisOfPair(track.id) }
             val inA = analyses?.let { analysisOfPair(next.id) }
             mixPlan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pointsObj)
+            mixPlanFor = track.id to next.id
             // Surface planned transition explainability to the Queue UI right away
-            val pct = (mix.scorePair(track, next, settings) * 100).let { kotlin.math.round(it).toInt().coerceIn(1, 100) }
+            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, mix.scorePair(track, next, settings))
             val nextBpm = analysisOfPair(next.id)?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
             val info = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
                 tool = mixPlan!!.tool,
@@ -179,11 +244,11 @@ class DesktopPlayer(
         val fadeSec = if (plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT)
             0.3.coerceAtMost(baseFade) else baseFade
         if (s.durationSec < fadeSec + 6.0 && plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) return // too short to mix meaningfully — plain cut
-        val points = geoPoints
+        val points = pointsObj
         val outroStart = points?.outroStartSec?.takeIf { it > 0.25 }
             ?: (s.durationSec - fadeSec - 0.25).coerceAtLeast(0.0)
         val introStart = points?.introStartSec ?: 0.0
-        if (mixPrimingFor != next.id && mixPreparedFor != next.id && remaining(s) <= fadeSec + PREP_LEAD_SEC)
+        if (mixPrimingFor != next.id && mixPreparedFor != next.id && s.positionSec >= (outroStart - PREP_LEAD_SEC).coerceAtLeast(0.0))
             primeOverlap(track, next, introStart)
         if (mixPreparedFor == next.id && mixOverlapStartedFor != next.id && s.positionSec >= outroStart) {
             mixOverlapStartedFor = next.id
@@ -192,12 +257,17 @@ class DesktopPlayer(
             if (plan.incomingGain != 1.0f) ov.applyIncomingGain(20.0 * kotlin.math.log10(plan.incomingGain.toDouble()))
             plan.echo?.let { ov.applyEchoOut(it.delayMs, it.feedback.toDouble()) }
             ov.beginOverlap(fadeSec, plan.tool)
-            val pct = (mix.scorePair(track, next, settings) * 100).toInt()
+            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(analysisOfPair(track.id), analysisOfPair(next.id), mix.scorePair(track, next, settings)) ?: -1
             _state.update { it.copy(transitionTool = plan.tool.name, transitionMatchPct = pct) }
             lastMixEvent = "overlap ${track.id}->${next.id} tool=${plan.tool} fade=${"%.2f".format(fadeSec)}s outro=${"%.1f".format(outroStart)}s structure=${points?.structureBased == true} match=$pct% why=[${plan.reason}] gap=${"%.3f".format(plan.tempoGapRel)} vocal=${"%.2f".format(plan.vocalConflict)}"
             cord.kasane.music.diagnostics.DiagLog.i("Automix", lastMixEvent)
         }
     }
+
+    }
+
+    private fun nextQueuedId(s: PlayerState): String? = s.queue.getOrNull(s.index + 1)?.id
+        ?: s.queue.firstOrNull()?.id?.takeIf { s.repeat == RepeatMode.ALL && s.queue.size > 1 }
 
     private fun remaining(s: AudioEngine.Status) = s.durationSec - s.positionSec
 
@@ -207,12 +277,14 @@ class DesktopPlayer(
 
     /** Resolve-and-prime the incoming track on the standby instance; staleness-checked. */
     private fun primeOverlap(current: Track, next: Track, introStartSec: Double) {
+        if (seeking || seekTarget != null) return
         val ov = overlap ?: return
         mixPrepJob?.cancel()
         // `mixPreparedFor` is set ONLY after the standby instance is actually loaded — the
         // overlap gate keys off it, and priming-in-flight must never satisfy it (race: the
         // mix point arriving mid-resolve would fire beginOverlap against a null standby).
         mixPrimingFor = next.id
+        val generation = mixGeneration
         mixPrepJob = scope.launch {
             val stream = try { streams.resolve(next.id, false) } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
@@ -220,13 +292,21 @@ class DesktopPlayer(
                 lastMixEvent = "prepare-failed ${next.id}: ${e.message}"
                 return@launch
             }
-            val st = _state.value
-            val stillNext = st.queue.getOrNull(st.index + 1)?.id == next.id ||
-                (st.repeat == RepeatMode.ALL && st.index + 1 == st.queue.size && st.queue.firstOrNull()?.id == next.id)
-            if (st.current?.id != current.id || !stillNext || mixPrimingFor != next.id) return@launch
-            ov.prepareOverlap(stream.url, stream.userAgent, introStartSec)
-            mixPreparedFor = next.id
-            lastMixEvent = "prepared ${next.id} intro=${"%.1f".format(introStartSec)}s"
+            synchronized(mixLock) {
+                val st = _state.value
+                val stillNext = st.queue.getOrNull(st.index + 1)?.id == next.id ||
+                    (st.repeat == RepeatMode.ALL && st.index + 1 == st.queue.size && st.queue.firstOrNull()?.id == next.id)
+                if (generation != mixGeneration || st.current?.id != current.id || !stillNext || mixPrimingFor != next.id ||
+                    st.repeat == RepeatMode.ONE || mixSettings.mode == MixMode.OFF || seeking || seekTarget != null) {
+                    if (generation == mixGeneration && mixPrimingFor == next.id) mixPrimingFor = null
+                    return@launch
+                }
+                val identity = "$generation:${next.id}"
+                preparedIdentity = identity; preparedStream = stream
+                ov.prepareOverlap(stream.url, stream.userAgent, introStartSec, identity)
+                mixPreparedFor = next.id
+                lastMixEvent = "prepared ${next.id} intro=${"%.1f".format(introStartSec)}s"
+            }
         }
     }
 
@@ -245,7 +325,7 @@ class DesktopPlayer(
             val outA = analysisOfPair(current.id)
             val inA = analysisOfPair(picked.first.id)
             val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
-            val pct = (picked.second.score * 100).let { kotlin.math.round(it).toInt().coerceIn(1, 100) }
+            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(analysisOfPair(current.id), inA, picked.second.score)
             val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
             val badge = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
                 tool = plan.tool,
@@ -275,7 +355,29 @@ class DesktopPlayer(
 
     init {
         scope.launch {
+            _state.map { s -> Triple(s.current?.id, nextQueuedId(s), s.repeat) }
+                .distinctUntilChanged().collect {
+                    synchronized(mixLock) {
+                        val current = _state.value
+                        val next = nextQueuedId(current)
+                        val planned = mixPlanFor
+                        if (current.repeat == RepeatMode.ONE ||
+                            (planned != null && planned != (current.current?.id to next)) ||
+                            (mixPreparedFor != null && mixPreparedFor != next) ||
+                            (mixPrimingFor != null && mixPrimingFor != next)) cancelMix()
+                    }
+                }
+        }
+        scope.launch {
             engine.status.collect { s ->
+                val target = seekTarget
+                if (seeking) return@collect
+                if (target != null) {
+                    // mpv seek is asynchronous: ignore old-position ticks until acknowledgment.
+                    if (kotlin.math.abs(s.positionSec - target) > 0.35 &&
+                        System.nanoTime() - seekRequestedAt < 2_000_000_000L) return@collect
+                    seekTarget = null
+                }
                 _state.update { it.copy(
                     // An idle engine reports positionSec=0: keep the player's own — it may be
                     // a restored position waiting for the user to press play. While a new track
@@ -297,17 +399,18 @@ class DesktopPlayer(
                     if (kotlin.math.abs(scaled - s.volume) > 2) engine.setVolume(scaled.toDouble())
                 }
                 if (!s.idle && !s.buffering) _state.update { it.copy(isLoading = false) }
-                maybeMix(s)
-                // Autoskip a muted MV intro: silencedetect reports the boundary as ffmpeg chews
-                // through the opening seconds; jump there once instead of playing dead air.
-                // Sounded intros (a scored scene) are not silence and stay untouched — see KI-63.
-                if (s.introSilenceMs > 0 && !s.idle) {
-                    val boundarySec = s.introSilenceMs / 1000.0
-                    if (s.positionSec < boundarySec - 0.25 && s.positionSec < 10.0 && introSkipDoneFor != _state.value.current?.id) {
-                        introSkipDoneFor = _state.value.current?.id
-                        engine.seek(boundarySec)
+                val current = _state.value.current
+                if (current != null) {
+                    requestSegments(current.id)
+                    _state.value.queue.getOrNull(_state.value.index + 1)?.let { requestSegments(it.id) }
+                    val target = if (overlap?.transitionProgress == null) cord.kasane.music.playback.MusicTimeline.skipTarget(
+                        s.positionSec, s.durationSec, skippedIntervals(current.id, s.durationSec)) else null
+                    if (target != null && !s.paused && !s.idle && !s.buffering) {
+                        seek(target.coerceAtMost((s.durationSec - 0.01).coerceAtLeast(0.0)))
+                        return@collect
                     }
                 }
+                maybeMix(s)
                 if (!s.paused && !s.idle) scrobbler?.playbackProgress(s.positionSec, s.durationSec)
                 // A listen counts once the position crosses the shared threshold — never on load or a skip.
                 val track = _state.value.current
@@ -323,6 +426,7 @@ class DesktopPlayer(
             engine.events.collect { event ->
                 when (event) {
                     AudioEngine.Event.Ended -> onEnded()
+                    is AudioEngine.Event.TransitionComplete -> completeMix(event.identity)
                     is AudioEngine.Event.Failed -> onFailed(event.reason)
                 }
             }
@@ -330,13 +434,17 @@ class DesktopPlayer(
     }
 
     /** A track from search/home: a new context of its own, followed by its radio. */
+    @Synchronized
     fun playTrack(track: Track) {
+        cancelScheduledMix()
         val current = _state.value.current
         if (!QueuePolicy.startsNewContext(current?.id, track.id, forcedRadio = false)) { if (!_state.value.isPlaying) toggle(); return }
         startRadio(track)
     }
 
+    @Synchronized
     fun startRadio(track: Track) {
+        cancelScheduledMix()
         val s = _state.value
         unshuffled = null
         if (QueuePolicy.anchoredRadio(s.queue, s.index, track.id) != null) {
@@ -365,7 +473,9 @@ class DesktopPlayer(
         if (shuffle) toggleShuffle()
     }
 
+    @Synchronized
     private fun setQueue(items: List<Track>, index: Int, shuffle: Boolean) {
+        cancelScheduledMix()
         _state.update { it.copy(queue = items, index = index, shuffle = shuffle, error = null) }
         loadCurrent(0.0, play = true)
     }
@@ -396,13 +506,9 @@ class DesktopPlayer(
     private fun loadCurrent(startSec: Double, play: Boolean, forceRefresh: Boolean = false) {
         val track = _state.value.current ?: return
         loadJob?.cancel()
-        // Any transition in flight is settled by this load — either it flips in place (the
-        // prepared URL matches) or the facade hard-cancels it. Either way the markers reset.
-        mixPrimingFor = null
-        mixPreparedFor = null
-        mixOverlapStartedFor = null
-        mixPrepJob?.cancel()
-        mixPlan = null
+        seekTarget = null
+        // Explicit load starts a new run. Automatic handoff bypasses this path entirely.
+        cancelMix()
         _state.update { it.copy(isLoading = true, error = null, positionSec = startSec, durationSec = track.durationSeconds) }
         // Cut the outgoing stream BEFORE resolving the new one: the resolve can take seconds
         // (verified path, dead keep-alive) and the UI already names the new track — silence is
@@ -418,21 +524,7 @@ class DesktopPlayer(
                     val why = streams.lastSourceNote.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
                     notify("Verified playback unavailable$why — playing the ${streams.lastSource} stream instead.")
                 }
-                onPlayed(track)
-                runCatching {
-                    listenSink(cord.kasane.music.profile.ListeningEvent(
-                        type = cord.kasane.music.profile.ListenEventType.PLAY,
-                        trackId = track.id, artist = track.artist,
-                        positionMs = 0, durationMs = (track.durationSeconds * 1000).toLong(),
-                        source = cord.kasane.music.profile.ListenSource.OTHER,
-                        timestampMs = System.currentTimeMillis()))
-                }
-                scrobbler?.trackStarted(cord.kasane.music.scrobble.ScrobbleTrack.of(track))
-                synchronized(recentListens) {
-                    recentListens.addLast(Triple(track.id, track.artist, System.currentTimeMillis()))
-                    while (recentListens.size > 50) recentListens.removeFirst()
-                }
-                maybeExtendRadio()
+                recordStarted(track)
             } catch (e: CancellationException) { throw e
             } catch (e: IOException) {
                 // The state already names the new track; without a stop, mpv keeps streaming the
@@ -447,20 +539,77 @@ class DesktopPlayer(
         }
     }
 
-    private fun onEnded() {
-        scrobbler?.trackStopped()
-        val endedTrack = _state.value.current
-        if (endedTrack != null) {
-            runCatching {
-                val durMs = (endedTrack.durationSeconds * 1000).toLong()
-                listenSink(cord.kasane.music.profile.ListeningEvent(
-                    type = cord.kasane.music.profile.ListenEventType.COMPLETION,
-                    trackId = endedTrack.id, artist = endedTrack.artist,
-                    positionMs = durMs, durationMs = durMs,
-                    source = cord.kasane.music.profile.ListenSource.OTHER,
-                    timestampMs = System.currentTimeMillis()))
-            }
+    private fun recordStarted(track: Track) {
+        onPlayed(track)
+        runCatching {
+            listenSink(cord.kasane.music.profile.ListeningEvent(
+                type = cord.kasane.music.profile.ListenEventType.PLAY,
+                trackId = track.id, artist = track.artist,
+                positionMs = 0, durationMs = (track.durationSeconds * 1000).toLong(),
+                source = cord.kasane.music.profile.ListenSource.OTHER,
+                timestampMs = System.currentTimeMillis()))
         }
+        scrobbler?.trackStarted(cord.kasane.music.scrobble.ScrobbleTrack.of(track))
+        synchronized(recentListens) {
+            recentListens.addLast(Triple(track.id, track.artist, System.currentTimeMillis()))
+            while (recentListens.size > 50) recentListens.removeFirst()
+        }
+        maybeExtendRadio()
+    }
+
+    private fun recordCompletion(track: Track) {
+        scrobbler?.trackStopped()
+        runCatching {
+            val durationMs = (track.durationSeconds * 1000).toLong()
+            listenSink(cord.kasane.music.profile.ListeningEvent(
+                type = cord.kasane.music.profile.ListenEventType.COMPLETION,
+                trackId = track.id, artist = track.artist,
+                positionMs = durationMs, durationMs = durationMs,
+                source = cord.kasane.music.profile.ListenSource.OTHER,
+                timestampMs = System.currentTimeMillis()))
+        }
+    }
+
+    private fun resetMix() = synchronized(mixLock) {
+        mixGeneration++
+        mixPrimingFor = null; mixPreparedFor = null; mixOverlapStartedFor = null
+        mixPrepJob?.cancel(); mixPlan = null; mixPlanFor = null; mixSafeGeometry = null
+        preparedIdentity = null; preparedStream = null; rankedQueueKey = null
+        _state.update { it.copy(liveTransition = null) }
+    }
+
+    private fun cancelMix() = synchronized(mixLock) {
+        val pending = preparedIdentity
+        val committed = overlap?.cancelOverlap()
+        // Cancellation racing a committed handoff must first adopt the audible deck.
+        if (pending != null && committed == pending) completeMix(pending)
+        resetMix()
+    }
+
+    private fun cancelScheduledMix() {
+        if (mixPlan != null || mixPrimingFor != null || mixPreparedFor != null) cancelMix()
+    }
+
+    private fun completeMix(identity: String) { synchronized(mixLock) {
+        if (identity != preparedIdentity) return // stale run after seek/skip/queue mutation
+        val st = _state.value
+        val target = mixPreparedFor ?: return
+        val nextIndex = if (st.queue.getOrNull(st.index + 1)?.id == target) st.index + 1
+            else if (st.repeat == RepeatMode.ALL && st.queue.firstOrNull()?.id == target) 0 else return
+        val stream = preparedStream
+        st.current?.let(::recordCompletion)
+        resetMix()
+        lastStream = stream
+        val status = engine.status.value
+        _state.update { it.copy(index = nextIndex, positionSec = status.positionSec,
+            durationSec = status.durationSec, isLoading = status.buffering, error = null) }
+        _state.value.current?.let(::recordStarted)
+    }
+
+    }
+
+    private fun onEnded() {
+        _state.value.current?.let(::recordCompletion)
         val s = _state.value
         val id = s.current?.id
         if (id != null && streams.consumeCutOff(id)) {
@@ -494,7 +643,9 @@ class DesktopPlayer(
         }
     }
 
+    @Synchronized
     private fun moveTo(index: Int, play: Boolean = true) {
+        cancelScheduledMix()
         _state.update { it.copy(index = index) }
         refreshedFor = null
         loadCurrent(0.0, play)
@@ -509,7 +660,9 @@ class DesktopPlayer(
 
     fun pause() { if (_state.value.isPlaying) engine.setPaused(true) }
 
+    @Synchronized
     fun next() {
+        cancelScheduledMix()
         val s = _state.value
         // A manual jump away before the shared fraction counts as a skip for the offline
         // recommender; letting the track end naturally never does.
@@ -533,14 +686,25 @@ class DesktopPlayer(
         else if (s.repeat == RepeatMode.ALL && s.queue.isNotEmpty()) moveTo(0)
     }
 
+    @Synchronized
     fun previous() {
+        cancelScheduledMix()
         val s = _state.value
         if (s.positionSec > 3 || s.index <= 0) seek(0.0) else moveTo(s.index - 1)
     }
 
     fun seek(sec: Double) {
-        _state.update { it.copy(positionSec = sec) }
-        engine.seek(sec)
+        val target = sec.coerceAtLeast(0.0)
+        seeking = true
+        seekTarget = target
+        seekRequestedAt = System.nanoTime()
+        try {
+            synchronized(mixLock) {
+                cancelMix()
+                engine.seek(target)
+                _state.update { it.copy(positionSec = target) }
+            }
+        } finally { seeking = false }
     }
 
     /** Groundwork crossfade (spec §6): seconds of fade-out/fade-in around a track change, 0 = off.
@@ -552,7 +716,6 @@ class DesktopPlayer(
     @Volatile private var userVolumeLevel: Float = 1f
     private var volumeJob: Job? = null
     /** The track whose muted intro was already skipped — the seek must fire once, not fight the user. */
-    private var introSkipDoneFor: String? = null
 
     /**
      * Small steps apply at once; a jump past [VOLUME_RAMP_THRESHOLD] glides to the
@@ -585,7 +748,9 @@ class DesktopPlayer(
         if (s.queue.none { it.id == track.id }) _state.update { it.copy(queue = it.queue + track) }
     }
 
+    @Synchronized
     fun playNext(track: Track) {
+        cancelScheduledMix()
         val s = _state.value
         if (s.queue.isEmpty()) return playCollection(listOf(track))
         val existing = s.queue.indexOfFirst { it.id == track.id }.takeIf { it >= 0 }
@@ -597,7 +762,9 @@ class DesktopPlayer(
         _state.update { it.copy(queue = without, index = without.indexOfFirst { t -> t.id == current.id }) }
     }
 
+    @Synchronized
     fun removeAt(index: Int) {
+        cancelScheduledMix()
         val s = _state.value
         if (index !in s.queue.indices) return
         if (index != s.index) {
@@ -618,7 +785,9 @@ class DesktopPlayer(
         loadCurrent(0.0, play = s.isPlaying || s.isLoading)
     }
 
+    @Synchronized
     fun move(from: Int, to: Int) {
+        cancelScheduledMix()
         val s = _state.value
         val (f, t) = QueuePolicy.validMove(s.queue.size, from, to) ?: return
         val list = s.queue.toMutableList().apply { add(t, removeAt(f)) }
@@ -626,7 +795,9 @@ class DesktopPlayer(
     }
 
     /** Shuffle reorders what is still to come, keeping the current track; turning it off restores the order. */
+    @Synchronized
     fun toggleShuffle() {
+        cancelScheduledMix()
         val s = _state.value
         val current = s.current ?: return
         if (!s.shuffle) {
@@ -641,7 +812,12 @@ class DesktopPlayer(
         }
     }
 
-    fun cycleRepeat() = _state.update { it.copy(repeat = RepeatMode.entries[(it.repeat.ordinal + 1) % 3]) }
+    @Synchronized
+    fun cycleRepeat() {
+        val next = RepeatMode.entries[(_state.value.repeat.ordinal + 1) % 3]
+        if (next == RepeatMode.ONE) cancelMix()
+        _state.update { it.copy(repeat = next) }
+    }
 
     fun clearError() = _state.update { it.copy(error = null) }
 
@@ -653,7 +829,9 @@ class DesktopPlayer(
     }
 
     /** Connect handoff target: start a queue at a position, resolving media locally. */
+    @Synchronized
     fun startHandoff(queue: List<Track>, index: Int, positionSec: Double, play: Boolean, shuffle: Boolean, repeat: RepeatMode) {
+        cancelScheduledMix()
         radioContext = null
         unshuffled = null
         _state.update { it.copy(queue = queue, index = index.coerceIn(0, queue.lastIndex), shuffle = shuffle, repeat = repeat, error = null) }
@@ -666,7 +844,9 @@ class DesktopPlayer(
      * media — offline-safe, so the restored Now Playing shows before any network is ready.
      * Playback stays paused; [toggle] then reloads the current track from [positionSec].
      */
+    @Synchronized
     fun restore(queue: List<Track>, index: Int, positionSec: Double, shuffle: Boolean, repeat: RepeatMode, volume: Float) {
+        cancelScheduledMix()
         radioContext = null
         unshuffled = null
         _state.update {

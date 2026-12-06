@@ -90,8 +90,11 @@ class DesktopApp(
     /** Intelligence integration (MI-2): listening events → persisted profile, mood tags from
      *  the analysis cache, session mood with manual override. Local file only. */
     val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root, scope, analysis.cache)
+    val musicSegments = cord.kasane.music.playback.MusicSegments(root, http, scope,
+        allowed = { !settings.prefs.value.offlineOnly && settings.prefs.value.skipNonMusic })
     val offline: cord.kasane.desktop.offline.DesktopOffline = cord.kasane.desktop.offline.DesktopOffline(root, http, scope, settings, selector::resolveForSave,
         onSaved = { track ->
+            if (settings.prefs.value.skipNonMusic) musicSegments.request(track.id)
             // Android's OfflineManager order: metadata → lyrics prefetch → official cover repoints art.
             val meta = if (settings.prefs.value.enrichMetadata)
                 runCatching { metadata.metadataFor(track) }.getOrNull() else null
@@ -99,6 +102,8 @@ class DesktopApp(
             meta?.coverArtUrl?.let { offline.saveArtworkFrom(track.id, it) }
             offline.localFile(track.id)?.let {
                 analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND) }
+        }, recoverArtworkUrl = { track ->
+            catalog.radioPage(track.id).tracks.firstOrNull { it.id == track.id }?.thumbnailUri
         })
     /** Background-work observability feed (analysis + downloads) for the player-bar chip. */
     val backgroundWork = cord.kasane.desktop.backgroundwork.DesktopBackgroundWork(analysis, offline, scope)
@@ -144,12 +149,33 @@ class DesktopApp(
     /** User-chosen scrobbling (Last.fm / ListenBrainz); queue survives restarts in scrobbles.json. */
     val scrobbler = cord.kasane.music.scrobble.Scrobbler(scope,
         cord.kasane.music.scrobble.JsonScrobbleQueueStore(File(root, "scrobbles.json")))
+    private fun skippedIntervals(id: String, duration: Double): List<cord.kasane.music.playback.SkipInterval> =
+        (if (settings.prefs.value.skipNonMusic) musicSegments.intervals(id, duration) else emptyList()) +
+        (if (settings.prefs.value.skipSilence) analysis.analysisFor(id)?.silence.orEmpty() else emptyList())
     /** Smart Mix glue: offline-library + radio candidates, explainable scoring, transition points. */
+    private val analysisDownload = cord.kasane.music.analysis.AnalysisDownload(http, File(root, "analysis-input"))
     private val automix = cord.kasane.desktop.playback.DesktopAutomix(analysis, offline, intelligence,
         cord.kasane.desktop.playback.RadioSource(catalog::radioPage),
-        localTracks = { localLibrary.tracks.value })
+        localTracks = { localLibrary.tracks.value },
+        skippedIntervals = ::skippedIntervals,
+        requestSegments = { id -> if (settings.prefs.value.skipNonMusic) musicSegments.request(id) },
+        requestAnalysis = { tracks ->
+            tracks.forEach { track ->
+                val file = localLibrary.fileFor(track.id) ?: offline.localFile(track.id)
+                if (file != null) analysis.submit(track.id, file, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND)
+                else if (track.durationSeconds in 1.0..900.0) analysis.requestOnline(track.id, analysisDownload,
+                    allowed = { !settings.prefs.value.offlineOnly && settings.prefs.value.mixOnlineCandidates &&
+                        settings.prefs.value.mixMode in setOf("AUTOMIX", "SMART_MIX") }) {
+                    val stream = streams.resolve(track.id, false)
+                    cord.kasane.music.analysis.AnalysisDownload.Source(stream.url, stream.userAgent)
+                }
+            }
+        })
     val player = DesktopPlayer(scope, engine, streams, cord.kasane.desktop.playback.RadioSource(catalog::radioPage), library,
+        skippedIntervals = ::skippedIntervals,
+        requestSegments = { id -> if (settings.prefs.value.skipNonMusic) musicSegments.request(id) },
         onPlayed = { track ->
+            if (settings.prefs.value.skipNonMusic) musicSegments.request(track.id)
             offline.played(track)
             // The playing track outranks background scans. Already-local files decode straight away;
             // online streams are analyzed WHILE playing from the write-through cache as it fills —
@@ -177,9 +203,15 @@ class DesktopApp(
         player, cord.kasane.music.playback.JsonPlaybackStateStore(File(root, "playback.json")), scope)
 
     init {
+        scope.launch {
+            offline.records.collect { rows ->
+                player.refreshArtwork(rows.mapNotNull { row -> row.track?.thumbnailUri?.takeIf { it.startsWith("file:") }?.let { row.videoId to it } }.toMap())
+            }
+        }
         // Crossfade opt-in follows settings — must launch after `player` exists: the flow emits
         // the current value immediately, and in the first init block the field is still null.
         scope.launch { settings.prefs.collect { p ->
+            engine.setEqualizer(p.equalizer)
             player.crossfadeSec = p.crossfadeSec
             player.mixSettings = DesktopSettings.automixSettingsOf(p)
         } }

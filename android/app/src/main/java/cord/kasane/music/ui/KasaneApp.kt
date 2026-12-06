@@ -748,7 +748,7 @@ private fun KasaneContent(app: KasaneApplication) {
             },
             bottomBar = {
                 Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+                    androidx.compose.material3.ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         val navItems = listOf(
                             Triple(0, "Home", Icons.Default.Home to Icons.Outlined.Home),
                             Triple(1, "Search", Icons.Default.Search to Icons.Outlined.Search),
@@ -756,7 +756,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         )
                         for ((tabIndex, label, icons) in navItems) {
                             val isSelected = selectedTab == tabIndex && !showSettings && !showProfile && !showDownloads
-                            NavigationBarItem(
+                            androidx.compose.material3.ShortNavigationBarItem(
                                 selected = isSelected,
                                 onClick = {
                                     if (tabIndex != 1) focusManager.clearFocus()
@@ -776,10 +776,10 @@ private fun KasaneContent(app: KasaneApplication) {
                                 },
                                 icon = { Icon(if (isSelected) icons.first else icons.second, contentDescription = null) },
                                 label = { Text(label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                colors = androidx.compose.material3.ShortNavigationBarItemDefaults.colors(
+                                    selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                                     selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
                             )
@@ -869,7 +869,7 @@ private fun KasaneContent(app: KasaneApplication) {
                                 if (session != null) tracks.forEach { app.ytProvider.catalog.addVideoToPlaylist(session, playlistId, it.id) }
                             })
                     }
-                } else Crossfade(selectedTab, animationSpec = tween(200), label = "tabSwitch") { tab ->
+                } else Crossfade(selectedTab, animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(), label = "tabSwitch") { tab ->
                 screenState.SaveableStateProvider(tab) {
                 when (tab) {
                     0 -> HomeScreen(
@@ -884,6 +884,7 @@ private fun KasaneContent(app: KasaneApplication) {
                             startRadio = { t -> if (remoteActive && !t.isLocal) remote!!.playTrack(t) else app.playbackManager.startRadio(t) },
                             open = openCatalog, openSearch = { selectedTab = 1 }, openProfile = { showProfile = true },
                             openSaved = { showDownloads = true }, refresh = { homeRevision++ },
+                            goOnline = { app.settings.setOfflineOnly(false) },
                             openShelf = { title, id -> openCatalog(CatalogItem(id, cord.kasane.music.model.CatalogKind.PLAYLIST, title)) }),
                         accountAvatar = (accountState as? AccountState.SignedIn)?.identity?.avatar,
                         sessionMood = sessionMood,

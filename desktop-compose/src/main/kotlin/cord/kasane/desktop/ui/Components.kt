@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -262,53 +266,23 @@ fun TrackDropdownMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.medium,
-        containerColor = colors.surfaceContainerHigh,
-        tonalElevation = 3.dp,
-        modifier = Modifier.widthIn(min = 220.dp, max = 288.dp),
+    androidx.compose.material3.DropdownMenuPopup(
+        expanded = expanded, onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(min = 220.dp, max = 320.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
     ) {
-        val groups = entries.groupBy { it.group }.entries.sortedBy { it.key }.map { it.value }
-        groups.forEachIndexed { groupIdx, group ->
-            if (groupIdx > 0) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    color = colors.outlineVariant,
-                )
-            }
-            group.forEach { item ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            item.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = item.icon?.let { icon ->
-                        {
-                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    },
-                    enabled = item.enabled,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    colors = MenuDefaults.itemColors(
-                        textColor = colors.onSurface,
-                        leadingIconColor = colors.onSurfaceVariant,
-                        disabledTextColor = colors.onSurface.copy(alpha = 0.38f),
-                        disabledLeadingIconColor = colors.onSurfaceVariant.copy(alpha = 0.38f),
-                    ),
-                    onClick = {
-                        onDismiss()
-                        item.action()
-                    },
-                )
+        val groups = entries.groupBy { it.group }.toSortedMap().values.toList()
+        groups.forEachIndexed { index, group ->
+            androidx.compose.material3.DropdownMenuGroup(
+                shapes = MenuDefaults.groupShape(index, groups.size),
+            ) {
+                group.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item.label, style = MaterialTheme.typography.bodyLarge) },
+                        leadingIcon = item.icon?.let { image -> { Icon(image, null, Modifier.size(20.dp)) } },
+                        enabled = item.enabled,
+                        onClick = { onDismiss(); item.action() },
+                    )
+                }
             }
         }
     }
@@ -743,7 +717,7 @@ fun DesktopShelfHeader(
         scope.launch {
             listState.animateScrollBy(
                 value = viewportPx * 0.82f * direction,
-                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                animationSpec = cord.kasane.ui.theme.KasaneMotion.spatialDefault(),
             )
         }
     }

@@ -66,7 +66,7 @@ class WebKitGtkRuntime(private val bundle: String) : VerificationRuntime, AutoCl
         // Headless use: no compositing, no GPU/DMA-BUF renderer (an offscreen verifier draws nothing).
         val libc = NativeLibrary.getInstance("c")
         for ((k, v) in listOf("WEBKIT_DISABLE_COMPOSITING_MODE" to "1", "WEBKIT_DISABLE_DMABUF_RENDERER" to "1", "GDK_DISABLE" to "gl"))
-            libc.getFunction("setenv").invokeInt(arrayOf(k, v, 1))
+            libc.getFunction("setenv").invokeInt(arrayOf<Any>(k, v, 1))
         f(gtk, "gtk_init").invokeVoid(arrayOf(null, null))
         val manager = f(webkit, "webkit_website_data_manager_new_ephemeral").invokePointer(emptyArray())
         val context = f(webkit, "webkit_web_context_new_with_website_data_manager").invokePointer(arrayOf(manager))

@@ -29,7 +29,7 @@ class DesktopAnalysisTest {
     @Test
     fun `streaming decode feeds blocks without materializing the whole track`() {
         if (!ffmpegAvailable()) return
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val wav = makeWav(dir, durSec = 2.0)
         val blocks = AtomicInteger(0)
         var total = 0
@@ -47,7 +47,7 @@ class DesktopAnalysisTest {
     @Test
     fun `cancellation aborts the decode`() {
         if (!ffmpegAvailable()) return
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val wav = makeWav(dir, durSec = 30.0)
         val blocks = AtomicInteger(0)
         val ok = DesktopAnalysis.streamDecodeFfmpeg(wav, { blocks.incrementAndGet() }, { blocks.get() >= 2 })
@@ -58,7 +58,7 @@ class DesktopAnalysisTest {
     @Test
     fun `decode of garbage fails cleanly`() {
         if (!ffmpegAvailable()) return
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val junk = File(dir, "junk.bin").apply { writeBytes(ByteArray(2048) { it.toByte() }) }
         val ok = DesktopAnalysis.streamDecodeFfmpeg(junk, {}, { false })
         assertFalse(ok)
@@ -66,7 +66,7 @@ class DesktopAnalysisTest {
 
     @Test
     fun `linux battery detection reads sysfs`() {
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         assertFalse(DesktopAnalysis.linuxOnBattery(dir), "no entries = mains power")
         val bat = File(dir, "BAT0").apply { mkdirs() }
         File(bat, "type").writeText("Battery\n")
@@ -83,7 +83,7 @@ class DesktopAnalysisTest {
     @Test
     fun `orchestrator integration — analyze once, never reanalyze`() {
         if (!ffmpegAvailable()) return
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val wav = makeWav(dir, durSec = 1.5)
         val analysis = DesktopAnalysis(dir, cpuLoad = { 0.0 }, onBattery = { false })
         analysis.submit("tone", wav, AnalysisPriority.BACKGROUND)
@@ -105,7 +105,7 @@ class DesktopAnalysisTest {
         // KI-74 closure contract: music playing never blocks analysis (the stream follower IS
         // the playing track's decode — network-paced, reniced). System-wide pressure does.
         if (!ffmpegAvailable()) return
-        val dir = createTempDir()
+        val dir = kotlin.io.path.createTempDirectory().toFile()
         val wav = makeWav(dir, durSec = 3.0)
         var underPressure = true
         val analysis = DesktopAnalysis(dir, cpuLoad = { if (underPressure) 0.95 else 0.0 }, onBattery = { false })

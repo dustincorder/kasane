@@ -1,6 +1,8 @@
 package cord.kasane.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,7 +67,7 @@ fun ConnectDevicesContent(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
                     .clip(MaterialTheme.shapes.medium)
-                    .clickable { onEnabledChange(!enabled) },
+                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange),
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -81,10 +83,10 @@ fun ConnectDevicesContent(
                         Text(
                             "Control and move playback on the same network · This device: ${actions.localName}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = enabled, onCheckedChange = onEnabledChange)
+                    Switch(checked = enabled, onCheckedChange = null)
                 }
             }
         }

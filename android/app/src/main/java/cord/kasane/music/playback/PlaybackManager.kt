@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class PlaybackUiState(
+    val liveTransition: cord.kasane.music.automix.LiveTransition? = null,
     val currentTrack: Track? = null, val isPlaying: Boolean = false, val isLoading: Boolean = false,
     val currentPositionMs: Long = 0, val durationMs: Long = 0,
     val queue: List<Track> = emptyList(), val queueIndex: Int = -1, val errorMessage: String? = null,
@@ -38,7 +39,8 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
     @Suppress("UNUSED_PARAMETER") ytProvider: MusicProvider = YouTubeMusicProvider(),
     /** History is opt-in for guests and can be disabled for the account. */
     private val canRecordHistory: () -> Boolean = { true },
-    private val historyOwner: () -> String = { "account" }) : cord.kasane.music.connect.LocalPlayback {
+    private val historyOwner: () -> String = { "account" },
+    private val artwork: () -> Map<String, String> = { emptyMap() }) : cord.kasane.music.connect.LocalPlayback {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mutableState = MutableStateFlow(PlaybackUiState())
     override val uiState = mutableState.asStateFlow()
@@ -69,6 +71,8 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
         }
     }
     private var cachedQueue: List<Track> = emptyList()
+    private var appliedArtwork: Map<String, String>? = null
+    private var renderedQueue: List<Track> = emptyList()
     private var cachedUpcoming: List<Int> = emptyList()
     private fun publish(player: Player, refreshStructure: Boolean = true) {
         // Timeline-dependent lists are rebuilt on player events and commands, not on every poll tick.
@@ -76,12 +80,19 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
             cachedQueue = (0 until player.mediaItemCount).map { PlaybackService.mediaItemToTrack(player.getMediaItemAt(it)) }
             cachedUpcoming = upcoming(player)
         }
-        val queue = cachedQueue
+        val covers = artwork()
+        fun art(t: Track) = covers[t.id]?.let { t.copy(thumbnailUri = it) } ?: t
+        if (refreshStructure || covers !== appliedArtwork) {
+            renderedQueue = cachedQueue.map(::art)
+            appliedArtwork = covers
+        }
+        val queue = renderedQueue
         val notice = cord.kasane.music.provider.PlaybackNotices.shared.current.value
             ?.takeIf { it.videoId == player.currentMediaItem?.mediaId && it != dismissedNotice }
         mutableState.value = PlaybackUiState(
+            liveTransition = AutomixLiveBadgeBus.transition?.let { it.copy(outgoing = art(it.outgoing), incoming = art(it.incoming)) },
             noticeMessage = notice?.message,
-            currentTrack = player.currentMediaItem?.let(PlaybackService::mediaItemToTrack),
+            currentTrack = player.currentMediaItem?.let(PlaybackService::mediaItemToTrack)?.let(::art),
             isPlaying = player.isPlaying, isLoading = player.playbackState == Player.STATE_BUFFERING,
             currentPositionMs = player.currentPosition.coerceAtLeast(0),
             durationMs = player.duration.coerceAtLeast(0), queue = queue,

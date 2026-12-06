@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "cord.kasane.shared"
-    compileSdk = 35
+    compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -15,9 +16,9 @@ android {
 }
 
 kotlin {
-    androidTarget { compilations.all { kotlinOptions.jvmTarget = "17" } }
+    androidTarget { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     jvm {
-        compilations.all { kotlinOptions.jvmTarget = "17" }
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
     // Android and desktop are both JVM: network, TLS and Connect code is written once in jvmCommonMain.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)

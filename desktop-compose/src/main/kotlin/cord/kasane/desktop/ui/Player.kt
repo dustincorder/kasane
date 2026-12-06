@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -147,6 +148,7 @@ private fun SeekBar(
             valueRange = 0f..duration.toFloat().coerceAtLeast(0.01f),
             enabled = duration > 0,
             compact = compact,
+            expressive = !compact,
             modifier = Modifier.weight(1f),
         )
         Text(
@@ -194,25 +196,11 @@ private fun TransportButtons(
         ) {
             Icon(Icons.Filled.SkipPrevious, "Previous", modifier = Modifier.size(skipIconSize))
         }
-        FilledIconButton(
-            onClick = controls::toggle,
-            enabled = state.current != null,
-            modifier = Modifier.size(playSize),
-        ) {
-            if (state.isLoading) {
-                CircularProgressIndicator(
-                    Modifier.size(playSize * 0.48f),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            } else {
-                Icon(
-                    if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    if (state.isPlaying) "Pause" else "Play",
-                    modifier = Modifier.size(playIconSize),
-                )
-            }
-        }
+        cord.kasane.ui.components.KasaneMorphPlayButton(
+            isPlaying = state.isPlaying, isLoading = state.isLoading,
+            onClick = controls::toggle, enabled = state.current != null,
+            size = playSize, iconSize = playIconSize,
+        )
         IconButton(
             onClick = controls::next,
             enabled = state.canNext,
@@ -279,7 +267,7 @@ fun PlayerBar(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (track != null) {
-                                Artwork(track.thumbnailUri, 42.dp, MaterialTheme.shapes.small)
+                                cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), MaterialTheme.shapes.small)
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -323,7 +311,7 @@ fun PlayerBar(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
-                            Modifier.widthIn(max = if (barWidth < 880.dp) 200.dp else 280.dp),
+                            if (barWidth >= 1080.dp) Modifier.width(280.dp) else Modifier.widthIn(max = if (barWidth < 880.dp) 200.dp else 280.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (track != null) {
@@ -341,7 +329,7 @@ fun PlayerBar(
                                         .padding(4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Artwork(track.thumbnailUri, 46.dp, MaterialTheme.shapes.small)
+                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(46.dp), MaterialTheme.shapes.small)
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -382,10 +370,14 @@ fun PlayerBar(
                             )
                         }
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Column(if (barWidth >= 1080.dp) Modifier.width(280.dp) else Modifier,
+                            horizontalAlignment = Alignment.End) {
+                            if (showAutomixChip || showWorkAndDeviceChips) Row(
+                                Modifier.heightIn(max = 24.dp).horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+
                             if (deviceLabel != null && showWorkAndDeviceChips) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -404,6 +396,9 @@ fun PlayerBar(
                             }
                             if (showWorkAndDeviceChips) workChip()
                             if (showAutomixChip) automixChip()
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically) {
                             if (lyricsOpen) {
                                 FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(36.dp)) {
                                     Icon(Icons.Outlined.Lyrics, "Close lyrics", modifier = Modifier.size(20.dp))
@@ -496,6 +491,7 @@ fun PlayerBar(
                                     modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
                             }
                         }
                     }
@@ -737,7 +733,7 @@ fun NowPlaying(
             dismissOffset.snapTo(0f)
             onClose()
         } else {
-            scope.launch { dismissOffset.animateTo(0f, spring()) }
+            scope.launch { dismissOffset.animateTo(0f, cord.kasane.ui.theme.KasaneMotion.spatialSlow()) }
         }
     }
 
@@ -757,7 +753,7 @@ fun NowPlaying(
             val shortWindow = maxHeight < 420.dp
             val hPad = if (npWidth < 520.dp) 12.dp else 24.dp
             val vPad = if (shortWindow) 6.dp else 12.dp
-            val sidePaneWidth = (npWidth * 0.31f).coerceIn(280.dp, 408.dp)
+            val sidePaneWidth = (npWidth * 0.28f).coerceIn(280.dp, 360.dp)
 
             Column(Modifier.fillMaxSize().padding(horizontal = hPad, vertical = vPad)) {
                 // Subtle pill handle + top bar (draggable downwards to dismiss)
@@ -852,7 +848,7 @@ fun NowPlaying(
                     AnimatedContent(
                         targetState = lastPane,
                         transitionSpec = {
-                            fadeIn(tween(130, delayMillis = 60)) togetherWith fadeOut(tween(90))
+                            fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()) togetherWith fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault())
                         },
                         label = "nowPlayingSidePane",
                     ) { pane ->
@@ -882,7 +878,7 @@ fun NowPlaying(
                             val stageH = maxHeight.coerceAtLeast(1.dp)
                             // Wide-short tiles (e.g. 1280x340) MUST use side-by-side so controls stay beside the cover
                             val sideBySide = stageW >= 540.dp
-                            val compactVert = stageH < 420.dp
+                            val compactVert = stageH < 420.dp || (!sideBySide && stageH < 620.dp)
 
                             if (sideBySide) {
                                 val maxArt = minOf(
@@ -902,7 +898,7 @@ fun NowPlaying(
                                     Box(
                                         Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), MaterialTheme.shapes.large),
                                     ) {
-                                        Artwork(track.thumbnailUri, artSize, MaterialTheme.shapes.large)
+                                        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), MaterialTheme.shapes.large)
                                     }
                                     NowPlayingControlDeck(
                                         track = track,
@@ -917,7 +913,7 @@ fun NowPlaying(
                             } else {
                                 val showArt = stageH >= 300.dp
                                 val artSize = minOf(
-                                    (stageH - 220.dp).coerceAtLeast(80.dp),
+                                    (stageH - if (compactVert) 260.dp else 340.dp).coerceAtLeast(80.dp),
                                     (stageW - 24.dp).coerceAtLeast(80.dp),
                                 ).coerceAtMost(300.dp)
                                 val deckWidth = (stageW - 8.dp).coerceAtLeast(140.dp).coerceAtMost(440.dp)
@@ -934,7 +930,7 @@ fun NowPlaying(
                                         Box(
                                             Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), MaterialTheme.shapes.large),
                                         ) {
-                                            Artwork(track.thumbnailUri, artSize, MaterialTheme.shapes.large)
+                                            cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), MaterialTheme.shapes.large)
                                         }
                                     }
                                     NowPlayingControlDeck(
@@ -953,8 +949,8 @@ fun NowPlaying(
                         // Inline side-by-side Queue/Lyrics ONLY on ≥840 dp windows
                         AnimatedVisibility(
                             visible = activePane != null && !overlayPane,
-                            enter = expandHorizontally(tween(200), expandFrom = Alignment.Start) + fadeIn(tween(170)),
-                            exit = shrinkHorizontally(tween(180), shrinkTowards = Alignment.Start) + fadeOut(tween(130)),
+                            enter = expandHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), expandFrom = Alignment.Start) + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
+                            exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                         ) {
                             Row(Modifier.fillMaxHeight()) {
                                 Spacer(Modifier.width(20.dp))
@@ -976,8 +972,8 @@ fun NowPlaying(
                     // Bounded full-stage overlay drawer on <840 dp windows (prevents negative-width crashes!)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = activePane != null && overlayPane,
-                        enter = fadeIn(tween(150)),
-                        exit = fadeOut(tween(120)),
+                        enter = fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
+                        exit = fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
                         Surface(
                             color = colors.surfaceContainerLow,
@@ -1084,7 +1080,7 @@ private fun NowPlayingControlDeck(
                     Text(
                         track.title,
                         style = if (compactVertical) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                        else MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        else MaterialTheme.typography.displaySmallEmphasized,
                         color = colors.onSurface,
                         maxLines = if (compactVertical) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1153,17 +1149,18 @@ private fun NowPlayingControlDeck(
             TransportButtons(
                 state = state,
                 controls = controls,
-                playSize = if (compactVertical) 46.dp else 64.dp,
+                playSize = if (compactVertical) 46.dp else 72.dp,
                 large = !compactVertical,
             )
         }
 
         Surface(
-            color = colors.surfaceContainerLow,
+            color = colors.background,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = 280.dp)
                 .fillMaxWidth()
-                .border(1.dp, colors.outlineVariant.copy(alpha = 0.65f), MaterialTheme.shapes.medium)
                 .onPointerEvent(PointerEventType.Scroll) { event ->
                     val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                     if (delta != 0f) {

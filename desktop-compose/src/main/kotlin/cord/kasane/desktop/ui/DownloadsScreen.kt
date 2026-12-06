@@ -31,7 +31,7 @@ import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Button
+import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -186,26 +186,26 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            FilterChip(
+                            cord.kasane.ui.components.KasaneChoiceChip(
                                 selected = browse == SavedBrowse.Songs,
                                 onClick = { stack = listOf(SavedBrowse.Songs) },
-                                label = { Text("Songs") },
+                                label = "Songs",
                             )
-                            FilterChip(
+                            cord.kasane.ui.components.KasaneChoiceChip(
                                 selected = browse == SavedBrowse.Artists,
                                 onClick = { stack = listOf(SavedBrowse.Artists) },
-                                label = { Text("Artists") },
+                                label = "Artists",
                             )
-                            FilterChip(
+                            cord.kasane.ui.components.KasaneChoiceChip(
                                 selected = browse == SavedBrowse.Albums,
                                 onClick = { stack = listOf(SavedBrowse.Albums) },
-                                label = { Text("Albums") },
+                                label = "Albums",
                             )
                             if (genreGroups.isNotEmpty()) {
-                                FilterChip(
+                                cord.kasane.ui.components.KasaneChoiceChip(
                                     selected = browse == SavedBrowse.Genres,
                                     onClick = { stack = listOf(SavedBrowse.Genres) },
-                                    label = { Text("Genres") },
+                                    label = "Genres",
                                 )
                             }
                         }

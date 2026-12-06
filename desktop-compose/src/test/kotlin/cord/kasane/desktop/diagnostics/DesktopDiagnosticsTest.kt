@@ -19,7 +19,7 @@ class DesktopDiagnosticsTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @BeforeTest fun setUp() {
-        root = createTempDir()
+        root = kotlin.io.path.createTempDirectory().toFile()
     }
 
     @AfterTest fun tearDown() {
@@ -90,7 +90,13 @@ class DesktopDiagnosticsTest {
 
     @Test fun `toggling diagnostics off mid-send stops further uploads`() {
         val server = okhttp3.mockwebserver.MockWebServer()
-        repeat(3) { server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(200)) }
+        val releaseFirstResponse = java.util.concurrent.CountDownLatch(1)
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                check(releaseFirstResponse.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                return okhttp3.mockwebserver.MockResponse().setResponseCode(200)
+            }
+        }
         server.start()
         try {
             val settings = DesktopSettings(File(root, "settings.json"))
@@ -106,12 +112,16 @@ class DesktopDiagnosticsTest {
             }
             // Send on a worker thread; flip consent the moment the first envelope lands.
             val sender = Thread { diag.sendPending() }.apply { isDaemon = true; start() }
-            server.takeRequest() // first upload in flight
+            // Hold the response until consent is revoked. Receiving a request alone does
+            // not prevent a fast server from completing it and accepting the next one.
+            assertTrue(server.takeRequest(10, java.util.concurrent.TimeUnit.SECONDS) != null)
             diag.setDiagnosticsEnabled(false)
+            releaseFirstResponse.countDown()
             sender.join(10_000)
             assertEquals(1, server.requestCount, "consent revoked mid-flight — queue must drop, not retry")
             assertEquals(2, store.pendingCount(), "unsent records stay pending, nothing is lost or retried")
         } finally {
+            releaseFirstResponse.countDown()
             server.shutdown()
         }
     }
