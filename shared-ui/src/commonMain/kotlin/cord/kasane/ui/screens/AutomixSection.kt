@@ -467,8 +467,128 @@ fun AutomixQuickDialog(
     )
 }
 
+/** Human-readable transition explanation model (pure, testable, jargon-free). */
+data class TransitionExplanation(
+    val headline: String,
+    val whyLines: List<String>,
+    val howLine: String,
+)
+
+/** Builds plain-language transition explanation copy from [AutomixTools.QueueTransitionInfo]. */
+fun buildTransitionExplanation(info: AutomixTools.QueueTransitionInfo): TransitionExplanation {
+    val fade = info.fadeSeconds?.takeIf { it > 0 } ?: 6
+    if (info.analysisPending && info.matchPercent == null) {
+        val headline = if (info.autoAdded) {
+            "Picked by Smart Mix · analysis still in progress"
+        } else {
+            "Analysis still in progress — transition will stay simple"
+        }
+        val why = buildList {
+            if (info.vibeTitle != null) {
+                add("Selected for your ${info.vibeTitle} mix while audio features finish scanning.")
+            } else if (info.autoAdded) {
+                add("Added automatically to keep music playing while audio analysis catches up.")
+            }
+            if (info.bpm != null && info.bpm!! > 0) {
+                add("This song's tempo is ${info.bpm} BPM; the other song is still being analyzed.")
+            }
+        }
+        return TransitionExplanation(
+            headline = headline,
+            whyLines = why,
+            howLine = "Audio analysis hasn't finished yet, so Kasane will use a clean $fade s volume blend instead of beat-matching.",
+        )
+    }
+
+    val matchPart = info.matchPercent?.takeIf { it in 1..100 }?.let { "$it% compatibility" }
+    val headline = when {
+        info.autoAdded && info.vibeTitle != null && matchPart != null ->
+            "Picked for ${info.vibeTitle} · $matchPart"
+        info.autoAdded && matchPart != null ->
+            "Picked by Smart Mix · $matchPart"
+        info.autoAdded ->
+            "Picked automatically by Smart Mix"
+        matchPart != null ->
+            "Upcoming transition · $matchPart"
+        else ->
+            "Planned transition"
+    }
+
+    val why = buildList {
+        val outBpm = info.outgoingBpm?.takeIf { it > 0 }
+        val inBpm = info.bpm?.takeIf { it > 0 }
+        if (outBpm != null && inBpm != null) {
+            val diff = kotlin.math.abs(outBpm - inBpm)
+            val halfDiff = minOf(kotlin.math.abs(outBpm - inBpm * 2), kotlin.math.abs(outBpm - inBpm / 2))
+            when {
+                diff <= 4 -> add(
+                    if (info.tempoSynced && diff > 0) "Tempo matches closely ($outBpm → $inBpm BPM, gently locked in sync)."
+                    else "Tempo matches closely ($outBpm → $inBpm BPM)."
+                )
+                info.tempoSynced -> add("Close tempo ($outBpm → $inBpm BPM, smoothly synced during the handoff).")
+                halfDiff <= 5 -> add("Natural half/double-time groove ($outBpm → $inBpm BPM).")
+                else -> add("Tempo shifts from $outBpm to $inBpm BPM.")
+            }
+        } else if (inBpm != null) {
+            add("Tempo measured at $inBpm BPM.")
+        }
+
+        when (info.keyRelation) {
+            AutomixTools.KeyRelation.SAME_KEY ->
+                add("Same musical key${info.incomingKey?.let { " ($it)" }.orEmpty()}.")
+            AutomixTools.KeyRelation.COMPATIBLE_KEY -> {
+                val pair = if (info.outgoingKey != null && info.incomingKey != null) " (${info.outgoingKey} → ${info.incomingKey})" else ""
+                add("Harmonically compatible keys$pair.")
+            }
+            AutomixTools.KeyRelation.CONTRASTING_KEY -> {
+                val pair = if (info.outgoingKey != null && info.incomingKey != null) " (${info.outgoingKey} → ${info.incomingKey})" else ""
+                add("Key shift$pair.")
+            }
+            null -> {}
+        }
+
+        val energyText = when (info.energyRelation) {
+            AutomixTools.EnergyRelation.STEADY -> "Keeps energy steady"
+            AutomixTools.EnergyRelation.BUILDING -> "Gently lifts energy"
+            AutomixTools.EnergyRelation.COOLING -> "Brings energy down smoothly"
+            null -> null
+        }
+        if (energyText != null && info.vibeTitle != null) {
+            add("$energyText · fits your ${info.vibeTitle} vibe.")
+        } else if (energyText != null) {
+            add("$energyText.")
+        } else if (info.vibeTitle != null) {
+            add("Matches your ${info.vibeTitle} vibe.")
+        }
+    }
+
+    val howLine = when (info.tool) {
+        AutomixTools.TransitionTool.BEAT_CUT ->
+            "Switches crisply on the beat instead of overlapping incompatible tempos."
+        AutomixTools.TransitionTool.ECHO_OUT ->
+            "Fades the outgoing vocal out with a rhythmic echo over $fade s so both voices don't clash."
+        AutomixTools.TransitionTool.CROSSFADE ->
+            "Smooth $fade s blend between natural outro and intro points with matched loudness."
+        null ->
+            "Plays seamlessly after the current song."
+    }
+
+    return TransitionExplanation(
+        headline = headline,
+        whyLines = why,
+        howLine = howLine,
+    )
+}
+
 /** Formats the concise transition text inside [QueueTransitionBadges] (pure helper for tests & UI). */
 fun formatTransitionPillText(info: AutomixTools.QueueTransitionInfo, compact: Boolean): String? {
+    if (info.analysisPending && info.matchPercent == null) {
+        return when {
+            info.autoAdded -> "Auto · Simple blend"
+            compact -> "Simple blend"
+            else -> "Simple blend · analyzing"
+        }
+    }
     val parts = buildList {
         if (info.autoAdded) add("Auto")
         info.matchPercent?.takeIf { it in 1..100 }?.let { pct ->
@@ -480,15 +600,19 @@ fun formatTransitionPillText(info: AutomixTools.QueueTransitionInfo, compact: Bo
 }
 
 /**
- * Compact, single-line queue explainability badges (P2-10):
+ * Compact, single-line, tappable queue explainability badges (P2-10 + #336):
  * - Neutral `124 BPM` capsule when measured tempo is known (omitted when unanalyzed).
- * - Tonal `[⇄ Auto · 88% match · Smooth blend]` capsule (adapts to `[⇄ Auto · 88% · Smooth blend]`
- *   on [compact] <560 dp widths so phone rows and narrow side-panes stay crisp and uncluttered).
+ * - Tonal `[⇄ Auto · 88% match · Smooth blend]` capsule (or honest `[⇄ Simple blend · analyzing]`
+ *   when analysis hasn't finished yet).
+ * - Tapping/clicking opens [QueueTransitionExplainDialog] with a plain-language breakdown of
+ *   why the song fits and how the transition will play.
  */
 @Composable
 fun QueueTransitionBadges(
     info: AutomixTools.QueueTransitionInfo?,
     compact: Boolean = false,
+    trackTitle: String? = null,
+    trackArtist: String? = null,
     modifier: Modifier = Modifier,
 ) {
     if (info == null || !info.hasAnySignal) return
@@ -497,8 +621,15 @@ fun QueueTransitionBadges(
     val pillText = formatTransitionPillText(info, compact)
     if (bpmValue == null && pillText == null) return
 
+    var showDetails by remember { mutableStateOf(false) }
+
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "Explain transition",
+            ) { showDetails = true },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -519,9 +650,21 @@ fun QueueTransitionBadges(
             }
         }
         if (pillText != null) {
+            val pendingMuted = info.analysisPending && info.matchPercent == null && !info.autoAdded
+            val bg = when {
+                info.autoAdded -> colors.primaryContainer.copy(alpha = 0.85f)
+                pendingMuted -> colors.surfaceContainerHigh
+                else -> colors.secondaryContainer.copy(alpha = 0.85f)
+            }
+            val fg = when {
+                info.autoAdded -> colors.onPrimaryContainer
+                pendingMuted -> colors.onSurfaceVariant
+                else -> colors.onSecondaryContainer
+            }
             Surface(
-                color = if (info.autoAdded) colors.primaryContainer.copy(alpha = 0.80f) else colors.secondaryContainer.copy(alpha = 0.80f),
+                color = bg,
                 shape = RoundedCornerShape(6.dp),
+                border = if (pendingMuted) BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)) else null,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
@@ -532,12 +675,12 @@ fun QueueTransitionBadges(
                         Icons.AutoMirrored.Outlined.CompareArrows,
                         contentDescription = null,
                         modifier = Modifier.size(11.dp),
-                        tint = if (info.autoAdded) colors.onPrimaryContainer else colors.onSecondaryContainer,
+                        tint = fg,
                     )
                     Text(
                         pillText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (info.autoAdded) colors.onPrimaryContainer else colors.onSecondaryContainer,
+                        color = fg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -545,6 +688,111 @@ fun QueueTransitionBadges(
             }
         }
     }
+
+    if (showDetails) {
+        QueueTransitionExplainDialog(
+            info = info,
+            trackTitle = trackTitle,
+            trackArtist = trackArtist,
+            onDismiss = { showDetails = false },
+        )
+    }
+}
+
+@Composable
+fun QueueTransitionExplainDialog(
+    info: AutomixTools.QueueTransitionInfo,
+    trackTitle: String? = null,
+    trackArtist: String? = null,
+    onDismiss: () -> Unit,
+) {
+    val explanation = remember(info) { buildTransitionExplanation(info) }
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = trackTitle?.takeIf { it.isNotBlank() } ?: "Transition details",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!trackArtist.isNullOrBlank()) {
+                    Text(
+                        text = trackArtist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.widthIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    color = if (info.analysisPending && info.matchPercent == null) colors.surfaceContainerHigh else colors.secondaryContainer.copy(alpha = 0.65f),
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.CompareArrows,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = colors.primary,
+                        )
+                        Text(
+                            text = explanation.headline,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurface,
+                        )
+                    }
+                }
+
+                if (explanation.whyLines.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (info.autoAdded) "Why this song" else "Musical fit",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary,
+                        )
+                        explanation.whyLines.forEach { line ->
+                            Text(
+                                text = "• $line",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurface,
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "How it mixes",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primary,
+                    )
+                    Text(
+                        text = explanation.howLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurface,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Got it") }
+        },
+        containerColor = colors.surfaceContainerLow,
+    )
 }
 
 /** Compact, unmistakable queue badge marking tracks appended automatically by Smart Mix. */

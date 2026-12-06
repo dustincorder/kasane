@@ -192,10 +192,42 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             app.settings.skipSilence.collect { player.skipSilenceEnabled = it }
         }
+        val analysisDownload = cord.kasane.music.analysis.AnalysisDownload(app.httpClient, java.io.File(cacheDir, "analysis-input"))
+        // Queue-ahead analysis prioritization (KI-93): the playing window and the two upcoming
+        // entries are decoded before any library-scan job, so transition planning and Smart Mix
+        // scoring work on measured data instead of neutral fallbacks. Re-armed on queue revision
+        // changes only — the inner calls are idempotent but not free.
+        var analysisQueueKey = ""
         scope.launch {
             while (isActive) {
                 delay(150)
-                val id = player.currentMediaItem?.mediaId ?: continue
+                val current = player.currentMediaItem ?: continue
+                val index = player.currentMediaItemIndex
+                val key = "$index:${player.mediaItemCount}:${current.mediaId}"
+                if (key != analysisQueueKey) {
+                    analysisQueueKey = key
+                    val ahead = (index..minOf(player.mediaItemCount - 1, index + 2))
+                        .mapNotNull { runCatching { player.getMediaItemAt(it) }.getOrNull() }
+                    val mixActive = app.settings.automixSettings().mode in setOf(
+                        cord.kasane.music.automix.MixMode.AUTOMIX, cord.kasane.music.automix.MixMode.SMART_MIX)
+                    for (item in ahead) {
+                        val trackId = item.mediaId
+                        if (trackId.startsWith("local:")) continue
+                        runCatching {
+                            app.analysisController.analyzeAhead(trackId, analysisDownload,
+                                allowed = { mixActive || item.mediaId == player.currentMediaItem?.mediaId },
+                                expectedDurationSec = item.mediaMetadata.extras?.getDouble("durationSeconds") ?: 0.0,
+                                displayTitle = item.mediaMetadata.title?.toString(),
+                                displayArtist = item.mediaMetadata.artist?.toString(),
+                                resolve = {
+                                    val resolved = app.ytProvider.hlsResolver.resolveForSave(trackId)
+                                    (resolved as? cord.kasane.music.provider.ProgressiveStream)
+                                        ?.let { cord.kasane.music.analysis.AnalysisDownload.Source(it.audio.url) }
+                                })
+                        }
+                    }
+                }
+                val id = current.mediaId
                 val duration = player.duration / 1000.0
                 if (app.settings.skipNonMusic.value) {
                     app.musicSegments.request(id)
@@ -285,7 +317,6 @@ class PlaybackService : MediaSessionService() {
         // Automix stage 2: the standby player factory mirrors the main player's media source
         // factory (same resolution, same cache) minus the analysis/silence taps and WITHOUT
         // audio-focus handling — overlapping two focus-holding players would fight.
-        val analysisDownload = cord.kasane.music.analysis.AnalysisDownload(app.httpClient, java.io.File(cacheDir, "analysis-input"))
         val androidAutomix = AndroidAutomix(app.analysisController, app.offline, app.localLibrary,
             app.profileManager, app.database.trackDao(), app.ytProvider,
             requestAnalysis = { tracks -> tracks.filter { !it.isLocal && it.durationSeconds in 1.0..900.0 }.forEach { track ->

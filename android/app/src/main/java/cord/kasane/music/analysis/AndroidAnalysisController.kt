@@ -56,6 +56,15 @@ class AndroidAnalysisController(
     /** Observability feed — wired by KasaneApplication after construction; every hook is optional. */
     var workEvents: cord.kasane.music.backgroundwork.AndroidBackgroundWork? = null
 
+    /** Snapshot of the analysis activity for the background-analysis dialog (UI contract):
+     *  the track currently decoding, or null when the worker is idle. The UI polls this on its
+     *  own ticker — analysis is a slow background process, a frame-rate flow is waste. */
+    data class AnalysisActivity(val trackId: String, val title: String?, val artist: String?, val pendingCount: Int)
+    val activity: AnalysisActivity?
+        get() = orchestrator.runningJob?.let {
+            AnalysisActivity(it.trackId, it.displayTitle, it.displayArtist, orchestrator.pendingCount)
+        }
+
     val orchestrator = AnalysisOrchestrator(
         cache = cache,
         sampleRate = AnalysisTap.TARGET_RATE,
@@ -64,7 +73,7 @@ class AndroidAnalysisController(
         // The analysis MUST be handed in — decode-only scanning that drops results is wasted
         // battery by construction. This was the silent hole: playback-tap persisted, scan didn't.
         onResult = { id, analysis -> onAnalysis(id, analysis); workEvents?.jobCompleted() },
-        onFailure = { workEvents?.jobFailed() },
+        onFailure = { id -> lookAheadIds.remove(id); workEvents?.jobFailed() },
     )
 
     private fun submitJob(job: AnalysisJob) {
@@ -89,6 +98,31 @@ class AndroidAnalysisController(
 
     fun setForeground(foreground: Boolean) { appInForeground = foreground }
 
+    /** UI contract for the background-analysis dialog: which track is being decoded right now.
+     *  Null when the worker is idle or paused. Metadata lookup stays upstream — the controller
+     *  knows ids, not titles. Cold design: polls the orchestrator, publishes only on change. */
+    data class ActiveAnalysis(val trackId: String, val title: String = "", val artist: String = "")
+    val activeAnalysis = kotlinx.coroutines.flow.MutableStateFlow<ActiveAnalysis?>(null)
+    @Volatile private var watchStarted = false
+    fun startActiveWatcher(resolveMeta: suspend (String) -> Pair<String, String>?) {
+        if (watchStarted) return
+        watchStarted = true
+        scope.launch {
+            var lastId: String? = null
+            while (true) {
+                val running = orchestrator.runningTrackId
+                if (running != lastId) {
+                    lastId = running
+                    activeAnalysis.value = running?.let { id ->
+                        val meta = resolveMeta(id)
+                        ActiveAnalysis(id, meta?.first.orEmpty(), meta?.second.orEmpty())
+                    }
+                }
+                kotlinx.coroutines.delay(700)
+            }
+        }
+    }
+
     /** Result hand-in from any path: persisted once, never re-analyzed (cache enforces it). */
     fun onAnalysis(trackId: String, analysis: TrackAnalysis, pcmBytesEstimate: Long = 0) {
         cache.put(trackId, analysis, pcmBytesEstimate.coerceAtLeast(1))
@@ -96,9 +130,12 @@ class AndroidAnalysisController(
 
     private val lookAheadIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     fun requestOnline(trackId: String, download: cord.kasane.music.analysis.AnalysisDownload,
-        allowed: () -> Boolean, resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source?) {
+        allowed: () -> Boolean, priority: AnalysisPriority = AnalysisPriority.FOREGROUND,
+        expectedDurationSec: Double = 0.0,
+        displayTitle: String? = null, displayArtist: String? = null,
+        resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source?) {
         if (cache.has(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
-        submitJob(AnalysisJob(trackId, AnalysisPriority.FOREGROUND) { sink, cancelled ->
+        submitJob(AnalysisJob(trackId, priority, expectedDurationSec, displayTitle, displayArtist) { sink, cancelled ->
             val stop = { cancelled() || !allowed() }
             if (stop()) false else runCatching {
                 val source = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(20000) { resolve() } }
@@ -141,10 +178,30 @@ class AndroidAnalysisController(
         })
     }
 
+    /** Queue-proximate analysis, the KI-93 fix: whatever is about to play or be mixed into
+     *  outranks the library scan. Cached bytes decode at PLAYBACK priority straight away;
+     *  online tracks go the resolve+download path at the same priority. Idempotent — safe
+     *  to call on every queue change. */
+    suspend fun analyzeAhead(trackId: String, download: cord.kasane.music.analysis.AnalysisDownload,
+        allowed: () -> Boolean, expectedDurationSec: Double = 0.0,
+        displayTitle: String? = null, displayArtist: String? = null,
+        resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source?) {
+        if (cache.has(trackId)) return
+        val row = dao.get(trackId)
+        if (row != null && row.cacheKey.isNotEmpty() && row.contentLength > 0) {
+            android.util.Log.i("KasaneAnalysis", "analyzeAhead $trackId — cached decode at PLAYBACK priority")
+            prioritize(trackId, row.cacheKey, row.contentLength, expectedDurationSec, displayTitle, displayArtist)
+        } else {
+            android.util.Log.i("KasaneAnalysis", "analyzeAhead $trackId — online path at PLAYBACK priority")
+            requestOnline(trackId, download, allowed, AnalysisPriority.PLAYBACK, expectedDurationSec, displayTitle, displayArtist, resolve)
+        }
+    }
+
     /** A track entering the playback queue outranks the library scan. */
-    fun prioritize(trackId: String, cacheKey: String, contentLength: Long) {
+    fun prioritize(trackId: String, cacheKey: String, contentLength: Long, expectedDurationSec: Double = 0.0,
+        displayTitle: String? = null, displayArtist: String? = null) {
         if (cache.has(trackId) || cacheKey.isEmpty() || contentLength <= 0) return
-        submitJob(AnalysisJob(trackId, AnalysisPriority.PLAYBACK) { sink, isCancelled ->
+        submitJob(AnalysisJob(trackId, AnalysisPriority.PLAYBACK, expectedDurationSec, displayTitle, displayArtist) { sink, isCancelled ->
             decodeCached(cacheKey, contentLength, sink, isCancelled)
         })
     }

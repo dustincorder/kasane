@@ -101,12 +101,17 @@ class DesktopApp(
             runCatching { lyrics.lyricsFor(track) }
             meta?.coverArtUrl?.let { offline.saveArtworkFrom(track.id, it) }
             offline.localFile(track.id)?.let {
-                analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND) }
+                analysis.submit(track.id, it, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND, track.title, track.artist) }
         }, recoverArtworkUrl = { track ->
             catalog.radioPage(track.id).tracks.firstOrNull { it.id == track.id }?.thumbnailUri
         })
     /** Background-work observability feed (analysis + downloads) for the player-bar chip. */
-    val backgroundWork = cord.kasane.desktop.backgroundwork.DesktopBackgroundWork(analysis, offline, scope)
+    val backgroundWork = cord.kasane.desktop.backgroundwork.DesktopBackgroundWork(analysis, offline, scope,
+        resolveTrackMeta = { id ->
+            localLibrary.tracks.value.firstOrNull { it.id == id }?.let { it.title to it.artist }
+                ?: player.state.value.queue.firstOrNull { it.id == id }?.let { it.title to it.artist }
+                ?: library.history.value.firstOrNull { it.track.id == id }?.let { it.track.title to it.track.artist }
+        })
 
     /** GitHub Releases update checker (channel from the build variant) + download/install. */
     val updates = cord.kasane.desktop.update.DesktopUpdates(scope, http, settings, File(root, "updates"))
@@ -132,7 +137,7 @@ class DesktopApp(
             // Duplicate submissions are cheap: the orchestrator drops cached/queued tracks.
             offline.records.collect { rows ->
                 rows.filter { (it.pinned && it.state == "saved") || (!it.pinned && it.state == "cached") }
-                    .forEach { row -> offline.localFile(row.videoId)?.let { analysis.submit(row.videoId, it) } }
+                    .forEach { row -> offline.localFile(row.videoId)?.let { analysis.submit(row.videoId, it, displayTitle = row.track?.title, displayArtist = row.track?.artist) } }
             }
         }
         // Imported local music analyzes straight from disk — the managed file IS the decode
@@ -141,7 +146,7 @@ class DesktopApp(
             localLibrary.tracks.collect { list ->
                 list.forEach { t -> t.streamUri?.let { path ->
                     val f = java.io.File(path)
-                    if (f.exists()) analysis.submit(t.id, f)
+                    if (f.exists()) analysis.submit(t.id, f, displayTitle = t.title, displayArtist = t.artist)
                 } }
             }
         }
@@ -164,10 +169,11 @@ class DesktopApp(
         requestAnalysis = { tracks ->
             tracks.forEach { track ->
                 val file = localLibrary.fileFor(track.id) ?: offline.localFile(track.id)
-                if (file != null) analysis.submit(track.id, file, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND)
+                if (file != null) analysis.submit(track.id, file, cord.kasane.music.analysis.AnalysisPriority.FOREGROUND, track.title, track.artist)
                 else if (track.durationSeconds in 1.0..900.0) analysis.requestOnline(track.id, analysisDownload,
                     allowed = { !settings.prefs.value.offlineOnly && settings.prefs.value.mixOnlineCandidates &&
-                        settings.prefs.value.mixMode in setOf("AUTOMIX", "SMART_MIX") }) {
+                        settings.prefs.value.mixMode in setOf("AUTOMIX", "SMART_MIX") },
+                    displayTitle = track.title, displayArtist = track.artist) {
                     val stream = streams.resolve(track.id, false)
                     cord.kasane.music.analysis.AnalysisDownload.Source(stream.url, stream.userAgent)
                 }
@@ -183,8 +189,8 @@ class DesktopApp(
             // online streams are analyzed WHILE playing from the write-through cache as it fills —
             // zero extra network bytes, the earliest completion the spec allows (KI-74).
             val local = offline.localFile(track.id)
-            if (local != null) analysis.submit(track.id, local, cord.kasane.music.analysis.AnalysisPriority.PLAYBACK)
-            else analysis.submitStreamFollow(track.id)
+            if (local != null) analysis.submit(track.id, local, cord.kasane.music.analysis.AnalysisPriority.PLAYBACK, track.title, track.artist)
+            else analysis.submitStreamFollow(track.id, displayTitle = track.title, displayArtist = track.artist)
         },
         scrobbler = scrobbler,
         listenSink = intelligence::recordEvent,

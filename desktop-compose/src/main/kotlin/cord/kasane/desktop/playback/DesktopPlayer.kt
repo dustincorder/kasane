@@ -231,12 +231,15 @@ class DesktopPlayer(
             mixPlanFor = track.id to next.id
             // Surface planned transition explainability to the Queue UI right away
             val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, mix.scorePair(track, next, settings))
-            val nextBpm = analysisOfPair(next.id)?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
-            val info = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
-                tool = mixPlan!!.tool,
+            val info = cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(
+                outA = outA,
+                inA = inA,
+                plan = mixPlan,
                 matchPercent = pct,
-                bpm = nextBpm,
                 autoAdded = next.id in st.autoAddedIds,
+                mode = settings.mode,
+                vibe = settings.vibe,
+                fadeSec = baseFade,
             )
             _state.update { it.copy(queueTransitionInfo = it.queueTransitionInfo + (next.id to info)) }
         }
@@ -325,13 +328,16 @@ class DesktopPlayer(
             val outA = analysisOfPair(current.id)
             val inA = analysisOfPair(picked.first.id)
             val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
-            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(analysisOfPair(current.id), inA, picked.second.score)
-            val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
-            val badge = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
-                tool = plan.tool,
+            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, picked.second.score)
+            val badge = cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(
+                outA = outA,
+                inA = inA,
+                plan = plan,
                 matchPercent = pct,
-                bpm = bpm,
                 autoAdded = true,
+                mode = settings.mode,
+                vibe = settings.vibe,
+                fadeSec = settings.crossfadeSec,
             )
             _state.update {
                 it.copy(

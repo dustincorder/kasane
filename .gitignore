@@ -56,3 +56,6 @@ release/
 
 # Connect loopback-test fixtures are generated test data, not secrets
 !android/app/src/test/resources/connect/*.p12
+
+# idk
+promo/

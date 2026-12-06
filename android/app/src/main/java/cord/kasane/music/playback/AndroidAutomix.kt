@@ -102,9 +102,10 @@ class AndroidAutomix(
         val scored = AutomixEngine.pickNext(currentMix,
             (offlineCands + onlineCands).map { it.second }, settings, recent, targetMood, targetManual, dayEpoch = dayEpoch) ?: return null
         pickCount++
-        lastPickLog = "pick ${scored.track.id} score=%.2f bpm=%.2f key=%.2f energy=%.2f mood=%.2f diversity=%.2f of %d cands (%d offline/%d online) [%s]".format(
+        val analyzedCount = (offlineCands + onlineCands).count { it.second.analysis != null }
+        lastPickLog = "pick ${scored.track.id} score=%.2f bpm=%.2f key=%.2f energy=%.2f mood=%.2f diversity=%.2f of %d cands (%d analyzed, %d offline/%d online) [%s]".format(
             scored.score, scored.bpmScore, scored.keyScore, scored.energyScore, scored.moodScore,
-            scored.diversityFactor, offlineCands.size + onlineCands.size, offlineCands.size, onlineCands.size,
+            scored.diversityFactor, offlineCands.size + onlineCands.size, analyzedCount, offlineCands.size, onlineCands.size,
             scored.explanation)
         val mode = if (targetManual) "manual" else "auto"
         val tgt = targetMood?.let { " target=" + it.dominant.name + "(" + mode + ")" }.orEmpty()

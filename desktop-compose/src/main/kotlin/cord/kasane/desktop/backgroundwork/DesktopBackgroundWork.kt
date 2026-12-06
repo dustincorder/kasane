@@ -20,15 +20,22 @@ class DesktopBackgroundWork(
     private val analysis: DesktopAnalysis,
     private val offline: DesktopOffline,
     private val scope: CoroutineScope,
+    private val resolveTrackMeta: (String) -> Pair<String, String>? = { null },
 ) {
     val bus = BackgroundWorkBus()
 
     fun start() {
         scope.launch {
             while (true) {
+                val job = analysis.runningJob
+                val runningId = job?.trackId ?: analysis.runningTrackId
+                val fallback = if (runningId != null && job?.displayTitle.isNullOrBlank()) {
+                    offline.record(runningId)?.track?.let { it.title to it.artist } ?: resolveTrackMeta(runningId)
+                } else null
                 bus.feedAnalysis { it.copy(
-                    currentTrackId = analysis.runningTrackId,
-                    currentTitle = null,
+                    currentTrackId = runningId,
+                    currentTitle = job?.displayTitle?.takeIf(String::isNotBlank) ?: fallback?.first,
+                    currentArtist = job?.displayArtist?.takeIf(String::isNotBlank) ?: fallback?.second,
                     paused = analysis.paused,
                 ) }
                 delay(700)

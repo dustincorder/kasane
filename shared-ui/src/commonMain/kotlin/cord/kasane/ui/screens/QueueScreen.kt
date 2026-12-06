@@ -159,7 +159,14 @@ fun QueueContent(
                             menu = menu,
                             mood = trackMood?.invoke(track.id),
                             subtitleExtra = rowTransition?.takeIf { it.hasAnySignal }?.let { info ->
-                                { QueueTransitionBadges(info = info, compact = compactBadges) }
+                                {
+                                    QueueTransitionBadges(
+                                        info = info,
+                                        compact = compactBadges,
+                                        trackTitle = track.title,
+                                        trackArtist = track.artist,
+                                    )
+                                }
                             },
                             modifier = Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface),
                             trailing = if (reorderable) ({

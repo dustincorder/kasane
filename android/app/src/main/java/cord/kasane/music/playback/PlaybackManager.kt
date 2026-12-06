@@ -124,7 +124,14 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
                     val matchPct = if (matchRaw > 0f) kotlin.math.round(matchRaw * 100f).toInt().coerceIn(1, 100)
                         else busEntry?.matchPercent
                     val bpm = extras?.getInt("mixBpm", -1)?.takeIf { it > 0 } ?: busEntry?.bpm
-                    if (isAuto || tool != null || matchPct != null || bpm != null) {
+                    if (busEntry != null) {
+                        put(i, busEntry.copy(
+                            tool = tool ?: busEntry.tool,
+                            matchPercent = matchPct ?: busEntry.matchPercent,
+                            bpm = bpm ?: busEntry.bpm,
+                            autoAdded = isAuto,
+                        ))
+                    } else if (isAuto || tool != null || matchPct != null || bpm != null) {
                         put(i, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
                             tool = tool,
                             matchPercent = matchPct,

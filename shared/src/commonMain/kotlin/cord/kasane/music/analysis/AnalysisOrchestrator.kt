@@ -22,6 +22,14 @@ enum class AnalysisPriority { PLAYBACK, FOREGROUND, BACKGROUND }
 data class AnalysisJob(
     val trackId: String,
     val priority: AnalysisPriority = AnalysisPriority.BACKGROUND,
+    /** Metadata duration when the caller knows it — the poison guard: a finished analysis whose
+     *  measured length contradicts the track's real length is a partial decode, never a valid
+     *  analysis, and must not be cached. 0.0 = unknown, no guard. */
+    val expectedDurationSec: Double = 0.0,
+    /** Display metadata for the analysis-activity UI contract — the orchestrator does not use it,
+     *  controllers surface it so a dialog can name the track currently being analyzed. */
+    val displayTitle: String? = null,
+    val displayArtist: String? = null,
     /** Stream-decode hook: feed mono float blocks into [sink], return false to abort early.
      *  Runs on the single worker — never block on network outside this hook. */
     val decode: (sink: (FloatArray) -> Unit, isCancelled: () -> Boolean) -> Boolean,
@@ -58,6 +66,10 @@ class AnalysisOrchestrator(
 
     @Volatile var runningTrackId: String? = null
         private set
+    /** The job currently decoding (or null when idle) — carries displayTitle/displayArtist for
+     *  the analysis-activity UI contract. Read-only snapshot; updated around each decode. */
+    @Volatile var runningJob: AnalysisJob? = null
+        private set
     @Volatile var paused = false
         private set
 
@@ -68,6 +80,7 @@ class AnalysisOrchestrator(
         if (cache.has(job.trackId)) return
         scope.launch {
             lock.withLock {
+                if (queue.any { it.second.trackId == job.trackId }) return@withLock
                 queue += (seq++ to job)
                 queue.sortWith(compareBy({ it.second.priority }, { it.first }))
                 // Enqueue and worker ownership must be atomic: simultaneous submissions
@@ -109,14 +122,24 @@ class AnalysisOrchestrator(
             }
             paused = false
             runningTrackId = job.trackId
+            runningJob = job
             val analyzer = StreamingAnalyzer(sampleRate)
             var failed = false
             try {
                 if (!job.decode({ block -> analyzer.feed(block) }, { job.trackId in cancelled })) failed = true
             } catch (_: Throwable) { failed = true }
             runningTrackId = null
+            runningJob = null
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
-            if (!failed && !wasCancelled) onResult(job.trackId, analyzer.result())
+            val result = if (!failed && !wasCancelled) analyzer.result() else null
+            // Poison guard: partial decodes must never become cache entries. A measured length far
+            // short of the known track length means the stream/decode died early — caching it would
+            // poison every downstream consumer (live-caught: 0.65s and 18.9s analyses of 128s/288s
+            // tracks silently killing every transition they touched).
+            val expected = job.expectedDurationSec
+            val poisoned = result != null && expected > 0 && result.durationSec > 0 &&
+                kotlin.math.abs(result.durationSec - expected) > maxOf(6.0, expected * 0.08)
+            if (result != null && !poisoned) onResult(job.trackId, result)
             else onFailure(job.trackId)
         }
     }

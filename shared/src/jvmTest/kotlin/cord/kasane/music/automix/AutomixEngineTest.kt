@@ -92,8 +92,9 @@ class AutomixEngineTest {
 
     // ---------------- Scoring / pickNext ----------------
 
-    private fun analysis(bpm: Float?, tonic: Int, minor: Boolean, energyDb: Float) = TrackAnalysis(
-        version = 2, durationSec = 200f, bpm = bpm, keyTonic = tonic, keyMinor = minor, energyDb = energyDb)
+    private fun analysis(bpm: Float?, tonic: Int, minor: Boolean, energyDb: Float, keyConf: Float = 0.8f) = TrackAnalysis(
+        version = 2, durationSec = 200f, bpm = bpm, keyTonic = tonic, keyMinor = minor, energyDb = energyDb,
+        keyConfidence = keyConf)
 
     @Test fun `compatible candidate outranks incompatible`() {
         val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f))
@@ -126,6 +127,23 @@ class AutomixEngineTest {
         val recent = listOf(Triple("a", "", 5 * 60_000L))
         val pick = AutomixEngine.pickNext(cur, listOf(a, b), cfg, recent)
         assertEquals("b", pick?.track?.id, "anti-loop prefers the fresh track")
+    }
+
+
+    @Test fun `noise-confidence keys abstain while strong keys decide`() {
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f, keyConf = 0.8f))
+        // clashing key (tritone-ish distant) measured strongly vs measured at noise level
+        val clashStrong = MixTrack("cs", analysis = analysis(120f, 6, false, -10f, keyConf = 0.7f))
+        val clashNoise = MixTrack("cn", analysis = analysis(120f, 6, false, -10f, keyConf = 0.06f))
+        val harmonic = MixTrack("hm", analysis = analysis(120f, 7, false, -10f, keyConf = 0.7f))
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val sStrong = AutomixEngine.score(cur, clashStrong, cfg)
+        val sNoise = AutomixEngine.score(cur, clashNoise, cfg)
+        val sHarm = AutomixEngine.score(cur, harmonic, cfg)
+        assertTrue(sNoise.score > sStrong.score,
+            "noise-confidence clash (${sNoise.score}) must not be punished like a certain clash (${sStrong.score})")
+        assertTrue(sHarm.score > sNoise.score,
+            "confident harmonic match (${sHarm.score}) must still beat the noise-abstaining candidate (${sNoise.score})")
     }
 
     @Test fun `unanalyzed candidate loses to well-scored analyzed one`() {

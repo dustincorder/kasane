@@ -426,6 +426,8 @@ fun TrackRow(
                     QueueTransitionBadges(
                         info = badgeInfo,
                         compact = true,
+                        trackTitle = track.title,
+                        trackArtist = track.artist,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }

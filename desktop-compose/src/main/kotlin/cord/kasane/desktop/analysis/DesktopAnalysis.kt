@@ -70,6 +70,7 @@ class DesktopAnalysis(
     )
 
     val runningTrackId: String? get() = orchestrator.runningTrackId
+    val runningJob: AnalysisJob? get() = orchestrator.runningJob
     val pendingCount: Int get() = orchestrator.pendingCount
     val paused: Boolean get() = orchestrator.paused
 
@@ -99,11 +100,16 @@ class DesktopAnalysis(
      * was decoded; a truncated session (skip before the tail arrived, long pause) discards the
      * partial work honestly and the track stays analyzable for the next play or cache scan.
      */
-    fun submitStreamFollow(trackId: String, priority: AnalysisPriority = AnalysisPriority.PLAYBACK) {
+    fun submitStreamFollow(
+        trackId: String,
+        priority: AnalysisPriority = AnalysisPriority.PLAYBACK,
+        displayTitle: String? = null,
+        displayArtist: String? = null,
+    ) {
         if (cache.has(trackId)) return
         val bridge = streamCache ?: return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
-        orchestrator.submit(AnalysisJob(trackId, priority) { sink, isCancelled ->
+        orchestrator.submit(AnalysisJob(trackId, priority, displayTitle = displayTitle, displayArtist = displayArtist) { sink, isCancelled ->
             followStreamDecode(bridge, trackId, sink, isCancelled).also { ok ->
                 lastFollowEvent = "$trackId:${if (ok) "completed" else "aborted"}"
             }
@@ -113,11 +119,17 @@ class DesktopAnalysis(
     private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Analyze [file] for [trackId] unless a current-version entry exists. */
-    fun submit(trackId: String, file: File, priority: AnalysisPriority = AnalysisPriority.BACKGROUND) {
+    fun submit(
+        trackId: String,
+        file: File,
+        priority: AnalysisPriority = AnalysisPriority.BACKGROUND,
+        displayTitle: String? = null,
+        displayArtist: String? = null,
+    ) {
         if (!file.isFile || file.length() <= 0) return
         if (cache.has(trackId)) return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
-        orchestrator.submit(AnalysisJob(trackId, priority) { sink, isCancelled ->
+        orchestrator.submit(AnalysisJob(trackId, priority, displayTitle = displayTitle, displayArtist = displayArtist) { sink, isCancelled ->
             decodeStream(file, sink, isCancelled)
         })
     }
@@ -129,11 +141,17 @@ class DesktopAnalysis(
     }
 
     private val lookAheadIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-    fun requestOnline(trackId: String, download: cord.kasane.music.analysis.AnalysisDownload,
-        allowed: () -> Boolean, resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source) {
+    fun requestOnline(
+        trackId: String,
+        download: cord.kasane.music.analysis.AnalysisDownload,
+        allowed: () -> Boolean,
+        displayTitle: String? = null,
+        displayArtist: String? = null,
+        resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source,
+    ) {
         if (cache.has(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
-        orchestrator.submit(AnalysisJob(trackId, AnalysisPriority.FOREGROUND) { sink, cancelled ->
+        orchestrator.submit(AnalysisJob(trackId, AnalysisPriority.FOREGROUND, displayTitle = displayTitle, displayArtist = displayArtist) { sink, cancelled ->
             val stop = { cancelled() || !allowed() }
             if (stop()) false else runCatching {
                 val source = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(20000) { resolve() } }

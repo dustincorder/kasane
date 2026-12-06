@@ -350,8 +350,17 @@ object AutomixEngine {
         } else null
         val bpmScore = if (bpmA != null && bpmB != null)
             bpmCompatibility(bpmA.toDouble(), bpmB.toDouble(), settings.aggression) else 0.5
-        val keyScore = if (ca != null && na != null)
-            keyCompatibility(ca.keyTonic, ca.keyMinor, na.keyTonic, na.keyMinor) else 0.5
+        val keyScore = if (ca != null && na != null) {
+            // Confidence-weighted: the chromagram key detector is honest about its uncertainty,
+            // and the live corpus proves it must be heeded — median keyConfidence is ~0.2, and at
+            // that level the measured tonic is noise. Voting noise at the full 25% feature weight
+            // scrambles the ranking (the "picks feel random" defect); scaling toward neutral by
+            // reliability keeps strong keys (0.5+, empirically the clean corps) decisive while
+            // weak measurements honestly abstain. Data-backed calibration, 2026-12-07 cache audit.
+            val rawKey = keyCompatibility(ca.keyTonic, ca.keyMinor, na.keyTonic, na.keyMinor)
+            val reliability = (minOf(ca.keyConfidence, na.keyConfidence) / 0.5f).toDouble().coerceIn(0.0, 1.0)
+            0.5 + (rawKey - 0.5) * reliability
+        } else 0.5
         val energyScore = if (ca != null && na != null)
             energyCompatibility(normalizeEnergy(ca.energyDb), normalizeEnergy(na.energyDb), settings.aggression) else 0.5
 
@@ -429,12 +438,17 @@ object AutomixEngine {
         recent: List<Triple<String, String, Long>> = emptyList(),
         targetMood: MoodVector? = null, targetManual: Boolean = false,
         dayEpoch: Long = 0): ScoredCandidate? {
-        val scored = candidates
+        val eligible = candidates
             .asSequence()
             .filter { it.id != current.id }
             .filter { settings.onlineCandidates || !it.online }
-            .map { score(current, it, settings, recent, targetMood, targetManual) }
             .toList()
+        // Analyzed-only when the pool has any measured candidate: a neutral 0.5 guess winning over
+        // measured evidence was the live "picks feel random" failure. When nothing is analyzed the
+        // pool is unchanged — an empty queue-end is worse than an honest neutral continuation.
+        val measured = eligible.filter { it.analysis != null }
+        val scored = (if (measured.isNotEmpty()) measured else eligible)
+            .map { score(current, it, settings, recent, targetMood, targetManual) }
         if (scored.isEmpty()) return null
         if (dayEpoch == 0L) return scored.maxByOrNull { it.score }
         fun jitter(id: String): Double {

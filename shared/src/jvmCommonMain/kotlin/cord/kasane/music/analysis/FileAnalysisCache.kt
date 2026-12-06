@@ -34,7 +34,11 @@ class FileAnalysisCache(
 
     @Synchronized
     override fun put(trackId: String, analysis: TrackAnalysis, bytes: Long) {
-        index[key(trackId)] = Entry(analysis, bytes, now())
+        // Callers pass PCM estimates or nothing at all — neither reflects the on-disk cost of the
+        // entry itself. The eviction budget is about the serialized index, so charge the greater of
+        // the caller's figure and the real serialized weight of this entry (few KB, measured).
+        val entryBytes = maxOf(bytes, json.encodeToString(TrackAnalysis.serializer(), analysis).length.toLong() + 64)
+        index[key(trackId)] = Entry(analysis, entryBytes, now())
         // stale versions of the same track never survive a fresh write
         val stale = index.keys.filter { it.endsWith(":$trackId") && it != key(trackId) }
         stale.forEach { index.remove(it) }

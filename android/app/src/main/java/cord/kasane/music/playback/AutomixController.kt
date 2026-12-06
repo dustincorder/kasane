@@ -64,6 +64,11 @@ class AutomixController(
     private var fadeStartRealtimeMs: Long = 0L
     private var fadeSecActive: Double = 0.0
     private val smartPickedFor = mutableSetOf<String>()
+    /** Session tool histogram — the owner's "why is everything a crossfade" answer in aggregate. */
+    private val toolCounts = mutableMapOf<cord.kasane.music.automix.AutomixTools.TransitionTool, Int>()
+    private var unanalyzedOutCount = 0
+    private var unanalyzedInCount = 0
+    private var explainedCount = 0
 
     /** The execution plan of the active (or last completed) transition — observability for
      *  verification and the queue badge data source. */
@@ -313,8 +318,18 @@ class AutomixController(
                 fadeSec = fadeSec, structureBased = false, reason = "crossfade mode — uniform time geometry")
         else automix.pointsFor(outgoingTrack.id, incomingTrack.id, fadeSec, durationMs / 1000.0)
 
-        val incomingDuration = app.analysisController.analysis(incomingTrack.id)?.durationSec?.toDouble()
-            ?: incomingTrack.durationSeconds
+        // The analysis duration is evidence only when it agrees with the track's own metadata:
+        // partial decodes (poisoned entries) carry a fraction of the real length, and feeding one
+        // here collapses the incoming musical regions to nothing — the boundary then dies silently
+        // in constrain() with no prime at all (live-caught: analysisDur 0.65s on a 128s track).
+        val analysisDur = app.analysisController.analysis(incomingTrack.id)?.durationSec?.toDouble() ?: 0.0
+        val metadataDur = incomingTrack.durationSeconds
+        val incomingDuration = when {
+            analysisDur > 0 && metadataDur > 0 &&
+                kotlin.math.abs(analysisDur - metadataDur) <= maxOf(6.0, metadataDur * 0.08) -> analysisDur
+            analysisDur > 0 && metadataDur <= 0 -> analysisDur
+            else -> metadataDur
+        }
         val points = cord.kasane.music.playback.MusicTimeline.constrain(rawPoints, durationMs / 1000.0,
             incomingDuration, intervals(outgoingTrack, durationMs / 1000.0), intervals(incomingTrack, incomingDuration)) ?: return
         if (primedGeometry != null && primedGeometry != points && fadeStartedFor == null) cancelOverlap("music boundaries updated")
@@ -348,15 +363,19 @@ class AutomixController(
             } else {
                 cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, points)
             }
-            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, automix.scorePair(outgoingTrack, incomingTrack, settings()))
-            val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val cfg = settings()
+            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, automix.scorePair(outgoingTrack, incomingTrack, cfg))
             val isAuto = incoming.mediaMetadata.extras?.getBoolean("automix") == true ||
                 AutomixLiveBadgeBus.byMediaId[incoming.mediaId]?.autoAdded == true
-            AutomixLiveBadgeBus.upcoming = nextIndex to cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
-                tool = previewPlan.tool,
+            AutomixLiveBadgeBus.upcoming = nextIndex to cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(
+                outA = outA,
+                inA = inA,
+                plan = previewPlan,
                 matchPercent = pct,
-                bpm = bpm,
                 autoAdded = isAuto,
+                mode = mode,
+                vibe = cfg.vibe,
+                fadeSec = fadeSec,
             )
         }
 
@@ -369,15 +388,47 @@ class AutomixController(
             val (outA, inA) = automix.honestAnalyses(outgoingTrack.id, incomingTrack.id, durationMs / 1000.0)
             val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, points)
             activePlan = plan
-            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, automix.scorePair(outgoingTrack, incomingTrack, settings()))
-            val bpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
-            val isAuto = incoming.mediaMetadata.extras?.getBoolean("automix") == true
-            AutomixLiveBadgeBus.upcoming = nextIndex to cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
-                tool = plan.tool,
+            val cfg = settings()
+            val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, automix.scorePair(outgoingTrack, incomingTrack, cfg))
+            val isAuto = incoming.mediaMetadata.extras?.getBoolean("automix") == true ||
+                AutomixLiveBadgeBus.byMediaId[incoming.mediaId]?.autoAdded == true
+            AutomixLiveBadgeBus.upcoming = nextIndex to cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(
+                outA = outA,
+                inA = inA,
+                plan = plan,
                 matchPercent = pct,
-                bpm = bpm,
                 autoAdded = isAuto,
+                mode = mode,
+                vibe = cfg.vibe,
+                fadeSec = fadeSec,
             )
+            // Transition diagnostics (the "why everything is a crossfade" answer, per boundary):
+            // which sides were measured at all, grid confidence and tempo on both ends — the exact
+            // inputs the tool rule consumed. Absence of analysis is the expected dominant cause.
+            run {
+                val gridOut = outA?.beatSectionAt(points.outroStartSec.toFloat())?.confidence ?: 0f
+                val gridIn = inA?.beatSectionAt(points.introStartSec.toFloat())?.confidence ?: 0f
+                val bpmOut = outA?.let { it.localBpm(points.outroStartSec.toFloat()) ?: it.bpm }
+                val bpmIn = inA?.let { it.localBpm(points.introStartSec.toFloat()) ?: it.bpm }
+                explainedCount++
+                if (outA == null) unanalyzedOutCount++
+                if (inA == null) unanalyzedInCount++
+                toolCounts[plan.tool] = (toolCounts[plan.tool] ?: 0) + 1
+                fun num(v: Float?) = v?.let { "%.2f".format(it) } ?: "?"
+                fun presence(a: cord.kasane.music.analysis.TrackAnalysis?) = when {
+                    a == null -> "absent"
+                    a.durationSec <= 0f -> "empty"
+                    else -> "measured"
+                }
+                android.util.Log.i("KasaneAutomix", "explain $boundaryKey: out=${presence(outA)} in=${presence(inA)} " +
+                    "gridOut=${num(gridOut)} gridIn=${num(gridIn)} bpmOut=${num(bpmOut)} bpmIn=${num(bpmIn)} " +
+                    "vocalSectionsOut=${outA?.vocalSections?.size ?: 0} vocalSectionsIn=${inA?.vocalSections?.size ?: 0} " +
+                    "structure=${points.structureBased} → ${plan.tool}")
+                android.util.Log.i("KasaneAutomix", "toolStats session: crossfade=${toolCounts[cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE] ?: 0} " +
+                    "beat_cut=${toolCounts[cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT] ?: 0} " +
+                    "echo_out=${toolCounts[cord.kasane.music.automix.AutomixTools.TransitionTool.ECHO_OUT] ?: 0} " +
+                    "transitions=$explainedCount unanalyzedOut=$unanalyzedOutCount unanalyzedIn=$unanalyzedInCount")
+            }
             primeStandby(incoming, schedule.introStartSec, plan)
             AutomixLiveBadgeBus.transition = cord.kasane.music.automix.LiveTransition(outgoingTrack, incomingTrack, 0f)
             // NOTE: never run composite strings containing plan.reason through .format() again —
@@ -536,13 +587,17 @@ class AutomixController(
             val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
             // Never fight the user's radio machinery — the pick appends past everything and is
             // marked so the queue can honestly show it was chosen, not asked for.
-            val pickBpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+            val cfg = settings()
             val pickPct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, scored.score)
-            AutomixLiveBadgeBus.byMediaId[track.id] = cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(
-                tool = plan.tool,
+            AutomixLiveBadgeBus.byMediaId[track.id] = cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(
+                outA = outA,
+                inA = inA,
+                plan = plan,
                 matchPercent = pickPct,
-                bpm = pickBpm,
                 autoAdded = true,
+                mode = cfg.mode,
+                vibe = cfg.vibe,
+                fadeSec = fadeSec,
             )
             val item = PlaybackService.trackToMediaItem(track).buildUpon()
                 .setMediaMetadata(PlaybackService.trackToMediaItem(track).mediaMetadata.buildUpon()

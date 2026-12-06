@@ -41,22 +41,106 @@ object AutomixTools {
         }
     }
 
+    enum class KeyRelation { SAME_KEY, COMPATIBLE_KEY, CONTRASTING_KEY }
+    enum class EnergyRelation { STEADY, BUILDING, COOLING }
+
+    private val PITCH_NAMES = arrayOf("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
+
+    fun formatKeyName(tonic: Int, minor: Boolean): String? =
+        if (tonic in 0..11) "${PITCH_NAMES[tonic]} ${if (minor) "minor" else "major"}" else null
+
     /**
-     * Queue-row transition explainability snapshot (P2-10): carried per queued item so both
-     * Android and Compose Desktop render honest, jargon-free BPM, % Match, and transition-tool
-     * badges without duplicating logic.
+     * Queue-row transition explainability snapshot (P2-10 + #336): carried per queued item so both
+     * Android and Compose Desktop render honest, jargon-free BPM, % Match, transition-tool badges,
+     * and a plain-language tap-to-explain disclosure without duplicating logic.
      */
     data class QueueTransitionInfo(
         val tool: TransitionTool? = null,
         /** Pair compatibility percentage (0..100), or null when unmeasured. */
         val matchPercent: Int? = null,
-        /** Measured tempo in whole BPM; null when unanalyzed (never guessed). */
+        /** Measured incoming tempo in whole BPM; null when unanalyzed (never guessed). */
         val bpm: Int? = null,
         /** True when Smart Mix picked and appended this track automatically. */
         val autoAdded: Boolean = false,
+        /** Measured outgoing tempo in whole BPM when known. */
+        val outgoingBpm: Int? = null,
+        /** Harmonic relationship when both keys were confidently detected. */
+        val keyRelation: KeyRelation? = null,
+        val outgoingKey: String? = null,
+        val incomingKey: String? = null,
+        /** Relative loudness/energy direction when both tracks were analyzed. */
+        val energyRelation: EnergyRelation? = null,
+        /** Active Smart Mix vibe title (e.g. "Night drive") when non-AUTO. */
+        val vibeTitle: String? = null,
+        /** Target transition duration in whole seconds (e.g. 6). */
+        val fadeSeconds: Int? = null,
+        /** True when subtle ±6% tempo-lock is active across the overlap. */
+        val tempoSynced: Boolean = false,
+        /** True when Automix/Smart Mix is active on this boundary but analysis is not ready yet. */
+        val analysisPending: Boolean = false,
     ) {
         val hasAnySignal: Boolean
-            get() = autoAdded || tool != null || (matchPercent != null && matchPercent > 0) || (bpm != null && bpm > 0)
+            get() = autoAdded || analysisPending || tool != null ||
+                (matchPercent != null && matchPercent > 0) || (bpm != null && bpm > 0)
+    }
+
+    /** Assembles a complete, honest [QueueTransitionInfo] from the pair analyses and execution plan. */
+    fun buildQueueTransitionInfo(
+        outA: TrackAnalysis?,
+        inA: TrackAnalysis?,
+        plan: ExecutionPlan?,
+        matchPercent: Int?,
+        autoAdded: Boolean,
+        mode: MixMode,
+        vibe: SmartMixVibe = SmartMixVibe.AUTO,
+        fadeSec: Double = 6.0,
+    ): QueueTransitionInfo {
+        val outBpm = outA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+        val inBpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
+        val outKey = outA?.takeIf { it.keyConfidence >= 0.35f }?.let { formatKeyName(it.keyTonic, it.keyMinor) }
+        val inKey = inA?.takeIf { it.keyConfidence >= 0.35f }?.let { formatKeyName(it.keyTonic, it.keyMinor) }
+        val keyRel = if (outKey != null && inKey != null && outA != null && inA != null) {
+            val kScore = AutomixEngine.keyCompatibility(outA.keyTonic, outA.keyMinor, inA.keyTonic, inA.keyMinor)
+            when {
+                outA.keyTonic == inA.keyTonic && outA.keyMinor == inA.keyMinor -> KeyRelation.SAME_KEY
+                kScore >= 0.70 -> KeyRelation.COMPATIBLE_KEY
+                else -> KeyRelation.CONTRASTING_KEY
+            }
+        } else null
+        val energyRel = if (outA != null && inA != null && outA.energyDb > -65f && inA.energyDb > -65f) {
+            val diff = inA.energyDb - outA.energyDb
+            when {
+                abs(diff) <= 3.5f -> EnergyRelation.STEADY
+                diff > 3.5f -> EnergyRelation.BUILDING
+                else -> EnergyRelation.COOLING
+            }
+        } else null
+        val vibeLabel = if (mode == MixMode.SMART_MIX && vibe != SmartMixVibe.AUTO) {
+            when (vibe) {
+                SmartMixVibe.AUTO -> null
+                SmartMixVibe.HIGH_ENERGY -> "High energy"
+                SmartMixVibe.CHILL -> "Chill"
+                SmartMixVibe.INSTRUMENTAL -> "Instrumental"
+                SmartMixVibe.NIGHT_DRIVE -> "Night drive"
+            }
+        } else null
+        val needsAnalysis = mode == MixMode.AUTOMIX || mode == MixMode.SMART_MIX
+        val pending = needsAnalysis && (outA == null || inA == null)
+        return QueueTransitionInfo(
+            tool = plan?.tool,
+            matchPercent = matchPercent,
+            bpm = inBpm,
+            autoAdded = autoAdded,
+            outgoingBpm = outBpm,
+            keyRelation = keyRel,
+            outgoingKey = outKey,
+            incomingKey = inKey,
+            energyRelation = energyRel,
+            vibeTitle = vibeLabel,
+            fadeSeconds = kotlin.math.round(fadeSec).toInt().coerceAtLeast(1),
+            tempoSynced = plan?.tempoSynced == true,
+            analysisPending = pending,
+        )
     }
 
     data class EchoPlan(

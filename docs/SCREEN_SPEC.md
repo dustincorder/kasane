@@ -236,7 +236,15 @@ keystore internals · auto-retry spinners with no cancel.
    (including the chosen vibe when set, tappable to switch or turn off). In the queue,
    auto-picked and actively transitioning tracks show compact, jargon-free explainability
    badges: measured `BPM` (only when analyzed), `% match` compatibility, and human-language
-   transition tool (`Smooth blend` / `Beat cut` / `Echo fade` — never raw enum names).
+   transition tool (`Smooth blend` / `Beat cut` / `Echo fade` — never raw enum names), or
+   `Simple blend` when Automix/Smart Mix is active and analysis has not completed yet.
+   Tapping/clicking the badge opens a concise plain-language disclosure: one summary line
+   plus why the song fits (tempo match, musical key compatibility, energy/vibe) and how the
+   handoff will play (or an honest note that analysis is still pending so a timed volume
+   blend will be used). The **Background activity** dialog/sheet displays the currently
+   analyzed track (`Title — Artist`, single-line ellipsized; never raw track IDs), handles
+   between-track transitions (`Preparing next track…`) and paused states cleanly without
+   showing a stale active track, and shows a calm completion line if work finishes while open.
 4. **Library & storage** — Saved music (manage/downloads) · cache size limit ·
    export local data.
 5. **Devices** — Kasane Connect row → sub-screen (pairing, online devices, on/off lives

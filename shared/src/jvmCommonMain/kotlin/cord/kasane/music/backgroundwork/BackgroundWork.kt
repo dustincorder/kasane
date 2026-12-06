@@ -28,10 +28,19 @@ data class AnalysisWorkState(
     val failed: Int = 0,
     val currentTrackId: String? = null,
     val currentTitle: String? = null,
+    val currentArtist: String? = null,
     val paused: Boolean = false,
 ) {
     val pending: Int get() = (total - completed - failed).coerceAtLeast(0)
     val active: Boolean get() = currentTrackId != null || pending > 0
+
+    /** Human-readable single-line label for the track currently being analyzed, or null if unknown/paused. */
+    fun currentTrackLabel(): String? {
+        if (paused || currentTrackId == null) return null
+        val t = currentTitle?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val a = currentArtist?.trim()?.takeIf { it.isNotEmpty() }
+        return if (a != null) "$t — $a" else t
+    }
 }
 
 data class BackgroundWorkState(

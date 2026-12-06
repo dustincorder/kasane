@@ -1212,3 +1212,56 @@ Related upstream bookkeeping issue: https://issuetracker.google.com/issues/54955
   submissions could create multiple decoders. Enqueue/start and empty-queue ownership release
   now happen under the same mutex; the priority regression test gates the first decode and
   checks both actual priority order and maximum concurrent decoder count=1.
+
+## KI-95 — poisoned analysis entries silently killed every transition they touched (CLOSED 2026-12-07)
+
+**Symptom**: smart-mix transitions stopped priming entirely on real libraries — no prime log, no
+explain, no transition, silent death in the automix tick.
+
+**Root cause (two layers)**:
+1. Partial decodes (stream/decoder died early) were written to the analysis cache as valid v4
+   entries — live-caught `durationSec` values of 0.65s and 18.9s on 128s/288s tracks.
+2. `AutomixController` computed the incoming transition span from `analysis.durationSec` —
+   a poisoned 0.65s incoming duration collapses every musical region, `MusicTimeline.constrain`
+   returns null, and the tick exits silently before priming.
+
+**Fix**:
+- Write-side poison guard in `AnalysisOrchestrator`: submissions carry `expectedDurationSec`
+  (from MediaItem metadata); a finished analysis deviating by > max(6s, 8%) is rejected as a
+  partial decode and never cached. Regression test `analysis contradicting known duration is
+  rejected not cached`.
+- Read-side guard in `AutomixController`: the analysis duration is trusted for span computation
+  only when it agrees with track metadata within the same tolerance, otherwise metadata duration
+  is used — a poisoned legacy entry can no longer kill the boundary (falls back to honest
+  time-based geometry, and `pointsFor` already dropped poisoned entries for structure).
+
+**Live verification (Mi Pad 4)**: boundary that silently died before the fix now primes and
+executes: `primed 2GJMeQlZ1_4->1:9fQasCJb19Y outro=282,4 intro=0,0 fade=6,0s tool=CROSSFADE`,
+explain line present (`out=absent in=measured ... no confident grid — plain blend`), full ramp
++ handoff. Existing pre-fix poisoned cache entries are dead weight but harmless: read-path drops
+them; they are never re-analyzed because `cache.has` is true — lazy cleanup left as-is since the
+entries are small and the correctness is enforced at consumption.
+
+## KI-96 — startup scan spams decode attempts for incomplete cache rows (OPEN, minor)
+
+`scan rows=31 submitted=10` flood of `incomplete cacheKey pct=N` failures at every cold start:
+scanCollection submits rows whose cached audio bytes are partial downloads (temp spans); the
+decode correctly fails fast, but the work is wasted and the log noisy. Cheap fix: skip rows
+whose saved spans don't cover contentLength before submitting. Not done in the v4-wave —
+correctness-neutral.
+
+## KI-97 — danceability-детектор насыщен (OPEN, minor)
+
+Аудит кэша v4 (2026-12-07): `danceability` = 1.0 у подавляющего большинства реальных треков —
+детектор не дискриминирует корпус. В скоринге напрямую не используется (входит в mood/vibe-вектора
+опосредованно), поэтому correctness-влияние ограничено. Калибровка или удаление — при будущей
+работе над mood-векторами.
+
+## KI-98 — ожидаемое смещение распределения инструментов (верификация владельцем)
+
+После волн 4-5 (poison-guard + key-reliability) моно-CROSSFADE должен смениться: здоровые
+v4-анализы несут conf=1.0 сетки с ~100% покрытием, BPM-классы библиотеки октавно-связаны —
+кросс-классовые пары (gap 7-11%) должны давать BEAT_CUT часто, вокальные пары — ECHO_OUT.
+Проверка: `logcat -s KasaneAutomix` → строки `toolStats session:` после вечера прослушивания.
+Если распределение всё ещё моно-CROSSFADE при `unanalyzedOut=0` — следующая итерация порогов
+по реальным данным (контраст автокорреляции 1.28, capture-range 6%).

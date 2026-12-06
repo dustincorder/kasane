@@ -26,10 +26,36 @@ class AndroidBackgroundWork(
 
     fun start() {
         scope.launch {
+            var cachedId: String? = null
+            var cachedMeta: Pair<String, String>? = null
             while (true) {
-                val running = controller.orchestrator.runningTrackId
+                val job = controller.orchestrator.runningJob
+                val running = job?.trackId ?: controller.orchestrator.runningTrackId
                 val paused = controller.orchestrator.paused
-                bus.feedAnalysis { it.copy(currentTrackId = running, paused = paused) }
+                val active = controller.activeAnalysis.value?.takeIf { it.trackId == running }
+                if (running != null && running != cachedId && active == null && job?.displayTitle.isNullOrBlank()) {
+                    cachedId = running
+                    cachedMeta = withContext(Dispatchers.IO) {
+                        runCatching { trackDao.getTrackById(running) }.getOrNull()?.let { it.title to it.artist }
+                    }
+                } else if (running == null) {
+                    cachedId = null
+                    cachedMeta = null
+                }
+                val title = job?.displayTitle?.takeIf(String::isNotBlank)
+                    ?: active?.title?.takeIf(String::isNotBlank)
+                    ?: cachedMeta?.first?.takeIf(String::isNotBlank)
+                val artist = job?.displayArtist?.takeIf(String::isNotBlank)
+                    ?: active?.artist?.takeIf(String::isNotBlank)
+                    ?: cachedMeta?.second?.takeIf(String::isNotBlank)
+                bus.feedAnalysis {
+                    it.copy(
+                        currentTrackId = running,
+                        currentTitle = title,
+                        currentArtist = artist,
+                        paused = paused,
+                    )
+                }
                 delay(700)
             }
         }

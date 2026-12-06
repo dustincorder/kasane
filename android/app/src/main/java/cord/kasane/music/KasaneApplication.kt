@@ -169,6 +169,10 @@ class KasaneApplication : Application() {
             analysisController, offline, database.trackDao(), applicationScope)
         analysisController.workEvents = backgroundWork
         backgroundWork.start()
+        // UI contract for the background-analysis dialog: resolve titles lazily, never in the worker path.
+        analysisController.startActiveWatcher { id ->
+            runCatching { database.trackDao().getTrackById(id) }.getOrNull()?.let { it.title to it.artist }
+        }
         profileManager = cord.kasane.music.profile.ProfileManager(
             this, applicationScope, analysisController::analysis)
         // foreground/background pause hook — zero-dependency activity counting
