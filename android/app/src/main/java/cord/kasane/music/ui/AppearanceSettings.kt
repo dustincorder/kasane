@@ -29,6 +29,7 @@ fun AppearanceSection(
     onTintSurfaces: ((Boolean) -> Unit)? = null,
     pureBlack: Boolean = false,
     onPureBlack: ((Boolean) -> Unit)? = null,
+    showSectionHeader: Boolean = true,
 ) {
     val wallpaperColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val brandName = if (isAndroidNightlyChannel) "Nightly Blue" else "Teto Red"
@@ -52,6 +53,7 @@ fun AppearanceSection(
         onTintSurfaces = onTintSurfaces,
         pureBlack = pureBlack,
         onPureBlack = onPureBlack,
+        showSectionHeader = showSectionHeader,
     )
 }
 

@@ -130,6 +130,7 @@ fun SettingsScreen(
                 onTintSurfaces = app.settings::setTintSurfaces,
                 pureBlack = pureBlack,
                 onPureBlack = app.settings::setPureBlack,
+                showSectionHeader = false,
             )
         }
         SettingsDestination.PLAYBACK -> SettingsSubScreen("Playback", { destination = null }) {

@@ -25,6 +25,19 @@ object MusicTimeline {
     fun skipTarget(position: Double, duration: Double, intervals: List<SkipInterval>): Double? =
         normalized(intervals, duration).firstOrNull { position >= it.startSec && position < it.endSec - 0.08 }?.endSec
 
+    /** Boundary margin for video-content tracks: music videos routinely open with non-musical
+     *  skits/logos and close with end cards — regions a mix must never land in. 8s covers the
+     *  common intro/outro cases; measured music structure (SponsorBlock, silence, energy) still
+     *  refines within the remainder. Heuristic, documented in KNOWN_ISSUES. */
+    const val VIDEO_MARGIN_SEC = 8.0
+
+    /** Synthetic skip intervals pushing Automix cues out of a video track's first and last seconds.
+     *  Empty when the track is too short for margins to leave a usable middle. */
+    fun videoMargins(duration: Double, marginSec: Double = VIDEO_MARGIN_SEC): List<SkipInterval> {
+        if (!duration.isFinite() || duration <= marginSec * 2 + 12.0) return emptyList()
+        return listOf(SkipInterval(0.0, marginSec), SkipInterval(duration - marginSec, duration))
+    }
+
     /** Keep the ENTIRE overlap inside a contiguous musical region on both sides. */
     fun constrain(points: TransitionPoints, outDuration: Double, inDuration: Double,
         outgoing: List<SkipInterval>, incoming: List<SkipInterval>): TransitionPoints? {

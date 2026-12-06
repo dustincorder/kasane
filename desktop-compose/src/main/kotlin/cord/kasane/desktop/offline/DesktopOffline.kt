@@ -131,7 +131,9 @@ class DesktopOffline(
         scope.launch(Dispatchers.IO) {
             settings.prefs.collect { p ->
                 if (!p.offlineOnly) {
-                    val old = synchronized(indexLock) { index.records.filter { it.pinned && it.state == "saved" && it.artworkRevision < 1 } }
+                    // Every offline-playable record heals its cover — pinned and temp-cached alike:
+                    // cached music replays offline exactly like saved music, so its covers must too.
+                    val old = synchronized(indexLock) { index.records.filter { it.artworkRevision < 1 && (it.pinned && it.state == "saved" || !it.pinned && it.state == "cached") } }
                     for (row in old) {
                         if (settings.prefs.value.offlineOnly) break
                         val track = row.track ?: continue

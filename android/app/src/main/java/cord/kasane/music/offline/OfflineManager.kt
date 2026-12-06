@@ -105,7 +105,9 @@ class OfflineManager(
 
     init {
         scope.launch(Dispatchers.IO) {
-            dao.observePinned().collect { rows ->
+            // Covers map spans every row with local art — pinned and temp-cached alike:
+            // cached music replays offline exactly like saved music, so its covers must too.
+            dao.observeAll().collect { rows ->
                 val images = rows.mapNotNull { row -> trackDao.getTrackById(row.videoId)?.thumbnailUri
                     ?.takeIf { it.startsWith("file:") }?.let { row.videoId to it } }.toMap()
                 mutableArtwork.value = images
@@ -115,9 +117,13 @@ class OfflineManager(
         scope.launch(Dispatchers.IO) { workerLoop() }
         scope.launch(Dispatchers.IO) {
             settings.offlineOnly.collect { offline ->
-                if (!offline) for (row in dao.observePinnedSnapshot()) {
+                if (!offline) for (row in dao.all()) {
                     if (settings.offlineOnly.value) break
-                    if (!row.complete) continue
+                    // Saved rows carry complete=true; temp rows never do — their replayability is the
+                    // actual span coverage, the same measure clearTemporaryCache/usage accounting uses.
+                    val replayable = row.complete || OfflinePolicy.playableFromCache(row.cacheKey, row.contentLength,
+                        stores.temp.getCachedBytes(row.cacheKey.ifEmpty { "-" }, 0, row.contentLength.coerceAtLeast(0)))
+                    if (!replayable) continue
                     val track = trackDao.getTrackById(row.videoId) ?: continue
                     val uri = track.thumbnailUri
                     if (uri != null && uri.contains("-hq-")) continue
@@ -197,6 +203,7 @@ class OfflineManager(
         transientFailures -= videoId; persistTransient()
         val row = dao.get(videoId)
         if (row != null && row.cacheKey.isNotEmpty()) runCatching { stores.saved.removeResource(row.cacheKey) }
+        deleteArtworkFiles(videoId)
         dao.delete(videoId)
         mutableProgress.value = mutableProgress.value - videoId
         refreshUsage()
@@ -211,6 +218,7 @@ class OfflineManager(
     fun clearTemporaryCache() { scope.launch(Dispatchers.IO) {
         val cache = stores.temp
         cache.keys.toList().forEach { runCatching { cache.removeResource(it) } }
+        dao.unpinnedIds().forEach(::deleteArtworkFiles)
         dao.deleteUnpinned()
         refreshUsage()
     } }
@@ -425,6 +433,13 @@ class OfflineManager(
                 .setPosition(position).setLength(length).build()
             CacheWriter(source, spec, null, null).cache()
         }
+    }
+
+    /** Drops every offline-artwork artifact of a track: content files (any hash generation) and the source-url marker. */
+    private fun deleteArtworkFiles(videoId: String) {
+        val dir = File(app.filesDir, "offline-artwork")
+        dir.listFiles()?.filter { it.name == "$videoId.source" || it.name.startsWith("$videoId-hq-") || it.name.startsWith("$videoId-") && it.extension == "img" || it.name == "$videoId.img" }
+            ?.forEach { runCatching { it.delete() } }
     }
 
     private suspend fun saveArtwork(videoId: String) {

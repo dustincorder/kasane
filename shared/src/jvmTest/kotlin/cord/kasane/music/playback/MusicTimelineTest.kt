@@ -35,4 +35,16 @@ class MusicTimelineTest {
         assertTrue(intervals[1].startSec >= 3.5)
         assertEquals(intervals, detector.result(), "reading results is idempotent")
     }
+
+    @Test fun `video margins keep cues out of clip intro and end card`() {
+        val margins = MusicTimeline.videoMargins(240.0)
+        assertEquals(listOf(SkipInterval(0.0, 8.0), SkipInterval(232.0, 240.0)), margins)
+        // too short for margins to leave a usable middle — no synthetic skipping at all
+        assertTrue(MusicTimeline.videoMargins(20.0).isEmpty())
+        // margin integration: outro fade must end before the end card, intro must start past the skit
+        val p = TransitionPoints(230.0, 2.0, 6.0, false, "test")
+        val safe = assertNotNull(MusicTimeline.constrain(p, 240.0, 240.0, margins, margins))
+        assertTrue(safe.outroStartSec + safe.fadeSec <= 232.0 + 0.01, "outro fade inside music: ${safe.outroStartSec}")
+        assertTrue(safe.introStartSec >= 8.0 - 0.01, "intro past the skit: ${safe.introStartSec}")
+    }
 }

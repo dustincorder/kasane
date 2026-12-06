@@ -118,21 +118,51 @@ fun SettingsScreen(
         Row(Modifier.fillMaxSize()) {
             if (wide && group != null) {
                 Column(
-                    Modifier.width(224.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    Modifier.width(236.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 16.dp))
+                    Text(
+                        "Settings",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
+                    )
                     SettingsGroup.entries.forEach { destination ->
-                        cord.kasane.ui.components.KasaneChoiceChip(
-                            label = destination.title, selected = group == destination,
-                            onClick = { group = destination }, modifier = Modifier.fillMaxWidth(),
-                        )
+                        val active = group == destination
+                        Surface(
+                            color = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .clickable { group = destination },
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    destination.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(19.dp),
+                                    tint = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    destination.title,
+                                    style = if (active) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+                                    color = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
+                androidx.compose.material3.VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             Box(Modifier.weight(1f)) {
     when (group) {
-        SettingsGroup.GENERAL -> SettingsSubScreen(SettingsGroup.GENERAL, { group = null }) {
+        SettingsGroup.GENERAL -> SettingsSubScreen(SettingsGroup.GENERAL, { group = null }, showBack = !wide) {
             SettingsSection("Account") {
                 val signedIn = account as? AccountState.SignedIn
                 ListItem(
@@ -195,7 +225,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }) {
+        SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }, showBack = !wide) {
             val isNightly = cord.kasane.desktop.BuildInfo.isNightly
             val brandName = if (isNightly) "Nightly Blue" else "Teto Red"
             val wallpaperLabel = LocalMatugenWallpaperLabel.current
@@ -223,11 +253,12 @@ fun SettingsScreen(
                 onTintSurfaces = { v -> app.settings.update { it.copy(tintSurfaces = v) } },
                 pureBlack = prefs.pureBlack,
                 onPureBlack = { v -> app.settings.update { it.copy(pureBlack = v) } },
+                showSectionHeader = false,
                 extra = { ScaleControl(app, prefs.uiScale) },
             )
         }
 
-        SettingsGroup.PLAYBACK -> SettingsSubScreen(SettingsGroup.PLAYBACK, { group = null }) {
+        SettingsGroup.PLAYBACK -> SettingsSubScreen(SettingsGroup.PLAYBACK, { group = null }, showBack = !wide) {
             SettingsSection("Automix & transitions") {
                 AutomixSection(
                     settings = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs),
@@ -243,7 +274,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.STORAGE -> SettingsSubScreen(SettingsGroup.STORAGE, { group = null }) {
+        SettingsGroup.STORAGE -> SettingsSubScreen(SettingsGroup.STORAGE, { group = null }, showBack = !wide) {
             SettingsSection("Library & storage") {
                 val fmt = DesktopOffline::formatBytes
                 ListItem(
@@ -340,7 +371,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.SCROBBLING -> SettingsSubScreen(SettingsGroup.SCROBBLING, { group = null }) {
+        SettingsGroup.SCROBBLING -> SettingsSubScreen(SettingsGroup.SCROBBLING, { group = null }, showBack = !wide) {
             SettingsSection("Scrobbling") {
                 val scrobbleConfig = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs)
                 var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }
@@ -403,13 +434,13 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.PRIVACY -> SettingsSubScreen(SettingsGroup.PRIVACY, { group = null }) {
+        SettingsGroup.PRIVACY -> SettingsSubScreen(SettingsGroup.PRIVACY, { group = null }, showBack = !wide) {
             SettingsSection("Diagnostics") {
                 DiagnosticsSection(app)
             }
         }
 
-        SettingsGroup.ABOUT -> SettingsSubScreen(SettingsGroup.ABOUT, { group = null }) {
+        SettingsGroup.ABOUT -> SettingsSubScreen(SettingsGroup.ABOUT, { group = null }, showBack = !wide) {
             SettingsSection("Kasane") {
                 val updateState by app.updates.state.collectAsState()
                 ListItem(
@@ -548,12 +579,23 @@ private fun SettingsRootList(
 
 /** One settings group: pinned static back row on top, scrollable content underneath. */
 @Composable
-private fun SettingsSubScreen(group: SettingsGroup, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun SettingsSubScreen(
+    group: SettingsGroup,
+    onBack: () -> Unit,
+    showBack: Boolean = true,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SubScreenHeader(group.title, onBack)
+        if (showBack) {
+            SubScreenHeader(group.title, onBack)
+        } else {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
+                Text(group.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
+            }
+        }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,

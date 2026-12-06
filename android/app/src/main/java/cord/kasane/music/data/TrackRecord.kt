@@ -16,9 +16,15 @@ data class TrackRecord(
     val streamUri: String? = null,
     val isLocal: Boolean = false,
     val sourceProvider: String = "youtube",
+    val videoType: String? = null,
 ) {
     companion object {
         fun from(track: Track) = TrackRecord(track.id, track.title, track.artist, track.album,
-            track.durationSeconds, track.thumbnailUri, track.streamUri, track.isLocal, track.sourceProvider)
+            track.durationSeconds, track.thumbnailUri, track.streamUri, track.isLocal, track.sourceProvider,
+            track.videoType)
     }
 }
+
+/** Inverse of [TrackRecord.from] — the record is the schema, the shared model the interface. */
+fun TrackRecord.toTrack() = Track(id, title, artist, album, durationSeconds, thumbnailUri, streamUri,
+    isLocal, sourceProvider, videoType)

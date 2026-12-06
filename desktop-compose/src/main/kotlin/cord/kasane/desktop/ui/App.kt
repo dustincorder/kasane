@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -771,47 +773,64 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 }
             }
             val automixCfgForOverlay = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
-            AnimatedVisibility(
-                nav.nowPlaying && state.current != null,
-                enter = slideInVertically(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it / 6 } + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
-                exit = slideOutVertically(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it / 6 } + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
-            ) {
-                NowPlaying(
-                    state = state,
-                    controls = controls,
-                    actions = actions,
-                    onClose = { nav.nowPlaying = false },
-                    deviceButton = { DeviceButton(app, openSettings) },
-                    deviceLabel = remoteName?.let { "Playing on $it" },
-                    queueOpen = nav.queueOpen,
-                    onToggleQueue = {
-                        nav.queueOpen = !nav.queueOpen
-                        if (nav.queueOpen) nav.lyricsOpen = false
-                    },
-                    lyricsOpen = nav.lyricsOpen,
-                    onToggleLyrics = {
-                        nav.lyricsOpen = !nav.lyricsOpen
-                        nav.lyricsTrack = null
-                        if (nav.lyricsOpen) nav.queueOpen = false
-                    },
-                    lyricsContent = {
-                        LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
-                            nav.lyricsOpen = false
+            val showNowPlaying = nav.nowPlaying && state.current != null
+            val npSlide by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (showNowPlaying) 0f else 1f,
+                animationSpec = cord.kasane.ui.theme.KasaneMotion.spatialDefault(),
+                label = "nowPlayingSpringSlide",
+            )
+            val npAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (showNowPlaying) 1f else 0f,
+                animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(),
+                label = "nowPlayingSpringAlpha",
+            )
+            if (showNowPlaying || npAlpha > 0.01f) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val slidePx = with(LocalDensity.current) { (maxHeight * 0.14f * npSlide).roundToPx() }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .offset { androidx.compose.ui.unit.IntOffset(0, slidePx) }
+                            .graphicsLayer { alpha = npAlpha.coerceIn(0f, 1f) },
+                    ) {
+                        NowPlaying(
+                        state = state,
+                        controls = controls,
+                        actions = actions,
+                        onClose = { nav.nowPlaying = false },
+                        deviceButton = { DeviceButton(app, openSettings) },
+                        deviceLabel = remoteName?.let { "Playing on $it" },
+                        queueOpen = nav.queueOpen,
+                        onToggleQueue = {
+                            nav.queueOpen = !nav.queueOpen
+                            if (nav.queueOpen) nav.lyricsOpen = false
+                        },
+                        lyricsOpen = nav.lyricsOpen,
+                        onToggleLyrics = {
+                            nav.lyricsOpen = !nav.lyricsOpen
                             nav.lyricsTrack = null
-                        }
-                    },
-                    workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
-                    automixChip = {
-                        cord.kasane.ui.screens.AutomixStatusPill(
-                            settings = automixCfgForOverlay,
-                            onClick = { nav.automixOpen = true },
-                            showWhenOff = true,
-                        )
-                    },
-                    sessionMood = sessionMood,
-                    onOpenMood = { nav.moodOpen = true },
-                    onResetMood = app.intelligence::resetMoodToAuto,
-                )
+                            if (nav.lyricsOpen) nav.queueOpen = false
+                        },
+                        lyricsContent = {
+                            LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
+                                nav.lyricsOpen = false
+                                nav.lyricsTrack = null
+                            }
+                        },
+                        workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
+                        automixChip = {
+                            cord.kasane.ui.screens.AutomixStatusPill(
+                                settings = automixCfgForOverlay,
+                                onClick = { nav.automixOpen = true },
+                                showWhenOff = true,
+                            )
+                        },
+                        sessionMood = sessionMood,
+                        onOpenMood = { nav.moodOpen = true },
+                        onResetMood = app.intelligence::resetMoodToAuto,
+                    )
+                    }
+                }
             }
             if (nav.automixOpen) {
                 cord.kasane.ui.screens.AutomixQuickDialog(

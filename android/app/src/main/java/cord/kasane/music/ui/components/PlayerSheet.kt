@@ -305,9 +305,14 @@ private fun MiniContent(state: PlaybackUiState, track: Track, actions: PlayerAct
                     Icon(Icons.Outlined.Devices, "Playing on $remoteName", tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            FilledIconButton(onClick = actions.togglePlay, modifier = Modifier.size(40.dp)) {
-                if (state.isLoading) CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                else Icon(if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (state.isPlaying) "Pause" else "Play", Modifier.size(22.dp))
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                cord.kasane.ui.components.KasaneMorphPlayButton(
+                    isPlaying = state.isPlaying,
+                    isLoading = state.isLoading,
+                    onClick = actions.togglePlay,
+                    size = 40.dp,
+                    iconSize = 22.dp,
+                )
             }
             IconButton(onClick = actions.next, enabled = state.canSkipNext) { Icon(Icons.Default.SkipNext, "Next track", Modifier.size(24.dp)) }
         }

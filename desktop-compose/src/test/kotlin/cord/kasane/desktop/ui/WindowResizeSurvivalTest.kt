@@ -77,7 +77,7 @@ class WindowResizeSurvivalTest {
                 }
                 var t = 0L
                 fun verifyAndMaybeDump(scenario: String) {
-                    repeat(8) { scene.render(t); t += 16_000_000L }
+                    repeat(24) { scene.render(t); t += 20_000_000L }
                     val img = scene.render(t)
                     if (dumpDir != null) {
                         img.encodeToData(EncodedImageFormat.PNG)?.bytes?.let {

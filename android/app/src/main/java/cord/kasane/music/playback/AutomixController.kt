@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import cord.kasane.music.KasaneApplication
 import cord.kasane.music.automix.AutomixTiming
 import cord.kasane.music.automix.MixMode
+import cord.kasane.music.model.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -292,9 +293,18 @@ class AutomixController(
         val outgoingTrack = PlaybackService.mediaItemToTrack(current)
         val fadeSec = settings().crossfadeSec
 
-        fun intervals(id: String, duration: Double) =
-            (if (app.settings.skipNonMusic.value) app.musicSegments.intervals(id, duration) else emptyList()) +
-            (if (app.settings.skipSilence.value) app.analysisController.analysis(id)?.silence.orEmpty() else emptyList())
+        // Automix boundary regions, three independent sources:
+        //  - own-DSP silence: UNCONDITIONAL in automix — a mix that lands in digital silence is
+        //    never what the listener wants, and trimming it alters no linear playback (the
+        //    skipSilence setting governs Media3's linear skip-silence only);
+        //  - SponsorBlock music_offtopic: behind its setting (community data, opt-in by design);
+        //  - video margins: synthetic boundary skips for video-content tracks (OMV/UGC clips open
+        //    with skits/logos and close with end cards) — heuristic, no measured data needed.
+        fun intervals(track: Track, duration: Double): List<cord.kasane.music.playback.SkipInterval> {
+            val base = (if (app.settings.skipNonMusic.value) app.musicSegments.intervals(track.id, duration) else emptyList()) +
+                app.analysisController.analysis(track.id)?.silence.orEmpty()
+            return if (track.needsVideoMargin) base + cord.kasane.music.playback.MusicTimeline.videoMargins(duration) else base
+        }
         if (app.settings.skipNonMusic.value) app.musicSegments.request(incomingTrack.id)
         // Transition geometry: AUTOMIX/SMART_MIX read structure; CROSSFADE is honest fallback.
         val rawPoints = if (mode == MixMode.CROSSFADE)
@@ -306,7 +316,7 @@ class AutomixController(
         val incomingDuration = app.analysisController.analysis(incomingTrack.id)?.durationSec?.toDouble()
             ?: incomingTrack.durationSeconds
         val points = cord.kasane.music.playback.MusicTimeline.constrain(rawPoints, durationMs / 1000.0,
-            incomingDuration, intervals(outgoingTrack.id, durationMs / 1000.0), intervals(incomingTrack.id, incomingDuration)) ?: return
+            incomingDuration, intervals(outgoingTrack, durationMs / 1000.0), intervals(incomingTrack, incomingDuration)) ?: return
         if (primedGeometry != null && primedGeometry != points && fadeStartedFor == null) cancelOverlap("music boundaries updated")
 
         // An overlap that would consume the entire incoming track is not a mix — it is a

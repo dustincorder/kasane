@@ -149,9 +149,11 @@ class DesktopApp(
     /** User-chosen scrobbling (Last.fm / ListenBrainz); queue survives restarts in scrobbles.json. */
     val scrobbler = cord.kasane.music.scrobble.Scrobbler(scope,
         cord.kasane.music.scrobble.JsonScrobbleQueueStore(File(root, "scrobbles.json")))
+    // Own-DSP silence is unconditional here: this assembly feeds Automix cue placement only
+    // (linear playback is mpv and does not skip), and a mix never belongs in digital silence.
     private fun skippedIntervals(id: String, duration: Double): List<cord.kasane.music.playback.SkipInterval> =
         (if (settings.prefs.value.skipNonMusic) musicSegments.intervals(id, duration) else emptyList()) +
-        (if (settings.prefs.value.skipSilence) analysis.analysisFor(id)?.silence.orEmpty() else emptyList())
+        analysis.analysisFor(id)?.silence.orEmpty()
     /** Smart Mix glue: offline-library + radio candidates, explainable scoring, transition points. */
     private val analysisDownload = cord.kasane.music.analysis.AnalysisDownload(http, File(root, "analysis-input"))
     private val automix = cord.kasane.desktop.playback.DesktopAutomix(analysis, offline, intelligence,

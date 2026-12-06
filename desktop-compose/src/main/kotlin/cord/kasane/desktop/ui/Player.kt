@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,6 +72,8 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -78,6 +81,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -246,72 +250,88 @@ fun PlayerBar(
                 val barWidth = maxWidth
                 val track = state.current
                 val miniMode = barWidth < 560.dp
-                val showShuffleRepeat = barWidth >= 880.dp
-                val showVolume = barWidth >= 960.dp
+                val showShuffleRepeat = barWidth >= 820.dp
+                val showVolume = barWidth >= 860.dp
                 val showAutomixChip = barWidth >= 1260.dp
-                val showWorkAndDeviceChips = barWidth >= 1520.dp
-
+                val showWorkAndDeviceChips = barWidth >= 1480.dp
+                // Desktop hit targets are 32–36 dp per design-system.md; overriding M3's 48 dp mobile
+                // floor inside PlayerBar prevents hidden 48 dp boxes from pushing Expand/Volume off-screen.
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
                 if (miniMode) {
-                    // Compact tiling mini-player (<560 dp): core transport + Queue + Expand always reachable
-                    Row(
-                        Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    val progress = if (state.durationSec > 0.0) (state.positionSec / state.durationSec).toFloat().coerceIn(0f, 1f) else 0f
+                    Column(Modifier.fillMaxWidth()) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(2.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
+                        )
                         Row(
-                            Modifier
-                                .weight(1f)
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable(enabled = track != null, onClick = onExpand)
-                                .padding(vertical = 4.dp),
+                            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            if (track != null) {
-                                cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), MaterialTheme.shapes.small)
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(enabled = track != null, onClick = onExpand)
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (track != null) {
+                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), MaterialTheme.shapes.small)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                } else {
+                                    Text("Nothing playing", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (barWidth >= 380.dp) {
+                                IconButton(onClick = controls::previous, enabled = track != null, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Filled.SkipPrevious, "Previous", Modifier.size(20.dp))
+                                }
+                            }
+                            cord.kasane.ui.components.KasaneMorphPlayButton(
+                                isPlaying = state.isPlaying,
+                                isLoading = state.isLoading,
+                                onClick = controls::toggle,
+                                enabled = track != null,
+                                size = 38.dp,
+                                iconSize = 20.dp,
+                            )
+                            IconButton(onClick = controls::next, enabled = state.canNext, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Filled.SkipNext, "Next", Modifier.size(20.dp))
+                            }
+                            if (queueOpen) {
+                                FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Close queue", modifier = Modifier.size(18.dp))
                                 }
                             } else {
-                                Text("Nothing playing", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                IconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Open queue", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                        }
-                        FilledIconButton(
-                            onClick = controls::toggle,
-                            enabled = track != null,
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            if (state.isLoading) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                            } else {
-                                Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Play", Modifier.size(20.dp))
+                            IconButton(onClick = onExpand, enabled = track != null, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Outlined.OpenInFull, "Expand Now Playing", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                        IconButton(onClick = controls::next, enabled = state.canNext, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Filled.SkipNext, "Next", Modifier.size(20.dp))
-                        }
-                        if (queueOpen) {
-                            FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.QueueMusic, "Close queue", modifier = Modifier.size(18.dp))
-                            }
-                        } else {
-                            IconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.QueueMusic, "Open queue", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        IconButton(onClick = onExpand, enabled = track != null, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Outlined.OpenInFull, "Expand Now Playing", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else {
+                    val symmetricSides = barWidth >= 1220.dp
+                    val barHeight = if (showAutomixChip || showWorkAndDeviceChips) 86.dp else 78.dp
                     Row(
-                        Modifier.fillMaxWidth().height(74.dp).padding(horizontal = 14.dp),
+                        Modifier.fillMaxWidth().height(barHeight).padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
-                            if (barWidth >= 1080.dp) Modifier.width(280.dp) else Modifier.widthIn(max = if (barWidth < 880.dp) 200.dp else 280.dp),
+                            if (symmetricSides) Modifier.width(332.dp) else Modifier.widthIn(max = if (barWidth < 860.dp) 180.dp else 230.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (track != null) {
@@ -370,131 +390,136 @@ fun PlayerBar(
                             )
                         }
 
-                        Column(if (barWidth >= 1080.dp) Modifier.width(280.dp) else Modifier,
-                            horizontalAlignment = Alignment.End) {
+                        Column(
+                            modifier = if (symmetricSides) Modifier.width(332.dp) else Modifier,
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                        ) {
                             if (showAutomixChip || showWorkAndDeviceChips) Row(
-                                Modifier.heightIn(max = 24.dp).horizontalScroll(rememberScrollState()),
+                                Modifier.heightIn(max = 32.dp).horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-
-                            if (deviceLabel != null && showWorkAndDeviceChips) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = MaterialTheme.shapes.small,
-                                    modifier = Modifier.padding(end = 4.dp),
-                                ) {
-                                    Text(
-                                        deviceLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 140.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-                            if (showWorkAndDeviceChips) workChip()
-                            if (showAutomixChip) automixChip()
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically) {
-                            if (lyricsOpen) {
-                                FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Outlined.Lyrics, "Close lyrics", modifier = Modifier.size(20.dp))
-                                }
-                            } else {
-                                IconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(36.dp)) {
-                                    Icon(
-                                        Icons.Outlined.Lyrics,
-                                        "Show lyrics",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            if (queueOpen) {
-                                FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Close queue", modifier = Modifier.size(20.dp))
-                                }
-                            } else {
-                                IconButton(onClick = onToggleQueue, modifier = Modifier.size(36.dp)) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.QueueMusic,
-                                        "Open queue",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            deviceButton()
-                            if (showVolume) {
-                                var volumeDrag by remember { mutableStateOf<Float?>(null) }
-                                var volumeWheel by remember { mutableStateOf<Float?>(null) }
-                                val sendVolume = rememberCoalesced<Float>(80) { controls.setVolume(it) }
-                                LaunchedEffect(state.volume) {
-                                    volumeWheel?.let { if (kotlin.math.abs(state.volume - it) < 0.02f) volumeWheel = null }
-                                }
-                                val currentVol = volumeDrag ?: volumeWheel ?: state.volume
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
-                                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                                        if (delta != 0f) {
-                                            val next = ((volumeWheel ?: state.volume) - delta * 0.05f).coerceIn(0f, 1f)
-                                            volumeWheel = next
-                                            sendVolume(next)
-                                            event.changes.forEach { it.consume() }
-                                        }
-                                    },
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            if (currentVol > 0.01f) {
-                                                preMuteVolume = currentVol
-                                                controls.setVolume(0f)
-                                            } else {
-                                                controls.setVolume(preMuteVolume.coerceAtLeast(0.2f))
-                                            }
-                                        },
-                                        modifier = Modifier.size(34.dp),
+                                if (deviceLabel != null && showWorkAndDeviceChips) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = MaterialTheme.shapes.small,
+                                        modifier = Modifier.padding(end = 4.dp),
                                     ) {
+                                        Text(
+                                            deviceLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 140.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+                                if (showWorkAndDeviceChips) workChip()
+                                if (showAutomixChip) automixChip()
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (lyricsOpen) {
+                                    FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Outlined.Lyrics, "Close lyrics", modifier = Modifier.size(19.dp))
+                                    }
+                                } else {
+                                    IconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
                                         Icon(
-                                            when {
-                                                currentVol <= 0.01f -> Icons.AutoMirrored.Outlined.VolumeOff
-                                                currentVol < 0.5f -> Icons.AutoMirrored.Outlined.VolumeDown
-                                                else -> Icons.AutoMirrored.Outlined.VolumeUp
-                                            },
-                                            if (currentVol <= 0.01f) "Unmute" else "Mute",
+                                            Icons.Outlined.Lyrics,
+                                            "Show lyrics",
                                             modifier = Modifier.size(19.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    KasaneSlider(
-                                        value = currentVol,
-                                        compact = true,
-                                        onValueChange = { volumeDrag = it; sendVolume(it) },
-                                        onValueChangeFinished = { volumeDrag?.let(controls::setVolume); volumeDrag = null },
-                                        modifier = Modifier.width(84.dp),
+                                }
+                                if (queueOpen) {
+                                    FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.AutoMirrored.Filled.QueueMusic, "Close queue", modifier = Modifier.size(19.dp))
+                                    }
+                                } else {
+                                    IconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.QueueMusic,
+                                            "Open queue",
+                                            modifier = Modifier.size(19.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                deviceButton()
+                                if (showVolume) {
+                                    var volumeDrag by remember { mutableStateOf<Float?>(null) }
+                                    var volumeWheel by remember { mutableStateOf<Float?>(null) }
+                                    val sendVolume = rememberCoalesced<Float>(80) { controls.setVolume(it) }
+                                    LaunchedEffect(state.volume) {
+                                        volumeWheel?.let { if (kotlin.math.abs(state.volume - it) < 0.02f) volumeWheel = null }
+                                    }
+                                    val currentVol = volumeDrag ?: volumeWheel ?: state.volume
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+                                            val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                            if (delta != 0f) {
+                                                val next = ((volumeWheel ?: state.volume) - delta * 0.05f).coerceIn(0f, 1f)
+                                                volumeWheel = next
+                                                sendVolume(next)
+                                                event.changes.forEach { it.consume() }
+                                            }
+                                        },
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                if (currentVol > 0.01f) {
+                                                    preMuteVolume = currentVol
+                                                    controls.setVolume(0f)
+                                                } else {
+                                                    controls.setVolume(preMuteVolume.coerceAtLeast(0.2f))
+                                                }
+                                            },
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
+                                            Icon(
+                                                when {
+                                                    currentVol <= 0.01f -> Icons.AutoMirrored.Outlined.VolumeOff
+                                                    currentVol < 0.5f -> Icons.AutoMirrored.Outlined.VolumeDown
+                                                    else -> Icons.AutoMirrored.Outlined.VolumeUp
+                                                },
+                                                if (currentVol <= 0.01f) "Unmute" else "Mute",
+                                                modifier = Modifier.size(19.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        KasaneSlider(
+                                            value = currentVol,
+                                            compact = true,
+                                            onValueChange = { volumeDrag = it; sendVolume(it) },
+                                            onValueChangeFinished = { volumeDrag?.let(controls::setVolume); volumeDrag = null },
+                                            modifier = Modifier.width(if (barWidth >= 1120.dp) 100.dp else 80.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(2.dp))
+                                }
+                                IconButton(
+                                    onClick = onExpand,
+                                    enabled = track != null,
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.OpenInFull,
+                                        "Expand Now Playing",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Spacer(Modifier.width(2.dp))
-                            }
-                            IconButton(
-                                onClick = onExpand,
-                                enabled = track != null,
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.OpenInFull,
-                                    "Expand Now Playing",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
                             }
                         }
                     }
+                }
                 }
             }
             if (state.error != null && state.current != null) {
@@ -741,8 +766,8 @@ fun NowPlaying(
         color = colors.background,
         modifier = Modifier
             .fillMaxSize()
+            .offset { androidx.compose.ui.unit.IntOffset(0, dismissOffset.value.toInt()) }
             .graphicsLayer {
-                translationY = dismissOffset.value
                 alpha = (1f - (dismissOffset.value / 560f)).coerceIn(0.35f, 1f)
             },
     ) {

@@ -151,6 +151,7 @@ fun KasaneSpiralMark(modifier: Modifier = Modifier) {
 /**
  * Shared expressive empty/error state with tonal icon badge, clear hierarchy, and optional CTA(s).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun KasaneEmptyState(
     icon: ImageVector,
@@ -164,69 +165,79 @@ fun KasaneEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val pad = if (compact) PaddingValues(horizontal = 24.dp, vertical = 28.dp)
-    else PaddingValues(horizontal = 32.dp, vertical = 48.dp)
-    Column(
-        modifier = modifier.fillMaxWidth().padding(pad),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Surface(
-            color = colors.surfaceContainerHigh,
-            shape = RoundedCornerShape(16.dp),
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val tight = compact || maxHeight < 380.dp
+        val ultraTight = maxHeight < 290.dp
+        val pad = when {
+            ultraTight -> PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+            tight -> PaddingValues(horizontal = 24.dp, vertical = 20.dp)
+            else -> PaddingValues(horizontal = 32.dp, vertical = 40.dp)
+        }
+        Column(
             modifier = Modifier
-                .size(if (compact) 48.dp else 56.dp)
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
+                .fillMaxWidth()
+                .then(if (maxHeight < 340.dp) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(pad),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(if (compact) 22.dp else 26.dp),
+            Surface(
+                color = colors.surfaceContainerHigh,
+                shape = RoundedCornerShape(if (tight) 14.dp else 16.dp),
+                modifier = Modifier
+                    .size(if (tight) 46.dp else 56.dp)
+                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(if (tight) 14.dp else 16.dp)),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(if (tight) 22.dp else 26.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(if (tight) 10.dp else 16.dp))
+            Text(
+                text = title,
+                style = if (tight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(top = if (tight) 4.dp else 6.dp)
+                        .widthIn(max = 400.dp),
                 )
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-            color = colors.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        if (subtitle.isNotBlank()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .widthIn(max = 400.dp),
-            )
-        }
-        if ((actionLabel != null && onAction != null) || (secondaryActionLabel != null && onSecondaryAction != null)) {
-            androidx.compose.foundation.layout.FlowRow(
-                modifier = Modifier.padding(top = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (actionLabel != null && onAction != null) {
-                    androidx.compose.material3.Button(
-                        onClick = onAction,
-                        shapes = androidx.compose.material3.ButtonDefaults.shapes(),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(actionLabel)
+            if ((actionLabel != null && onAction != null) || (secondaryActionLabel != null && onSecondaryAction != null)) {
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier.padding(top = if (tight) 14.dp else 22.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (actionLabel != null && onAction != null) {
+                        androidx.compose.material3.Button(
+                            onClick = onAction,
+                            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                            modifier = Modifier.heightIn(min = 44.dp),
+                        ) {
+                            Text(actionLabel, style = MaterialTheme.typography.labelLargeEmphasized)
+                        }
                     }
-                }
-                if (secondaryActionLabel != null && onSecondaryAction != null) {
-                    OutlinedButton(
-                        onClick = onSecondaryAction,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(secondaryActionLabel)
+                    if (secondaryActionLabel != null && onSecondaryAction != null) {
+                        OutlinedButton(
+                            onClick = onSecondaryAction,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.heightIn(min = 44.dp),
+                        ) {
+                            Text(secondaryActionLabel)
+                        }
                     }
                 }
             }

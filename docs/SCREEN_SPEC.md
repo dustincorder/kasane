@@ -383,9 +383,16 @@ show the incoming identity after a completed fade. Seeking cancels/re-arms the a
 AUTOMIX/SMART_MIX may reorder the upcoming queue (explicit owner decision); current/history
 stay fixed. Display match percentage only when both analyses exist; unknown is not 50% match.
 
-Desktop's fixed side regions must reserve the entire utility row for controls. Secondary
-activity/Automix/device text occupies a bounded, horizontally scrollable row above it; these
-labels cannot push the volume slider or transport outside the window.
+Desktop's fixed side regions (`332 dp` symmetric on `>= 1220 dp`, elastic `wrapContentWidth`
+below) must reserve the entire utility row for controls, and `PlayerBar` scopes desktop
+`LocalMinimumInteractiveComponentSize` to `32 dp` (`design-system.md` desktop norm) so M3's
+`48 dp` mobile floor never pushes `Expand` or the volume slider off-screen. Compact sliders
+(`PlayerBar` seek/volume) use a continuous `4.5–6 dp` pill track with a circular thumb
+rather than M3's `16 dp` gapped track, which slices short inline volume bars in two.
+Secondary activity/Automix/device text occupies a bounded `32 dp` horizontally scrollable
+row above the utility controls; in `< 560 dp` mini-player mode a `2 dp` progress line runs
+along the top edge and `Previous` (`>= 380 dp`), `Play/Pause`, `Next`, `Queue`, and `Expand`
+remain visible.
 
 
 ### Portable sound presets and automatic trimming

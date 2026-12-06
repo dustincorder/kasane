@@ -127,7 +127,15 @@ object CatalogJsonParser {
         var subtitle = if (row != null && type == CatalogKind.SONG) byline?.artist.orEmpty() else stripTypeLabel(text(subtitleObj))
         // Rows carry a trailing audience figure ("Channel • 12M views") — it is not a name, drop it.
         subtitle = subtitle.replace(VIEWS_TAIL, "").trim()
-        return CatalogItem(id, type, title, subtitle, ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album)
+        // Video-vs-song as YouTube itself declares it: the overlay play button carries the watch
+        // endpoint's music config. OMV/UGC rows are video content (boundary margins apply in Automix);
+        // ATV art tracks and absent values are plain audio.
+        val videoType = body.optJsonObject("overlay")?.optJsonObject("musicItemThumbnailOverlayRenderer")
+            ?.optJsonObject("content")?.optJsonObject("musicPlayButtonRenderer")
+            ?.optJsonObject("playNavigationEndpoint")?.optJsonObject("watchEndpointMusicSupportedConfigs")
+            ?.optJsonObject("watchEndpointMusicConfig")?.optString("musicVideoType")?.takeIf { it.isNotBlank() }
+        return CatalogItem(id, type, title, subtitle, ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album,
+            videoType = videoType)
     }
     private fun rows(value: JsonElement?, requested: CatalogKind? = null): List<CatalogItem> {
         val result = mutableListOf<CatalogItem>()

@@ -131,8 +131,12 @@ class DesktopAutomix(
 
     fun safePoints(points: TransitionPoints, outgoing: Track, incoming: Track, duration: Double): TransitionPoints? {
         requestSegments(outgoing.id); requestSegments(incoming.id)
-        return cord.kasane.music.playback.MusicTimeline.constrain(points, duration,
-            analysis.analysisFor(incoming.id)?.durationSec?.toDouble() ?: incoming.durationSeconds,
-            skippedIntervals(outgoing.id, duration), skippedIntervals(incoming.id, incoming.durationSeconds))
+        // Video-content boundary margins join the measured/sponsor skips — same automix rule as Android.
+        val outSkip = skippedIntervals(outgoing.id, duration).let { base ->
+            if (outgoing.needsVideoMargin) base + cord.kasane.music.playback.MusicTimeline.videoMargins(duration) else base }
+        val inDuration = analysis.analysisFor(incoming.id)?.durationSec?.toDouble() ?: incoming.durationSeconds
+        val inSkip = skippedIntervals(incoming.id, incoming.durationSeconds).let { base ->
+            if (incoming.needsVideoMargin) base + cord.kasane.music.playback.MusicTimeline.videoMargins(inDuration) else base }
+        return cord.kasane.music.playback.MusicTimeline.constrain(points, duration, inDuration, outSkip, inSkip)
     }
 }

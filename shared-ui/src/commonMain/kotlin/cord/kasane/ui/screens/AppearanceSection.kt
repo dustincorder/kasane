@@ -1,5 +1,6 @@
 package cord.kasane.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -105,7 +107,13 @@ fun AppearanceSection(
         var customOpen by remember { mutableStateOf(source == AccentSource.MANUAL && !isPresetMatch) }
         val colors = MaterialTheme.colorScheme
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = if (showSectionHeader) 0.dp else 10.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val inline = maxWidth >= 500.dp
                 if (inline) {
@@ -338,26 +346,39 @@ fun AppearanceSection(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSegmentedControl(mode: ThemeMode, onMode: (ThemeMode) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
     BoxWithConstraints(modifier) {
         val stacked = maxWidth < 220.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
         val items: @Composable (Modifier) -> Unit = { itemModifier ->
             ThemeMode.entries.forEachIndexed { index, item ->
-                androidx.compose.material3.ToggleButton(
-                    checked = mode == item,
+                val selected = mode == item
+                androidx.compose.material3.OutlinedToggleButton(
+                    checked = selected,
                     onCheckedChange = { onMode(item) },
-                    modifier = itemModifier,
+                    modifier = itemModifier.semantics { role = Role.RadioButton },
+                    border = if (selected) BorderStroke(1.dp, Color.Transparent) else BorderStroke(1.dp, colors.outlineVariant),
+                    colors = androidx.compose.material3.ToggleButtonDefaults.colors(
+                        containerColor = colors.surfaceContainerHigh.copy(alpha = 0.35f),
+                        contentColor = colors.onSurfaceVariant,
+                        checkedContainerColor = colors.primaryContainer,
+                        checkedContentColor = colors.onPrimaryContainer,
+                    ),
                     shapes = when {
-                        stacked -> androidx.compose.material3.ToggleButtonDefaults.shapesFor(androidx.compose.material3.ToggleButtonDefaults.size)
+                        stacked -> androidx.compose.material3.ToggleButtonDefaults.shapesFor(androidx.compose.material3.ToggleButtonDefaults.MinHeight)
                         index == 0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
                         index == ThemeMode.entries.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
                 ) {
-                    Text(when (item) {
-                        ThemeMode.SYSTEM -> "System"
-                        ThemeMode.LIGHT -> "Light"
-                        ThemeMode.DARK -> "Dark"
-                    }, maxLines = 1)
+                    Text(
+                        when (item) {
+                            ThemeMode.SYSTEM -> "System"
+                            ThemeMode.LIGHT -> "Light"
+                            ThemeMode.DARK -> "Dark"
+                        },
+                        style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
                 }
             }
         }

@@ -49,6 +49,7 @@ data class CachedCatalogItemEntity(
     val durationSeconds: Double,
     val updatedAt: Long,
     val album: String? = null,
+    val videoType: String? = null,
 )
 
 @Entity(tableName = "catalog_cache_shelf_item", primaryKeys = ["scopeKey", "cacheKey", "shelfIndex", "position"], indices = [Index("itemKey")])
@@ -179,7 +180,7 @@ interface LyricsDao {
     entities = [TrackRecord::class, FavoriteEntity::class, HistoryEntity::class, CachedCatalogPageRecord::class,
         CachedCatalogShelfRecord::class, CachedCatalogItemEntity::class, CachedCatalogShelfItemRecord::class,
         cord.kasane.music.offline.AudioFileRecord::class, LyricsEntity::class, TrackMetadataEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class KasaneDatabase : RoomDatabase() {
@@ -265,7 +266,7 @@ abstract class KasaneDatabase : RoomDatabase() {
                     shelf.items.forEachIndexed { position, item ->
                         val itemKey = cord.kasane.music.data.CatalogCache.itemKey(scopeKey, item)
                         itemRows[itemKey] = CachedCatalogItemEntity(itemKey, scopeKey, item.kind.name, item.id,
-                            item.title, item.subtitle, item.artwork, item.durationSeconds, now, item.album)
+                            item.title, item.subtitle, item.artwork, item.durationSeconds, now, item.album, item.videoType)
                         add(CachedCatalogShelfItemRecord(scopeKey, cacheKey, shelfIndex, position, itemKey))
                     }
                 }
@@ -294,6 +295,12 @@ abstract class KasaneDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS catalog_cache (scopeKey TEXT NOT NULL, cacheKey TEXT NOT NULL, pageJson TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(scopeKey, cacheKey))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_catalog_cache_updatedAt ON catalog_cache(updatedAt)")
+            }
+        }
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tracks` ADD COLUMN `videoType` TEXT")
+                db.execSQL("ALTER TABLE `catalog_cache_item` ADD COLUMN `videoType` TEXT")
             }
         }
         val MIGRATION_8_9 = object : Migration(8, 9) {
