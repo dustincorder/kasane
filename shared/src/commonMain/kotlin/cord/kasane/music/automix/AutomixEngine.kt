@@ -470,9 +470,23 @@ object AutomixEngine {
             val u = ((h xor (h ushr 33)) and 0xFFFF).toDouble() / 0xFFFF
             return (u - 0.5) * 0.06
         }
-        val jittered = scored.map { it to (it.score + jitter(it.track.id)).coerceIn(0.0, 1.0) }
+        // Rotation must be RELATIVE to the score scale, not absolute. Scores are multiplicative
+        // (diversity × vibe fit × join quality), so a looped/small pool legitimately compresses
+        // them toward zero — live-caught: repeated exact-plays stack the repeat penalty and every
+        // candidate lands at ~0.001. An additive ±0.03 jitter then dwarfs the actual scoring and
+        // the 0.045 window swallows the whole pool — the "random" pick (score=0.00 anomaly).
+        // Scaling both with the magnitude preserves the anti-rut intent at every scale.
+        // No floor on the scale: a floored window would re-introduce the absolute behavior at
+        // ultra-compressed scales. When everything ties at exactly zero every pick is equally
+        // bad anyway — full-pool rotation is then the honest outcome, not a defect.
+        val base = scored.maxOf { it.score }
+        val jitterScale = base * 0.06   // ±3% of the pool's best — same intent as ±0.03 at 0.5
+        val windowScale = base * 0.09   // rotation pool within 9% of best — same as 0.045 at 0.5
+        val jittered = scored.map {
+            it to (it.score + jitter(it.track.id) * (jitterScale / 0.06)).coerceIn(0.0, 1.0)
+        }
         val best = jittered.maxOf { it.second }
-        val pool = jittered.filter { it.second >= best - 0.045 }
+        val pool = jittered.filter { it.second >= best - windowScale }
         if (pool.size == 1) return pool.first().first
         val seed = (current.id.hashCode().toLong() * 31 + dayEpoch * 17)
         val idx = Math.floorMod((seed xor (seed ushr 33)).toInt(), pool.size)

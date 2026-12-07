@@ -335,4 +335,29 @@ class AutomixEngineTest {
             "manual steering stronger than auto: ${manual.score} vs ${auto.score}")
     }
 
+
+    // ---------------- Rotation scale relativity (score=0.00 anomaly) ----------------
+
+    @Test fun `compressed scores do not degenerate rotation into noise`() {
+        // Live-caught: a looped small pool stacks exact-repeat diversity penalties and every
+        // score compresses toward zero. The additive ±0.03 jitter and absolute 0.045 window
+        // then dominated the actual fit — the pick degenerated to near-random. With relative
+        // scaling the clearly-fitting candidate must keep winning even at compressed scales.
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f))
+        val fit = MixTrack("fit", analysis = analysis(121f, 7, false, -10f))   // strong musical fit
+        val bad = MixTrack("bad", analysis = analysis(95f, 6, true, -30f))     // distant everything
+        // simulate the looped-test reality: every candidate heavily replayed recently
+        // production feeds one entry per track (the last play) — exact-repeat penalty 0.05
+        val recent = listOf("fit", "bad").map { id -> Triple(id, "", 1_000L) }
+        val picks = (0L..5L).map { day ->
+            AutomixEngine.pickNext(cur, listOf(fit, bad), cfg, recent, dayEpoch = day)?.track?.id
+        }
+        assertTrue(picks.all { it == "fit" },
+            "fit must survive rotation at compressed scales, got $picks")
+        // and the scores really are compressed — the regression precondition is honest
+        val compressed = AutomixEngine.score(cur, fit, cfg, recent).score
+        assertTrue(compressed < 0.05, "precondition: diversity compresses, got $compressed")
+    }
+
 }

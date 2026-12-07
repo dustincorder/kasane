@@ -96,14 +96,18 @@ class AndroidAutomix(
         // fail (after burning the timeout on the boundary-critical path), and a pick it might
         // yield could not play anyway. Offline the candidate pool is honestly local-only —
         // the log says so once per pick instead of failing silently.
-        val networkUp = offline.networkUp()
+        // Honest offline truth is BOTH layers: the link-level network AND the in-app offline
+        // mode the user explicitly chose. Link-only gating was a latent hole — with offline mode
+        // on, a radio pick cannot resolve through the offline gate even when the link is up.
+        val networkUp = offline.networkUp() && !offline.offlineOnly
         if (settings.onlineCandidates && networkUp) {
             runCatching { ytProvider.catalog.radioPage(current.id, null) }.getOrNull()?.tracks.orEmpty()
                 .filter { it.id !in excludeIds && it.id != current.id }
                 .take(20)
                 .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
         } else if (settings.onlineCandidates && !networkUp) {
-            android.util.Log.i("KasaneAutomix", "smart mix: no network — offline candidates only")
+            val why = if (offline.offlineOnly) "offline mode on" else "no network"
+            android.util.Log.i("KasaneAutomix", "smart mix: $why — offline candidates only")
         }
         val dayEpoch = System.currentTimeMillis() / 86_400_000L
         val scored = AutomixEngine.pickNext(currentMix,
