@@ -1,5 +1,6 @@
 package cord.kasane.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -130,8 +131,9 @@ fun TrackListItem(
             DropdownMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-                shape = MaterialTheme.shapes.small,
+                shape = MaterialTheme.shapes.medium,
                 containerColor = colors.surfaceContainerHigh,
+                border = BorderStroke(1.dp, colors.outlineVariant),
             ) {
                 menu.forEach { e ->
                     DropdownMenuItem(

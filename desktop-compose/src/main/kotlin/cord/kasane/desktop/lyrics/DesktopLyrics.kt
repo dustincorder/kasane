@@ -45,6 +45,7 @@ private data class LyricsRecord(
     val offsetMs: Long = 0,
     val fetchedAtMs: Long = 0,
     val userPicked: Boolean = false,
+    val providerDurationMs: Long? = null,
 )
 
 /** JSON-file [LyricsStore]: raw provider payloads persist offline; parsing stays cheap on load. */
@@ -70,7 +71,8 @@ class FileLyricsStore(
 
     override suspend fun stored(trackId: String): StoredLyrics? = mutex.withLock {
         load()[trackId]?.let {
-            StoredLyrics(it.providerId, it.sourceRef, it.rawFormat, it.rawPayload, it.offsetMs, it.fetchedAtMs, it.userPicked)
+            StoredLyrics(it.providerId, it.sourceRef, it.rawFormat, it.rawPayload, it.offsetMs, it.fetchedAtMs, it.userPicked,
+                providerDurationMs = it.providerDurationMs)
         }
     }
 
@@ -80,7 +82,8 @@ class FileLyricsStore(
         val sameSource = previous != null && previous.providerId == entry.providerId && previous.rawPayload == entry.rawPayload
         map[trackId] = LyricsRecord(entry.providerId, entry.sourceRef, entry.rawFormat, entry.rawPayload,
             offsetMs = if (sameSource) previous!!.offsetMs else entry.offsetMs,
-            fetchedAtMs = now(), userPicked = if (sameSource) previous!!.userPicked else entry.userPicked)
+            fetchedAtMs = now(), userPicked = if (sameSource) previous!!.userPicked else entry.userPicked,
+            providerDurationMs = entry.providerDurationMs)
         flush()
     }
 
@@ -93,7 +96,7 @@ class FileLyricsStore(
 
     override suspend fun setChoice(trackId: String, entry: StoredLyrics): Unit = mutex.withLock {
         load()[trackId] = LyricsRecord(entry.providerId, entry.sourceRef, entry.rawFormat, entry.rawPayload,
-            entry.offsetMs, now(), userPicked = true)
+            entry.offsetMs, now(), userPicked = true, providerDurationMs = entry.providerDurationMs)
         flush()
     }
 }

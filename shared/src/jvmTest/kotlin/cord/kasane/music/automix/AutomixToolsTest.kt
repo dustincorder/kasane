@@ -1,6 +1,7 @@
 package cord.kasane.music.automix
 
 import cord.kasane.music.analysis.BeatSection
+import cord.kasane.music.analysis.Segment
 import cord.kasane.music.analysis.TrackAnalysis
 import cord.kasane.music.analysis.VocalSection
 import kotlin.math.abs
@@ -147,4 +148,37 @@ class AutomixToolsTest {
         assertEquals(1f, plan.incomingSpeed)
     }
 
+    // ------- PRYOMKA-1: the crossfade must never punch a hole -------
+    @Test fun `crossfade envelope keeps total power constant across the whole fade`() {
+        val fade = 6.0
+        var t = 0.0
+        while (t <= fade) {
+            val out = AutomixTools.gainOut(AutomixTools.TransitionTool.CROSSFADE, t, fade)
+            val inn = AutomixTools.gainIn(AutomixTools.TransitionTool.CROSSFADE, t, fade)
+            val power = out * out + inn * inn
+            assertEquals("equal-power sum must hold at t=$t", 1.0, power, 1e-9)
+            // no discontinuities: consecutive 50ms ticks (the execution cadence) never jump
+            if (t > 0.05) {
+                val po = AutomixTools.gainOut(AutomixTools.TransitionTool.CROSSFADE, t - 0.05, fade)
+                val pi = AutomixTools.gainIn(AutomixTools.TransitionTool.CROSSFADE, t - 0.05, fade)
+                assertTrue("out step too big at t=$t", kotlin.math.abs(out - po) < 0.03)
+                assertTrue("in step too big at t=$t", kotlin.math.abs(inn - pi) < 0.03)
+            }
+            t += 0.05
+        }
+    }
+
+    @Test fun `fallback geometry completes the fade inside the stream with margin`() {
+        // unanalyzed outgoing of 200s, fade 6s: the fade must END no later than end-1.2s,
+        // or a truncated real stream fires EOF mid-fade and kills the outgoing deck instantly
+        val pts = AutomixEngine.transitionPoints(null, null, 6.0, outgoingDurationHintSec = 200.0)
+        assertTrue("fade end ${pts.outroStartSec + pts.fadeSec} must respect the EOF margin in 200s",
+            pts.outroStartSec + pts.fadeSec <= 200.0 - AutomixEngine.EOF_SAFETY_MARGIN_SEC + 1e-9)
+        // structural points are clamped the same way even when analysis wants the very tail
+        val a = TrackAnalysis(version = 4, durationSec = 200f, bpm = 120f,
+            structure = listOf(Segment(193.5f, 200f, 2, Segment.LBL_OUTRO)))
+        val sp = AutomixEngine.transitionPoints(a, null, 6.0, outgoingDurationHintSec = 200.0)
+        assertTrue("structural fade end ${sp.outroStartSec + sp.fadeSec} must respect the EOF margin",
+            sp.outroStartSec + sp.fadeSec <= 200.0 - AutomixEngine.EOF_SAFETY_MARGIN_SEC + 1e-9)
+    }
 }

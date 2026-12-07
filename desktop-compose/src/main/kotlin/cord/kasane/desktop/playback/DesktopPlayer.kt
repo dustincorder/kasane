@@ -216,7 +216,8 @@ class DesktopPlayer(
         val baseFade = settings.crossfadeSec
         val geoPoints = if (settings.mode == MixMode.CROSSFADE) null else mix.pointsFor(track.id, next.id, baseFade)
         val pointsObj = cord.kasane.music.automix.TransitionPoints(
-            outroStartSec = geoPoints?.outroStartSec?.takeIf { it > 0.25 } ?: (s.durationSec - baseFade - 0.25).coerceAtLeast(0.0),
+            outroStartSec = geoPoints?.outroStartSec?.takeIf { it > 0.25 } ?:
+            (s.durationSec - baseFade - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0),
             introStartSec = geoPoints?.introStartSec ?: 0.0,
             fadeSec = geoPoints?.fadeSec ?: baseFade,
             structureBased = geoPoints?.structureBased == true,
@@ -249,7 +250,7 @@ class DesktopPlayer(
         if (s.durationSec < fadeSec + 6.0 && plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) return // too short to mix meaningfully — plain cut
         val points = pointsObj
         val outroStart = points?.outroStartSec?.takeIf { it > 0.25 }
-            ?: (s.durationSec - fadeSec - 0.25).coerceAtLeast(0.0)
+            ?: (s.durationSec - fadeSec - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0)
         val introStart = points?.introStartSec ?: 0.0
         if (mixPrimingFor != next.id && mixPreparedFor != next.id && s.positionSec >= (outroStart - PREP_LEAD_SEC).coerceAtLeast(0.0))
             primeOverlap(track, next, introStart)

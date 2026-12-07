@@ -63,7 +63,18 @@ class AutomixController(
     private var userVolumeAtFade: Float = 1f
     private var fadeStartRealtimeMs: Long = 0L
     private var fadeSecActive: Double = 0.0
+    /** Last applied incoming gain fraction 0..1 — the handoff continuity anchor: a mid-fade EOF
+     *  must pick the incoming loudness up from HERE, never dip to zero and never jump to full. */
+    @Volatile private var lastInFraction: Float = 0f
+    /** Publishes the honest plain-boundary state so the queue badge stops pretending. */
+    private fun publishNoMix(outgoingTrack: Track, reason: String) {
+        AutomixLiveBadgeBus.byMediaId[outgoingTrack.id] =
+            cord.kasane.music.automix.AutomixTools.QueueTransitionInfo(noMixReason = reason)
+    }
+
     private val smartPickedFor = mutableSetOf<String>()
+    /** Boundaries already explained as impossible — the no-mix log fires once per boundary. */
+    private var unexplainedFor: String? = null
     /** Session tool histogram — the owner's "why is everything a crossfade" answer in aggregate. */
     private val toolCounts = mutableMapOf<cord.kasane.music.automix.AutomixTools.TransitionTool, Int>()
     private var unanalyzedOutCount = 0
@@ -126,9 +137,13 @@ class AutomixController(
                             player.setPlaybackSpeed(1f)
                         }
                     }
-                    // Keep the new main item muted while its seek/buffer settles. The watcher
-                    // cannot start another transition until this handoff job completes.
-                    player.volume = 0f
+                    // Continuity handoff: the incoming deck is ALREADY audible on the standby at
+                    // lastInFraction of the user volume — a fade completed healthy means 1.0, a
+                    // mid-fade EOF means a partial level. The main player inherits exactly that
+                    // level (never a dip to zero, which punches a hole; never an instant jump to
+                    // full, which slams the loudness) and glides to full over a short settle.
+                    val inFr = lastInFraction.coerceIn(0f, 1f)
+                    player.volume = userVolumeAtFade * inFr
                     val released = sb
                     standby = null
                     handoffStandby = released
@@ -146,10 +161,21 @@ class AutomixController(
                                 st == Player.STATE_ENDED || st == Player.STATE_IDLE) break
                             delay(50); waited += 50
                         }
+                        // Main is rendering: the standby copy bows out over the same short window
+                        // the main volume glides to full — two aligned copies never sum harshly
+                        // because their levels move in opposite directions.
+                        val startIn = inFr
+                        val steps = 8
+                        for (i in 1..steps) {
+                            val f = i / steps.toFloat()
+                            player.volume = userVolumeAtFade * (startIn + (1f - startIn) * f)
+                            released.volume = userVolumeAtFade * inFr * (1f - f)
+                            delay(50)
+                        }
                         player.volume = userVolumeAtFade
                         runCatching { released.stop(); released.release() }
                         handoffStandby = null
-                        android.util.Log.i("KasaneAutomix", "handoff complete volume restored=${userVolumeAtFade} waited=${waited}ms")
+                        android.util.Log.i("KasaneAutomix", "handoff complete volume restored=${userVolumeAtFade} waited=${waited}ms inFrom=%.2f".format(startIn))
                     }
                 } else {
                     player.volume = userVolumeAtFade
@@ -222,7 +248,7 @@ class AutomixController(
     private fun clearOverlap() {
         overlapOutgoing = null; overlapIncomingIndex = -1
         primedGeometry = null
-        primedFor = null; fadeStartedFor = null; badgePlannedFor = null
+        primedFor = null; fadeStartedFor = null; badgePlannedFor = null; unexplainedFor = null
         AutomixLiveBadgeBus.upcoming = null
         AutomixLiveBadgeBus.transition = null
     }
@@ -314,7 +340,8 @@ class AutomixController(
         // Transition geometry: AUTOMIX/SMART_MIX read structure; CROSSFADE is honest fallback.
         val rawPoints = if (mode == MixMode.CROSSFADE)
             cord.kasane.music.automix.TransitionPoints(
-                outroStartSec = (durationMs / 1000.0) - fadeSec - 0.25, introStartSec = 0.0,
+                outroStartSec = (durationMs / 1000.0) - fadeSec - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC,
+                introStartSec = 0.0,
                 fadeSec = fadeSec, structureBased = false, reason = "crossfade mode — uniform time geometry")
         else automix.pointsFor(outgoingTrack.id, incomingTrack.id, fadeSec, durationMs / 1000.0)
 
@@ -331,7 +358,17 @@ class AutomixController(
             else -> metadataDur
         }
         val points = cord.kasane.music.playback.MusicTimeline.constrain(rawPoints, durationMs / 1000.0,
-            incomingDuration, intervals(outgoingTrack, durationMs / 1000.0), intervals(incomingTrack, incomingDuration)) ?: return
+            incomingDuration, intervals(outgoingTrack, durationMs / 1000.0), intervals(incomingTrack, incomingDuration))
+        if (points == null) {
+            // Was a silent return — the boundary died with zero evidence (ПРИЁМКА-5).
+            if (unexplainedFor != boundaryKey) {
+                unexplainedFor = boundaryKey
+                android.util.Log.i("KasaneAutomix", "no-mix $boundaryKey: no musical region survives constraints " +
+                    "(silence/video margins/sponsorblock span the whole overlap window) — plain boundary")
+                publishNoMix(outgoingTrack, "no musical overlap region")
+            }
+            return
+        }
         if (primedGeometry != null && primedGeometry != points && fadeStartedFor == null) cancelOverlap("music boundaries updated")
 
         // An overlap that would consume the entire incoming track is not a mix — it is a
@@ -348,8 +385,34 @@ class AutomixController(
         }
 
         val schedule = AutomixTiming.schedule(
-            points.outroStartSec, points.introStartSec, fadeSec, durationMs / 1000.0) ?: return
+            points.outroStartSec, points.introStartSec, fadeSec, durationMs / 1000.0)
+        if (schedule == null) {
+            if (unexplainedFor != boundaryKey) {
+                unexplainedFor = boundaryKey
+                android.util.Log.i("KasaneAutomix", "no-mix $boundaryKey: transition geometry impossible " +
+                    "(tail shorter than a second or fade longer than the track) — plain boundary")
+                publishNoMix(outgoingTrack, "transition geometry impossible")
+            }
+            return
+        }
         val positionSec = player.currentPosition / 1000.0
+
+        // Seek-truthfulness (ПРИЁМКА-5): when the position is already past the fade window —
+        // classically after the user scrubbed into the last seconds — priming now would run a
+        // compressed instant-duck that reads as a hard skip, not a mix. The honest degradation
+        // is the plain natural end of the track. Inside the window the machinery still works:
+        // the ramp is media-clock driven, so a late start simply blends what remains.
+        val fadeWindowEnd = schedule.fadeStartSec + schedule.fadeSec
+        if (primedFor != boundaryKey && fadeStartedFor == null &&
+            AutomixTiming.fadeWindowPassed(positionSec, schedule)) {
+            if (unexplainedFor != boundaryKey) {
+                unexplainedFor = boundaryKey
+                android.util.Log.i("KasaneAutomix", "no-mix $boundaryKey: fade window passed " +
+                    "(pos=${"%.1f".format(positionSec)}s > window end ${"%.1f".format(fadeWindowEnd)}s, likely seeked past) — plain natural end")
+                publishNoMix(outgoingTrack, "fade window passed")
+            }
+            return
+        }
 
         // Publish transition explainability for the upcoming pair right away (once per boundary+vibe/mode)
         // so opening Queue at any point in the song shows the planned tool, % match, and measured BPM.
@@ -507,6 +570,7 @@ class AutomixController(
                 if (old != null) AutomixLiveBadgeBus.transition = cord.kasane.music.automix.LiveTransition(old, next, t.toFloat())
                 player.volume = (userVolumeAtFade * outF).toFloat()
                 sb.volume = (userVolumeAtFade * inF).toFloat()
+                lastInFraction = inF.toFloat()
                 // loudness scalar rides the fade: neutral at the start, full correction by the end
                 standbyDsp?.gainTarget = 1f + (plan.incomingGain - 1f) * t.toFloat()
                 if (t >= 1.0) {

@@ -61,6 +61,16 @@ object AutomixTiming {
     }
 
     /**
+     * Whether the fade window is already consumed at [positionSec] — the classic case being a
+     * user scrub into the last seconds. Starting the machinery now would produce a compressed
+     * instant-duck that reads as a hard skip, not a mix; the honest degradation is the plain
+     * natural end. The 0.8s slack is the smallest remainder that still sounds like a blend
+     * rather than a cut. Inside the window the media-clock-driven ramp copes fine.
+     */
+    fun fadeWindowPassed(positionSec: Double, schedule: Schedule): Boolean =
+        positionSec > schedule.fadeStartSec + schedule.fadeSec - 0.8
+
+    /**
      * Equal-power ramp factors at progress t (0..1): outgoing cos, incoming sin — the sum of
      * powers stays constant so the overlap doesn't dip or swell in loudness.
      */

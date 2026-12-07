@@ -29,11 +29,15 @@ class LrcLibProvider(private val baseUrl: String = "https://lrclib.net") : Lyric
     override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate? {
         // The strict tuple first — YouTube album naming often differs from LRCLIB's
         // ("Album - Single", deluxe tags), so the album-less variant is the next attempt.
-        strictGet(query, http, includeAlbum = true)?.let { return it }
-        if (query.album != null) strictGet(query, http, includeAlbum = false)?.let { return it }
-        // Exact-tuple miss: the search endpoint still knows the track — pick a confident hit
-        // (same recording by normalized title+artist, close duration) instead of reporting nothing.
-        return search(query, http).firstOrNull()
+        val strict = strictGet(query, http, includeAlbum = true)
+            ?: if (query.album != null) strictGet(query, http, includeAlbum = false) else null
+        // A strict hit with real timing is the most reliable answer possible — exact tuple
+        // AND exact duration. A plain-only strict hit is NOT terminal: the search index may
+        // hold a synced entry pressed against a different-length master (speed-up edits
+        // typically carry plain-only records of their own), which rescaling puts in place.
+        if (strict != null && strict.syncHint != LyricsSyncKind.PLAIN) return strict
+        val found = search(query, http).firstOrNull()
+        return found ?: strict
     }
 
     private suspend fun strictGet(query: LyricsQuery, http: LyricsHttpTransport, includeAlbum: Boolean): LyricsCandidate? {

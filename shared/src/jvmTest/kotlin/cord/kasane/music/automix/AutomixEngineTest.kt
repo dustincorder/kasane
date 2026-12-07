@@ -183,7 +183,7 @@ class AutomixEngineTest {
     @Test fun `fallback outro anchors at duration minus fade`() {
         val a = TrackAnalysis(version = 2, durationSec = 200f)
         val pts = AutomixEngine.transitionPoints(a, a, 8.0)
-        assertEquals(191.75, pts.outroStartSec, 0.01)
+        assertEquals(190.8, pts.outroStartSec, 0.01)
     }
 
     @Test fun `unanalyzed outgoing fades at the tail via player duration hint — never the start`() {
@@ -192,7 +192,7 @@ class AutomixEngineTest {
         // always knows the real duration; the honest fallback anchors at the tail.
         val pts = AutomixEngine.transitionPoints(null, null, 8.0, outgoingDurationHintSec = 151.0)
         assertFalse(pts.structureBased)
-        assertEquals(142.75, pts.outroStartSec, 0.01)
+        assertEquals(141.8, pts.outroStartSec, 0.01)
     }
 
     @Test fun `hint rescues analysis with garbage duration`() {
@@ -280,4 +280,59 @@ class AutomixEngineTest {
         assertTrue(manualMargin > autoMargin,
             "manual margin $manualMargin must exceed auto margin $autoMargin")
     }
+
+    // ---------------- Manual mood override steering (ПРИЁМКА-6) ----------------
+
+    private fun moodOf(vararg pairs: Pair<Mood, Float>) = MoodVector.of(*pairs, confidence = 0.8f)
+
+    @Test fun `manual relaxed override steers scoring away from energetic at equal musical fit`() {
+        // Owner scenario: manual override Relaxed 66% + Focused 34%, picks came out
+        // Aggressive/Energetic. With identical musical features only the mood can separate
+        // the candidates — and the relaxed one must win decisively.
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.ENERGETIC to 0.7f, Mood.AGGRESSIVE to 0.3f))
+        val energetic = MixTrack("en", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.ENERGETIC to 0.55f, Mood.AGGRESSIVE to 0.45f))
+        val relaxed = MixTrack("re", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.RELAXED to 0.66f, Mood.FOCUSED to 0.34f))
+        val target = MoodVector.of(Mood.RELAXED to 0.66f, Mood.FOCUSED to 0.34f, confidence = 1f)
+        val se = AutomixEngine.score(cur, energetic, cfg, targetMood = target, targetManual = true)
+        val sr = AutomixEngine.score(cur, relaxed, cfg, targetMood = target, targetManual = true)
+        assertTrue(sr.score > se.score,
+            "relaxed ${sr.score} must beat energetic ${se.score} under manual relaxed override")
+        assertTrue(sr.moodScore > se.moodScore + 0.3,
+            "mood separation decisive: ${sr.moodScore} vs ${se.moodScore}")
+    }
+
+    @Test fun `manual override beats the standing vibe in the target blend`() {
+        // HIGH_ENERGY vibe is the older standing preference; the manual Relaxed override just
+        // set by the user must dominate the effective target. Identical analyses isolate mood.
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX, vibe = SmartMixVibe.HIGH_ENERGY)
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.ENERGETIC to 0.7f, Mood.AGGRESSIVE to 0.3f))
+        val energetic = MixTrack("en", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.ENERGETIC to 0.55f, Mood.AGGRESSIVE to 0.45f))
+        val relaxed = MixTrack("re", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.RELAXED to 0.66f, Mood.FOCUSED to 0.34f))
+        val target = MoodVector.of(Mood.RELAXED to 0.66f, Mood.FOCUSED to 0.34f, confidence = 1f)
+        val se = AutomixEngine.score(cur, energetic, cfg, targetMood = target, targetManual = true)
+        val sr = AutomixEngine.score(cur, relaxed, cfg, targetMood = target, targetManual = true)
+        assertTrue(sr.moodScore > se.moodScore,
+            "manual relaxed must dominate even against HIGH_ENERGY vibe: ${sr.moodScore} vs ${se.moodScore}")
+    }
+
+    @Test fun `auto mood steers softer than manual`() {
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val cur = MixTrack("cur", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.ENERGETIC to 0.7f, Mood.AGGRESSIVE to 0.3f))
+        val relaxed = MixTrack("re", analysis = analysis(120f, 0, false, -10f),
+            mood = moodOf(Mood.RELAXED to 0.66f, Mood.FOCUSED to 0.34f))
+        val target = MoodVector.of(Mood.RELAXED to 0.66f, Mood.FOCUSED to 0.34f, confidence = 1f)
+        val manual = AutomixEngine.score(cur, relaxed, cfg, targetMood = target, targetManual = true)
+        val auto = AutomixEngine.score(cur, relaxed, cfg, targetMood = target, targetManual = false)
+        assertTrue(manual.score > auto.score,
+            "manual steering stronger than auto: ${manual.score} vs ${auto.score}")
+    }
+
 }

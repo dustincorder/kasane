@@ -54,4 +54,37 @@ object LyricsSync {
     fun seekPosition(line: LyricLine, offsetMs: Long = 0): Long = line.startMs + offsetMs
 
     const val BREAK_MIN_MS = 3_000L
+
+    /** Speed-edited recordings sit within this ratio band of the original; wider mismatches
+     *  are structurally different performances (live, extended) where uniform scaling is a lie. */
+    private const val SCALE_MIN_RATIO = 0.70
+    private const val SCALE_MAX_RATIO = 1.40
+
+    /**
+     * Uniformly rescales line and word timing when the lyrics were written against a
+     * different-length pressing of the same recording — the classic case being a
+     * "(Speed Up)"/"sped up"/"slowed" edit whose only lyrics entry is the original's.
+     * Speed edits are exact time-compressions, so the correct mapping is linear:
+     * `t_scaled = t * trackDuration / lyricsDuration` — not a constant offset.
+     *
+     * Conservative gates, all required: both durations known and positive, the mismatch
+     * exceeds the same-recording tolerance (otherwise there is nothing to fix), the ratio
+     * stays inside [SCALE_MIN_RATIO, SCALE_MAX_RATIO], and the document is timed at all.
+     * Returns the input unchanged when any gate fails; a scaled document is flagged
+     * [LyricsDocument.timeScaled] so the provenance stays honest.
+     */
+    fun scaleForRecording(doc: LyricsDocument, lyricsDurationMs: Long?, trackDurationMs: Long?): LyricsDocument {
+        if (!doc.hasTiming || doc.timeScaled) return doc
+        val source = lyricsDurationMs ?: return doc
+        val target = trackDurationMs ?: return doc
+        if (source <= 0 || target <= 0) return doc
+        if (kotlin.math.abs(source - target) <= 5_000) return doc
+        val ratio = target.toDouble() / source.toDouble()
+        if (ratio < SCALE_MIN_RATIO || ratio > SCALE_MAX_RATIO) return doc
+        fun Long.scale() = (this * ratio).toLong()
+        return doc.copy(timeScaled = true, lines = doc.lines.map { line ->
+            line.copy(startMs = line.startMs.scale(), endMs = line.endMs.scale(),
+                words = line.words.map { w -> w.copy(startMs = w.startMs.scale(), endMs = w.endMs.scale()) })
+        })
+    }
 }

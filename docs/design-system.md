@@ -196,7 +196,10 @@ for the pinned version; code delegates to the scheme rather than duplicating con
 Native `LoadingIndicator`, `ContainedLoadingIndicator`, `LinearWavyProgressIndicator`,
 `ToggleButton`, state-based `Slider`, morphing Button/IconButton shapes and
 `SegmentedListItem` power shared controls. Android uses `ShortNavigationBar`;
-Desktop track menus use `DropdownMenuPopup` and shaped `DropdownMenuGroup`.
+Desktop context menus render as a single unified `surfaceContainerHigh` card (`12 dp`
+radius, `1 dp` `outlineVariant` border, subtle internal group dividers, `36 dp` compact
+rows) positioned via viewport-clamped flip/shift rules with a visible scrollbar and edge
+indicators when the window is shorter than the menu.
 
 The bundled font adds approximately 3.7 MiB uncompressed; no runtime font requests.
 License ships in shared resources. All base and emphasized styles share the family.

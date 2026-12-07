@@ -477,6 +477,22 @@ data class TransitionExplanation(
 /** Builds plain-language transition explanation copy from [AutomixTools.QueueTransitionInfo]. */
 fun buildTransitionExplanation(info: AutomixTools.QueueTransitionInfo): TransitionExplanation {
     val fade = info.fadeSeconds?.takeIf { it > 0 } ?: 6
+    // Honest degradation first: a boundary proven impossible must never pretend a mix is coming.
+    if (info.noMixReason != null) {
+        val detail = when {
+            info.noMixReason!!.contains("window") ->
+                "The playhead was moved past the point where a blend could still start, so this song simply ends and the next begins."
+            info.noMixReason!!.contains("geometry") ->
+                "This song is too short for the chosen transition length, so it plays out plainly."
+            else ->
+                "These songs have no musical overlap region that survives silence and skip-section filtering, so the boundary stays plain."
+        }
+        return TransitionExplanation(
+            headline = "No transition at this boundary",
+            whyLines = listOf(detail),
+            howLine = "Nothing is wrong — Kasane degrades to the honest end-of-song switch instead of a compressed instant duck.",
+        )
+    }
     if (info.analysisPending && info.matchPercent == null) {
         val headline = if (info.autoAdded) {
             "Picked by Smart Mix · analysis still in progress"
@@ -582,6 +598,8 @@ fun buildTransitionExplanation(info: AutomixTools.QueueTransitionInfo): Transiti
 
 /** Formats the concise transition text inside [QueueTransitionBadges] (pure helper for tests & UI). */
 fun formatTransitionPillText(info: AutomixTools.QueueTransitionInfo, compact: Boolean): String? {
+    // Honest degradation outranks every other signal: the pill must say the boundary is plain.
+    if (info.noMixReason != null) return if (compact) "No transition" else "No transition · plain end"
     if (info.analysisPending && info.matchPercent == null) {
         return when {
             info.autoAdded -> "Auto · Simple blend"

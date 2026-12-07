@@ -68,6 +68,7 @@ data class LyricsEntity(
     val offsetMs: Long = 0,
     val fetchedAtMs: Long = 0,
     val userPicked: Boolean = false,
+    val providerDurationMs: Long? = null,
 )
 
 @Dao
@@ -180,7 +181,7 @@ interface LyricsDao {
     entities = [TrackRecord::class, FavoriteEntity::class, HistoryEntity::class, CachedCatalogPageRecord::class,
         CachedCatalogShelfRecord::class, CachedCatalogItemEntity::class, CachedCatalogShelfItemRecord::class,
         cord.kasane.music.offline.AudioFileRecord::class, LyricsEntity::class, TrackMetadataEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class KasaneDatabase : RoomDatabase() {
@@ -295,6 +296,11 @@ abstract class KasaneDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS catalog_cache (scopeKey TEXT NOT NULL, cacheKey TEXT NOT NULL, pageJson TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(scopeKey, cacheKey))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_catalog_cache_updatedAt ON catalog_cache(updatedAt)")
+            }
+        }
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `lyrics` ADD COLUMN `providerDurationMs` INTEGER")
             }
         }
         val MIGRATION_9_10 = object : Migration(9, 10) {

@@ -465,6 +465,12 @@ class OfflineManager(
         } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
 
+    /** Link-level connectivity truth — airplane mode, wifi dead, no route. Cheap enough for
+     *  boundary-critical paths: a null active network means any fetch can only fail. */
+    fun networkUp(): Boolean = runCatching {
+        app.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
+    }.getOrDefault(true)
+
     private fun isMetered(): Boolean = runCatching { app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
 
     /** No network means the worker waits instead of burning attempts on requests that cannot reach anywhere. */

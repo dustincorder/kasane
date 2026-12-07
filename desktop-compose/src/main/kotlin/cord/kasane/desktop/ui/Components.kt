@@ -8,6 +8,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,8 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.outlined.Album
@@ -90,6 +94,9 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -97,7 +104,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.CatalogKind
 import cord.kasane.music.model.CatalogShelf
@@ -259,29 +273,208 @@ fun <T> rememberCoalesced(intervalMs: Long = 80L, block: (T) -> Unit): (T) -> Un
     return remember { { v: T -> pending.value = v } }
 }
 
-/** Unified Material 3 dropdown menu with icons and group dividers for both right-click and overflow triggers. */
+/**
+ * Viewport-aware popup positioner (SCREEN_SPEC cross-screen contract):
+ * - Prefers opening below/right of [anchorBounds];
+ * - Flips upward when [popupContentSize] would clip the bottom edge and there is more room above;
+ * - Shifts left when [popupContentSize] would clip the right edge;
+ * - Strictly clamps final `(x, y)` inside `[marginPx .. windowSize - popupContentSize - marginPx]`
+ *   so no menu item ever lands outside the visible window.
+ */
+internal class SmartMenuPositionProvider(
+    private val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
+        val rawX = if (anchorBounds.left + popupContentSize.width <= windowSize.width - marginPx) {
+            anchorBounds.left
+        } else if (anchorBounds.width > 4) {
+            anchorBounds.right - popupContentSize.width
+        } else {
+            anchorBounds.left - popupContentSize.width
+        }
+        val x = rawX.coerceIn(marginPx, maxX)
+
+        val spaceBelow = windowSize.height - anchorBounds.bottom - marginPx
+        val spaceAbove = anchorBounds.top - marginPx
+        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+        val rawY = when {
+            popupContentSize.height <= spaceBelow -> anchorBounds.bottom + 2
+            popupContentSize.height <= spaceAbove -> anchorBounds.top - popupContentSize.height - 2
+            spaceAbove > spaceBelow -> anchorBounds.top - popupContentSize.height - 2
+            else -> anchorBounds.bottom + 2
+        }
+        val y = rawY.coerceIn(marginPx, maxY)
+        return IntOffset(x, y)
+    }
+}
+
+/**
+ * Unified, solid Material 3 context menu for right-click and overflow triggers across Desktop:
+ * - Single opaque `surfaceContainerHigh` card with `1.dp` `outlineVariant` border and subtle
+ *   internal group dividers (never split into disconnected floating islands).
+ * - Dynamic viewport height cap (`windowHeight - 16.dp`, never a static 520.dp cutoff in tall windows)
+ *   paired with [SmartMenuPositionProvider] flip/shift clamping.
+ * - When a short tiling window forces internal scrolling, displays both a `VerticalScrollbar` and
+ *   top/bottom chevron fade strips so hidden items are unmistakably discoverable.
+ */
 @Composable
 fun TrackDropdownMenu(
     entries: List<MenuEntry>,
     expanded: Boolean,
     onDismiss: () -> Unit,
 ) {
-    androidx.compose.material3.DropdownMenuPopup(
-        expanded = expanded, onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(min = 220.dp, max = 320.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+    if (!expanded || entries.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+    val marginPx = with(density) { 8.dp.roundToPx() }
+    val maxMenuHeight = with(density) {
+        val winH = if (containerSize.height > 0) containerSize.height else 768.dp.roundToPx()
+        (winH - marginPx * 2).coerceAtLeast(120.dp.roundToPx()).toDp()
+    }
+    val maxMenuWidth = with(density) {
+        val winW = if (containerSize.width > 0) containerSize.width else 1024.dp.roundToPx()
+        (winW - marginPx * 2).coerceIn(180.dp.roundToPx(), 308.dp.roundToPx()).toDp()
+    }
+    val positionProvider = remember(marginPx) { SmartMenuPositionProvider(marginPx) }
+    val scrollState = rememberScrollState()
+
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
     ) {
-        val groups = entries.groupBy { it.group }.toSortedMap().values.toList()
-        groups.forEachIndexed { index, group ->
-            androidx.compose.material3.DropdownMenuGroup(
-                shapes = MenuDefaults.groupShape(index, groups.size),
-            ) {
-                group.forEach { item ->
-                    DropdownMenuItem(
-                        text = { Text(item.label, style = MaterialTheme.typography.bodyLarge) },
-                        leadingIcon = item.icon?.let { image -> { Icon(image, null, Modifier.size(20.dp)) } },
-                        enabled = item.enabled,
-                        onClick = { onDismiss(); item.action() },
+        androidx.compose.material3.Surface(
+            color = colors.surfaceContainerHigh,
+            shape = MaterialTheme.shapes.medium,
+            shadowElevation = 8.dp,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+            modifier = Modifier
+                .widthIn(min = minOf(228.dp, maxMenuWidth), max = maxMenuWidth)
+                .heightIn(max = maxMenuHeight),
+        ) {
+            val isScrollable = scrollState.maxValue > 0
+            Box {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(scrollState)
+                        .padding(
+                            top = 6.dp,
+                            bottom = 6.dp,
+                            start = 4.dp,
+                            end = if (isScrollable) 12.dp else 4.dp,
+                        ),
+                ) {
+                    val groups = entries.groupBy { it.group }.toSortedMap().values.toList()
+                    groups.forEachIndexed { groupIdx, group ->
+                        if (groupIdx > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                color = colors.outlineVariant.copy(alpha = 0.65f),
+                            )
+                        }
+                        group.forEach { item ->
+                            val rowHover = remember { MutableInteractionSource() }
+                            val hovered by rowHover.collectIsHoveredAsState()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 36.dp)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .background(
+                                        if (hovered && item.enabled) colors.secondaryContainer.copy(alpha = 0.65f)
+                                        else Color.Transparent,
+                                    )
+                                    .hoverable(rowHover)
+                                    .clickable(enabled = item.enabled, role = Role.Button) {
+                                        onDismiss()
+                                        item.action()
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (item.icon != null) {
+                                    Icon(
+                                        imageVector = item.icon!!,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(19.dp),
+                                        tint = if (item.enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
+                                    )
+                                }
+                                Text(
+                                    text = item.label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (item.enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isScrollable) {
+                    VerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(scrollState),
+                        style = androidx.compose.foundation.defaultScrollbarStyle().copy(
+                            unhoverColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
+                            hoverColor = colors.primary.copy(alpha = 0.85f),
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(vertical = 6.dp, horizontal = 3.dp)
+                            .width(5.dp),
                     )
+                    if (scrollState.canScrollBackward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(20.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(colors.surfaceContainerHigh, Color.Transparent),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Icon(
+                                Icons.Filled.KeyboardArrowUp,
+                                contentDescription = "More items above",
+                                modifier = Modifier.size(14.dp),
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (scrollState.canScrollForward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(20.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(Color.Transparent, colors.surfaceContainerHigh),
+                                    ),
+                                ),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Icon(
+                                Icons.Filled.KeyboardArrowDown,
+                                contentDescription = "Scroll for more items",
+                                modifier = Modifier.size(14.dp),
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }

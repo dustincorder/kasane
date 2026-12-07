@@ -316,6 +316,18 @@ force arbitrary window geometry never produce crashes or unreachable controls.
   Play next · Add to queue · Start radio · Save offline · Share/Copy link (omitted for
   the private `Liked songs` system playlist and hidden when `Offline Only` blocks
   cloud fetches). Only backend-supported actions appear; zero stubs.
+- **Context menu viewport & scroll contract (both platforms):** Every context menu must
+  render as **one unified, solid surface** (grouped internally by subtle dividers — never
+  split into separate floating islands with background content bleeding between groups)
+  and stay **100% inside the visible window**:
+  - *Desktop*: smart positioning keeps an `8 dp` margin from all window edges, flips
+    upward when opening downward would clip, and shifts left near the right edge; height
+    caps dynamically to the live viewport (`windowHeight - 16 dp`, never a static cap that
+    truncates menus in tall windows), and when items exceed a short window's height the
+    menu scrolls internally with a visible scrollbar and top/bottom scroll indicators.
+  - *Android*: `TrackContextMenu` and `CollectionContextMenu` open as `ModalBottomSheet`
+    with `skipPartiallyExpanded = true` and internal `verticalScroll` so the full action
+    set is reachable without half-collapsed truncation.
 - **Offline:** global banner once (not per-screen popups); unavailable online-only
   actions hide or disable with a tooltip — never error on tap.
 - **Undo:** destructive local actions (remove from playlist, unlike, delete saved)

@@ -98,4 +98,36 @@ class AnalysisPipelineWaveTest {
         // healthy may legitimately measure slightly off synthetic silence — only absence of poison matters here
         orch.shutdown(); orch2.shutdown()
     }
+
+    // ---------- preemption: playback-priority traffic must not starve behind bulk decodes ----------
+    @Test fun `playback job preempts in-flight background decode and background requeues`() {
+        val stored = mutableMapOf<String, TrackAnalysis>()
+        val cache = object : AnalysisCache {
+            override fun get(trackId: String) = stored[trackId]
+            override fun put(trackId: String, analysis: TrackAnalysis, bytes: Long) { stored[trackId] = analysis }
+            override val sizeBytes get() = stored.size.toLong()
+        }
+        val orch = AnalysisOrchestrator(cache)
+        val order = java.util.concurrent.CopyOnWriteArrayList<String>()
+        // slow background decode: feeds in small chunks with sleeps so preemption can land mid-decode
+        orch.submit(AnalysisJob("bulk") { sink, isCancelled ->
+            for (i in 1..40) {
+                if (isCancelled()) { order += "bulk-aborted"; return@AnalysisJob false }
+                sink(FloatArray(2205)); Thread.sleep(40)
+            }
+            order += "bulk-done"; true
+        })
+        Thread.sleep(150) // bulk is in flight now
+        orch.submit(AnalysisJob("ahead", AnalysisPriority.PLAYBACK) { sink, _ ->
+            sink(FloatArray(22050 * 2)); order += "ahead-done"; true
+        })
+        val deadline = System.currentTimeMillis() + 6000
+        while (System.currentTimeMillis() < deadline &&
+            !(order.contains("ahead-done") && order.contains("bulk-done"))) Thread.sleep(60)
+        orch.shutdown()
+        assertTrue(order.contains("ahead-done"), "ahead must complete: $order")
+        assertTrue(order.contains("bulk-done"), "bulk must survive preemption and finish later: $order")
+        assertTrue(order.indexOf("ahead-done") < order.indexOf("bulk-done"),
+            "ahead must finish BEFORE the requeued bulk: $order")
+    }
 }

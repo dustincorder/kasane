@@ -220,4 +220,27 @@ class ExplainabilityUiTest {
         }
         pendingScene.close()
     }
+
+    @Test
+    fun noMixBoundaryRendersHonestPillAndExplanation() {
+        val info = AutomixTools.QueueTransitionInfo(noMixReason = "fade window passed")
+        // The degradation is visible: hasAnySignal so the badge row appears at all.
+        assertTrue(info.hasAnySignal)
+        assertEquals("No transition", formatTransitionPillText(info, compact = true))
+        assertEquals("No transition · plain end", formatTransitionPillText(info, compact = false))
+        val explanation = buildTransitionExplanation(info)
+        assertEquals("No transition at this boundary", explanation.headline)
+        assertTrue(explanation.whyLines.single().contains("blend could still start"))
+    }
+
+    @Test
+    fun noMixGeometryAndRegionReasonsStayHonest() {
+        val geometry = buildTransitionExplanation(AutomixTools.QueueTransitionInfo(noMixReason = "transition geometry impossible"))
+        assertTrue(geometry.whyLines.single().contains("too short"))
+        val region = buildTransitionExplanation(AutomixTools.QueueTransitionInfo(noMixReason = "no musical overlap region"))
+        assertTrue(region.whyLines.single().contains("no musical overlap region"))
+        // A no-mix badge never pretends a mix is planned.
+        assertNull(formatTransitionPillText(AutomixTools.QueueTransitionInfo(), compact = true))
+    }
+
 }

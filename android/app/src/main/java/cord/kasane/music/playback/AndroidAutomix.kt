@@ -92,11 +92,18 @@ class AndroidAutomix(
             .filter { it.second.id !in excludeIds && it.second.id != current.id }
             .distinctBy { it.second.id }
         val onlineCands = mutableListOf<Pair<Track, MixTrack>>()
-        if (settings.onlineCandidates) {
+        // Connectivity truth before settings: in airplane/no-network the radio fetch can only
+        // fail (after burning the timeout on the boundary-critical path), and a pick it might
+        // yield could not play anyway. Offline the candidate pool is honestly local-only —
+        // the log says so once per pick instead of failing silently.
+        val networkUp = offline.networkUp()
+        if (settings.onlineCandidates && networkUp) {
             runCatching { ytProvider.catalog.radioPage(current.id, null) }.getOrNull()?.tracks.orEmpty()
                 .filter { it.id !in excludeIds && it.id != current.id }
                 .take(20)
                 .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
+        } else if (settings.onlineCandidates && !networkUp) {
+            android.util.Log.i("KasaneAutomix", "smart mix: no network — offline candidates only")
         }
         val dayEpoch = System.currentTimeMillis() / 86_400_000L
         val scored = AutomixEngine.pickNext(currentMix,

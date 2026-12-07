@@ -49,6 +49,12 @@ class AnalysisOrchestrator(
     private val cache: AnalysisCache,
     private val sampleRate: Int = 22050,
     private val pauseChecks: List<PauseCheck> = emptyList(),
+    /** Checks that pause only BACKGROUND-priority work (bulk catalog scans). PLAYBACK-priority
+     *  jobs — the few tracks immediately ahead in the queue — ignore these: their whole purpose
+     *  is finishing before the boundary regardless of foreground state, and they are bounded
+     *  work (a handful of tracks), unlike the unbounded scan. Battery/thermal hard checks
+     *  still apply to everything. */
+    private val opportunisticPauseChecks: List<PauseCheck> = emptyList(),
     private val pausePollMs: Long = 500,
     private val onResult: (trackId: String, analysis: TrackAnalysis) -> Unit = { _, _ -> },
     /** Terminal failure or cancellation — the job will never produce a result. For observability feeds. */
@@ -61,6 +67,9 @@ class AnalysisOrchestrator(
     private val lock = Mutex()
     private val queue = ArrayList<Pair<Long, AnalysisJob>>() // (seq, job), kept priority-sorted
     private val cancelled = mutableSetOf<String>()
+    /** Ids whose in-flight decode should abort cooperatively and be REQUEUED (not dropped) —
+     *  set when a PLAYBACK-priority job arrives behind a long background decode. */
+    private val preempted = mutableSetOf<String>()
     private var seq = 0L
     private var worker: Job? = null
 
@@ -83,6 +92,11 @@ class AnalysisOrchestrator(
                 if (queue.any { it.second.trackId == job.trackId }) return@withLock
                 queue += (seq++ to job)
                 queue.sortWith(compareBy({ it.second.priority }, { it.first }))
+                // Priority inversion break: a bulk decode already in flight would otherwise hold
+                // the single worker for minutes while the queue-ahead window starves behind it.
+                if (job.priority == AnalysisPriority.PLAYBACK) {
+                    runningJob?.takeIf { it.priority == AnalysisPriority.BACKGROUND }?.let { preempted += it.trackId }
+                }
                 // Enqueue and worker ownership must be atomic: simultaneous submissions
                 // otherwise both observe no worker and start two concurrent decoders.
                 if (worker == null) worker = scope.launch { run() }
@@ -115,8 +129,10 @@ class AnalysisOrchestrator(
                 continue
             }
             if (cache.has(job.trackId)) continue // analyzed while queued — skip
-            // cooperative pause: wait out battery/thermal/playback pressure
-            while (pauseChecks.any { it.shouldPause() }) {
+            // cooperative pause: hard checks gate everything; opportunistic checks (foreground
+            // state) gate only bulk background work — never the queue-ahead window
+            while (pauseChecks.any { it.shouldPause() } ||
+                (job.priority != AnalysisPriority.PLAYBACK && opportunisticPauseChecks.any { it.shouldPause() })) {
                 paused = true
                 delay(pausePollMs)
             }
@@ -126,10 +142,22 @@ class AnalysisOrchestrator(
             val analyzer = StreamingAnalyzer(sampleRate)
             var failed = false
             try {
-                if (!job.decode({ block -> analyzer.feed(block) }, { job.trackId in cancelled })) failed = true
+                if (!job.decode({ block -> analyzer.feed(block) },
+                        { job.trackId in cancelled || job.trackId in preempted })) failed = true
             } catch (_: Throwable) { failed = true }
             runningTrackId = null
             runningJob = null
+            val wasPreempted = lock.withLock { (job.trackId in preempted).also { if (it) preempted -= job.trackId } }
+            if (wasPreempted && job.trackId !in cancelled && !cache.has(job.trackId)) {
+                // aborted for priority traffic — requeue behind it, never lose the work
+                lock.withLock {
+                    if (queue.none { it.second.trackId == job.trackId }) {
+                        queue += (seq++ to job)
+                        queue.sortWith(compareBy({ it.second.priority }, { it.first }))
+                    }
+                }
+                continue
+            }
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
             val result = if (!failed && !wasCancelled) analyzer.result() else null
             // Poison guard: partial decodes must never become cache entries. A measured length far

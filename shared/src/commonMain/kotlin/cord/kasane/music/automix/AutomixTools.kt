@@ -78,9 +78,14 @@ object AutomixTools {
         val tempoSynced: Boolean = false,
         /** True when Automix/Smart Mix is active on this boundary but analysis is not ready yet. */
         val analysisPending: Boolean = false,
+        /** Human-honest reason this boundary will NOT mix (window seeked past, geometry
+         *  impossible, constraints empty, offline with no candidates). Null means the boundary
+         *  is either mixable or not yet decided. When set, the badge shows the plain truth
+         *  instead of pretending a transition is coming. */
+        val noMixReason: String? = null,
     ) {
         val hasAnySignal: Boolean
-            get() = autoAdded || analysisPending || tool != null ||
+            get() = autoAdded || analysisPending || tool != null || noMixReason != null ||
                 (matchPercent != null && matchPercent > 0) || (bpm != null && bpm > 0)
     }
 

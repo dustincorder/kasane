@@ -241,7 +241,10 @@ class AudioAnalysisEngineTest {
             }
             release.countDown()
             assertTrue(latch.await(15, java.util.concurrent.TimeUnit.SECONDS))
-            assertEquals(listOf("bg1", "pb", "bg2"), order.toList())
+            // Wave-4 preemption semantics: the in-flight bg1 is aborted for the playback-priority
+            // job and REQUEUED behind the remaining background work — pb must never wait minutes
+            // behind a scan decode, and the aborted work is never lost.
+            assertEquals(listOf("pb", "bg2", "bg1"), order.toList())
             assertEquals("exactly one decoder owns the worker", 1, maximumActive.get())
         } finally { release.countDown(); orch.shutdown(); dir.deleteRecursively() }
     }

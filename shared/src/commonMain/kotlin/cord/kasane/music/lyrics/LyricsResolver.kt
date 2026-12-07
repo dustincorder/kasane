@@ -39,9 +39,11 @@ class LyricsResolver(
     suspend fun resolveState(query: LyricsQuery, http: LyricsHttpTransport, refresh: Boolean = false): LyricsResolution {
         if (!refresh) {
             // A broken store (migration gap, disk) must not take provider resolution down with it.
-            val stored = runCatching { store.stored(query.trackId)?.let(::parseStored) }
+            val storedEntry = runCatching { store.stored(query.trackId) }
                 .onFailure { onError("lyrics store read failed", it) }
                 .getOrNull()
+            val stored = storedEntry?.let(::parseStored)
+                ?.let { LyricsSync.scaleForRecording(it, storedEntry.providerDurationMs, query.durationMs) }
             if (stored != null && stored.usable) return LyricsResolution.Found(stored)
         }
         // Providers race in parallel; the winner is the richest sync kind (ties keep
@@ -90,7 +92,11 @@ class LyricsResolver(
         val winner = best ?: return if (failed > 0) LyricsResolution.Unavailable() else LyricsResolution.Absent
         runCatching { store.put(query.trackId, winner.first.toStored()) }
             .onFailure { onError("lyrics store write failed", it) }
-        return LyricsResolution.Found(winner.second)
+        // The winner's timing targets the provider's recording length; a speed-edited
+        // track needs the uniform rescale — applied AFTER persisting so the store keeps
+        // the raw payload and the ratio is recomputed per track, not baked in.
+        val scaled = LyricsSync.scaleForRecording(winner.second, winner.first.durationMs, query.durationMs)
+        return LyricsResolution.Found(scaled)
     }
 
     private class FetchOutcome(val idx: Int, val candidate: LyricsCandidate?,
@@ -197,5 +203,5 @@ class LyricsResolver(
     }
 
     private fun LyricsCandidate.toStored() = StoredLyrics(providerId, sourceRef, rawFormat, rawPayload,
-        fetchedAtMs = 0)
+        fetchedAtMs = 0, providerDurationMs = durationMs)
 }

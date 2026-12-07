@@ -50,6 +50,10 @@ data class LyricsDocument(
     val contentRating: LyricsContentRating = LyricsContentRating.UNKNOWN,
     /** Translations/romanizations render only when the user opted in — OFF by default. */
     val showTranslations: Boolean = false,
+    /** True when line/word timestamps were uniformly rescaled because the provider's record
+     *  targets a different-length recording (sped-up/slowed edits). Honest provenance: the
+     *  timing is derived, not measured — the UI may badge it and the user offset still applies. */
+    val timeScaled: Boolean = false,
 ) {
     val usable: Boolean get() = lines.any { !it.isInstrumentalBreak }
     val hasTiming: Boolean get() = syncKind != LyricsSyncKind.PLAIN
@@ -158,4 +162,8 @@ data class StoredLyrics(
     val fetchedAtMs: Long = 0,
     /** True when the user picked this source manually — never auto-replaced by a better provider. */
     val userPicked: Boolean = false,
+    /** Duration of the recording the provider's timing targets, when the provider reports one.
+     *  Persisted so a speed-up/slow-down rescale survives offline reloads — the raw payload
+     *  itself carries no recording length. */
+    val providerDurationMs: Long? = null,
 )

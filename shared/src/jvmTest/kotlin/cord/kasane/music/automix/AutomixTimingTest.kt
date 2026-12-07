@@ -54,4 +54,16 @@ class AutomixTimingTest {
         assertFalse(AutomixTiming.isHandoffTransition(reasonAuto = false, overlapActive = true), "manual skip cancels")
         assertFalse(AutomixTiming.isHandoffTransition(reasonAuto = true, overlapActive = false), "no overlap, plain advance")
     }
+
+    @Test fun `fade window passed only near its end`() {
+        val schedule = AutomixTiming.schedule(outroStartSec = 100.0, introStartSec = 0.0,
+            fadeSec = 6.0, outgoingDurationSec = 120.0)!!
+        // Well before the window: planning is meaningful.
+        assertFalse(AutomixTiming.fadeWindowPassed(50.0, schedule))
+        // Inside the window but with blend time left: the media-clock ramp copes.
+        assertFalse(AutomixTiming.fadeWindowPassed(103.0, schedule))
+        // The last 0.8s of the window: a compressed duck reads as a hard skip — plain end.
+        assertTrue(AutomixTiming.fadeWindowPassed(105.5, schedule))
+        assertTrue(AutomixTiming.fadeWindowPassed(110.0, schedule))
+    }
 }

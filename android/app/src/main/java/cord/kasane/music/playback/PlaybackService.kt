@@ -206,8 +206,9 @@ class PlaybackService : MediaSessionService() {
                 val key = "$index:${player.mediaItemCount}:${current.mediaId}"
                 if (key != analysisQueueKey) {
                     analysisQueueKey = key
-                    val ahead = (index..minOf(player.mediaItemCount - 1, index + 2))
+                    val ahead = (index..minOf(player.mediaItemCount - 1, index + 4))
                         .mapNotNull { runCatching { player.getMediaItemAt(it) }.getOrNull() }
+                    android.util.Log.i("KasaneAnalysis", "ahead-arm idx=$index window=${ahead.map { it.mediaId }}")
                     val mixActive = app.settings.automixSettings().mode in setOf(
                         cord.kasane.music.automix.MixMode.AUTOMIX, cord.kasane.music.automix.MixMode.SMART_MIX)
                     for (item in ahead) {

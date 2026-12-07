@@ -15,11 +15,15 @@ import kotlinx.serialization.json.longOrNull
  * `metadata.source` and surfaced as [attribution] ("QQ Music", "Apple Music", ...).
  */
 class LyricsPlusProvider(
+    // Mirror audit 2026-12-07 (ПРИЁМКА-2): the API lives on the `lyricsplus.` SUBDOMAIN —
+    // the bare domains (binimum.org, atomix.one) serve landing pages, so the old list was
+    // entirely dead. Live today: lyricsplus.binimum.org (verified Line-synced answers even
+    // for Russian catalogue). prjktla.my.id answers 502, the vercel mirror is billing-disabled,
+    // prjktla.workers.dev refuses connections — kept only as trailing hopes, they fail fast.
     private val mirrors: List<String> = listOf(
+        "https://lyricsplus.binimum.org",
+        "https://lyricsplus.atomix.one",
         "https://lyricsplus.prjktla.my.id",
-        "https://binimum.org",
-        "https://atomix.one",
-        "https://prjktla.workers.dev",
     ),
 ) : LyricsProvider {
     override val id = "lyricsplus"
@@ -44,7 +48,12 @@ class LyricsPlusProvider(
             return LyricsCandidate(id, label,
                 sourceRef = obj["isrc"]?.jsonPrimitive?.content,
                 title = query.title, artist = query.artist, album = query.album,
-                durationMs = query.durationMs,
+                // Pressing length is genuinely unknown: the response carries no duration
+                // field, and the songParts heuristic was proven unsound live (ПРИЁМКА-2 —
+                // parts end at the last vocal section, scaling by it corrupted correct
+                // speed-up timing +22%). Null is honest: unknown never disqualifies,
+                // never scales. LyricsPlus/Apple typically press the exact edit anyway.
+                durationMs = null,
                 rawFormat = "lyricsplus", rawPayload = body,
                 syncHint = if (obj["type"]?.jsonPrimitive?.content.equals("Word", ignoreCase = true))
                     LyricsSyncKind.SYLLABLE else LyricsSyncKind.LINE,

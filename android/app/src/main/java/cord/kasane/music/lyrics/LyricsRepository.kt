@@ -15,7 +15,8 @@ import okhttp3.Request
 /** Room-backed [LyricsStore]: raw provider payloads persist offline; parsing stays cheap on load. */
 class RoomLyricsStore(private val dao: LyricsDao) : LyricsStore {
     override suspend fun stored(trackId: String) = dao.get(trackId)?.let {
-        StoredLyrics(it.providerId, it.sourceRef, it.rawFormat, it.rawPayload, it.offsetMs, it.fetchedAtMs, it.userPicked)
+        StoredLyrics(it.providerId, it.sourceRef, it.rawFormat, it.rawPayload, it.offsetMs, it.fetchedAtMs, it.userPicked,
+            providerDurationMs = it.providerDurationMs)
     }
     override suspend fun put(trackId: String, entry: StoredLyrics) {
         // The same record re-resolved keeps the user's offset and manual-choice flag —
@@ -31,7 +32,7 @@ class RoomLyricsStore(private val dao: LyricsDao) : LyricsStore {
     override suspend fun setChoice(trackId: String, entry: StoredLyrics) =
         dao.upsert(entry.toEntity(trackId).copy(userPicked = true))
     private fun StoredLyrics.toEntity(trackId: String) = LyricsEntity(trackId, providerId, sourceRef,
-        rawFormat, rawPayload, offsetMs, System.currentTimeMillis(), userPicked)
+        rawFormat, rawPayload, offsetMs, System.currentTimeMillis(), userPicked, providerDurationMs)
 }
 
 /** Lyrics on Android: the shared provider cascade (Unison → lrc.red → LyricsPlus →
@@ -72,6 +73,13 @@ class LyricsRepository(
     /** Detailed outcome: Found / Absent (providers empty) / Unavailable (providers failed). */
     suspend fun lyricsResolutionFor(track: Track, refresh: Boolean = false): LyricsResolution =
         withContext(Dispatchers.Default) { resolver.resolveState(track.query(), http, refresh) }
+            .also { r ->
+                if (r is LyricsResolution.Found) {
+                    val d = r.document
+                    cord.kasane.music.diagnostics.DiagLog.i("lyrics",
+                        "resolved ${track.id} provider=${d.providerId} sync=${d.syncKind} scaled=${d.timeScaled} offsetMs=${d.offsetMs}")
+                }
+            }
 
     suspend fun candidatesFor(track: Track): List<Pair<LyricsCandidate, LyricsDocument?>> =
         candidatesFor(track, track.title, track.artist)

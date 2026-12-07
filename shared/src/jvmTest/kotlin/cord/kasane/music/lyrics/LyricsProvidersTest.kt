@@ -227,7 +227,8 @@ lines:
         }
         val c = LyricsPlusProvider().fetch(LyricsQuery("id", "Manchild", "Sabrina Carpenter"), http)
         assertNotNull(c)
-        assertTrue(tried.size >= 3 && tried.any { it.contains("atomix.one") })
+        assertTrue(tried.size >= 2 && tried.any { it.contains("atomix.one") },
+            "dead mirrors must be walked past before the answering one: $tried")
     }
 
     // ---------- NetEase ----------

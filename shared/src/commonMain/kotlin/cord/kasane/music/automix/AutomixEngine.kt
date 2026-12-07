@@ -317,12 +317,22 @@ object AutomixEngine {
     ): Pair<MoodVector?, Boolean> {
         val vibeVec = vibe.targetMoodVector() ?: return targetMood to targetManual
         if (targetMood == null || !targetManual) return vibeVec to true
+        // Manual override dominates the blend: it is the explicit, current will of the user,
+        // while the vibe is an older standing preference. The inverse ratio (vibe 0.70) let a
+        // settings-page choice silently overpower what the user just asked for (ПРИЁМКА-6).
         val blended = Mood.entries.indices.map { i ->
-            vibeVec.weights[i] * 0.70f + targetMood.weights[i] * 0.30f
+            vibeVec.weights[i] * 0.30f + targetMood.weights[i] * 0.70f
         }
         val sum = blended.sum().takeIf { it > 0f } ?: 1f
         return MoodVector(blended.map { it / sum }, maxOf(vibeVec.confidence, targetMood.confidence)) to true
     }
+
+    /** The fade must end this many seconds before the nominal stream end: container metadata
+     *  routinely overstates the real stream length on YouTube (KI-93 live evidence), and an EOF
+     *  firing mid-fade kills the outgoing deck instantly — the harsh "hole" in the middle of
+     *  the transition. 1.2s covers the common trimming; deeper truncations are caught by the
+     *  smooth handoff restore. */
+    const val EOF_SAFETY_MARGIN_SEC = 1.2
 
     /**
      * Scores one candidate against the currently playing track. Feature presence is weighted
@@ -371,10 +381,14 @@ object AutomixEngine {
         val moodScore = when {
             effTargetMood == null -> compatMood
             effTargetManual -> {
+                // The manual target must dominate the mood factor: affinity to the currently
+                // playing track is a groove-continuity hint at best, and at the old shares it
+                // actively fought the override — an energetic current track kept rewarding
+                // energetic candidates against an explicit Relaxed+Focused will (ПРИЁМКА-6).
                 val share = when (settings.moodStrictness) {
-                    MoodStrictness.STRICT -> 0.85
-                    MoodStrictness.BALANCED -> 0.70
-                    MoodStrictness.LOOSE -> 0.50
+                    MoodStrictness.STRICT -> 0.92
+                    MoodStrictness.BALANCED -> 0.80
+                    MoodStrictness.LOOSE -> 0.62
                 }
                 compatMood * (1 - share) + targetAff * share
             }
@@ -382,7 +396,7 @@ object AutomixEngine {
         }
 
         val confidence = if (na != null) 1.0 else 0.45
-        val moodWeight = if (effTargetMood != null && effTargetManual) 0.35 else 0.20
+        val moodWeight = if (effTargetMood != null && effTargetManual) 0.45 else 0.20
         val featureScale = (1.0 - moodWeight) / 0.80
         val raw = 0.30 * featureScale * bpmScore + 0.25 * featureScale * keyScore +
             0.25 * featureScale * energyScore + moodWeight * moodScore
@@ -501,7 +515,7 @@ object AutomixEngine {
         }
         val outroStart = when {
             outro != null -> (outro.startSec.toDouble()).coerceAtLeast(0.0)
-            durationSec > fadeSec * 2 -> durationSec - fadeSec - 0.25
+            durationSec > fadeSec * 2 -> durationSec - fadeSec - EOF_SAFETY_MARGIN_SEC
             else -> 0.0
         }
         val intro = incoming?.structure?.firstOrNull { it.label == Segment.LBL_INTRO &&
@@ -563,6 +577,10 @@ object AutomixEngine {
         if (outgoing != null) { val s = snap(outgoing, outAdjusted); if (s.second) { finalOut = s.first; snapped = true } }
         if (incoming != null) { val s = snap(incoming, introStart); if (s.second) { finalIn = s.first; snapped = true } }
 
+        if (durationSec > fadeSec * 2) {
+            val latestStart = durationSec - fadeSec - EOF_SAFETY_MARGIN_SEC
+            if (finalOut > latestStart) finalOut = latestStart.coerceAtLeast(durationSec * 0.4)
+        }
         val structureBased = outro != null || intro != null
         val reason = buildString {
             append(when {

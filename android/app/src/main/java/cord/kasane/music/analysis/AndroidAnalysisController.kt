@@ -43,7 +43,12 @@ class AndroidAnalysisController(
         PauseCheck { powerManager.isPowerSaveMode },
         PauseCheck { batteryLowAndUnplugged() },
         PauseCheck { thermalSevere() },
-        PauseCheck { !appInForeground }, // spec: analyze in foreground-idle, pause in background
+    )
+    // Foreground gating applies ONLY to bulk scan work: the player is used in the background
+    // (screen off, dozing) — that is exactly when the ahead-of-queue window must decode,
+    // or transitions never get measured data (owner report: "only the playing track analyzes").
+    private val opportunisticChecks = listOf(
+        PauseCheck { !appInForeground },
     )
 
     private val workerDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
@@ -69,6 +74,7 @@ class AndroidAnalysisController(
         cache = cache,
         sampleRate = AnalysisTap.TARGET_RATE,
         pauseChecks = pauseChecks,
+        opportunisticPauseChecks = opportunisticChecks,
         externalScope = CoroutineScope(workerDispatcher),
         // The analysis MUST be handed in — decode-only scanning that drops results is wasted
         // battery by construction. This was the silent hole: playback-tap persisted, scan didn't.
@@ -202,7 +208,9 @@ class AndroidAnalysisController(
         displayTitle: String? = null, displayArtist: String? = null) {
         if (cache.has(trackId) || cacheKey.isEmpty() || contentLength <= 0) return
         submitJob(AnalysisJob(trackId, AnalysisPriority.PLAYBACK, expectedDurationSec, displayTitle, displayArtist) { sink, isCancelled ->
+            val startedAt = android.os.SystemClock.elapsedRealtime()
             decodeCached(cacheKey, contentLength, sink, isCancelled)
+                .also { ok -> android.util.Log.i("KasaneAnalysis", "decode videoId=$trackId ok=$ok prio=PLAYBACK elapsed=${android.os.SystemClock.elapsedRealtime() - startedAt}ms") }
         })
     }
 

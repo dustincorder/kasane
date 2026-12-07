@@ -50,6 +50,19 @@ object LyricsMatch {
         candidateMs == null || queryMs == null || queryMs <= 0 ||
             kotlin.math.abs(candidateMs - queryMs) <= toleranceMs
 
+    /** True when the candidate's pressing length is either close to the track's OR within the
+     *  speed-edit band of it — uniform time-compression is exactly what [LyricsSync.scaleForRecording]
+     *  undoes, so filtering such entries out would throw away perfectly usable synced lyrics
+     *  (the ПРИЁМКА-2 mechanism: a duration-exact plain record otherwise evicts the synced
+     *  original-length entry before ordering even runs). Wider mismatches (live cuts, extended
+     *  mixes) stay filtered: their structure differs and scaling them would be a lie. */
+    fun durationCompatible(candidateMs: Long?, queryMs: Long?): Boolean {
+        if (durationClose(candidateMs, queryMs)) return true
+        if (candidateMs == null || queryMs == null || queryMs <= 0 || candidateMs <= 0) return true
+        val ratio = queryMs.toDouble() / candidateMs.toDouble()
+        return ratio in 0.70..1.40
+    }
+
     /** Words that make a release a different recording for lyrics purposes. */
     private val VERSION_MARKERS = setOf(
         "live", "remix", "mix", "acoustic", "instrumental", "karaoke", "cover", "demo",
@@ -96,16 +109,21 @@ object LyricsMatch {
         if (same.isEmpty()) return emptyList()
         val strictVersion = same.filter { versionsCompatible(query.title, it.title.orEmpty()) }
         val versioned = strictVersion.ifEmpty { same }
-        val strictDuration = versioned.filter { durationClose(it.durationMs, query.durationMs) }
+        val strictDuration = versioned.filter { durationCompatible(it.durationMs, query.durationMs) }
         return strictDuration.ifEmpty { versioned }
             .sortedWith(
                 compareByDescending<LyricsCandidate> { versionsCompatible(query.title, it.title.orEmpty()) }
+                    // Richer timing outranks both title exactness and duration closeness:
+                    // every candidate here already passed the same-recording filter, and a
+                    // synced entry pressed against a different-length master is rescaled
+                    // into place (see LyricsSync.scaleForRecording) — plain text can never
+                    // highlight no matter how exact its title or duration is.
+                    .thenByDescending { it.syncHint?.ordinal ?: -1 }
                     .thenByDescending { normalize(it.title.orEmpty()) == normalize(query.title) }
                     .thenBy {
                         val c = it.durationMs; val q = query.durationMs
                         if (c == null || q == null) 0L else kotlin.math.abs(c - q)
-                    }
-                    .thenByDescending { it.syncHint?.ordinal ?: -1 })
+                    })
             .take(limit)
     }
 }

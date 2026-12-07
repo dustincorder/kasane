@@ -181,3 +181,135 @@ class LyricsResolutionTest {
         assertTrue(!LyricsMatch.durationClose(210_000, 200_000))
     }
 }
+
+
+class LyricsTimeScaleTest {
+
+    private val store = object : LyricsStore {
+        val map = mutableMapOf<String, StoredLyrics>()
+        override suspend fun stored(trackId: String) = map[trackId]
+        override suspend fun put(trackId: String, entry: StoredLyrics) { map[trackId] = entry }
+        override suspend fun setOffset(trackId: String, offsetMs: Long) { map[trackId] = map.getValue(trackId).copy(offsetMs = offsetMs) }
+        override suspend fun setChoice(trackId: String, entry: StoredLyrics) { map[trackId] = entry }
+    }
+    private val noHttp = LyricsHttpTransport { _, _ -> null }
+
+    private fun lrc(secondStamps: List<Double>): String =
+        secondStamps.mapIndexed { i, t -> "[%02d:%05.2f]line %d".format((t / 60).toInt(), t % 60, i) }
+            .joinToString("\n")
+
+    private fun candidate(durationMs: Long?, payload: String) = LyricsCandidate(
+        "lrclib", "LRCLIB", "ref", "Нежная", "Диана Гурцкая", null, durationMs, "lrc", payload)
+
+    @Test fun speedUpTrackGetsOriginalTimingScaledLinearly() = runBlocking {
+        // The owner's case: lyrics pressed against the 208s original, the track is a 177s speed-up.
+        val payload = lrc(listOf(11.86, 20.0, 100.0, 200.0))
+        val hit = candidate(208_000, payload)
+        val resolver = LyricsResolver(listOf(object : LyricsProvider {
+            override val id = "lrclib"; override val label = "L"
+            override suspend fun fetch(q: LyricsQuery, http: LyricsHttpTransport) = hit
+        }), store)
+        val doc = (resolver.resolveState(
+            LyricsQuery("id", "Нежная (Speed Up)", "Диана Гурцкая", durationMs = 177_000), noHttp)
+                as LyricsResolution.Found).document
+        assertTrue(doc.timeScaled, "scaled document must carry the honest provenance flag")
+        val ratio = 177.0 / 208.0
+        assertEquals(11.86 * ratio * 1000, doc.lines[0].startMs.toDouble(), 300.0)
+        assertEquals(200.0 * ratio * 1000, doc.lines[3].startMs.toDouble(), 600.0)
+        // The lag is linear in the original: at the last line the unscaled error would have
+        // been ~30s (a couple of lines); after scaling the residual is sub-line.
+        assertEquals(200.0 * ratio, doc.lines[3].startMs / 1000.0, 0.6)
+    }
+
+    @Test fun scalingIsSkippedWhenDurationsMatch() = runBlocking {
+        val payload = lrc(listOf(10.0, 50.0))
+        val hit = candidate(200_000, payload)
+        val resolver = LyricsResolver(listOf(object : LyricsProvider {
+            override val id = "lrclib"; override val label = "L"
+            override suspend fun fetch(q: LyricsQuery, http: LyricsHttpTransport) = hit
+        }), store)
+        val doc = (resolver.resolveState(
+            LyricsQuery("id2", "Song", "Artist", durationMs = 198_000), noHttp)
+                as LyricsResolution.Found).document
+        assertFalse(doc.timeScaled)
+        assertEquals(10_000, doc.lines[0].startMs)
+    }
+
+    @Test fun scalingIsSkippedOutsideSpeedEditBand() = runBlocking {
+        // A 410s live cut against a 200s studio track is a different performance —
+        // uniform scaling would be a lie, the timing must stay untouched.
+        val payload = lrc(listOf(10.0, 50.0))
+        val hit = candidate(410_000, payload)
+        val resolver = LyricsResolver(listOf(object : LyricsProvider {
+            override val id = "lrclib"; override val label = "L"
+            override suspend fun fetch(q: LyricsQuery, http: LyricsHttpTransport) = hit
+        }), store)
+        val doc = (resolver.resolveState(
+            LyricsQuery("id3", "Song", "Artist", durationMs = 200_000), noHttp)
+                as LyricsResolution.Found).document
+        assertFalse(doc.timeScaled)
+        assertEquals(10_000, doc.lines[0].startMs)
+    }
+
+    @Test fun storedLyricsRescaleOfflineFromPersistedProviderDuration() = runBlocking {
+        // Restart path: no provider involved, the stored record must still rescale —
+        // this is why providerDurationMs is persisted rather than recomputed.
+        val payload = lrc(listOf(11.86, 100.0))
+        store.map["id4"] = StoredLyrics("lrclib", "ref", "lrc", payload, providerDurationMs = 208_000)
+        val resolver = LyricsResolver(emptyList(), store)
+        val doc = (resolver.resolveState(
+            LyricsQuery("id4", "Нежная (Speed Up)", "Диана Гурцкая", durationMs = 177_000), noHttp)
+                as LyricsResolution.Found).document
+        assertTrue(doc.timeScaled)
+        val ratio = 177.0 / 208.0
+        assertEquals(100.0 * ratio * 1000, doc.lines[1].startMs.toDouble(), 500.0)
+    }
+
+    @Test fun lrclibPlainStrictHitDoesNotShortCircuitSyncedSearchHit() = runBlocking {
+        // Exact-tuple records for speed-up pressings are typically plain-only; the synced
+        // original-length entry must still win so scaling can do its work.
+        val strictPlain = """{"id":9,"trackName":"Нежная (Speed Up)","artistName":"Диана Гурцкая","duration":177.0,"plainLyrics":"words"}"""
+        val searchList = """[
+            {"id":5,"trackName":"Нежная","artistName":"Диана Гурцкая","duration":208.0,"syncedLyrics":"[00:11.86]one\n[01:40.00]two"}
+        ]""".trimIndent()
+        val http = LyricsHttpTransport { url, _ ->
+            when {
+                "/api/get" in url -> strictPlain
+                "/api/search" in url -> searchList
+                else -> null
+            }
+        }
+        val candidate = LrcLibProvider().fetch(
+            LyricsQuery("id5", "Нежная (Speed Up)", "Диана Гурцкая", durationMs = 177_000), http)
+        assertEquals("5", candidate?.sourceRef, "synced original-length entry must beat the plain strict hit")
+        assertEquals(LyricsSyncKind.LINE, candidate?.syncHint)
+    }
+
+    @Test fun syncRichnessOutranksDurationCloseness() {
+        val query = LyricsQuery("id6", "Нежная (Speed Up)", "Диана Гурцкая", durationMs = 177_000)
+        val plainExact = LyricsCandidate("lrclib", "L", "p", "Нежная (Speed Up)", "Диана Гурцкая", null,
+            177_000, "plain", "words", syncHint = LyricsSyncKind.PLAIN)
+        val syncedOriginal = LyricsCandidate("lrclib", "L", "s", "Нежная", "Диана Гурцкая", null,
+            208_000, "lrc", "[00:11.86]one", syncHint = LyricsSyncKind.LINE)
+        val ranked = LyricsMatch.relevant(query, listOf(plainExact, syncedOriginal))
+        assertEquals("s", ranked.first().sourceRef,
+            "a synced entry scalable into place must outrank duration-exact plain text")
+    }
+
+    @Test fun scaledTimingLinesUpWithPlaybackPosition() = runBlocking {
+        // End-to-end at the highlight layer: a line sung at 100s in the original lands
+        // at 100*ratio in the speed-up — activeLine must hit it at the scaled position.
+        val payload = lrc(listOf(20.0, 100.0, 150.0))
+        val hit = candidate(208_000, payload)
+        val resolver = LyricsResolver(listOf(object : LyricsProvider {
+            override val id = "lrclib"; override val label = "L"
+            override suspend fun fetch(q: LyricsQuery, http: LyricsHttpTransport) = hit
+        }), store)
+        val doc = (resolver.resolveState(
+            LyricsQuery("id7", "Нежная (Speed Up)", "Диана Гурцкая", durationMs = 177_000), noHttp)
+                as LyricsResolution.Found).document
+        val ratio = 177.0 / 208.0
+        val atScaledSecondLine = (100.0 * ratio * 1000).toLong() + 500
+        assertEquals(1, LyricsSync.activeLine(doc, atScaledSecondLine))
+    }
+}
