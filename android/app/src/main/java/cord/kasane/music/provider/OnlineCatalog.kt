@@ -21,6 +21,8 @@ class OnlineCatalog(
         nowSeconds = { System.currentTimeMillis() / 1000 }, sha1Hex = JvmCatalogCrypto::sha1Hex,
         baseUrl = apiBaseUrl.toString(), allowLocalTestOrigin = BuildConfig.DEBUG), session)
     val trackLinks = shared.trackLinks
+    /** (playback, watchtime) history-ping URLs from an account-authenticated player call. */
+    suspend fun playbackTracking(videoId: String) = native { shared.playbackTracking(videoId) }
     private suspend fun <T> native(block: suspend () -> T): T = try { block() } catch (failure: CatalogFailure) {
         throw when (failure.reason) {
             CatalogFailureReason.SESSION_EXPIRED -> SessionExpiredException()

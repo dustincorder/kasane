@@ -56,6 +56,17 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
     }
     /** Fetches the artist and album links for one song; the response feeds [trackLinks] like any other `next` call. */
     suspend fun loadTrackLinks(videoId: String) { require(videoId.matches(Regex("[A-Za-z0-9_-]{11}"))); request("next", buildJsonObject { put("videoId", videoId) }, session()) }
+    /**
+     * The (playback, watchtime) ping URLs for [videoId] from an account-authenticated WEB_REMIX player call. Only these
+     * are attributed to the account: the tracking URLs inside the verified/iOS stream resolution responses are not.
+     */
+    suspend fun playbackTracking(videoId: String): Pair<String?, String?> = withContext(Dispatchers.Default) {
+        require(videoId.matches(Regex("[A-Za-z0-9_-]{11}")))
+        val root = request("player", buildJsonObject { put("videoId", videoId); put("contentCheckOk", true); put("racyCheckOk", true) }, session())
+        val tracking = root.optJsonObject("playbackTracking")
+        fun url(key: String) = tracking?.optJsonObject(key)?.get("baseUrl")?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("https://") }
+        url("videostatsPlaybackUrl") to url("videostatsWatchtimeUrl")
+    }
     suspend fun radioPage(videoId: String, continuation: String? = null): RadioPage = withContext(Dispatchers.Default) {
         val body = buildJsonObject {
             if (continuation != null) put("continuation", continuation)

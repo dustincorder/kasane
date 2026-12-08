@@ -387,20 +387,17 @@ class PlaybackService : MediaSessionService() {
                     artist = track.artist, album = track.album, thumbnailUri = track.thumbnailUri,
                     owner = if (signedIn) "account" else "guest"))
             } catch (_: Exception) { /* A storage error must never stop playback. */ }
-            if (signedIn) reportWatch(app, track.id, positionSec, durationSec)
+            if (signedIn && !track.isLocal) reportWatch(app, track.id, positionSec, durationSec)
         }
     }
 
     /** Ping YouTube's own watch endpoint so the counted play lands in the account history feed. */
     private fun reportWatch(app: KasaneApplication, videoId: String, positionSec: Double, durationSec: Double) {
-        val template = cord.kasane.music.provider.WatchEndpoints.get(videoId)?.second ?: return
-        val url = cord.kasane.music.playback.WatchReport.url(template, positionSec, durationSec) ?: return
-        val session = app.accountRepository.session() ?: return
-        runCatching {
-            app.httpClient.newCall(okhttp3.Request.Builder().url(url)
-                .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                .header("Cookie", session.cookie).build()).execute().close()
-        }
+        val reporter = cord.kasane.music.playback.WatchReporter(app.httpClient,
+            { app.accountRepository.session()?.let { cord.kasane.music.provider.signedInHeaders(it) } },
+            app.ytProvider.catalog::playbackTracking,
+            { android.util.Log.i("KasaneWatch", it) })
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) { reporter.report(videoId, positionSec, durationSec) }
     }
     /**
      * The media source factory shared by the main player and automix standby players:

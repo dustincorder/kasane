@@ -3,6 +3,42 @@
 Аудит 2026-11-23. Каждая запись подтверждена чтением кода или запуском; где подтверждения нет,
 стоит пометка «риск». Закрытую запись удаляй вместе с правкой `FEATURE_MATRIX.md`.
 
+## Stabilization audit, 2026-12-08
+
+Evidence levels: IMPLEMENTED, UNIT-TESTED, LIVE-VERIFIED (real signed-in account, real service), OWNER-VERIFIED.
+
+- **SA-1 (fixed, desktop LIVE-VERIFIED, Android UNIT-TESTED only). Plays never reached the account's YouTube Music
+  history.** `StreamResponse.playbackTracking` read `videostatsPlaybackUrl` as a string and a non-existent
+  `watchtimeUrl`; YouTube sends `{"baseUrl", "headers"}` objects under `videostatsPlaybackUrl` and
+  `videostatsWatchtimeUrl`, so both URLs were always null and no ping was ever sent. Desktop also sent the ping
+  without auth headers, and the tracking URLs of verified/iOS stream responses are not attributed to the account even
+  when authenticated. Now `WatchReporter` fetches the tracking URLs from an account-authenticated WEB_REMIX `player`
+  call and sends playback + watchtime pings with `c=WEB_REMIX`, a client nonce and signed-in headers. Live proof
+  (`--probe-sync`): a 40 s play of a song not in history moved it to the head of `FEmusic_history`.
+  Android uses the same shared reporter but has not been exercised on the device.
+- **SA-2 (fixed). Decimal commas corrupted the watch ping on ru/de/fr locales** (`"%.3f".format` is locale-dependent).
+  This is also why `WatchReportLocaleTest`-style checks and five `LyricsTimeScaleTest` cases failed on a Russian-locale
+  machine (the test helper formatted LRC timestamps with a comma). Tests passed only on an English CI locale.
+- **SA-3 (fixed). Desktop Home song rows queued the shelf contents** (`actions.playList`) instead of starting a radio
+  like Android and the official client; desktop history rows did the same. Tapping a song now plays it with its radio
+  (official: source "Mix <title>").
+- **SA-4 (fixed). Home semantics.** Local play counters were merged into YouTube Music's lead shelf, local "Recently
+  played" replaced account history, and songs repeated across shelves were hidden. Now: the lead block is the account's
+  own history ("Listen again", from `FEmusic_history`) when signed in; device habits only fill in without a remote
+  lead; remote shelves keep their songs. Desktop History shows the account feed as-is when signed in; the local log is
+  used for guests, offline and fetch failures only.
+- **SA-5 (open). The web Home feed does not contain the app's opening cover grid.** The official Android client opens
+  with an untitled 4x2 grid of recent songs, albums and playlists; WEB_REMIX returns "Song mixes", "Your daily
+  discover" etc. without it, and the ANDROID_MUSIC client rejects cookie auth (HTTP 400). "Listen again" is rebuilt
+  from account history (songs only; albums/playlists the account opened recently are not available).
+- **SA-6 (open). InnerTube context is hard-coded to `hl=en`, `gl=US`, clientVersion `1.20240101.01.00`.** The official
+  client is localized and regional ("Trending songs for you" depends on `gl`); parsers strip English type labels, so
+  changing `hl` needs parser work first.
+- **SA-7 (open). Radio tuner chips are missing** (official queue offers Все / Вечеринка / Знакомое / Рекомендованное /
+  Популярное / Редкие треки via the `next` tuner settings).
+- **SA-8 (open). `FEmusic_history` returned 200 entries and no continuation for the test account;** whether older
+  history exists behind another request is not established.
+
 ## Процесс и состояние репозитория
 
 - **KI-5. CI не защищает от регрессий.** `.github/workflows/ci.yml` запускается только вручную и

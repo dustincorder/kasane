@@ -58,7 +58,9 @@ object StreamResponse {
      */
     fun playbackTracking(root: JSONObject): Pair<String?, String?> {
         val tracking = root.optJSONObject("playbackTracking") ?: return null to null
-        fun url(key: String) = tracking.optString(key).takeIf { it.startsWith("https://") }
-        return url("videostatsPlaybackUrl") to url("watchtimeUrl")
+        // YouTube nests each endpoint as {"baseUrl": "...", "headers": [...]}; older fixtures used a bare string.
+        fun url(key: String) = (tracking.optJSONObject(key)?.optString("baseUrl") ?: tracking.optString(key))
+            .takeIf { it.startsWith("https://") }
+        return url("videostatsPlaybackUrl") to url("videostatsWatchtimeUrl")
     }
 }

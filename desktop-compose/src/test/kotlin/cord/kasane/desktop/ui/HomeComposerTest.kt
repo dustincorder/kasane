@@ -36,29 +36,33 @@ class HomeComposerTest {
         assertEquals("Listen again", titles.first())
     }
 
-    @Test fun aTrackAppearsInExactlyOneSection() {
+    @Test fun remoteShelvesKeepRepeatedSongsLikeTheOfficialClient() {
         val remote = listOf(
             shelf("Quick picks", listOf(song("x"), song("y"), song("z"))),
             shelf("Song mixes", listOf(song("x"), song("m1"), song("m2"), song("m3"))))
-        val sections = HomeComposer.build(remote, emptyList(), emptyList())
-        val rows = sections.filterIsInstance<DesktopHomeSection.TrackRows>()
-        assertEquals(1, rows.size)
-        assertEquals(listOf("m1", "m2", "m3"), rows.single().tracks.map { it.id }) // "x" stayed in Quick picks
+        val rows = HomeComposer.build(remote, emptyList(), emptyList()).filterIsInstance<DesktopHomeSection.TrackRows>().single()
+        assertEquals(listOf("x", "m1", "m2", "m3"), rows.tracks.map { it.id })
     }
 
-    @Test fun localHistoryFeedsQuickPicksAndRecent() {
-        val sections = HomeComposer.build(
-            listOf(shelf("Picks", (1..4).map { song("p$it") }), shelf("Albums", (1..3).map { CatalogItem("a$it", CatalogKind.ALBUM, "A$it") }), shelf("More albums", (4..6).map { CatalogItem("a$it", CatalogKind.ALBUM, "A$it") })),
-            topPlayed = (1..3).map { track("t$it", "Artist $it") },
-            recent = (1..4).map { track("r$it") },
-            local = true)
-        val quick = sections.filterIsInstance<DesktopHomeSection.QuickPicks>().single()
-        assertTrue(quick.items.any { it.id == "t1" })
-        val recent = sections.filterIsInstance<DesktopHomeSection.RecentTracks>().single()
-        assertEquals(4, recent.tracks.size)
-        // Local sections arrive after the second remote section, like on Android.
-        val keys = sections.map { it.key }
+    @Test fun deviceHistoryFillsInOnlyWhenThereIsNoRemoteLead() {
+        val withRemote = HomeComposer.build(
+            listOf(shelf("Picks", (1..4).map { song("p$it") }), shelf("Albums", (1..3).map { CatalogItem("a$it", CatalogKind.ALBUM, "A$it") }),
+                shelf("More albums", (4..6).map { CatalogItem("a$it", CatalogKind.ALBUM, "A$it") })),
+            topPlayed = (1..3).map { track("t$it", "Artist $it") }, recent = (1..4).map { track("r$it") }, local = true)
+        assertTrue(withRemote.filterIsInstance<DesktopHomeSection.QuickPicks>().single().items.none { it.id == "t1" })
+        assertEquals(4, withRemote.filterIsInstance<DesktopHomeSection.RecentTracks>().single().tracks.size)
+        val keys = withRemote.map { it.key }
         assertTrue(keys.indexOf("recent") > keys.indexOf("remote:1"))
+    }
+
+    @Test fun accountHistoryLeadsAsListenAgainAndReplacesLocalRecents() {
+        val cloud = shelf("Listen again", (1..4).map { song("h$it") })
+        val sections = HomeComposer.build(listOf(shelf("Song mixes", (1..5).map { song("m$it") })),
+            topPlayed = (1..3).map { track("t$it", "Artist $it") }, recent = (1..4).map { track("r$it") }, local = true, listenAgain = cloud)
+        val quick = sections.first() as DesktopHomeSection.QuickPicks
+        assertEquals("Listen again", quick.title)
+        assertEquals(listOf("h1", "h2", "h3", "h4"), quick.items.map { it.id })
+        assertTrue(sections.none { it is DesktopHomeSection.RecentTracks })
     }
 
     @Test fun aMoodChipHidesLocalSectionsEntirely() {

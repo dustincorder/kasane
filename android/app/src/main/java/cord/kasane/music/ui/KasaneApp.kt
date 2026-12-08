@@ -388,9 +388,9 @@ private fun KasaneContent(app: KasaneApplication) {
             if (accountState is AccountState.SignedIn) libraryOnline = true
         }
         var remoteHistory by remember { mutableStateOf<cord.kasane.music.model.CatalogPage?>(null) }
-        LaunchedEffect(libraryHistory, accountState, catalogScope) {
+        LaunchedEffect(libraryHistory, accountState, catalogScope, homeRevision) {
             val session = app.accountRepository.session()
-            if (!libraryHistory || accountState !is AccountState.SignedIn || session == null) {
+            if (accountState !is AccountState.SignedIn || session == null) {
                 remoteHistory = null; return@LaunchedEffect
             }
             remoteHistory = try {
@@ -421,7 +421,7 @@ private fun KasaneContent(app: KasaneApplication) {
             if (offlineOnly || knownLinks.containsKey(id) || !id.matches(Regex("[A-Za-z0-9_-]{11}"))) return@LaunchedEffect
             try { app.ytProvider.catalog.loadTrackLinks(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
-        val homeSections = remember(homeShelves, chipShelves, selectedChip, topPlayed, history, recentlySaved, offlineOnly) {
+        val homeSections = remember(homeShelves, chipShelves, selectedChip, topPlayed, history, recentlySaved, offlineOnly, remoteHistory) {
             if (selectedChip != null) HomeComposer.build(chipShelves, emptyList(), emptyList(), emptyList(), false, local = false)
             else {
                 val nowMs = System.currentTimeMillis()
@@ -438,7 +438,8 @@ private fun KasaneContent(app: KasaneApplication) {
                         liked = it.id in likedIds)
                 }
                 HomeComposer.build(homeShelves, topPlayed, history, recentlySaved, offlineOnly,
-                    signals = signals, now = nowMs)
+                    signals = signals, now = nowMs,
+                    listenAgain = cord.kasane.music.provider.ListenAgain.fromHistory(remoteHistory))
             }
         }
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.

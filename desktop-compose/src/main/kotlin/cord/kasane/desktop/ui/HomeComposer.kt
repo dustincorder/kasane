@@ -46,6 +46,7 @@ internal object HomeComposer {
         local: Boolean = true,
         signals: Map<String, cord.kasane.music.recommend.TrackSignal> = emptyMap(),
         now: Long = 0L,
+        listenAgain: CatalogShelf? = null,
     ): List<DesktopHomeSection> {
         val shown = mutableSetOf<String>()
         fun fresh(tracks: List<Track>) = tracks.distinctBy { it.id }.filter { it.id !in shown }
@@ -56,8 +57,12 @@ internal object HomeComposer {
         // whatever the feed happened to put first (e.g. a videos block), keeping the rest in order.
         val remoteShelves = (if (offlineOnly) emptyList() else remote.filter { it.items.isNotEmpty() })
             .let { shelves ->
-                val listenAgain = shelves.indexOfFirst { it.title.equals("Listen again", ignoreCase = true) }
-                if (listenAgain > 0) shelves.toMutableList().also { it.add(0, it.removeAt(listenAgain)) } else shelves
+                val index = shelves.indexOfFirst(cord.kasane.music.provider.ListenAgain::isListenAgain)
+                when {
+                    index > 0 -> shelves.toMutableList().also { it.add(0, it.removeAt(index)) }
+                    index < 0 && listenAgain != null && local -> listOf(listenAgain) + shelves
+                    else -> shelves
+                }
             }
         // Same lead rule as Android: the shelf that opens the feed is mostly songs and becomes the cover grid.
         val leadShelf = remoteShelves.indexOfFirst { shelf ->
@@ -65,7 +70,7 @@ internal object HomeComposer {
         }
         val picks = mutableListOf<CatalogItem>()
         if (leadShelf >= 0) picks += remoteShelves[leadShelf].items.distinctBy { it.kind to it.id }.take(PAGE_SIZE)
-        if (local) {
+        if (local && leadShelf < 0) {
             picks += topPlayed.map { it.asItem() }
         }
         val quick = picks.distinctBy { it.kind to it.id }.take(MAX_QUICK_PICKS)
@@ -74,9 +79,8 @@ internal object HomeComposer {
             val more = if (leadShelf >= 0) remoteShelves[leadShelf].moreBrowseId else null
             DesktopHomeSection.QuickPicks(title, quick, more)
         } else null
-        if (quickSection != null) claim(quick.mapNotNull { it.track() })
 
-        val recentTracks = if (!local) emptyList() else fresh(recent).take(12).takeIf { it.size >= MIN_ROW_ITEMS }.orEmpty()
+        val recentTracks = if (!local || listenAgain != null) emptyList() else fresh(recent).take(12).takeIf { it.size >= MIN_ROW_ITEMS }.orEmpty()
         val recentSection = if (recentTracks.isNotEmpty()) DesktopHomeSection.RecentTracks("Recently played", recentTracks) else null
         // Skip the claim under Offline Only: recent is never shown there, and claiming it would
         // hide saved tracks that also appear in history.
@@ -126,7 +130,7 @@ internal object HomeComposer {
         remoteShelves.forEachIndexed { index, shelf ->
             // The lead shelf usually becomes the cover grid; when it cannot (too few playable
             // items) it still renders as its own section instead of disappearing.
-            val section = if (index == leadShelf && quickSection != null) quickSection else classify(index, shelf, ::fresh)
+            val section = if (index == leadShelf && quickSection != null) quickSection else classify(index, shelf) { it.distinctBy(Track::id) }
             if (section != null) {
                 if (section is DesktopHomeSection.TrackRows) claim(section.tracks)
                 out += section; remoteSections++

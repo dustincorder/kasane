@@ -25,24 +25,40 @@ class HomeComposerTest {
         }
     }
 
-    @Test fun aSongNeverAppearsInTwoSongSections() {
-        val remote = listOf(CatalogShelf("Quick picks", listOf("a", "b", "c", "d").map(::song)),
-            CatalogShelf("More songs", listOf("a", "e", "f", "g").map(::song)))
-        val top = listOf(stat("a", 9), stat("x", 5), stat("y", 4), stat("z", 3))
-        val history = listOf(play("b", 10), play("q", 9), play("r", 8), play("s", 7))
-        val saved = listOf(Track("x", "Song x", "A"), Track("t", "Song t", "A"), Track("u", "Song u", "A"))
-        val ids = songIds(HomeComposer.build(remote, top, history, saved, offlineOnly = false))
-        assertEquals("duplicates: $ids", ids.size, ids.toSet().size)
+    @Test fun remoteShelvesKeepTheirSongsLikeTheOfficialClientDoes() {
+        // The official feed repeats a song across shelves; hiding it would gut "Song mixes" below its minimum.
+        val remote = listOf(CatalogShelf("Listen again", listOf("a", "b", "c", "d").map(::song)),
+            CatalogShelf("Song mixes", listOf("a", "e", "f", "g").map(::song)))
+        val sections = HomeComposer.build(remote, emptyList(), emptyList(), emptyList(), offlineOnly = false)
+        val mixes = sections.filterIsInstance<HomeSection.SongRows>().single { it.title == "Song mixes" }
+        assertEquals(listOf("a", "e", "f", "g"), mixes.tracks.map { it.id })
     }
 
-    @Test fun quickPicksStartWithYoutubeMusicThenHabits() {
+    @Test fun deviceHabitsNeverMixIntoARemoteLeadShelf() {
         val remote = listOf(CatalogShelf("Quick picks", listOf("a", "b", "c").map(::song)))
-        val top = listOf(stat("t1", 6), stat("t2", 4), stat("once", 1))
+        val top = listOf(stat("t1", 6), stat("t2", 4))
         val picks = HomeComposer.build(remote, top, emptyList(), emptyList(), false).first() as HomeSection.QuickPicks
-        assertEquals(listOf("a", "b", "c", "t1", "t2"), picks.tracks.map { it.id })
-        assertTrue("single plays are not habits", "once" !in picks.tracks.map { it.id })
+        assertEquals(listOf("a", "b", "c"), picks.tracks.map { it.id })
         val many = HomeComposer.build(listOf(CatalogShelf("Quick picks", (1..30).map { song("s$it") })), emptyList(), emptyList(), emptyList(), false).first() as HomeSection.QuickPicks
         assertEquals(HomeComposer.PAGE_SIZE, many.tracks.size)
+    }
+
+    @Test fun accountHistoryLeadsHomeAsListenAgainAndReplacesLocalRecents() {
+        val cloud = CatalogShelf("Listen again", listOf("h1", "h2", "h3", "h4").map(::song))
+        val remote = listOf(CatalogShelf("Song mixes", (1..5).map { song("m$it") }))
+        val history = (1..4).map { play("local$it", it.toLong()) }
+        val sections = HomeComposer.build(remote, listOf(stat("t1", 6), stat("t2", 5)), history, emptyList(), false, listenAgain = cloud)
+        val grid = sections.first() as HomeSection.QuickPicks
+        assertEquals("Listen again", grid.title)
+        assertEquals(listOf("h1", "h2", "h3", "h4"), grid.tracks.map { it.id })
+        assertTrue("local recents must not shadow account history", sections.none { it is HomeSection.RecentTracks })
+    }
+
+    @Test fun aRemoteListenAgainShelfWinsOverTheHistoryDerivedOne() {
+        val cloud = CatalogShelf("Listen again", listOf("h1", "h2", "h3").map(::song))
+        val remote = listOf(CatalogShelf("Listen again", listOf("r1", "r2", "r3").map(::song)))
+        val grid = HomeComposer.build(remote, emptyList(), emptyList(), emptyList(), false, listenAgain = cloud).first() as HomeSection.QuickPicks
+        assertEquals(listOf("r1", "r2", "r3"), grid.tracks.map { it.id })
     }
 
     @Test fun withoutRemoteDataQuickPicksComeFromThisDevice() {
@@ -155,7 +171,7 @@ class HomeOrderingTest {
         val ids = moodSections.flatMap { (it as? HomeSection.QuickPicks)?.tracks.orEmpty() }.map { it.id }
         assertEquals(listOf("e1", "e2", "e3"), ids)
         assertTrue(ids.none { it in setOf("a", "b", "c", "t1") })
-        assertEquals(listOf("a", "b", "c", "t1", "t2", "t3"), (HomeComposer.build(main, stats, emptyList(), emptyList(), false).first() as HomeSection.QuickPicks).tracks.map { it.id })
+        assertEquals(listOf("a", "b", "c"), (HomeComposer.build(main, stats, emptyList(), emptyList(), false).first() as HomeSection.QuickPicks).tracks.map { it.id })
     }
 }
 

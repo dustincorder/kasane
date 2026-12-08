@@ -201,6 +201,11 @@ fun HomeScreen(
         if (prefs.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException()
         chip?.let { app.catalog.homeFiltered(app.account.session(), it) } ?: app.catalog.home(app.account.session())
     }
+    val (historyLoad, _) = rememberLoad(signedIn, prefs.offlineOnly) {
+        if (!signedIn || prefs.offlineOnly) null else CatalogJsonParser.page(
+            app.catalog.request("browse", buildJsonObject { put("browseId", "FEmusic_history") }, app.account.session()))
+    }
+    val listenAgain = remember(historyLoad) { cord.kasane.music.provider.ListenAgain.fromHistory((historyLoad as? Load.Ready)?.value) }
     val l = load
     if (l is Load.Failed && l.offline) {
         OfflineHome(
@@ -261,9 +266,9 @@ fun HomeScreen(
         }
 
         val allRemoteShelves = remember(page.shelves, extraShelves) { page.shelves + extraShelves }
-        val sections = remember(allRemoteShelves, history, chip, savedTracks) {
+        val sections = remember(allRemoteShelves, history, chip, savedTracks, listenAgain) {
             HomeComposer.build(allRemoteShelves, app.library.topPlayed(), app.library.recentTracks(24),
-                saved = savedTracks, local = chip == null)
+                saved = savedTracks, local = chip == null, listenAgain = listenAgain)
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
@@ -602,7 +607,7 @@ private fun TrackRowsSection(
                                 track = t,
                                 actions = actions,
                                 current = currentId == t.id,
-                                onPlay = { actions.playList(tracks, globalIdx) },
+                                onPlay = { actions.play(t) },
                             )
                         }
                     }
@@ -837,7 +842,7 @@ fun SearchScreen(
                                     track,
                                     actions,
                                     current = current.current?.id == track.id,
-                                    onPlay = { actions.playList(recentTracks, i) },
+                                    onPlay = { actions.play(track) },
                                 )
                             }
                         }
@@ -1177,10 +1182,9 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
 /** The account's own "Liked songs" playlist, pinned first inside Playlists like on Android. */
 internal val YtmLikedSongs = CatalogItem(cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID, CatalogKind.PLAYLIST, "Liked songs", "YouTube Music")
 /**
- * Listening history: the client's own log is primary and never overwritten — the signed-in
- * YouTube Music feed only supplements it, deduplicated per (track, day) by the shared
- * `mergeHistory` (see its KDoc for the alignment contract). Guests and offline sessions get
- * exactly the local grouping.
+ * Listening history: for a signed-in account the YouTube Music history feed is the source of truth and is
+ * shown as the service reports it; the client's own log only fills in for guests, offline sessions and a
+ * failed fetch. Nothing local is merged into the account's history.
  */
 @Composable
 private fun HistoryTab(
@@ -1199,7 +1203,7 @@ private fun HistoryTab(
     }
     val remote = (load as? Load.Ready)?.value
     val merged = remember(local, remote) {
-        cord.kasane.music.library.mergeHistory(local, remote?.shelves.orEmpty(),
+        cord.kasane.music.library.mergeHistory(if (remote != null) emptyList() else local, remote?.shelves.orEmpty(),
             { it.playedAt }, { it.track.id }, { it.track.id })
     }
     when {

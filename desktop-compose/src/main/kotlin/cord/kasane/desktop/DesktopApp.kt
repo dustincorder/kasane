@@ -60,6 +60,8 @@ class DesktopApp(
     val catalog: SharedOnlineCatalog = SharedOnlineCatalog(innerTube) { account.session() }
     val resolver = GuestPlayerResolver(http)
     val library = LocalLibrary(File(root, "library.json"))
+    private val watchReporter = cord.kasane.music.playback.WatchReporter(http, { account.signedInHeaders() }, catalog::playbackTracking,
+        { cord.kasane.music.diagnostics.DiagLog.i("WatchReport", it) })
     val likes = cord.kasane.desktop.library.DesktopLikes(scope, { account.session() },
         read = catalog::likeState, write = catalog::setLikedFor, writeDislike = catalog::setDislikedFor)
     /** Dual-mpv overlap facade: externally a single AudioEngine, internally two instances —
@@ -196,15 +198,10 @@ class DesktopApp(
         listenSink = intelligence::recordEvent,
         overlap = engine,
         automix = automix,
-        onCountedPlay = { _, stream, positionSec, durationSec ->
+        onCountedPlay = { track, stream, positionSec, durationSec ->
             // Counted plays report back to YouTube's watch endpoints so the signed-in history feed
             // picks them up — the same ping the web client sends, fire-and-forget.
-            val urls = listOfNotNull(stream?.playbackStatsUrl, stream?.watchtimeUrl)
-                .mapNotNull { cord.kasane.music.playback.WatchReport.url(it, positionSec, durationSec, fmt = stream?.itag ?: 0) }
-            if (urls.isNotEmpty()) scope.launch(Dispatchers.IO) {
-                urls.forEach { url -> runCatching {
-                    http.newCall(okhttp3.Request.Builder().url(url).get().build()).execute().close() } }
-            }
+            if (!track.isLocal) scope.launch(Dispatchers.IO) { watchReporter.report(track.id, positionSec, durationSec, stream?.itag ?: 0) }
         })
     /** Saved queue/position/modes survive restarts; restores into `player` at construction. */
     val playbackPersistence = cord.kasane.desktop.playback.PlaybackPersistence(

@@ -195,7 +195,7 @@ class LyricsTimeScaleTest {
     private val noHttp = LyricsHttpTransport { _, _ -> null }
 
     private fun lrc(secondStamps: List<Double>): String =
-        secondStamps.mapIndexed { i, t -> "[%02d:%05.2f]line %d".format((t / 60).toInt(), t % 60, i) }
+        secondStamps.mapIndexed { i, t -> "[%02d:%05.2f]line %d".format(java.util.Locale.ROOT, (t / 60).toInt(), t % 60, i) }
             .joinToString("\n")
 
     private fun candidate(durationMs: Long?, payload: String) = LyricsCandidate(

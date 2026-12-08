@@ -128,3 +128,18 @@ Tauri/Rust-клиент заморожен (решение D1): сборка т�
    сравнением для общих компонентов `:ui`.
 8. **Ночной живой прогон** (`KASANE_LIVE_PROBES=1`, `--smoke`) отдельно от основного CI: раннее
    обнаружение поломок со стороны YouTube.
+
+## Account probes (read-only diagnostics, Compose desktop)
+
+These use the signed-in session from the Secret Service and print structure only, never cookies or tokens
+(`-PkasaneChannel=nightly` selects the nightly session):
+
+```sh
+cd android
+./gradlew :desktop:run --args="--probe-account 3"          # shape of Home / History feeds (renderers, endpoints, continuations)
+./gradlew :desktop:run --args="--probe-tracking VIDEOID"   # shape of playbackTracking in a player response
+./gradlew :desktop:run --args="--probe-sync"               # plays ~40 s and checks the song reaches account history
+./gradlew :desktop:run --args="--probe-ping VIDEOID"       # sends one history ping and polls the account history
+```
+
+`--probe-sync` and `--probe-ping` add entries to the real account's history; remove them in YouTube Music afterwards.

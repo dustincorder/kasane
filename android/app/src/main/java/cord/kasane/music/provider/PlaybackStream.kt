@@ -240,7 +240,6 @@ class HlsPlayerResolver(
             if (returnedId.isNotEmpty() && returnedId != videoId) return UnavailableStream("YouTube returned a different track.")
             val status = root.optJSONObject("playabilityStatus")?.optString("status").orEmpty()
             if (status != "OK") return UnavailableStream(StreamUnavailableException(status).message.orEmpty(), status)
-            WatchEndpoints.put(videoId, StreamResponse.playbackTracking(root))
             val data = root.optJSONObject("streamingData") ?: return UnavailableStream("YouTube returned no audio formats.")
             fun allowed(url: String): Boolean {
                 val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
@@ -276,16 +275,4 @@ fun playbackFailure(error: Exception): UnavailableStream = when (error) {
 
 object PlaybackRetryPolicy {
     fun canRetry(httpStatus: Int?, errorCount: Int): Boolean = errorCount <= 2 && httpStatus !in setOf(401, 403, 404, 410)
-}
-
-/** `playbackTracking` endpoints captured per resolved video; the player pings them when a play counts toward history. */
-internal object WatchEndpoints {
-    private val urls = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, String?>>()
-    fun put(videoId: String, endpoints: Pair<String?, String?>) {
-        if (endpoints.first == null && endpoints.second == null) return
-        urls[videoId] = endpoints
-        if (urls.size > 512) urls.keys.take(64).forEach(urls::remove)
-    }
-    /** (stats, watchtime) templates for the video, when the last player response carried them. */
-    fun get(videoId: String): Pair<String?, String?>? = urls[videoId]
 }
