@@ -98,6 +98,7 @@ Engineering-level issue tracking lives in `docs/KNOWN_ISSUES.md` (Russian).
 
 ## Project documentation
 
+- [Contributing](CONTRIBUTING.md) and [agent rules](AGENTS.md)
 - [Architecture](docs/ARCHITECTURE.md) and [feature matrix](docs/FEATURE_MATRIX.md) (which
   client implements what, with evidence)
 - [Product spec](docs/PRODUCT_SPEC.md), [roadmap](docs/ROADMAP.md)
