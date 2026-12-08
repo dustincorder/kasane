@@ -19,7 +19,7 @@ dependencies {
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
-    implementation("org.json:json:20240303")
+    implementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
     implementation("com.materialkolor:material-kolor:2.1.1")
     implementation("org.jmdns:jmdns:3.5.9")
     // MPRIS2 (media keys/headset controls) over the session D-Bus; native-unixsocket uses JNA,

@@ -39,13 +39,13 @@ kotlin {
         val jvmCommonMain by getting {
             dependencies {
                 api("com.squareup.okhttp3:okhttp:4.12.0")
-                // Android provides org.json in the platform; desktop consumers add the artifact themselves.
-                compileOnly("org.json:json:20240303")
+                // Android provides org.json in the platform; desktop consumers add the Apache-2.0 android-json artifact themselves.
+                compileOnly("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
             }
         }
         jvmTest.dependencies {
             implementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-            implementation("org.json:json:20240303")
+            implementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
         }
     }
 }
