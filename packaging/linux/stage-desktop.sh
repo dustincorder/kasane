@@ -55,6 +55,10 @@ STAGE="$OUT/kasane-desktop-$VERSION"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp -a "$APPDIR" "$STAGE/$PACKAGE"
+# GPL-3.0 text and third-party notices travel with every binary distribution.
+cp LICENSE "$STAGE/LICENSE"
+cp -a third_party "$STAGE/third_party"
+cp docs/THIRD_PARTY_LICENSES.md "$STAGE/THIRD_PARTY_LICENSES.md"
 
 cat > "$STAGE/$RUN_NAME" <<EOF
 #!/bin/sh

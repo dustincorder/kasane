@@ -84,5 +84,6 @@ Report vulnerabilities privately through GitHub security advisories rather than 
 
 ## License
 
-No license has been selected yet; see the README. Contributions are accepted on the understanding that the maintainer will
-choose the project license.
+Kasane is licensed under GPL-3.0-only. By submitting a contribution you agree to license it under the same terms.
+Only add dependencies and assets whose licenses are compatible with GPLv3 (Apache-2.0, MIT, BSD, ISC, MPL-2.0, LGPL, OFL fonts);
+update `docs/THIRD_PARTY_LICENSES.md` and keep the upstream license text in `third_party/` when required.

@@ -109,9 +109,6 @@ Most internal documentation is in Russian; the README and public docs are in Eng
 
 ## License
 
-The project license has not been selected. The source is publicly viewable, but no license is
-granted yet — all rights reserved by the author until one is chosen.
-
-Third-party material bundled in the repository: Google Sans Flex (SIL OFL 1.1,
-`third_party/google-sans-flex-OFL.txt`), BgUtils and googlevideo notices
-(`third_party/*-LICENSE.txt`).
+Kasane is free software, licensed under the [GNU General Public License v3.0 only](LICENSE)
+(`GPL-3.0-only`). Third-party components keep their own licenses; see
+[docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md) and `third_party/`.

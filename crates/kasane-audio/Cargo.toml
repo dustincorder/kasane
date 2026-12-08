@@ -3,6 +3,7 @@ name = "kasane-audio"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
 
 [dependencies]
 kasane-core = { path = "../kasane-core" }

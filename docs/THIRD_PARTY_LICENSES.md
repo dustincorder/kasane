@@ -1,7 +1,6 @@
 # Third-party licenses
 
-Audit of dependencies and bundled material (2026-12-08). The Kasane source itself has no license yet
-(see the README). Re-run the audit whenever dependencies change.
+Audit of dependencies and bundled material (2026-12-08). Kasane itself is licensed under GPL-3.0-only (`LICENSE`). Re-run the audit whenever dependencies change.
 
 ## Kotlin / Android / Desktop (shipped)
 
@@ -50,8 +49,24 @@ project license is chosen.
 `mpv` (GPL-2.0+/LGPL-2.1+) is started as a separate process over IPC and is not linked. WebKitGTK is a
 system library.
 
-## Open items
+## Compatibility with GPL-3.0-only
 
-- A project license must be chosen. GPL-3.0 would be compatible with every dependency above; permissive
-  licenses are also compatible.
-- Verify that the release tarball ships the license texts for bundled JVM libraries (a NOTICE file).
+| License family | Verdict |
+|---|---|
+| Apache-2.0 (AndroidX, Compose, Kotlin, OkHttp, Coil, JmDNS, android-json) | Compatible: Apache-2.0 code may be combined into a GPLv3 work. |
+| MIT / BSD / ISC / Zlib / Unicode-3.0 / CDLA-Permissive-2.0 | Compatible; keep the copyright and permission notices. |
+| MPL-2.0 (Rust crates, frozen client) | Compatible with GPLv3 (MPL-2.0 section 3.3); files stay under MPL-2.0. |
+| LGPL (JNA alternative license, system GTK/WebKit) | Compatible; JNA is used under Apache-2.0, system libraries are dynamically linked. |
+| SIL OFL 1.1 (Google Sans Flex) | A font bundled as a separate resource, not combined into code; the font stays under OFL and must not be sold alone. |
+| CC-BY-4.0 (`caniuse-lite`, dev tooling only) | Not shipped. |
+| `mpv` (GPL/LGPL) | Separate process over IPC; no linking. |
+
+No incompatible dependency was found. The previously shipped `org.json` (JSON License) was the only
+non-free one and has been replaced.
+
+## Notices that must ship with binaries
+
+- `LICENSE` (GPL-3.0 text), `THIRD_PARTY_LICENSES.md` and `third_party/` are now copied into the Linux
+  release tarball by `packaging/linux/stage-desktop.sh`.
+- Open items: add the same files to the Windows zip and an in-app "Open source licenses" entry (AndroidX/Kotlin
+  Apache-2.0 notices are required in the Android APK; not yet generated automatically).
