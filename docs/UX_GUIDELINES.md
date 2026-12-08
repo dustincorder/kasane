@@ -1,7 +1,7 @@
 # Kasane UX Guidelines
 
 Normative UX rules for both Kotlin clients (Android `:app`, Compose Desktop `:desktop`).
-Consulted **before** any UI change (see `AGENTS.md`, Delegation Rule 12). Screen-level
+Consulted **before** any UI change Screen-level
 requirements live in `docs/SCREEN_SPEC.md`; tokens and components in `docs/design-system.md`.
 
 References used: Material 3 (m3.material.io), YouTube Music, Spotify, Metrolist, InnerTune,

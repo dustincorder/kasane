@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+Work since 0.2.0-alpha. Several items are experimental and are being stabilized; see
+`docs/FEATURE_MATRIX.md` for what is verified on which client.
+
+### Added
+
+- **Automix (experimental)** — on-device analysis (BPM, key, energy, structure) and
+  beat/loudness-aware transitions between tracks; transition explanation in the queue.
+- **Listener profile and mood engine** — long-term preferences plus session mood derived from
+  skips/completions, manual mood selection, offline recommendations from saved music.
+- **Local music import** (files, folders, zip) with background audio analysis.
+- **Channel themes / Monet-style accents**, Material 3 Expressive redesign, OLED palette.
+- **Lyrics** — timing scaling for sped-up/slowed versions; offline lyric storage.
+- **Opt-in diagnostics** (self-hosted GlitchTip) with redaction of cookies, tokens and paths.
+- Context menus for tracks, albums and playlists; playlist picker; playback reporting.
+
+### Changed
+
+- Toolchain upgrade: Gradle 9.5, AGP 9.3.1.
+- Infinite Home feed, offline artwork sweep, analysis preemption during playback.
+
+### Fixed
+
+- Layout degradation on tiling-window resize; crossfade continuity; scoring rotation;
+  offline-gate closure; seek-window handling.
+
+### Repository
+
+- Internal agent reports, benchmark results and agent tooling are no longer tracked.
+- Added the Google Sans Flex OFL license text.
+
 ## 0.2.0-alpha
 
 First public alpha of the Kotlin Multiplatform architecture. Android and Compose Desktop are

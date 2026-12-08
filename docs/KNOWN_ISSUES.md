@@ -5,19 +5,6 @@
 
 ## Процесс и состояние репозитория
 
-- **KI-1. Целевой desktop-клиент не определён.** `docs/architecture/multiplatform.md` называет Tauri
-  «no longer the target», `compose-desktop.md` — «remains the shipped Linux client», `AGENTS.md` —
-  основной, а Compose экспериментальный. У каждого клиента есть функции, которых нет у другого.
-- **KI-2. Старые документы противоречат коду.** `STATUS.md` (10.11: «13 IPC commands», фактически 37);
-  `agent-map.md` и `architecture/linux.md` (sqlx — фактически rusqlite; `YouTubeDataSource` и
-  `GuestPlayerResolver` описаны как путь воспроизведения Android — не используются); `README.md`
-  («Offline downloads: Planned» — код есть); `DECISIONS.md` ADR-003 (`ANDROID_MUSIC` — в коде нет);
-  палитра Rose в старом `development.md` и навыке `kasane-ui` против синей в `AGENTS.md`.
-  `ACCEPTANCE.md`: отмечен 1 пункт из 52.
-- **KI-3. Незакоммиченные изменения до аудита.** 4 файла в `desktop-compose/` (подстраница Kasane
-  Connect в настройках). Компилируются, функционально не проверены, аудитом не тронуты.
-- **KI-4. Неслитая работа.** Ветка `integ/devin-stack` (worktree `~/kasane-integ`) содержит 7 коммитов,
-  которых нет в текущей ветке; `main` отстаёт от текущей ветки на 46 коммитов; есть stash на `main`.
 - **KI-5. CI не защищает от регрессий.** `.github/workflows/ci.yml` запускается только вручную и
   покрывает Rust/Svelte. Gradle-модули (Android, shared, desktop) в CI не входят.
 - **KI-6. Версии рассогласованы.** Активные клиенты выровнены на `0.2.0-alpha` (Android
@@ -1452,7 +1439,7 @@ pressing'а не масштабируется — если для какого-�
 
 **Проверка**: юнит `compressed scores do not degenerate rotation into noise` (фит-кандидат побеждает на 6 day-epoch'ах при compressed < 0.05 precondition) + обновлённые веса — `AutomixEngineTest` зелёный, `:app`/`:desktop` compile зелёные, деплой на стенд.
 
-**Живая верификация seek-приёмки (обе ветки, Mi Pad 4 @ 10.10.10.64, громкость 0)**:
+**Живая верификация seek-приёмки (обе ветки, Mi Pad 4 @ Wi-Fi ADB, громкость 0)**:
 - Внутри окна (pos 168с из 170.7с): `fade start … fade=6.0s` → рампа → EOF → continuity handoff (standbyPos=697ms) — сжатый, но НАСТОЯЩИЙ overlap, не мгновенный скип
 - За окном (pos 170.5с > window end 169.5с): `no-mix … fade window passed (pos=170,5s > window end 169,5s, likely seeked past) — plain natural end` — честная деградация с точной причиной в логе
 

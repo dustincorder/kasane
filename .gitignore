@@ -59,3 +59,13 @@ release/
 
 # idk
 promo/
+
+# Local agent tooling and scratch (kept on disk, not published)
+.agents/
+.devin/
+AGENTS.md
+CLAUDE.md
+hs_err_pid*.log
+__pycache__/
+*.pyc
+bench/

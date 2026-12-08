@@ -93,9 +93,8 @@ receives no feature work. It still builds (`cargo test --workspace`, `npm run ch
   still being validated.
 - **Linux**: requires `mpv` and WebKitGTK; Wayland/X11 windowing quirks possible; distribution
   is ~180 MB because of the bundled JVM.
-- **No license selected yet** — see below.
 
-Internal, engineering-level issue tracking lives in `docs/KNOWN_ISSUES.md` (Russian).
+Engineering-level issue tracking lives in `docs/KNOWN_ISSUES.md` (Russian).
 
 ## Project documentation
 
@@ -111,3 +110,7 @@ Most internal documentation is in Russian; the README and public docs are in Eng
 
 The project license has not been selected. The source is publicly viewable, but no license is
 granted yet — all rights reserved by the author until one is chosen.
+
+Third-party material bundled in the repository: Google Sans Flex (SIL OFL 1.1,
+`third_party/google-sans-flex-OFL.txt`), BgUtils and googlevideo notices
+(`third_party/*-LICENSE.txt`).
