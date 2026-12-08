@@ -105,8 +105,16 @@ object CatalogJsonParser {
         val endpoint = body.optJsonObject("navigationEndpoint")
             ?: titleObj?.optJsonArray("runs")?.optJsonObject(0)?.optJsonObject("navigationEndpoint")
         val browse = endpoint?.optJsonObject("browseEndpoint")
-        val video = endpoint?.optJsonObject("watchEndpoint")?.optString("videoId")?.takeIf { it.isNotBlank() }
+        val watch = endpoint?.optJsonObject("watchEndpoint")
+        val video = watch?.optString("videoId")?.takeIf { it.isNotBlank() }
             ?: body.optJsonObject("playlistItemData")?.optString("videoId")?.takeIf { it.isNotBlank() }
+        if (video != null) {
+            val overlayWatch = body.optJsonObject("overlay")?.optJsonObject("musicItemThumbnailOverlayRenderer")
+                ?.optJsonObject("content")?.optJsonObject("musicPlayButtonRenderer")?.optJsonObject("playNavigationEndpoint")
+                ?.optJsonObject("watchEndpoint")
+            val radio = listOfNotNull(watch, overlayWatch).firstOrNull { it.optString("playlistId").startsWith("RD") }
+            RadioEndpoints.remember(video, radio?.optString("playlistId"), radio?.optString("params"))
+        }
         val id: String
         val type: CatalogKind
         if (browse != null) {

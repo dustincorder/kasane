@@ -51,6 +51,58 @@ Offline-first; верификация — `FEATURE_MATRIX.md`, раздел «О
    с отправкой после появления сети. Максимум логики — в общем KMP-коде, паритет
    Android/Desktop.
 
+
+### Online and offline Home, Automix and Smart Mix (normative, owner decision 2026-12-08)
+
+Past agents repeatedly broke this split by "helpfully" filling Home with local stand-ins. Do not. The tests named
+below fail if a local source leaks into online Home or if Smart Mix touches the listener's own queue.
+
+#### Online mode
+
+- Every personalised surface (Home shelves, Listen again, mixes, history, recommendations, radio) comes from YouTube
+  Music. Kasane keeps the service's shelves, their **order**, their **items** and their **meaning**; it chooses only how a
+  shelf is drawn (rows, cards, artists, videos).
+- A shelf the service did not send does not exist. No local look-alike: no Listen again built from cloud or local history,
+  no Quick picks from play counters, no "Recently played", no "Radio from your listening", no saved-music shelf.
+  Nothing is reordered, deduplicated across shelves, truncated or relabelled.
+- Account history is shown as the service reports it. Local history is not merged into it (guest, offline and failed fetch
+  are the only cases where the local log is shown).
+- Tapping a track starts the radio YouTube Music attached to that item: its own `watchEndpoint` playlist (`RDAMVM…`,
+  `RDTMAK…`, `RDCLAK…`) and params, falling back to the seed's automix playlist only when the item had none
+  (`RadioEndpoints`, `SharedOnlineCatalog.radioPage`). Tapping a track inside a collection (album, playlist) plays the
+  collection in its order.
+- Known gap: the official Android app opens with an untitled cover grid that the WEB_REMIX feed does not contain, and the
+  mobile InnerTube clients reject cookie authentication (HTTP 400). Kasane shows what the web feed provides. Do not
+  paper over the gap with local data; find the real endpoint or document the limitation.
+- Plays reach the account history through the authenticated watch pings (`WatchReporter`).
+- Contract tests: `HomeComposerTest` (Android and desktop), `ItemRadioEndpointTest`, `WatchReporterTest`.
+
+#### Offline mode (Offline Only, or no network)
+
+- Kasane's own recommendations over saved and imported music: personal mixes, heavy rotation, recently played/added, local
+  radio, listener profile, Mood Engine. No network request of any kind.
+- Contract tests: the `offline*` cases of `HomeComposerTest`.
+
+#### Automix and Smart Mix (both platforms, online and offline)
+
+- **Plain playback** keeps the original queue untouched.
+- **Automix** analyses tracks and prepares musically compatible transitions between queue neighbours. It never reorders,
+  adds or removes queue entries.
+- **Smart Mix** keeps a look-ahead (`SmartMixQueue.LOOKAHEAD`, 5) of picks after the listener's own entries. It scores
+  candidates by mood (auto or manual), the listener's preferences, musical compatibility (BPM, key, energy) and the chosen
+  vibe/aggression/mood-strictness settings.
+- **Candidate pool, one at a time:** online -> YouTube Music radio/recommendations for the anchor track (Kasane's engine
+  only ranks them); offline -> the local library. If the online radio returns nothing, the local library is used and the
+  log says so.
+- **Rebuild:** a change of mood (including a manual pick), vibe or mixing settings replaces the system tail of the upcoming
+  queue; otherwise the tail is only topped up. The playing track is never interrupted. Entries the listener queued
+  (manually, or the collection they started) are never removed or moved; radio-filled and Smart Mix entries are the
+  system tail Smart Mix may re-rank. Unchanged inputs give an unchanged queue (idempotent, deterministic per day).
+- Picks are marked as auto-added in the queue and explainable (tool, % match, BPM).
+- Contract tests: `SmartMixQueueTest`. Status: UNIT-TESTED (planner) and compiled on both clients; not yet LIVE-VERIFIED on
+  a device or in a real desktop window.
+
+
 ### Музыкальный интеллект (нормативный спек владельца, 2026-12-03)
 
 Нормативное требование, не пожелание. Статусы — `ROADMAP.md`, трек «Музыкальный интеллект»;
@@ -72,14 +124,16 @@ Offline-first; верификация — `FEATURE_MATRIX.md`, раздел «О
 
 #### 2. Music Recommendation Engine
 
-- Локальный движок, независимый от рекомендаций YouTube Music.
+- Локальный движок, независимый от рекомендаций YouTube Music. Онлайн он **не подменяет** рекомендации
+  YouTube Music (см. «Online and offline Home» ниже); его онлайн-роль — только ранжирование кандидатов для Smart Mix.
 - Сигналы: история с долей дослушивания; пропуски, повторы, членство в плейлистах;
   предпочтения по артистам/жанрам/аудио-признакам; долгосрочный профиль; текущая сессия;
   время суток; обязательное разнообразие и анти-зацикливание.
 - Продукты: персональные миксы, локальное радио, «похожие треки», «забытая музыка», подборки
   по настроению.
-- Offline: только локальная коллекция. Online: локальное ранжирование поверх онлайн-кандидатов
-  (YTM даёт кандидатов, Kasane — порядок и отбор).
+- Offline: только локальная коллекция, полные собственные рекомендации (миксы, история, профиль, Mood Engine).
+  Online: Home, Listen again, миксы, история и радио — целиком от YouTube Music; Kasane ранжирует кандидатов
+  только внутри Smart Mix.
 
 #### 3. Mood Engine
 
@@ -95,8 +149,7 @@ Offline-first; верификация — `FEATURE_MATRIX.md`, раздел «О
 
 - Не «просто crossfade»: учитываются совместимость по BPM, тональности, энергии, структуре и
   настроению; точки перехода индивидуальны для каждой пары треков.
-- Smart radio / Smart Mix: движок подбирает следующий трек сам; ручная очередь пользователя
-  не модифицируется без его разрешения.
+- Smart Mix: см. «Automix and Smart Mix» ниже. Ручная очередь пользователя не модифицируется.
 - Техника перехода: синхронизация битов и тактов; ограниченный time-stretch с сохранением
   тона; кривые громкости, EQ-переходы, компенсация уровней, anti-clip; избегать наложения
   несовместимого вокала.

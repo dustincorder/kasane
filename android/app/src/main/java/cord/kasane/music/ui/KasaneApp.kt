@@ -388,9 +388,9 @@ private fun KasaneContent(app: KasaneApplication) {
             if (accountState is AccountState.SignedIn) libraryOnline = true
         }
         var remoteHistory by remember { mutableStateOf<cord.kasane.music.model.CatalogPage?>(null) }
-        LaunchedEffect(libraryHistory, accountState, catalogScope, homeRevision) {
+        LaunchedEffect(libraryHistory, accountState, catalogScope) {
             val session = app.accountRepository.session()
-            if (accountState !is AccountState.SignedIn || session == null) {
+            if (!libraryHistory || accountState !is AccountState.SignedIn || session == null) {
                 remoteHistory = null; return@LaunchedEffect
             }
             remoteHistory = try {
@@ -421,8 +421,8 @@ private fun KasaneContent(app: KasaneApplication) {
             if (offlineOnly || knownLinks.containsKey(id) || !id.matches(Regex("[A-Za-z0-9_-]{11}"))) return@LaunchedEffect
             try { app.ytProvider.catalog.loadTrackLinks(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
-        val homeSections = remember(homeShelves, chipShelves, selectedChip, topPlayed, history, recentlySaved, offlineOnly, remoteHistory) {
-            if (selectedChip != null) HomeComposer.build(chipShelves, emptyList(), emptyList(), emptyList(), false, local = false)
+        val homeSections = remember(homeShelves, chipShelves, selectedChip, topPlayed, history, recentlySaved, offlineOnly) {
+            if (selectedChip != null) HomeComposer.build(chipShelves, emptyList(), emptyList(), false)
             else {
                 val nowMs = System.currentTimeMillis()
                 // Signals for the offline recommender: plays/recency from Room stats and history,
@@ -437,9 +437,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     it.id to cord.kasane.music.recommend.TrackSignal(it.id, lastPlayedAt = lastPlayed[it.id] ?: 0L,
                         liked = it.id in likedIds)
                 }
-                HomeComposer.build(homeShelves, topPlayed, history, recentlySaved, offlineOnly,
-                    signals = signals, now = nowMs,
-                    listenAgain = cord.kasane.music.provider.ListenAgain.fromHistory(remoteHistory))
+                HomeComposer.build(homeShelves, history, recentlySaved, offlineOnly, signals = signals, now = nowMs)
             }
         }
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.

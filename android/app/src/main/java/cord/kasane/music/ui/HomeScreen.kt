@@ -150,7 +150,6 @@ fun HomeScreen(
             sections.forEach { section ->
                 item(key = section.key, contentType = section::class.simpleName) {
                     when (section) {
-                        is HomeSection.QuickPicks -> QuickPicks(section, currentTrackId, actions)
                         is HomeSection.SongRows -> SongRows(section, currentTrackId, actions)
                         is HomeSection.RecentTracks -> Shelf(section.title) {
                             items(section.tracks, key = { it.id }) { ArtworkTile(it, 132.dp, currentTrackId == it.id) { actions.playTrack(it) } }
@@ -175,9 +174,6 @@ fun HomeScreen(
                         }
                         is HomeSection.Videos -> Shelf(section.title, more = section.more, onMore = { actions.openShelf(section.title, it) }) {
                             items(section.items, key = { it.id }) { WideCard(it.artwork, it.title, it.subtitle) { actions.open(it) } }
-                        }
-                        is HomeSection.RadioSeeds -> Shelf(section.title) {
-                            items(section.seeds, key = { it.id }) { RadioCard(it) { actions.startRadio(it) } }
                         }
                     }
                 }
@@ -261,44 +257,6 @@ private fun CoverTile(item: CatalogItem, size: Dp, modifier: Modifier = Modifier
     }
 }
 
-@Composable
-private fun QuickPicks(section: HomeSection.QuickPicks, currentTrackId: String?, actions: HomeActions) {
-    val width = LocalConfiguration.current.screenWidthDp.dp
-    // Phone shows 3 columns; wider screens fit more at the same tile size instead of inflating covers.
-    val cols = ((width - 32.dp) / 176.dp).toInt().coerceAtLeast(3)
-    val tile = (width - 32.dp - 8.dp * (cols - 1)) / cols
-    val pages = section.items.chunked(HomeComposer.PAGE_SIZE)
-    val state = rememberLazyListState()
-    Column {
-        SectionHeader(section.title)
-        LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(pages, key = { it.first().id }) { page ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(width - 32.dp)) {
-                    page.chunked(cols).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { item ->
-                                val track = item.track()
-                                if (track != null) ArtworkTile(track, tile, track.id == currentTrackId) { actions.playTrack(track) }
-                                else CoverTile(item, tile) { actions.open(item) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (pages.size > 1) {
-            val current by remember { derivedStateOf { state.firstVisibleItemIndex } }
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
-                pages.indices.forEach { i ->
-                    Box(Modifier.padding(horizontal = 3.dp).size(6.dp).background(
-                        if (i == current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongRows(section: HomeSection.SongRows, currentTrackId: String?, actions: HomeActions) {
@@ -365,21 +323,6 @@ private fun WideCard(artwork: String?, title: String, subtitle: String, onClick:
 }
 
 @Composable
-private fun RadioCard(seed: Track, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    Column(Modifier.width(220.dp).pressScale(source).clip(MaterialTheme.shapes.medium).androidxClickable(source, "Start ${seed.artist} radio", onClick)) {
-        Box {
-            TrackArtwork(seed.thumbnailUri, Modifier.fillMaxWidth().aspectRatio(16f / 9f), shape = MaterialTheme.shapes.medium, minPixels = 544)
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(32.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Radio, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-            }
-        }
-        Text("${seed.artist} radio", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, start = 2.dp))
-        Text("From ${seed.title}", style = MaterialTheme.typography.bodySmallMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
-    }
-}
-
-@Composable
 private fun Modifier.androidxClickable(source: MutableInteractionSource, label: String, onClick: () -> Unit): Modifier =
     this.clickable(interactionSource = source, indication = ripple(), onClickLabel = label, onClick = onClick)
 
@@ -429,11 +372,9 @@ fun HomeScreenPreview() {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Box(Modifier.weight(1f)) {
                     HomeScreen(listOf(
-                        HomeSection.QuickPicks("Quick picks", (1..9).map { pt(it, listOf("Midnight City Lights", "Subway Melancholy", "Synthetic Dawn", "Neon Drift", "Glass Rooms", "Low Tide", "Flower Castle", "Love Me Not", "Tic Toc")[it - 1], "Artist $it").asItem() }),
                         HomeSection.SongRows("mix", "Song mixes", (10..17).map { pt(it, "Mix track $it", "Artist $it") }, more = "FEmusic_mixed"),
                         HomeSection.Collections("alb", "Albums for you", (1..4).map { CatalogItem("m$it", CatalogKind.ALBUM, "Album $it", "Artist $it") }, more = "x"),
                         HomeSection.Videos("live", "Listen together", (1..3).map { CatalogItem("v$it", CatalogKind.VIDEO, "STUDY WITH MIKU STATION", "Hatsune Miku") }),
-                        HomeSection.RadioSeeds("Radio from your listening", listOf(pt(1, "Midnight City Lights", "Aether"), pt(3, "Synthetic Dawn", "Kuro"))),
                     ), loading = false, refreshing = false, error = null, offlineOnly = false, currentTrackId = "t2", actions = previewActions,
                         chips = listOf("Energize", "Focus", "Happy", "Relax", "Romance").map { CatalogChip(it, it) }, selectedChip = null)
                 }

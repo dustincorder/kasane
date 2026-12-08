@@ -7,12 +7,15 @@ import androidx.media3.exoplayer.ExoPlayer
 import cord.kasane.music.KasaneApplication
 import cord.kasane.music.automix.AutomixTiming
 import cord.kasane.music.automix.MixMode
+import cord.kasane.music.automix.ScoredCandidate
+import cord.kasane.music.automix.SmartMixQueue
 import cord.kasane.music.model.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Two-player overlap on Media3. The standby prepares at its cue and audio-position-driven
@@ -50,7 +53,6 @@ class AutomixController(
     private var internalSeekDepth = 0
     val isInternalHandoff: Boolean get() = internalSeekDepth > 0
     private var handoffStandby: ExoPlayer? = null
-    private var rankedQueueKey: List<String>? = null
 
     /** Boundary state — keyed by the outgoing media id + window pairing so every boundary
      *  primes/fades exactly once even when the watcher ticks hundreds of times over it. */
@@ -202,7 +204,6 @@ class AutomixController(
             oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
             if (reason == Player.DISCONTINUITY_REASON_SEEK && internalSeekDepth == 0) {
                 cancelOverlap("user seek")
-                rankedQueueKey = null
             }
         }
     }
@@ -284,24 +285,8 @@ class AutomixController(
         val durationMs = player.duration
         if (durationMs <= 0) return
 
-        // Smart Mix: the queue runs out — the engine picks what continues it. Once per boundary.
-        if ((mode == MixMode.AUTOMIX || mode == MixMode.SMART_MIX) && standby == null && !player.shuffleModeEnabled) {
-            val index = player.currentMediaItemIndex
-            val items = (index + 1 until minOf(player.mediaItemCount, index + 26)).map { player.getMediaItemAt(it) }
-            val tracks = items.map(PlaybackService::mediaItemToTrack)
-            val key = listOf(current.mediaId, settings().toString(), automix.selectionRevision(tracks).toString()) + items.map { it.mediaId }
-            if (key != rankedQueueKey) {
-                val winner = automix.bestQueued(PlaybackService.mediaItemToTrack(current),
-                    tracks, settings())
-                val offset = items.indexOfFirst { it.mediaId == winner }
-                if (offset > 0) {
-                    player.moveMediaItem(index + 1 + offset, index + 1)
-                    rankedQueueKey = null
-                    return
-                }
-                rankedQueueKey = key
-            }
-        }
+        // Automix never reorders the queue; Smart Mix maintains only its own system-generated tail.
+        if (mode == MixMode.SMART_MIX && standby == null && !player.shuffleModeEnabled) maintainSmartTail(current)
         val timeline = player.currentTimeline
         val nextIndex = timeline.getNextWindowIndex(
             player.currentMediaItemIndex, player.repeatMode, player.shuffleModeEnabled)
@@ -604,6 +589,61 @@ class AutomixController(
         }
     }
 
+    private var smartSignature: String? = null
+    private var smartJob: kotlinx.coroutines.Job? = null
+    @Volatile private var smartBackoffUntil = 0L
+
+    private fun isSystemItem(item: MediaItem): Boolean {
+        val extras = item.mediaMetadata.extras
+        return extras?.getBoolean("automix", false) == true || extras?.getString("radioMode") == "radio"
+    }
+
+    /**
+     * Smart Mix's look-ahead (docs/PRODUCT_SPEC.md): a change of settings or mood replaces the system tail of the upcoming
+     * queue; otherwise the tail is only topped up. The playing item and everything the listener queued stay untouched.
+     */
+    private fun maintainSmartTail(current: MediaItem) {
+        if (smartJob?.isActive == true || System.currentTimeMillis() < smartBackoffUntil) return
+        val cfg = settings()
+        val signature = automix.signature(cfg)
+        val index = player.currentMediaItemIndex
+        val upcoming = (index + 1 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        val slots = upcoming.map { SmartMixQueue.Slot(it.mediaId, isSystemItem(it)) }
+        val replace = smartSignature != null && signature != smartSignature
+        if (smartSignature == null || replace) smartSignature = signature
+        if (!replace && SmartMixQueue.systemAhead(slots) >= SmartMixQueue.LOOKAHEAD) return
+        val currentTrack = PlaybackService.mediaItemToTrack(current)
+        val upcomingIds = upcoming.map { it.mediaId }
+        smartJob = scope.launch {
+            val now = System.currentTimeMillis()
+            val recent = mutableListOf<Triple<String, String, Long>>()
+            app.profileManager.profile.value.recentPlays.forEach { (id, stamps) ->
+                stamps.lastOrNull()?.let { ts -> recent += Triple(id, "", now - ts) }
+            }
+            val userIds = slots.filter { !it.system }.map { it.id }.toSet()
+            val kept = if (replace) emptySet() else slots.filter { it.system }.map { it.id }.toSet()
+            val anchor = if (replace) currentTrack else upcoming.lastOrNull()?.let(PlaybackService::mediaItemToTrack) ?: currentTrack
+            val exclude = (0..index).map { player.getMediaItemAt(it).mediaId }.toSet() + userIds + kept
+            val picks = runCatching { automix.rankTail(anchor, cfg, recent, exclude, SmartMixQueue.LOOKAHEAD) }.getOrDefault(emptyList())
+            if (picks.isEmpty()) {
+                smartBackoffUntil = System.currentTimeMillis() + 30_000
+                if (replace) smartSignature = null
+                return@launch
+            }
+            withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                val i = player.currentMediaItemIndex
+                val still = (i + 1 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+                if (player.currentMediaItem?.mediaId != current.mediaId || still != upcomingIds) { smartSignature = null; return@withContext }
+                if (replace) for (k in player.mediaItemCount - 1 downTo i + 1) if (isSystemItem(player.getMediaItemAt(k))) player.removeMediaItem(k)
+                val have = (i + 1 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+                val systemLeft = (i + 1 until player.mediaItemCount).count { isSystemItem(player.getMediaItemAt(it)) }
+                picks.filter { it.first.id !in have }.take((SmartMixQueue.LOOKAHEAD - systemLeft).coerceAtLeast(0))
+                    .forEach { (track, scored) -> player.addMediaItem(autoItem(currentTrack, track, scored)) }
+                android.util.Log.i("KasaneAutomix", "smart tail ${if (replace) "replace" else "topup"} +${picks.size} | ${automix.lastPickLog}")
+            }
+        }
+    }
+
     /** Smart Mix continuation: pick once per queue-end boundary, append past the manual queue. */
     private fun smartPick(current: MediaItem) {
         // Keyed by queue position, not just track id: in small libraries the same track ends
@@ -642,7 +682,15 @@ class AutomixController(
                 return@launch
             }
             val (track, scored) = result
-            // Explainability outward (spec: tool + % match available to the queue UI): the plan
+            val item = autoItem(currentTrack, track, scored)
+            player.addMediaItem(item)
+            android.util.Log.i("KasaneAutomix", "smart mix appended ${track.id} \"${track.title}\" score=%.2f moodMode=${session.mode}".format(scored.score))
+        }
+    }
+
+    /** The queue entry for a Smart Mix pick, with the explainability the queue UI shows (tool, % match, BPM). */
+    private fun autoItem(currentTrack: Track, track: Track, scored: ScoredCandidate): MediaItem {
+        // Explainability outward (spec: tool + % match available to the queue UI): the plan
             // is pair-specific and computable right now — the pick knows both sides. An unanalyzed
             // side honestly degrades to the plain crossfade, which is exactly what will execute.
             val fadeSec = settings().crossfadeSec
@@ -672,8 +720,6 @@ class AutomixController(
                         inA?.bpm?.takeIf { it > 0f }?.let { putInt("mixBpm", kotlin.math.round(it).toInt()) }
                     }).build())
                 .build()
-            player.addMediaItem(item)
-            android.util.Log.i("KasaneAutomix", "smart mix appended ${track.id} \"${track.title}\" score=%.2f moodMode=${session.mode}".format(scored.score))
-        }
+        return item
     }
 }

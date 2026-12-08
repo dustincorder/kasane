@@ -1056,58 +1056,6 @@ fun ShelfRow(shelf: CatalogShelf, actions: Actions, onMore: ((String) -> Unit)? 
     }
 }
 
-/**
- * Dense 2-row horizontal cover grid for Home's lead Quick Picks / Listen Again shelf:
- * large square artwork tiles with bottom title scrim, hover play button, right-click/overflow
- * track menu, and `<` / `>` carousel paging.
- */
-@Composable
-fun QuickPicksGridSection(
-    title: String,
-    items: List<CatalogItem>,
-    actions: Actions,
-    currentId: String?,
-    more: String? = null,
-    onMore: ((String) -> Unit)? = null,
-) {
-    val listState = rememberLazyListState()
-    val allTracks = remember(items) { items.mapNotNull { it.track() } }
-    val rowsPerColumn = if (items.size >= 6) 2 else 1
-    val columns = remember(items, rowsPerColumn) { items.chunked(rowsPerColumn) }
-
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        DesktopShelfHeader(
-            title = title,
-            listState = listState,
-            actionLabel = if (more != null && onMore != null) "See all" else null,
-            onAction = if (more != null && onMore != null) ({ onMore(more) }) else null,
-        )
-        Spacer(Modifier.height(10.dp))
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.horizontalCarouselScroll(listState),
-        ) {
-            itemsIndexed(columns, key = { colIdx, col -> "qpcol:$colIdx:${col.first().id}" }) { _, col ->
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    col.forEach { item ->
-                        QuickPickCoverTile(
-                            item = item,
-                            playing = item.track()?.id == currentId && currentId != null,
-                            actions = actions,
-                            onPlayTrack = item.track()?.let { track ->
-                                val idx = allTracks.indexOfFirst { it.id == track.id }
-                                ({ if (idx >= 0) actions.playList(allTracks, idx) else actions.play(track) })
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun QuickPickCoverTile(
     item: CatalogItem,

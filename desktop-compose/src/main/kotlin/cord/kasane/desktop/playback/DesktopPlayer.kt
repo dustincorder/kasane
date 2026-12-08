@@ -5,6 +5,7 @@ import cord.kasane.desktop.library.LocalLibrary
 import cord.kasane.music.model.Track
 import cord.kasane.desktop.audio.OverlapEngine
 import cord.kasane.music.automix.AutomixSettings
+import cord.kasane.music.automix.SmartMixQueue
 import cord.kasane.music.automix.MixMode
 import cord.kasane.music.playback.QueuePolicy
 import cord.kasane.music.provider.RadioPage
@@ -135,7 +136,11 @@ class DesktopPlayer(
     private var mixGeneration = 0L
     private var preparedIdentity: String? = null
     private var preparedStream: PlaybackStream? = null
-    private var rankedQueueKey: List<String>? = null
+    private var smartSignature: String? = null
+    /** No retries before this time after an empty pick: an unreachable radio or an empty library must not be polled every tick. */
+    @Volatile private var smartBackoffUntil = 0L
+    /** Tracks the radio appended — system entries Smart Mix may re-rank (never user-queued ones). */
+    private val radioAdded = mutableSetOf<String>()
     private var mixPlan: cord.kasane.music.automix.AutomixTools.ExecutionPlan? = null
     private var mixSafeGeometry: cord.kasane.music.automix.TransitionPoints? = null
     private var mixPlanFor: Pair<String, String>? = null
@@ -176,24 +181,8 @@ class DesktopPlayer(
         val st = _state.value
         val track = st.current ?: return
         if (st.repeat == RepeatMode.ONE) return
-        if (settings.mode == MixMode.AUTOMIX || settings.mode == MixMode.SMART_MIX) {
-            val key = st.queue.drop(st.index).map { it.id } + settings.toString() + mix.analysisRevision.toString()
-            if (rankedQueueKey != key && mixPrimingFor == null && mixPreparedFor == null) {
-                val upcoming = st.queue.drop(st.index + 1).take(25)
-                val best = mix.bestQueued(track, upcoming, settings)
-                if (best != null && best != upcoming.firstOrNull()?.id) {
-                    val at = (st.index + 1 until minOf(st.queue.size, st.index + 26)).firstOrNull { st.queue[it].id == best } ?: -1
-                    if (at > st.index + 1) {
-                        val reordered = st.queue.toMutableList().apply { add(st.index + 1, removeAt(at)) }
-                        _state.update { if (it.queue == st.queue && it.index == st.index) it.copy(queue = reordered) else it }
-                        rankedQueueKey = reordered.drop(st.index).map { it.id } + settings.toString() + mix.analysisRevision.toString()
-                        mixPlan = null
-                        return
-                    }
-                }
-                rankedQueueKey = key
-            }
-        }
+        // Automix never reorders the queue; Smart Mix maintains only its own system-generated tail.
+        if (settings.mode == MixMode.SMART_MIX && mixPrimingFor == null && mixPreparedFor == null) maintainSmartTail(track, settings)
         var next = st.queue.getOrNull(st.index + 1)
         if (next == null && st.repeat == RepeatMode.ALL && st.queue.size > 1) next = st.queue[0]
         if (next == null) {
@@ -311,6 +300,55 @@ class DesktopPlayer(
                 mixPreparedFor = next.id
                 lastMixEvent = "prepared ${next.id} intro=${"%.1f".format(introStartSec)}s"
             }
+        }
+    }
+
+    /**
+     * Smart Mix's look-ahead (docs/PRODUCT_SPEC.md): a change of settings or mood replaces the system tail of the upcoming
+     * queue; otherwise the tail is only topped up. The current track and everything the listener queued stay untouched.
+     */
+    private fun maintainSmartTail(current: Track, settings: AutomixSettings) {
+        val mix = automix ?: return
+        if (smartPickJob?.isActive == true || System.currentTimeMillis() < smartBackoffUntil) return
+        val signature = mix.signature(settings)
+        val st = _state.value
+        val upcoming = st.queue.drop(st.index + 1)
+        val systemIds = st.autoAddedIds + synchronized(radioAdded) { radioAdded.toSet() }
+        val slots = upcoming.map { SmartMixQueue.Slot(it.id, it.id in systemIds) }
+        val replace = signature != smartSignature && smartSignature != null
+        if (smartSignature == null) smartSignature = signature
+        if (!replace && SmartMixQueue.systemAhead(slots) >= SmartMixQueue.LOOKAHEAD) return
+        if (replace) smartSignature = signature
+        smartPickJob = scope.launch {
+            val recent = synchronized(recentListens) { recentListens.toList() }
+            val userIds = slots.filter { !it.system }.map { it.id }.toSet()
+            val kept = if (replace) emptySet() else slots.filter { it.system }.map { it.id }.toSet()
+            val anchor = if (replace) current else (upcoming.lastOrNull { it.id in kept || it.id in userIds } ?: current)
+            val exclude = st.queue.take(st.index + 1).map { it.id }.toSet() + userIds + kept
+            val picks = runCatching { mix.rankTail(anchor, settings, recent, exclude, SmartMixQueue.LOOKAHEAD) }.getOrDefault(emptyList())
+            if (picks.isEmpty()) { smartBackoffUntil = System.currentTimeMillis() + 30_000; lastMixEvent = "smarttail:none"; if (replace) smartSignature = null; return@launch }
+            val now = _state.value
+            if (now.current?.id != current.id || now.queue.drop(now.index + 1).map { it.id } != upcoming.map { it.id }) { smartSignature = null; return@launch }
+            val merged = SmartMixQueue.merge(slots, picks.map { it.first.id }, replace)
+            val byId = (upcoming + picks.map { it.first }).associateBy { it.id }
+            val newUpcoming = merged.mapNotNull { byId[it.id] }
+            val badges = picks.associate { (track, scored) ->
+                val pts = mix.pointsFor(current.id, track.id, settings.crossfadeSec)
+                val outA = analysisOfPair(current.id); val inA = analysisOfPair(track.id)
+                val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
+                track.id to cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(outA = outA, inA = inA, plan = plan,
+                    matchPercent = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, scored.score), autoAdded = true,
+                    mode = settings.mode, vibe = settings.vibe, fadeSec = settings.crossfadeSec)
+            }
+            val pickedIds = picks.map { it.first.id }.toSet()
+            synchronized(radioAdded) { radioAdded.retainAll(newUpcoming.map { it.id }.toSet()) }
+            _state.update {
+                if (it.current?.id != current.id) it else it.copy(
+                    queue = it.queue.take(it.index + 1) + newUpcoming,
+                    autoAddedIds = (it.autoAddedIds.filter { id -> newUpcoming.any { t -> t.id == id } } + pickedIds).toSet(),
+                    queueTransitionInfo = it.queueTransitionInfo + badges)
+            }
+            lastMixEvent = "smarttail ${if (replace) "replace" else "topup"} +${picks.size} | ${mix.lastPickLog}"
         }
     }
 
@@ -476,6 +514,8 @@ class DesktopPlayer(
         radioContext = null
         radioSeed = null
         unshuffled = null
+        synchronized(radioAdded) { radioAdded.clear() }
+        smartSignature = null
         setQueue(start.items, if (shuffle) start.startIndex else startIndex.coerceIn(0, start.items.lastIndex), shuffle = false)
         if (shuffle) toggleShuffle()
     }
@@ -496,6 +536,7 @@ class DesktopPlayer(
             _state.update { s ->
                 val additions = QueuePolicy.radioAppend(s.queue.map { it.id }.toSet(),
                     QueuePolicy.dropSeedAliases(page.tracks, radioSeed), QueuePolicy.LIMIT - s.queue.size)
+                synchronized(radioAdded) { additions.forEach { radioAdded += it.id } }
                 s.copy(queue = s.queue + additions)
             }
         }
@@ -581,7 +622,7 @@ class DesktopPlayer(
         mixGeneration++
         mixPrimingFor = null; mixPreparedFor = null; mixOverlapStartedFor = null
         mixPrepJob?.cancel(); mixPlan = null; mixPlanFor = null; mixSafeGeometry = null
-        preparedIdentity = null; preparedStream = null; rankedQueueKey = null
+        preparedIdentity = null; preparedStream = null
         _state.update { it.copy(liveTransition = null) }
     }
 

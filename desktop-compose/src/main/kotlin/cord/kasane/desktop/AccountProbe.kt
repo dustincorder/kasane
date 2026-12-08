@@ -49,8 +49,8 @@ fun runAccountProbe(args: List<String>): Int = runBlocking {
             val req = okhttp3.Request.Builder().url("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
                 .post(okhttp3.RequestBody.create("application/json".toMediaType(), body))
                 .header("Cookie", session.cookie).header("Authorization", "SAPISIDHASH ${t}_$hash").header("Origin", "https://music.youtube.com")
-                .header("X-Goog-AuthUser", session.authUser.toString()).header("X-Youtube-Client-Name", if (name == "ANDROID_MUSIC") "21" else "67")
-                .header("User-Agent", "com.google.android.apps.youtube.music/${args.getOrNull(4) ?: "8.12.51"} (Linux; U; Android 14) gzip").build()
+                .header("X-Goog-AuthUser", session.authUser.toString()).header("X-Youtube-Client-Name", when (name) { "ANDROID_MUSIC" -> "21"; "IOS_MUSIC" -> "26"; "MWEB_REMIX", "WEB_REMIX" -> "67"; else -> "67" })
+                .header("User-Agent", if (name == "IOS_MUSIC") "com.google.ios.youtubemusic/${args.getOrNull(4)} (iPhone16,2; U; CPU iOS 17_5 like Mac OS X)" else if (name == "ANDROID_MUSIC") "com.google.android.apps.youtube.music/${args.getOrNull(4) ?: "8.12.51"} (Linux; U; Android 14) gzip" else "Mozilla/5.0").build()
             app.http.newCall(req).execute().use { r ->
                 println("android-client http=${r.code}")
                 val text = r.body!!.string()

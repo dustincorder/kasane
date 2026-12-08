@@ -22,15 +22,27 @@ Evidence levels: IMPLEMENTED, UNIT-TESTED, LIVE-VERIFIED (real signed-in account
 - **SA-3 (fixed). Desktop Home song rows queued the shelf contents** (`actions.playList`) instead of starting a radio
   like Android and the official client; desktop history rows did the same. Tapping a song now plays it with its radio
   (official: source "Mix <title>").
-- **SA-4 (fixed). Home semantics.** Local play counters were merged into YouTube Music's lead shelf, local "Recently
-  played" replaced account history, and songs repeated across shelves were hidden. Now: the lead block is the account's
-  own history ("Listen again", from `FEmusic_history`) when signed in; device habits only fill in without a remote
-  lead; remote shelves keep their songs. Desktop History shows the account feed as-is when signed in; the local log is
-  used for guests, offline and fetch failures only.
-- **SA-5 (open). The web Home feed does not contain the app's opening cover grid.** The official Android client opens
-  with an untitled 4x2 grid of recent songs, albums and playlists; WEB_REMIX returns "Song mixes", "Your daily
-  discover" etc. without it, and the ANDROID_MUSIC client rejects cookie auth (HTTP 400). "Listen again" is rebuilt
-  from account history (songs only; albums/playlists the account opened recently are not available).
+- **SA-4 (fixed, UNIT-TESTED). Online Home was not YouTube Music's.** Local play counters were merged into the lead shelf,
+  local "Recently played" and "Radio from your listening" sections were injected, songs repeated across shelves were
+  hidden, shelves were truncated and the first mostly-song shelf was relabelled "Quick picks". Online Home is now exactly
+  the service's shelves in the service's order with all items; local sections exist only offline
+  (docs/PRODUCT_SPEC.md, "Online and offline Home"). An intermediate attempt that rebuilt "Listen again" from account
+  history was removed: a missing shelf is not replaced by a look-alike. Desktop History shows the account feed as-is when
+  signed in; the local log is used for guests, offline and fetch failures only.
+- **SA-5 (open, investigated). Listen again / the official cover grid is absent from the web feed.** The official Android
+  app opens with an untitled cover grid that the signed-in WEB_REMIX `FEmusic_home` response does not contain (checked
+  with the current and a stale clientVersion, `hl` en/ru); ANDROID_MUSIC and IOS_MUSIC reject cookie authentication with
+  HTTP 400. Kasane shows what the web feed provides. A real endpoint (or OAuth for the mobile clients) is still to be found.
+- **SA-9 (fixed, UNIT-TESTED). Tapping a Home track used a synthesized radio.** The item's own radio endpoint
+  (`RDAMVM…`/`RDTMAK…`/`RDCLAK…` + params) was discarded by the parser. It is now captured per video
+  (`RadioEndpoints`) and used by `radioPage`.
+- **SA-10 (fixed, UNIT-TESTED, not LIVE-VERIFIED). Automix reordered the user's queue and Smart Mix mixed pools.** Both
+  clients moved the best-scoring upcoming track to the front in Automix and Smart Mix, and Smart Mix pooled local and
+  YouTube candidates together at the end of the queue only. Now Automix never touches the queue; Smart Mix keeps a
+  look-ahead tail, rebuilt on mood/vibe/settings change, drawing from YouTube Music radio online and the local library
+  offline, never touching listener-queued entries (`SmartMixQueue`). Android and desktop wiring compiles; a device/window
+  run is outstanding.
+
 - **SA-6 (open). InnerTube context is hard-coded to `hl=en`, `gl=US`, clientVersion `1.20240101.01.00`.** The official
   client is localized and regional ("Trending songs for you" depends on `gl`); parsers strip English type labels, so
   changing `hl` needs parser work first.

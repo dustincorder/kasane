@@ -162,3 +162,38 @@ class ArtistHeaderCaptureTest {
         assertTrue(page.shelves.any { it.title == "Albums" })
     }
 }
+
+class ItemRadioEndpointTest {
+    private fun row(video: String, playlist: String?, params: String? = null) = """{"musicResponsiveListItemRenderer":{
+        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Title $video"}]}}},
+                       {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Artist"}]}}}],
+        "navigationEndpoint":{"watchEndpoint":{"videoId":"$video"${playlist?.let { ""","playlistId":"$it"""" } ?: ""}${params?.let { ""","params":"$it"""" } ?: ""}}}}}"""
+
+    private fun sentBody(video: String): JsonObject {
+        var body = ""
+        val client = cord.kasane.music.provider.InnerTubeClient({ request -> body = request.body; cord.kasane.music.provider.CatalogHttpResponse(200, "{}") },
+            nowSeconds = { 0 }, sha1Hex = { "0".repeat(40) })
+        kotlinx.coroutines.runBlocking { cord.kasane.music.provider.SharedOnlineCatalog(client).radioPage(video) }
+        return Json.parseToJsonElement(body) as JsonObject
+    }
+
+    @Test fun tappingAnItemStartsTheRadioItsOwnEndpointNames() {
+        cord.kasane.music.provider.RadioEndpoints.clear()
+        CatalogJsonParser.item(Json.parseToJsonElement(row("aaaaaaaaaaa", "RDTMAKmixseed", "wAEB8gECGAE%3D")) as JsonObject)
+        val sent = sentBody("aaaaaaaaaaa")
+        assertEquals("RDTMAKmixseed", sent["playlistId"].toString().trim('"'))
+        assertEquals("wAEB8gECGAE%3D", sent["params"].toString().trim('"'))
+    }
+
+    @Test fun anItemWithoutARadioEndpointFallsBackToTheSeedAutomixPlaylist() {
+        cord.kasane.music.provider.RadioEndpoints.clear()
+        CatalogJsonParser.item(Json.parseToJsonElement(row("bbbbbbbbbbb", null)) as JsonObject)
+        assertEquals("RDAMVMbbbbbbbbbbb", sentBody("bbbbbbbbbbb")["playlistId"].toString().trim('"'))
+    }
+
+    @Test fun collectionEndpointsAreNeverTreatedAsRadios() {
+        cord.kasane.music.provider.RadioEndpoints.clear()
+        CatalogJsonParser.item(Json.parseToJsonElement(row("ccccccccccc", "OLAK5uy_album")) as JsonObject)
+        assertEquals("RDAMVMccccccccccc", sentBody("ccccccccccc")["playlistId"].toString().trim('"'))
+    }
+}

@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
  * Candidate sources:
  *  - the offline library: saved/cached audio rows joined with their metadata
  *  - imported local files — analyzed straight from disk, ideal citizens of smart picks
- *  - online: the current track's radio page, only when [AutomixSettings.onlineCandidates]
+ *  - online: the current track's radio page, only when [AutomixSettings.onlineCandidates]; the pool is ONE of these by connectivity
  *
  * Every input is honest: unanalyzed tracks pass null analysis (never guesses), the engine
  * degrades them to neutral scores itself.
@@ -74,6 +74,46 @@ class AndroidAutomix(
         localLibrary.tracks.value.map { t -> t to mixTrackOf(t, online = false) }
 
     /**
+     * One pool by connectivity: YouTube Music radio while online, the local library otherwise — never both. Connectivity
+     * truth is the link AND the in-app Offline Only mode (with it on, a radio pick could not resolve through the gate).
+     */
+    private suspend fun pool(anchor: Track, settings: AutomixSettings, exclude: Set<String>): List<Pair<Track, MixTrack>> {
+        val networkUp = offline.networkUp() && !offline.offlineOnly
+        val remote = cord.kasane.music.automix.SmartMixQueue.pool(networkUp) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
+        if (remote) {
+            val fromRadio = runCatching { ytProvider.catalog.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
+                .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }
+            if (fromRadio.isNotEmpty()) return fromRadio
+            android.util.Log.i("KasaneAutomix", "smart mix: radio returned nothing — local library as the fallback pool")
+        } else if (!networkUp) {
+            android.util.Log.i("KasaneAutomix", "smart mix: ${if (offline.offlineOnly) "offline mode on" else "no network"} — local library pool")
+        }
+        return (offlineCandidates() + localCandidates())
+            .filter { it.second.id !in exclude && it.second.id != anchor.id }.distinctBy { it.second.id }
+    }
+
+    /** Mood and mixing settings as Smart Mix sees them: what makes the system tail of the queue rebuild. */
+    fun signature(settings: AutomixSettings): String {
+        val session = profile.sessionMood.value
+        return cord.kasane.music.automix.SmartMixQueue.signature(settings, session.vector.takeIf { it.confidence > 0f },
+            session.mode == cord.kasane.music.profile.MoodMode.MANUAL)
+    }
+
+    /** A chain of up to [count] Smart Mix picks continuing from [anchor], best first. */
+    suspend fun rankTail(anchor: Track, settings: AutomixSettings, recent: List<Triple<String, String, Long>>,
+        exclude: Set<String>, count: Int): List<Pair<Track, ScoredCandidate>> {
+        val candidates = pool(anchor, settings, exclude)
+        val session = profile.sessionMood.value
+        val chain = cord.kasane.music.automix.SmartMixQueue.chain(mixTrackOf(anchor, online = false), candidates.map { it.second }, settings, count, recent,
+            targetMood = session.vector.takeIf { it.confidence > 0f },
+            targetManual = session.mode == cord.kasane.music.profile.MoodMode.MANUAL, dayEpoch = System.currentTimeMillis() / 86_400_000L)
+        pickCount += chain.size
+        lastPickLog = "tail ${chain.map { it.track.id }} of ${candidates.size} cands (${if (candidates.firstOrNull()?.second?.online == true) "online" else "local"})"
+        android.util.Log.i("KasaneAutomix", lastPickLog)
+        return chain.mapNotNull { scored -> candidates.firstOrNull { it.second.id == scored.track.id }?.first?.let { it to scored } }
+    }
+
+    /**
      * Smart Mix selection at the end of a finite queue. The winner plus a log line breaking
      * the score down — the spec requires the choice to be explainable. Null when no candidate
      * exists at all. Anything already in the queue is hard-excluded: the diversity penalty
@@ -88,27 +128,9 @@ class AndroidAutomix(
         targetManual: Boolean = false,
     ): Pair<Track, ScoredCandidate>? {
         val currentMix = mixTrackOf(current, online = false)
-        val offlineCands = (offlineCandidates() + localCandidates())
-            .filter { it.second.id !in excludeIds && it.second.id != current.id }
-            .distinctBy { it.second.id }
-        val onlineCands = mutableListOf<Pair<Track, MixTrack>>()
-        // Connectivity truth before settings: in airplane/no-network the radio fetch can only
-        // fail (after burning the timeout on the boundary-critical path), and a pick it might
-        // yield could not play anyway. Offline the candidate pool is honestly local-only —
-        // the log says so once per pick instead of failing silently.
-        // Honest offline truth is BOTH layers: the link-level network AND the in-app offline
-        // mode the user explicitly chose. Link-only gating was a latent hole — with offline mode
-        // on, a radio pick cannot resolve through the offline gate even when the link is up.
-        val networkUp = offline.networkUp() && !offline.offlineOnly
-        if (settings.onlineCandidates && networkUp) {
-            runCatching { ytProvider.catalog.radioPage(current.id, null) }.getOrNull()?.tracks.orEmpty()
-                .filter { it.id !in excludeIds && it.id != current.id }
-                .take(20)
-                .forEach { t -> onlineCands += t to mixTrackOf(t, online = true) }
-        } else if (settings.onlineCandidates && !networkUp) {
-            val why = if (offline.offlineOnly) "offline mode on" else "no network"
-            android.util.Log.i("KasaneAutomix", "smart mix: $why — offline candidates only")
-        }
+        val cands = pool(current, settings, excludeIds)
+        val offlineCands = cands.filter { !it.second.online }
+        val onlineCands = cands.filter { it.second.online }
         val dayEpoch = System.currentTimeMillis() / 86_400_000L
         val scored = AutomixEngine.pickNext(currentMix,
             (offlineCands + onlineCands).map { it.second }, settings, recent, targetMood, targetManual, dayEpoch = dayEpoch) ?: return null
@@ -129,15 +151,6 @@ class AndroidAutomix(
     /** Pair compatibility score (0..1) for transition explainability badges in the queue UI. */
     fun selectionRevision(upcoming: List<Track>): Int =
         31 * upcoming.map { analysis.analysis(it.id) }.hashCode() + profile.sessionMood.value.hashCode()
-    fun bestQueued(current: Track, upcoming: List<Track>, settings: AutomixSettings): String? {
-        requestAnalysis(upcoming.take(3))
-        val session = profile.sessionMood.value
-        return cord.kasane.music.automix.AutomixEngine.pickNext(
-            mixTrackOf(current, false), upcoming.map { mixTrackOf(it, false) }, settings,
-            targetMood = session.vector.takeIf { it.confidence > 0f },
-            targetManual = session.mode == cord.kasane.music.profile.MoodMode.MANUAL)?.track?.id
-    }
-
     fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double =
         AutomixEngine.score(mixTrackOf(outgoing, online = false), mixTrackOf(incoming, online = false), settings).score
 

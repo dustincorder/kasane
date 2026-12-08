@@ -201,11 +201,6 @@ fun HomeScreen(
         if (prefs.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException()
         chip?.let { app.catalog.homeFiltered(app.account.session(), it) } ?: app.catalog.home(app.account.session())
     }
-    val (historyLoad, _) = rememberLoad(signedIn, prefs.offlineOnly) {
-        if (!signedIn || prefs.offlineOnly) null else CatalogJsonParser.page(
-            app.catalog.request("browse", buildJsonObject { put("browseId", "FEmusic_history") }, app.account.session()))
-    }
-    val listenAgain = remember(historyLoad) { cord.kasane.music.provider.ListenAgain.fromHistory((historyLoad as? Load.Ready)?.value) }
     val l = load
     if (l is Load.Failed && l.offline) {
         OfflineHome(
@@ -266,10 +261,7 @@ fun HomeScreen(
         }
 
         val allRemoteShelves = remember(page.shelves, extraShelves) { page.shelves + extraShelves }
-        val sections = remember(allRemoteShelves, history, chip, savedTracks, listenAgain) {
-            HomeComposer.build(allRemoteShelves, app.library.topPlayed(), app.library.recentTracks(24),
-                saved = savedTracks, local = chip == null, listenAgain = listenAgain)
-        }
+        val sections = remember(allRemoteShelves) { HomeComposer.build(allRemoteShelves) }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
                 Row(
@@ -336,14 +328,11 @@ fun HomeScreen(
 @Composable
 private fun HomeSectionBlock(section: DesktopHomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
     when (section) {
-        is DesktopHomeSection.QuickPicks -> QuickPicksGridSection(section.title, section.items, actions, currentId, section.more, onMore)
         is DesktopHomeSection.Cards -> ShelfRow(CatalogShelf(section.title, section.items, section.more), actions, onMore)
         is DesktopHomeSection.TrackRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
-        is DesktopHomeSection.RecentTracks -> TrackShelf(section.title, section.tracks, actions)
         // Downloads is a playlist: any card queues the whole saved collection in shelf order;
         // the shelf is a capped preview — "Show all" opens the full Downloaded screen.
         is DesktopHomeSection.SavedOffline -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true, onShowAll = onShowAllSaved)
-        is DesktopHomeSection.RadioSeeds -> RadioSeedsRow(section, actions)
         is DesktopHomeSection.OfflineShelf -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true)
     }
 }
@@ -393,8 +382,7 @@ private fun OfflineHome(
             cord.kasane.music.recommend.TrackSignal(id, addedAt = at,
                 liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
         }
-        HomeComposer.build(emptyList(), app.library.topPlayed(), app.library.recentTracks(24),
-            saved = saved, offlineOnly = true, signals = signals, now = System.currentTimeMillis())
+        HomeComposer.build(emptyList(), saved = saved, offlineOnly = true, signals = signals, now = System.currentTimeMillis())
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 560.dp
@@ -611,52 +599,6 @@ private fun TrackRowsSection(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-/** Radio seeds from listening habits; each card starts a fresh YouTube Music radio like on Android. */
-@Composable
-private fun RadioSeedsRow(section: DesktopHomeSection.RadioSeeds, actions: Actions) {
-    val listState = rememberLazyListState()
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        DesktopShelfHeader(title = section.title, listState = listState)
-        Spacer(Modifier.height(10.dp))
-        LazyRow(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.horizontalCarouselScroll(listState),
-        ) {
-            items(section.seeds, key = { "seed:" + it.id }) { seed ->
-                val hover = remember { MutableInteractionSource() }
-                val hovered by hover.collectIsHoveredAsState()
-                Column(
-                    Modifier
-                        .width(156.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
-                        .hoverable(hover)
-                        .clickable { actions.startRadio(seed) }
-                        .padding(8.dp),
-                ) {
-                    Box {
-                        Artwork(seed.thumbnailUri, 140.dp, MaterialTheme.shapes.medium)
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = CircleShape,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(30.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Radio, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("${seed.artist} radio", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("From ${seed.title}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

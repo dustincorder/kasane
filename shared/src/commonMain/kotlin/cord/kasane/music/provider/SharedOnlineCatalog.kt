@@ -71,9 +71,11 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
         val body = buildJsonObject {
             if (continuation != null) put("continuation", continuation)
             else {
-                // The request YouTube Music's own "Start radio" sends: the seed's automix playlist with the radio
-                // params, audio only. Without them the response is a generic related mix.
-                put("videoId", videoId); put("playlistId", "RDAMVM$videoId"); put("params", "wAEB")
+                // The request YouTube Music's own client sends for a tapped item: that item's own radio endpoint when the
+                // catalog gave one (RDAMVM…, RDTMAK…), else the seed's automix playlist; radio params, audio only.
+                // Without them the response is a generic related mix.
+                val seed = RadioEndpoints.get(videoId)
+                put("videoId", videoId); put("playlistId", seed?.playlistId ?: "RDAMVM$videoId"); put("params", seed?.params ?: "wAEB")
                 put("isAudioOnly", true); put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
             }
         }

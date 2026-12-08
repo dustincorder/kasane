@@ -122,6 +122,8 @@ class DesktopOffline(
     @Volatile private var networkUp = true
 
     val offlineOnly: Boolean get() = settings.prefs.value.offlineOnly
+    /** True when catalog/radio requests may be made: not in Offline Only and the last network operation did not fail at the link level. */
+    val networkUsable: Boolean get() = !offlineOnly && networkUp
 
     init {
         scope.launch(Dispatchers.IO) { workerLoop() }

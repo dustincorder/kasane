@@ -35,10 +35,9 @@ class ScreensSmokeTest {
         val sections = HomeComposer.build(
             remote = listOf(
                 cord.kasane.music.model.CatalogShelf("Quick picks", (1..9).map { CatalogItem("id$it", CatalogKind.SONG, "Track $it", "Artist") }),
-                cord.kasane.music.model.CatalogShelf("Mixed for you", listOf(CatalogItem("p1", CatalogKind.PLAYLIST, "Mix"), CatalogItem("p1", CatalogKind.PLAYLIST, "Mix"), CatalogItem("a1", CatalogKind.ALBUM, "Album"))),
+                cord.kasane.music.model.CatalogShelf("Mixed for you", listOf(CatalogItem("p1", CatalogKind.PLAYLIST, "Mix"), CatalogItem("p2", CatalogKind.PLAYLIST, "Mix 2"), CatalogItem("a1", CatalogKind.ALBUM, "Album"))),
                 cord.kasane.music.model.CatalogShelf("Artists", listOf(CatalogItem("u1", CatalogKind.ARTIST, "A"), CatalogItem("u2", CatalogKind.ARTIST, "B"))),
                 cord.kasane.music.model.CatalogShelf("Videos", listOf(CatalogItem("v1", CatalogKind.VIDEO, "V1"), CatalogItem("v2", CatalogKind.VIDEO, "V2")))),
-            topPlayed = (1..8).map { cord.kasane.music.data.PlayStat("s$it", "Top $it", "Artist $it", null, null, 10 - it, it.toLong()) },
             history = (1..6).map { cord.kasane.music.model.HistoryEntity(trackId = "h$it", title = "H$it", artist = "X", playedAt = it.toLong()) },
             saved = listOf(t(50), t(51)), offlineOnly = false)
         compose.setContent { KasaneTheme(dynamicColor = false) { Surface { HomeScreen(sections, false, false, null, false, "id2", actions) } } }
@@ -140,7 +139,7 @@ class ScreensSmokeTest {
                     ),
                 ),
             ),
-            topPlayed = emptyList(), history = emptyList(), saved = emptyList(), offlineOnly = false,
+            history = emptyList(), saved = emptyList(), offlineOnly = false,
         )
         compose.setContent {
             KasaneTheme(dynamicColor = false) {
