@@ -35,7 +35,7 @@ data class CachedCatalogPageRecord(
 )
 
 @Entity(tableName = "catalog_cache_shelf", primaryKeys = ["scopeKey", "cacheKey", "shelfIndex"])
-data class CachedCatalogShelfRecord(val scopeKey: String, val cacheKey: String, val shelfIndex: Int, val title: String, val moreBrowseId: String? = null)
+data class CachedCatalogShelfRecord(val scopeKey: String, val cacheKey: String, val shelfIndex: Int, val title: String, val moreBrowseId: String? = null, val grid: Boolean = false)
 
 @Entity(tableName = "catalog_cache_item", primaryKeys = ["itemKey"], indices = [Index("scopeKey")])
 data class CachedCatalogItemEntity(
@@ -181,7 +181,7 @@ interface LyricsDao {
     entities = [TrackRecord::class, FavoriteEntity::class, HistoryEntity::class, CachedCatalogPageRecord::class,
         CachedCatalogShelfRecord::class, CachedCatalogItemEntity::class, CachedCatalogShelfItemRecord::class,
         cord.kasane.music.offline.AudioFileRecord::class, LyricsEntity::class, TrackMetadataEntity::class],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class KasaneDatabase : RoomDatabase() {
@@ -261,7 +261,7 @@ abstract class KasaneDatabase : RoomDatabase() {
             deleteShelfItems(scopeKey, cacheKey)
             deleteShelves(scopeKey, cacheKey)
             val itemRows = linkedMapOf<String, CachedCatalogItemEntity>()
-            val shelfRows = page.shelves.mapIndexed { index, shelf -> CachedCatalogShelfRecord(scopeKey, cacheKey, index, shelf.title, shelf.moreBrowseId) }
+            val shelfRows = page.shelves.mapIndexed { index, shelf -> CachedCatalogShelfRecord(scopeKey, cacheKey, index, shelf.title, shelf.moreBrowseId, shelf.grid) }
             val linkRows = buildList {
                 page.shelves.forEachIndexed { shelfIndex, shelf ->
                     shelf.items.forEachIndexed { position, item ->
@@ -296,6 +296,11 @@ abstract class KasaneDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS catalog_cache (scopeKey TEXT NOT NULL, cacheKey TEXT NOT NULL, pageJson TEXT NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(scopeKey, cacheKey))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_catalog_cache_updatedAt ON catalog_cache(updatedAt)")
+            }
+        }
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `catalog_cache_shelf` ADD COLUMN `grid` INTEGER NOT NULL DEFAULT 0")
             }
         }
         val MIGRATION_10_11 = object : Migration(10, 11) {

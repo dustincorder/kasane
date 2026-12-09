@@ -94,7 +94,7 @@ class RoomCatalogCacheStore(private val dao: KasaneDatabase.CatalogCacheDao) : C
                     cord.kasane.music.model.CatalogItem(item.id, kind, item.title, item.subtitle, item.artwork, item.durationSeconds, item.album, item.videoType)
                 }
             } }
-            CatalogShelf(shelf.title, content, shelf.moreBrowseId)
+            CatalogShelf(shelf.title, content, shelf.moreBrowseId, shelf.grid)
         }
         return CacheEntry(CatalogPage(page.title, page.subtitle, page.artwork, resolved,
             page.continuation, page.description, page.chips.orEmpty().lines().mapNotNull { line ->
