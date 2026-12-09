@@ -150,6 +150,7 @@ fun HomeScreen(
             sections.forEach { section ->
                 item(key = section.key, contentType = section::class.simpleName) {
                     when (section) {
+                        is HomeSection.Grid -> CoverGrid(section, currentTrackId, actions)
                         is HomeSection.SongRows -> SongRows(section, currentTrackId, actions)
                         is HomeSection.RecentTracks -> Shelf(section.title) {
                             items(section.tracks, key = { it.id }) { ArtworkTile(it, 132.dp, currentTrackId == it.id) { actions.playTrack(it) } }
@@ -254,6 +255,45 @@ private fun CoverTile(item: CatalogItem, size: Dp, modifier: Modifier = Modifier
             }
         }
         CollectionContextMenu(item, menu, { menu = false })
+    }
+}
+
+/** The service's cover grid (two rows per page, paged horizontally); every item keeps its own kind and tap behaviour. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CoverGrid(section: HomeSection.Grid, currentTrackId: String?, actions: HomeActions) {
+    val width = LocalConfiguration.current.screenWidthDp.dp
+    val cols = ((width - 32.dp) / 176.dp).toInt().coerceAtLeast(3)
+    val tile = (width - 32.dp - 8.dp * (cols - 1)) / cols
+    val pages = section.items.chunked(cols * 2)
+    val state = rememberLazyListState()
+    Column {
+        if (section.title.isNotBlank()) SectionHeader(section.title)
+        LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(pages, key = { "${it.first().kind}:${it.first().id}" }) { page ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(width - 32.dp)) {
+                    page.chunked(cols).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { item ->
+                                val track = item.track()
+                                if (track != null) ArtworkTile(track, tile, track.id == currentTrackId) { actions.playTrack(track) }
+                                else CoverTile(item, tile) { actions.open(item) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (pages.size > 1) {
+            val current by remember { derivedStateOf { state.firstVisibleItemIndex } }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+                pages.indices.forEach { i ->
+                    Box(Modifier.padding(horizontal = 3.dp).size(6.dp).background(
+                        if (i == current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                }
+            }
+        }
     }
 }
 

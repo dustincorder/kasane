@@ -19,6 +19,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--diag-smoke") exitDesktop(runDiagSmoke(args.drop(1)))
     if (args.firstOrNull() == "--probe-secrets") exitDesktop(runSecretsProbe())
     if (args.firstOrNull() == "--probe-account") exitDesktop(runAccountProbe(args.drop(1)))
+    if (args.firstOrNull() == "--probe-home-sections") exitDesktop(runHomeSectionsProbe(args.drop(1)))
     if (args.firstOrNull() == "--probe-ping") exitDesktop(runPingProbe(args.drop(1)))
     if (args.firstOrNull() == "--probe-tracking") exitDesktop(runTrackingProbe(args.drop(1)))
     if (args.firstOrNull() == "--probe-sync") exitDesktop(runSyncProbe(args.drop(1)))

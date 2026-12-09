@@ -14,6 +14,8 @@ sealed interface DesktopHomeSection {
     val title: String
     /** A song shelf as compact rows (e.g. "Song mixes", "More like…"); a tap starts that song's radio. */
     data class TrackRows(override val key: String, override val title: String, val tracks: List<Track>, val more: String? = null) : DesktopHomeSection
+    /** A shelf the service sent as a cover grid ("Speed dial", the official opening block): drawn as a grid, content untouched. */
+    data class Grid(override val key: String, override val title: String, val items: List<CatalogItem>, val more: String? = null) : DesktopHomeSection
     /** Albums, playlists, mixes, artists, videos, mixed shelves: cover cards, each item keeping its own kind. */
     data class Cards(override val key: String, override val title: String, val items: List<CatalogItem>, val more: String? = null) : DesktopHomeSection
     /** Offline only: music saved on this computer — the only shelf guaranteed to play with no network. */
@@ -63,6 +65,7 @@ internal object HomeComposer {
         val items = shelf.items
         if (items.isEmpty()) return null
         val key = "remote:$index"
+        if (shelf.grid) return DesktopHomeSection.Grid(key, shelf.title, items, shelf.moreBrowseId)
         val songs = items.count { it.kind == CatalogKind.SONG }
         return if (songs == items.size) DesktopHomeSection.TrackRows(key, shelf.title, items.mapNotNull { it.track() }, shelf.moreBrowseId)
         else DesktopHomeSection.Cards(key, shelf.title, items, shelf.moreBrowseId)

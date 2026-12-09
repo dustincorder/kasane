@@ -599,19 +599,19 @@ class AutomixController(
     }
 
     /**
-     * Smart Mix's look-ahead (docs/PRODUCT_SPEC.md): a change of settings or mood replaces the system tail of the upcoming
-     * queue; otherwise the tail is only topped up. The playing item and everything the listener queued stay untouched.
+     * Smart Mix (docs/PRODUCT_SPEC.md, `SmartMixQueue`): when the current track, the mood or the mixing settings change, the head
+     * of the system region of the upcoming queue becomes the best chain of picks and the rest keeps its order behind it. The
+     * playing item and everything the listener queued stay untouched; the queue is edited in place with the shared edit plan.
      */
     private fun maintainSmartTail(current: MediaItem) {
         if (smartJob?.isActive == true || System.currentTimeMillis() < smartBackoffUntil) return
         val cfg = settings()
-        val signature = automix.signature(cfg)
+        val trigger = SmartMixQueue.trigger(current.mediaId, automix.signature(cfg))
+        if (trigger == smartSignature) return
         val index = player.currentMediaItemIndex
         val upcoming = (index + 1 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val slots = upcoming.map { SmartMixQueue.Slot(it.mediaId, isSystemItem(it)) }
-        val replace = smartSignature != null && signature != smartSignature
-        if (smartSignature == null || replace) smartSignature = signature
-        if (!replace && SmartMixQueue.systemAhead(slots) >= SmartMixQueue.LOOKAHEAD) return
+        smartSignature = trigger
         val currentTrack = PlaybackService.mediaItemToTrack(current)
         val upcomingIds = upcoming.map { it.mediaId }
         smartJob = scope.launch {
@@ -621,25 +621,27 @@ class AutomixController(
                 stamps.lastOrNull()?.let { ts -> recent += Triple(id, "", now - ts) }
             }
             val userIds = slots.filter { !it.system }.map { it.id }.toSet()
-            val kept = if (replace) emptySet() else slots.filter { it.system }.map { it.id }.toSet()
-            val anchor = if (replace) currentTrack else upcoming.lastOrNull()?.let(PlaybackService::mediaItemToTrack) ?: currentTrack
-            val exclude = (0..index).map { player.getMediaItemAt(it).mediaId }.toSet() + userIds + kept
-            val picks = runCatching { automix.rankTail(anchor, cfg, recent, exclude, SmartMixQueue.LOOKAHEAD) }.getOrDefault(emptyList())
+            val exclude = (0..index).map { player.getMediaItemAt(it).mediaId }.toSet() + userIds
+            val queuedSystem = upcoming.filter { isSystemItem(it) }.map(PlaybackService::mediaItemToTrack)
+            val picks = runCatching { automix.rankTail(currentTrack, cfg, recent, exclude, SmartMixQueue.LOOKAHEAD, queuedSystem) }.getOrDefault(emptyList())
             if (picks.isEmpty()) {
                 smartBackoffUntil = System.currentTimeMillis() + 30_000
-                if (replace) smartSignature = null
+                smartSignature = null
                 return@launch
             }
             withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
                 val i = player.currentMediaItemIndex
                 val still = (i + 1 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
                 if (player.currentMediaItem?.mediaId != current.mediaId || still != upcomingIds) { smartSignature = null; return@withContext }
-                if (replace) for (k in player.mediaItemCount - 1 downTo i + 1) if (isSystemItem(player.getMediaItemAt(k))) player.removeMediaItem(k)
-                val have = (i + 1 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
-                val systemLeft = (i + 1 until player.mediaItemCount).count { isSystemItem(player.getMediaItemAt(it)) }
-                picks.filter { it.first.id !in have }.take((SmartMixQueue.LOOKAHEAD - systemLeft).coerceAtLeast(0))
-                    .forEach { (track, scored) -> player.addMediaItem(autoItem(currentTrack, track, scored)) }
-                android.util.Log.i("KasaneAutomix", "smart tail ${if (replace) "replace" else "topup"} +${picks.size} | ${automix.lastPickLog}")
+                val desired = SmartMixQueue.merge(slots, picks.map { it.first.id }).map { it.id }
+                val pickById = picks.associate { it.first.id to it }
+                val head = desired.take(userIds.size + SmartMixQueue.LOOKAHEAD).toSet()
+                for (edit in SmartMixQueue.edits(upcomingIds, desired)) when (edit) {
+                    is SmartMixQueue.Edit.Move -> player.moveMediaItem(i + 1 + edit.from, i + 1 + edit.to)
+                    is SmartMixQueue.Edit.Remove -> player.removeMediaItem(i + 1 + edit.at)
+                    is SmartMixQueue.Edit.Insert -> pickById[edit.id]?.let { (track, scored) -> player.addMediaItem(i + 1 + edit.at, autoItem(currentTrack, track, scored)) }
+                }
+                android.util.Log.i("KasaneAutomix", "smart tail head=${picks.size} of ${desired.size} upcoming | ${automix.lastPickLog}")
             }
         }
     }

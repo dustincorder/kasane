@@ -3,15 +3,19 @@ package cord.kasane.music.automix
 import cord.kasane.music.profile.MoodVector
 
 /**
- * Smart Mix owns exactly one thing: the system-generated tail of the upcoming queue. Everything else is the listener's.
- * (docs/PRODUCT_SPEC.md, "Automix and Smart Mix".)
+ * Smart Mix owns exactly one thing: the system-generated part of the upcoming queue (radio-filled and its own picks).
+ * Everything else is the listener's. (docs/PRODUCT_SPEC.md, "Automix and Smart Mix".) This object is the single source of
+ * truth for both clients: they only gather candidates and apply [edits].
  *
  * - Plain playback keeps the queue as given, and so does Automix: it only prepares transitions between neighbours.
- * - Smart Mix keeps a short look-ahead of picks after the user's own entries. The current track is never touched, and
- *   entries the listener queued (manually, or the collection they started) are never removed or moved by Smart Mix.
- * - Candidates come from one pool: YouTube Music's recommendations/radio while online, the local library offline.
- * - A change of mood, vibe or mixing settings replaces the system tail; otherwise the tail is only topped up, so
- *   what is already queued ahead stays put and the queue does not shuffle itself every few seconds.
+ * - Smart Mix re-ranks the HEAD of the system region: the next [LOOKAHEAD] system entries become the best chain of picks;
+ *   the rest of the system entries (e.g. the long tail of a YouTube Music radio) keep their order behind them. User entries
+ *   (queued by hand, or the collection they started) are never removed or moved relative to each other, and the current
+ *   track is never touched.
+ * - Candidates come from one pool: the system entries already queued plus YouTube Music's radio/recommendations while
+ *   online; the local library offline. There is no silent fallback from online to the local library.
+ * - The head is recomputed when the current track, the mixing settings or the mood changes ([trigger]); with unchanged
+ *   inputs the result is unchanged (idempotent, deterministic per day).
  */
 object SmartMixQueue {
     const val LOOKAHEAD = 5
@@ -24,9 +28,12 @@ object SmartMixQueue {
     /** A queue entry as the planner sees it: [system] is true for radio-filled and Smart Mix-picked tracks. */
     data class Slot(val id: String, val system: Boolean)
 
-    /** What triggers a replace: the mixing settings and the session mood (including a manual pick). */
+    /** What changes the mixing situation: the settings and the session mood (including a manual pick). */
     fun signature(settings: AutomixSettings, mood: MoodVector?, manualMood: Boolean): String =
         "$settings|${mood?.dominant}|${mood?.confidence?.let { (it * 10).toInt() }}|$manualMood"
+
+    /** The head is rebuilt when this changes: a new current track or a new signature. */
+    fun trigger(currentId: String, signature: String): String = "$currentId|$signature"
 
     /** Greedy look-ahead chain: each pick is scored against the previous one, never repeating a candidate. */
     fun chain(
@@ -47,17 +54,40 @@ object SmartMixQueue {
     }
 
     /**
-     * The new upcoming queue. User entries keep their order and come first; system entries are [picks] (replace) or the
-     * existing system entries plus [picks] up to [lookahead] (top-up). Duplicates of user entries are dropped.
+     * The new upcoming queue: user entries first, in their order; then the [picks] (at most [window]) as the head of the
+     * system region; then the remaining existing system entries in their original order. Nothing is dropped except
+     * duplicates, and a pick never duplicates a user entry.
      */
-    fun merge(upcoming: List<Slot>, picks: List<String>, replace: Boolean, lookahead: Int = LOOKAHEAD): List<Slot> {
+    fun merge(upcoming: List<Slot>, picks: List<String>, window: Int = LOOKAHEAD): List<Slot> {
         val user = upcoming.filter { !it.system }
-        val taken = user.map { it.id }.toMutableSet()
-        val kept = if (replace) emptyList() else upcoming.filter { it.system && taken.add(it.id) }
-        val added = picks.filter { taken.add(it) }.take((lookahead - kept.size).coerceAtLeast(0))
-        return user + kept + added.map { Slot(it, system = true) }
+        val userIds = user.map { it.id }.toSet()
+        val head = picks.filter { it !in userIds }.distinct().take(window)
+        val headIds = head.toSet()
+        val seen = mutableSetOf<String>()
+        val rest = upcoming.filter { it.system && it.id !in headIds && it.id !in userIds && seen.add(it.id) }
+        return user + head.map { Slot(it, system = true) } + rest.map { Slot(it.id, system = true) }
     }
 
-    /** How many system entries still wait in the queue. */
-    fun systemAhead(upcoming: List<Slot>): Int = upcoming.count { it.system }
+    sealed interface Edit {
+        data class Move(val from: Int, val to: Int) : Edit
+        data class Insert(val at: Int, val id: String) : Edit
+        data class Remove(val at: Int) : Edit
+    }
+
+    /**
+     * The minimal in-place edits that turn [current] (ids of the upcoming queue, nearest first) into [desired]. Indices are
+     * relative to the upcoming queue and valid when applied in order — the same list for Media3 and the desktop queue.
+     */
+    fun edits(current: List<String>, desired: List<String>): List<Edit> {
+        val list = current.toMutableList()
+        val out = mutableListOf<Edit>()
+        desired.forEachIndexed { i, id ->
+            if (i < list.size && list[i] == id) return@forEachIndexed
+            val from = (i until list.size).firstOrNull { list[it] == id }
+            if (from != null) { out += Edit.Move(from, i); list.add(i, list.removeAt(from)) }
+            else { out += Edit.Insert(i, id); list.add(i, id) }
+        }
+        while (list.size > desired.size) { out += Edit.Remove(list.size - 1); list.removeAt(list.size - 1) }
+        return out
+    }
 }

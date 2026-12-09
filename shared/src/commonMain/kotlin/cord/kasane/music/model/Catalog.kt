@@ -22,7 +22,9 @@ data class CatalogItem(val id: String, val kind: CatalogKind, val title: String,
             videoType = videoType) else null
 }
 @Serializable
-data class CatalogShelf(val title: String, val items: List<CatalogItem>, val moreBrowseId: String? = null)
+data class CatalogShelf(val title: String, val items: List<CatalogItem>, val moreBrowseId: String? = null,
+    /** The service sent this shelf as a cover grid (`musicGridCarouselShelfViewModel`, e.g. "Speed dial"): drawn as a grid, content untouched. */
+    val grid: Boolean = false)
 /** A mood/activity filter YouTube Music offers on Home; [params] is the opaque token that selects it. */
 /**
  * Who made an album or playlist, as YouTube Music reports it. [browseId] is the artist or channel page and is

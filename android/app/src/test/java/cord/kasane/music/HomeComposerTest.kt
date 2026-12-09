@@ -69,6 +69,14 @@ class HomeComposerTest {
         assertEquals("a one-item shelf is still the service's shelf", 1, (sections[2] as HomeSection.Collections).items.size)
     }
 
+    @Test fun aServiceGridShelfIsDrawnAsAGridWithItsContentUntouched() {
+        val items = (1..24).map { song("g$it") } + album("m")
+        val sections = build(listOf(CatalogShelf("Speed dial", items, grid = true), CatalogShelf("Song mixes", (1..5).map { song("m$it") })))
+        val grid = sections.first() as HomeSection.Grid
+        assertEquals(items, grid.items)
+        assertEquals(listOf("Speed dial", "Song mixes"), sections.map { it.title })
+    }
+
     @Test fun emptyShelvesAreSkippedButNothingElseIs() {
         assertEquals(listOf("Full"), build(listOf(CatalogShelf("Empty", emptyList()), CatalogShelf("Full", listOf("a").map(::song)))).map { it.title })
     }

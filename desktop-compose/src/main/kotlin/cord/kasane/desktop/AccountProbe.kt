@@ -228,3 +228,31 @@ fun runPingProbe(args: List<String>): Int = runBlocking {
         println("ping: RESULT not-reached"); 1
     }
 }
+
+/** `--probe-home-sections`: top-level section kinds of the signed-in Home response and its login markers (no content). */
+fun runHomeSectionsProbe(args: List<String>): Int = runBlocking {
+    DesktopApp(audioOutput = "null", root = kotlin.io.path.createTempDirectory("kasane-hs").toFile(), autoStartConnect = false).use { app ->
+        withTimeout(20_000) { app.account.state.first { it is AccountState.SignedIn } }
+        val root = app.catalog.request("browse", buildJsonObject { put("browseId", "FEmusic_home") }, app.account.session(), args.firstOrNull() ?: "1.20240101.01.00")
+        val tracking = ((root["responseContext"] as? JsonObject)?.get("serviceTrackingParams") as? JsonArray).orEmpty().map { it as JsonObject }
+        tracking.forEach { t ->
+            val params = (t["params"] as? JsonArray).orEmpty().map { it as JsonObject }.associate { it["key"]!!.jsonPrimitive.content to it["value"]!!.jsonPrimitive.content }
+            println("home: tracking service=${t["service"]?.jsonPrimitive?.content} ${params.filterKeys { it in setOf("logged_in", "e", "client.name", "client.version") }}")
+        }
+        val sectionList = findObj(root["contents"], "sectionListRenderer") as? JsonObject
+        val contents = sectionList?.get("contents") as? JsonArray
+        println("home: sectionList contents=${contents?.map { (it as JsonObject).keys.joinToString() }}")
+        println("home: sectionList keys=${sectionList?.keys}")
+        println("home: header=${(findObj(root["contents"], "header") as? JsonObject)?.keys}")
+        val grid = contents?.firstOrNull { (it as JsonObject).containsKey("musicGridCarouselShelfViewModel") } as? JsonObject
+        fun skeleton(n: JsonElement?, depth: Int, itemsLeft: IntArray): String = when (n) {
+            is JsonObject -> if (depth > 12) "{…}" else n.entries.filter { it.key != "clickTrackingParams" && it.key != "trackingParams" && it.key != "loggingDirectives" }
+                .joinToString(",", "{", "}") { "${it.key}:${skeleton(it.value, depth + 1, itemsLeft)}" }
+            is JsonArray -> if (n.isEmpty()) "[]" else "[" + n.take(if (depth > 3) 2 else 2).joinToString("|") { skeleton(it, depth + 1, itemsLeft) } + (if (n.size > 2) "…x${n.size}" else "") + "]"
+            is kotlinx.serialization.json.JsonPrimitive -> "\"" + n.content.take(48).replace("\n", " ") + "\""
+            else -> "null"
+        }
+        println("home: GRID=" + skeleton(grid, 0, intArrayOf(0)).take(9000))
+        0
+    }
+}

@@ -71,9 +71,9 @@ below fail if a local source leaks into online Home or if Smart Mix touches the 
   `RDTMAK…`, `RDCLAK…`) and params, falling back to the seed's automix playlist only when the item had none
   (`RadioEndpoints`, `SharedOnlineCatalog.radioPage`). Tapping a track inside a collection (album, playlist) plays the
   collection in its order.
-- Known gap: the official Android app opens with an untitled cover grid that the WEB_REMIX feed does not contain, and the
-  mobile InnerTube clients reject cookie authentication (HTTP 400). Kasane shows what the web feed provides. Do not
-  paper over the gap with local data; find the real endpoint or document the limitation.
+- The opening cover grid of the official app is the web feed's `musicGridCarouselShelfViewModel` ("Speed dial"); keep
+  parsing every renderer kind the service sends (including view models) instead of inventing shelves. "Listen again" is
+  shown when, and only when, the service sends it.
 - Plays reach the account history through the authenticated watch pings (`WatchReporter`).
 - Contract tests: `HomeComposerTest` (Android and desktop), `ItemRadioEndpointTest`, `WatchReporterTest`.
 
@@ -91,11 +91,11 @@ below fail if a local source leaks into online Home or if Smart Mix touches the 
 - **Smart Mix** keeps a look-ahead (`SmartMixQueue.LOOKAHEAD`, 5) of picks after the listener's own entries. It scores
   candidates by mood (auto or manual), the listener's preferences, musical compatibility (BPM, key, energy) and the chosen
   vibe/aggression/mood-strictness settings.
-- **Candidate pool, one at a time:** online -> YouTube Music radio/recommendations for the anchor track (Kasane's engine
-  only ranks them); offline -> the local library. If the online radio returns nothing, the local library is used and the
-  log says so.
-- **Rebuild:** a change of mood (including a manual pick), vibe or mixing settings replaces the system tail of the upcoming
-  queue; otherwise the tail is only topped up. The playing track is never interrupted. Entries the listener queued
+- **Candidate pool, one at a time:** online -> the system entries already queued plus YouTube Music radio/recommendations for the anchor track (Kasane's
+  engine only ranks them); offline -> the local library. There is no silent fallback from online to the local library.
+- **Rebuild:** when the current track, the mood (including a manual pick), the vibe or the mixing settings change, the HEAD
+  of the system region of the upcoming queue becomes the best chain of picks and the rest (e.g. a long radio) keeps its
+  order behind it; `SmartMixQueue.merge`/`edits` are the single source of truth for both clients. The playing track is never interrupted. Entries the listener queued
   (manually, or the collection they started) are never removed or moved; radio-filled and Smart Mix entries are the
   system tail Smart Mix may re-rank. Unchanged inputs give an unchanged queue (idempotent, deterministic per day).
 - Picks are marked as auto-added in the queue and explainable (tool, % match, BPM).

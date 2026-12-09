@@ -111,8 +111,8 @@ class DesktopAutomix(
         if (remote) {
             val fromRadio = runCatching { radio.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
                 .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }
-            if (fromRadio.isNotEmpty()) return fromRadio
-            cord.kasane.music.diagnostics.DiagLog.i("Automix", "smart mix: radio returned nothing — local library as the fallback pool")
+            if (fromRadio.isEmpty()) cord.kasane.music.diagnostics.DiagLog.i("Automix", "smart mix: radio returned nothing — keeping the queued system entries, no local fallback while online")
+            return fromRadio
         }
         return (offlineCandidates() + localTracks().map { t -> t to mixTrackOf(t, online = false) })
             .filter { it.second.id !in exclude && it.second.id != anchor.id }.distinctBy { it.second.id }
@@ -120,9 +120,12 @@ class DesktopAutomix(
 
     /** A chain of up to [count] Smart Mix picks continuing from [anchor], best first. */
     suspend fun rankTail(anchor: Track, settings: AutomixSettings, recent: List<Triple<String, String, Long>>,
-        exclude: Set<String>, count: Int): List<Pair<Track, ScoredCandidate>> {
+        exclude: Set<String>, count: Int, queuedSystem: List<Track> = emptyList()): List<Pair<Track, ScoredCandidate>> {
         requestAnalysis(listOf(anchor))
-        val candidates = pool(anchor, settings, exclude)
+        // The system entries already queued (the radio's own order) compete with fresh candidates of the same pool.
+        val online = cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUsable) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
+        val candidates = (queuedSystem.filter { it.id !in exclude && it.id != anchor.id }.map { it to mixTrackOf(it, online = online) } +
+            pool(anchor, settings, exclude)).distinctBy { it.second.id }
         val session = runCatching { intelligence.sessionMood.value }.getOrNull()
         val chain = cord.kasane.music.automix.SmartMixQueue.chain(mixTrackOf(anchor, online = false), candidates.map { it.second }, settings, count, recent,
             targetMood = session?.vector?.takeIf { it.confidence > 0f },

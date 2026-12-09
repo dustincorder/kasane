@@ -15,6 +15,8 @@ sealed interface HomeSection {
     val key: String
     val title: String
 
+    /** A shelf the service sent as a cover grid ("Speed dial", the official opening block): drawn as a grid, content untouched. */
+    data class Grid(override val key: String, override val title: String, val items: List<CatalogItem>, val more: String? = null) : HomeSection
     /** A song shelf as compact rows, four per column, paged horizontally. */
     data class SongRows(override val key: String, override val title: String, val tracks: List<Track>, val more: String? = null) : HomeSection
     /** A shelf YouTube Music fills with several kinds at once ("Listen again"): each item keeps its own shape. */
@@ -93,6 +95,7 @@ internal object HomeComposer {
         if (items.isEmpty()) return null
         val title = shelf.title
         val key = "remote:$index"
+        if (shelf.grid) return HomeSection.Grid(key, title, items, shelf.moreBrowseId)
         val counts = items.groupingBy { it.kind }.eachCount()
         val tracks = items.count { it.kind == CatalogKind.SONG || it.kind == CatalogKind.VIDEO }
         val mixed = tracks > 0 && tracks < items.size && counts.values.max() < items.size * 0.8

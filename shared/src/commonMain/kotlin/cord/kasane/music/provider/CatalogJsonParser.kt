@@ -145,6 +145,42 @@ object CatalogJsonParser {
         return CatalogItem(id, type, title, subtitle, ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album,
             videoType = videoType)
     }
+    /**
+     * The newer view-model item (`lockupViewModel`), used by the cover grid at the top of Home ("Speed dial", 24 items):
+     * the tap command carries a watch, browse or watch-playlist endpoint, the title sits in the lockup metadata.
+     */
+    fun lockupItem(node: JsonObject): CatalogItem? {
+        val lockup = node.optJsonObject("lockupViewModel") ?: return null
+        val title = lockup.optJsonObject("metadata")?.optJsonObject("lockupMetadataViewModel")?.optJsonObject("title")
+            ?.optString("content").orEmpty()
+        if (title.isBlank()) return null
+        val tap = lockup.optJsonObject("rendererContext")?.optJsonObject("commandContext")?.optJsonObject("onTap")
+            ?.optJsonObject("innertubeCommand") ?: return null
+        val artwork = ThumbnailJsonParser.bestUrl(lockup.optJsonObject("contentImage")?.optJsonObject("thumbnailViewModel")
+            ?.optJsonObject("image")?.opt("sources"))
+        val watch = tap.optJsonObject("watchEndpoint")
+        val browse = tap.optJsonObject("browseEndpoint")
+        val playlist = tap.optJsonObject("watchPlaylistEndpoint")
+        return when {
+            watch != null && watch.optString("videoId").isNotBlank() -> {
+                val id = watch.optString("videoId")
+                RadioEndpoints.remember(id, watch.optString("playlistId").takeIf { it.isNotBlank() }, watch.optString("params").takeIf { it.isNotBlank() })
+                CatalogItem(id, CatalogKind.SONG, title, "", artwork, videoType = watch.optJsonObject("watchEndpointMusicSupportedConfigs")
+                    ?.optJsonObject("watchEndpointMusicConfig")?.optString("musicVideoType")?.takeIf { it.isNotBlank() })
+            }
+            browse != null && browse.optString("browseId").isNotBlank() -> {
+                val id = browse.optString("browseId")
+                val pageType = browse.optJsonObject("browseEndpointContextSupportedConfigs")
+                    ?.optJsonObject("browseEndpointContextMusicConfig")?.optString("pageType").orEmpty()
+                CatalogItem(id, kind(id, pageType) ?: return null, title, "", artwork)
+            }
+            playlist != null && playlist.optString("playlistId").isNotBlank() -> {
+                val id = playlist.optString("playlistId")
+                CatalogItem(if (id.startsWith("VL")) id else "VL$id", CatalogKind.PLAYLIST, title, "", artwork)
+            }
+            else -> null
+        }
+    }
     private fun rows(value: JsonElement?, requested: CatalogKind? = null): List<CatalogItem> {
         val result = mutableListOf<CatalogItem>()
         fun visit(node: JsonElement?) {
@@ -152,6 +188,8 @@ object CatalogJsonParser {
                 is JsonObject -> {
                     if (node.has("musicResponsiveListItemRenderer") || node.has("musicTwoRowItemRenderer")) {
                         item(node, requested)?.let(result::add)
+                    } else if (node.has("lockupViewModel")) {
+                        lockupItem(node)?.let(result::add)
                     } else node.values.forEach { visit(it) }
                 }
                 is JsonArray -> node.forEach(::visit)
@@ -196,6 +234,14 @@ object CatalogJsonParser {
         fun visit(node: JsonElement?) {
             when (node) {
                 is JsonObject -> {
+                    val grid = node.optJsonObject("musicGridCarouselShelfViewModel")
+                    if (grid != null) {
+                        val items = rows(grid.opt("contents"))
+                        if (items.isNotEmpty()) shelves.add(CatalogShelf(
+                            grid.optJsonObject("header")?.optJsonObject("sectionHeaderViewModel")?.optJsonObject("headline")?.optString("content").orEmpty(),
+                            items, grid = true))
+                        return
+                    }
                     val shelf = listOf("musicCarouselShelfRenderer", "musicShelfRenderer", "musicPlaylistShelfRenderer",
                         "musicPlaylistShelfContinuation", "musicShelfContinuation", "gridRenderer")
                         .firstNotNullOfOrNull { node.optJsonObject(it) }

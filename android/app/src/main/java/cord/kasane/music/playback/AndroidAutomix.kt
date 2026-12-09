@@ -83,8 +83,8 @@ class AndroidAutomix(
         if (remote) {
             val fromRadio = runCatching { ytProvider.catalog.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
                 .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }
-            if (fromRadio.isNotEmpty()) return fromRadio
-            android.util.Log.i("KasaneAutomix", "smart mix: radio returned nothing — local library as the fallback pool")
+            if (fromRadio.isEmpty()) android.util.Log.i("KasaneAutomix", "smart mix: radio returned nothing — keeping the queued system entries, no local fallback while online")
+            return fromRadio
         } else if (!networkUp) {
             android.util.Log.i("KasaneAutomix", "smart mix: ${if (offline.offlineOnly) "offline mode on" else "no network"} — local library pool")
         }
@@ -101,8 +101,11 @@ class AndroidAutomix(
 
     /** A chain of up to [count] Smart Mix picks continuing from [anchor], best first. */
     suspend fun rankTail(anchor: Track, settings: AutomixSettings, recent: List<Triple<String, String, Long>>,
-        exclude: Set<String>, count: Int): List<Pair<Track, ScoredCandidate>> {
-        val candidates = pool(anchor, settings, exclude)
+        exclude: Set<String>, count: Int, queuedSystem: List<Track> = emptyList()): List<Pair<Track, ScoredCandidate>> {
+        // The system entries already queued (the radio's own order) compete with fresh candidates of the same pool.
+        val online = cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUp() && !offline.offlineOnly) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
+        val candidates = (queuedSystem.filter { it.id !in exclude && it.id != anchor.id }.map { it to mixTrackOf(it, online = online) } +
+            pool(anchor, settings, exclude)).distinctBy { it.second.id }
         val session = profile.sessionMood.value
         val chain = cord.kasane.music.automix.SmartMixQueue.chain(mixTrackOf(anchor, online = false), candidates.map { it.second }, settings, count, recent,
             targetMood = session.vector.takeIf { it.confidence > 0f },

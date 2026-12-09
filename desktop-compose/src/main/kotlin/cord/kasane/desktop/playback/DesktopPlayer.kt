@@ -304,32 +304,30 @@ class DesktopPlayer(
     }
 
     /**
-     * Smart Mix's look-ahead (docs/PRODUCT_SPEC.md): a change of settings or mood replaces the system tail of the upcoming
-     * queue; otherwise the tail is only topped up. The current track and everything the listener queued stay untouched.
+     * Smart Mix (docs/PRODUCT_SPEC.md, `SmartMixQueue`): when the current track, the mood or the mixing settings change, the head
+     * of the system region of the upcoming queue becomes the best chain of picks and the rest keeps its order behind it. The
+     * current track and everything the listener queued stay untouched.
      */
     private fun maintainSmartTail(current: Track, settings: AutomixSettings) {
         val mix = automix ?: return
         if (smartPickJob?.isActive == true || System.currentTimeMillis() < smartBackoffUntil) return
-        val signature = mix.signature(settings)
+        val trigger = SmartMixQueue.trigger(current.id, mix.signature(settings))
+        if (trigger == smartSignature) return
         val st = _state.value
         val upcoming = st.queue.drop(st.index + 1)
         val systemIds = st.autoAddedIds + synchronized(radioAdded) { radioAdded.toSet() }
         val slots = upcoming.map { SmartMixQueue.Slot(it.id, it.id in systemIds) }
-        val replace = signature != smartSignature && smartSignature != null
-        if (smartSignature == null) smartSignature = signature
-        if (!replace && SmartMixQueue.systemAhead(slots) >= SmartMixQueue.LOOKAHEAD) return
-        if (replace) smartSignature = signature
+        smartSignature = trigger
         smartPickJob = scope.launch {
             val recent = synchronized(recentListens) { recentListens.toList() }
             val userIds = slots.filter { !it.system }.map { it.id }.toSet()
-            val kept = if (replace) emptySet() else slots.filter { it.system }.map { it.id }.toSet()
-            val anchor = if (replace) current else (upcoming.lastOrNull { it.id in kept || it.id in userIds } ?: current)
-            val exclude = st.queue.take(st.index + 1).map { it.id }.toSet() + userIds + kept
-            val picks = runCatching { mix.rankTail(anchor, settings, recent, exclude, SmartMixQueue.LOOKAHEAD) }.getOrDefault(emptyList())
-            if (picks.isEmpty()) { smartBackoffUntil = System.currentTimeMillis() + 30_000; lastMixEvent = "smarttail:none"; if (replace) smartSignature = null; return@launch }
+            val exclude = st.queue.take(st.index + 1).map { it.id }.toSet() + userIds
+            val picks = runCatching { mix.rankTail(current, settings, recent, exclude, SmartMixQueue.LOOKAHEAD,
+                queuedSystem = upcoming.filter { it.id in systemIds }) }.getOrDefault(emptyList())
+            if (picks.isEmpty()) { smartBackoffUntil = System.currentTimeMillis() + 30_000; smartSignature = null; lastMixEvent = "smarttail:none"; return@launch }
             val now = _state.value
             if (now.current?.id != current.id || now.queue.drop(now.index + 1).map { it.id } != upcoming.map { it.id }) { smartSignature = null; return@launch }
-            val merged = SmartMixQueue.merge(slots, picks.map { it.first.id }, replace)
+            val merged = SmartMixQueue.merge(slots, picks.map { it.first.id })
             val byId = (upcoming + picks.map { it.first }).associateBy { it.id }
             val newUpcoming = merged.mapNotNull { byId[it.id] }
             val badges = picks.associate { (track, scored) ->
@@ -340,15 +338,15 @@ class DesktopPlayer(
                     matchPercent = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, scored.score), autoAdded = true,
                     mode = settings.mode, vibe = settings.vibe, fadeSec = settings.crossfadeSec)
             }
-            val pickedIds = picks.map { it.first.id }.toSet()
+            val head = merged.filter { it.system }.take(SmartMixQueue.LOOKAHEAD).map { it.id }.toSet()
             synchronized(radioAdded) { radioAdded.retainAll(newUpcoming.map { it.id }.toSet()) }
             _state.update {
                 if (it.current?.id != current.id) it else it.copy(
                     queue = it.queue.take(it.index + 1) + newUpcoming,
-                    autoAddedIds = (it.autoAddedIds.filter { id -> newUpcoming.any { t -> t.id == id } } + pickedIds).toSet(),
+                    autoAddedIds = (it.autoAddedIds.filter { id -> newUpcoming.any { t -> t.id == id } } + picks.map { p -> p.first.id }.filter { id -> id in head }).toSet(),
                     queueTransitionInfo = it.queueTransitionInfo + badges)
             }
-            lastMixEvent = "smarttail ${if (replace) "replace" else "topup"} +${picks.size} | ${mix.lastPickLog}"
+            lastMixEvent = "smarttail head=${picks.size} of ${newUpcoming.size} upcoming | ${mix.lastPickLog}"
         }
     }
 

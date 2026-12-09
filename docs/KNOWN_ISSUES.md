@@ -29,10 +29,13 @@ Evidence levels: IMPLEMENTED, UNIT-TESTED, LIVE-VERIFIED (real signed-in account
   (docs/PRODUCT_SPEC.md, "Online and offline Home"). An intermediate attempt that rebuilt "Listen again" from account
   history was removed: a missing shelf is not replaced by a look-alike. Desktop History shows the account feed as-is when
   signed in; the local log is used for guests, offline and fetch failures only.
-- **SA-5 (open, investigated). Listen again / the official cover grid is absent from the web feed.** The official Android
-  app opens with an untitled cover grid that the signed-in WEB_REMIX `FEmusic_home` response does not contain (checked
-  with the current and a stale clientVersion, `hl` en/ru); ANDROID_MUSIC and IOS_MUSIC reject cookie authentication with
-  HTTP 400. Kasane shows what the web feed provides. A real endpoint (or OAuth for the mobile clients) is still to be found.
+- **SA-5 (fixed, UNIT-TESTED; live desktop check outstanding). The official opening grid was in the web feed all along.**
+  Signed-in WEB_REMIX `FEmusic_home` opens with `musicGridCarouselShelfViewModel` ("Speed dial", 24 `lockupViewModel`
+  items, 3 pages of 8, "History" button) — a view-model renderer Kasane's parser did not know, so the block silently
+  vanished. Now parsed (`CatalogJsonParser.lockupItem`, `CatalogShelf.grid`) and drawn as a grid, content untouched. Other
+  clients: Metrolist builds its Quick picks locally and treats API shelves as authoritative; SimpMusic shows the service's
+  "Listen again" shelf (header with the account avatar) when the feed has it. This account's feed has no "Listen again"
+  shelf; it is shown only when the service sends it. No local imitation exists.
 - **SA-9 (fixed, UNIT-TESTED). Tapping a Home track used a synthesized radio.** The item's own radio endpoint
   (`RDAMVM…`/`RDTMAK…`/`RDCLAK…` + params) was discarded by the parser. It is now captured per video
   (`RadioEndpoints`) and used by `radioPage`.

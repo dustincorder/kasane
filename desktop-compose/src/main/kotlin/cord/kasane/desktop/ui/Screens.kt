@@ -328,6 +328,7 @@ fun HomeScreen(
 @Composable
 private fun HomeSectionBlock(section: DesktopHomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
     when (section) {
+        is DesktopHomeSection.Grid -> QuickPicksGridSection(section.title, section.items, actions, currentId, section.more, onMore)
         is DesktopHomeSection.Cards -> ShelfRow(CatalogShelf(section.title, section.items, section.more), actions, onMore)
         is DesktopHomeSection.TrackRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
         // Downloads is a playlist: any card queues the whole saved collection in shelf order;
