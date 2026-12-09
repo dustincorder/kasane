@@ -137,6 +137,7 @@ class DesktopPlayer(
     private var preparedIdentity: String? = null
     private var preparedStream: PlaybackStream? = null
     private var smartSignature: String? = null
+    private var prefetchKey: List<String>? = null
     /** No retries before this time after an empty pick: an unreachable radio or an empty library must not be polled every tick. */
     @Volatile private var smartBackoffUntil = 0L
     /** Tracks the radio appended — system entries Smart Mix may re-rank (never user-queued ones). */
@@ -181,6 +182,11 @@ class DesktopPlayer(
         val st = _state.value
         val track = st.current ?: return
         if (st.repeat == RepeatMode.ONE) return
+        if (settings.mode == MixMode.AUTOMIX || settings.mode == MixMode.SMART_MIX) {
+            val ahead = st.queue.drop(st.index + 1).take(3)
+            val key = listOf(track.id) + ahead.map { it.id }
+            if (key != prefetchKey) { prefetchKey = key; mix.prefetchAnalysis(ahead) }
+        }
         // Automix never reorders the queue; Smart Mix maintains only its own system-generated tail.
         if (settings.mode == MixMode.SMART_MIX && mixPrimingFor == null && mixPreparedFor == null) maintainSmartTail(track, settings)
         var next = st.queue.getOrNull(st.index + 1)

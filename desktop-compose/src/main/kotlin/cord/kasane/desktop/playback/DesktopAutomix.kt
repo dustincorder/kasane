@@ -98,6 +98,9 @@ class DesktopAutomix(
         return track to scored
     }
 
+    /** Analyze the next few queued tracks ahead of their transition: beat tools need both sides measured. */
+    fun prefetchAnalysis(upcoming: List<Track>) = requestAnalysis(upcoming.take(3))
+
     /** Mood and mixing settings as Smart Mix sees them: what makes the system tail of the queue rebuild. */
     fun signature(settings: AutomixSettings): String {
         val session = runCatching { intelligence.sessionMood.value }.getOrNull()

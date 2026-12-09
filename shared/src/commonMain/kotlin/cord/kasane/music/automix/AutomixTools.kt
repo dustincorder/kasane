@@ -244,6 +244,7 @@ object AutomixTools {
             // to a fixed musically-safe time on gridless material, so the tool stays reachable
             conflict >= 0.06f && (outVoice ?: 0f) >= 0.25f && (inVoice ?: 0f) >= 0.25f -> {
                 tool = TransitionTool.ECHO_OUT; why = "vocal conflict %.2f — voice clears early".format(conflict) }
+            from == null || to == null -> { tool = TransitionTool.CROSSFADE; why = "${if (to == null) "incoming" else "outgoing"} track not analyzed yet — plain blend" }
             gridConf < 0.45f -> { tool = TransitionTool.CROSSFADE; why = "no confident grid — plain blend" }
             gap > 0.06 -> { tool = TransitionTool.BEAT_CUT; why = "tempo gap %.1f%% beyond sync range".format(gap * 100) }
             else -> { tool = TransitionTool.CROSSFADE; why = "compatible grooves — sustained blend" }

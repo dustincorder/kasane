@@ -285,6 +285,12 @@ class AutomixController(
         val durationMs = player.duration
         if (durationMs <= 0) return
 
+        if (mode == MixMode.AUTOMIX || mode == MixMode.SMART_MIX) {
+            val i = player.currentMediaItemIndex
+            val ahead = (i + 1 until minOf(player.mediaItemCount, i + 4)).map { PlaybackService.mediaItemToTrack(player.getMediaItemAt(it)) }
+            val key = listOf(current.mediaId) + ahead.map { it.id }
+            if (key != prefetchKey) { prefetchKey = key; automix.prefetchAnalysis(ahead) }
+        }
         // Automix never reorders the queue; Smart Mix maintains only its own system-generated tail.
         if (mode == MixMode.SMART_MIX && standby == null && !player.shuffleModeEnabled) maintainSmartTail(current)
         val timeline = player.currentTimeline
@@ -590,6 +596,7 @@ class AutomixController(
     }
 
     private var smartSignature: String? = null
+    private var prefetchKey: List<String>? = null
     private var smartJob: kotlinx.coroutines.Job? = null
     @Volatile private var smartBackoffUntil = 0L
 

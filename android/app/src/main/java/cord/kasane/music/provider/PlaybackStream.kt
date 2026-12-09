@@ -174,16 +174,26 @@ class HlsPlayerResolver(
             return if (selected is HlsStream) selected else prepareSabr(root, videoId, "IOS") ?: selected
         }
     }
+    /** A SABR transport that was just refused (403, attestation required) is not retried on every track for a while. */
+    private val sabrBackoff = AttemptBackoff({ System.currentTimeMillis() })
     private suspend fun prepareSabr(root: JSONObject, videoId: String, profile: String): PlaybackStream? {
         val config = cord.kasane.music.provider.sabr.SabrConfig.parse(root, videoId, profile) ?: return null
+        if (!sabrBackoff.allowed("sabr:$profile")) {
+            diagnostic("videoId=$videoId client=$profile transport=SABR event=skipped reason=recently_refused retryInMs=${sabrBackoff.remainingMs("sabr:$profile")}")
+            return null
+        }
         val session = cord.kasane.music.provider.sabr.SabrSession(config, client, diagnostic)
         return kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
             val worker = kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                 try {
                     session.initialize()
-                    continuation.resume(SabrStream(session)) { _, _, _ -> session.close() }
+                    val stream = SabrStream(session)
+                    sabrBackoff.succeeded("sabr:$profile")
+                    continuation.resume(stream) { _, _, _ -> session.close() }
                 } catch (e: Exception) {
                     session.close()
+                    val code = (e as? cord.kasane.music.provider.sabr.SabrException)?.code
+                    if (code != null && (code.startsWith("HTTP_4") || code.startsWith("ATTESTATION_") || code == "ENCRYPTED")) sabrBackoff.failed("sabr:$profile")
                     diagnostic("videoId=$videoId client=$profile transport=SABR error=${if (e is cord.kasane.music.provider.sabr.SabrException) e.code else e.javaClass.simpleName}")
                     if (continuation.isActive) continuation.resumeWith(Result.success(UnavailableStream(
                         if (e is cord.kasane.music.provider.sabr.SabrException) e.message.orEmpty() else "Could not prepare the SABR audio transport.",
