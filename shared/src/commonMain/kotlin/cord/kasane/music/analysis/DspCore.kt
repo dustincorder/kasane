@@ -279,14 +279,17 @@ class StreamingAnalyzer(
         val minLag = (60.0 / 200.0 * fps).roundToInt().coerceAtLeast(1)
         val maxLag = (60.0 / 60.0 * fps).roundToInt().coerceAtMost(len / 2)
         if (maxLag <= minLag) return null
-        var bestLag = 0; var bestVal = 0.0; var sum = 0.0; var n = 0
-        for (lag in minLag..maxLag) {
+        val top = minOf(maxLag * 4, len / 2)
+        val acf = DoubleArray(top + 1)
+        for (lag in minLag..top) {
             var c = 0.0; var nn = 0
             for (k in start until start + len - lag) { c += (flux[k] - mean) * (flux[k + lag] - mean); nn++ }
-            c /= nn; sum += c; n++
-            if (c > bestVal) { bestVal = c; bestLag = lag }
+            acf[lag] = if (nn > 0) c / nn else 0.0
         }
-        if (bestLag == 0 || bestVal <= 0) return null
+        var sum = 0.0; var n = 0
+        for (lag in minLag..maxLag) { sum += acf[lag]; n++ }
+        val bestLag = pickTempoLag(acf, minLag, maxLag, fps)
+        val bestVal = if (bestLag > 0) acf[bestLag] else 0.0
         val contrast = bestVal / (sum / n).coerceAtLeast(1e-12)
         if (contrast < 1.28) return null
         // contrast 1.28 → ~0.45 confidence, 2.0+ → ~1.0: steady club grids measure well above 2
@@ -387,6 +390,47 @@ class StreamingAnalyzer(
         return out
     }
 
+    /**
+     * The beat lag among 60..200 BPM. Raw autocorrelation alone prefers multiples of the beat period (half tempo) and
+     * dotted/triplet sub-patterns (2/3 tempo) — live: 121 BPM read as 61 and 138 as 92. Candidates are therefore scored by
+     * harmonic support (the same period must also repeat at 2x and 4x) and a mild prior around 120 BPM (log-normal, sigma
+     * 0.8 octave), and a faster candidate wins only when it has real support of its own.
+     */
+    private fun pickTempoLag(acf: DoubleArray, minLag: Int, maxLag: Int, fps: Double): Int {
+        fun at(lag: Int) = if (lag in 0 until acf.size) acf[lag] else 0.0
+        // Mean-centered envelopes give a large negative autocorrelation floor; strength is measured above it.
+        val sorted = (minLag..maxLag).map { at(it) }.sorted()
+        val floor = sorted[sorted.size / 2]
+        // Onsets are impulses, so a beat period that falls between two lags is split across them: take the best of the
+        // neighbourhood, interpolating the period itself.
+        fun strength(lag: Double): Double {
+            val c = lag.roundToInt()
+            return ((c - 1)..(c + 1)).maxOf { (at(it) - floor).coerceAtLeast(0.0) }
+        }
+        var best = 0; var bestScore = 0.0
+        for (lag in minLag..maxLag) {
+            val base = (at(lag) - floor).coerceAtLeast(0.0)
+            if (base <= 0.0) continue
+            val bpm = 60.0 * fps / lag
+            val octaves = ln(bpm / 120.0) / ln(2.0)
+            val prior = exp(-0.5 * (octaves / 0.8) * (octaves / 0.8))
+            val score = (base + 0.5 * strength(2.0 * lag) + 0.25 * strength(4.0 * lag)) * prior
+            if (score > bestScore) { bestScore = score; best = lag }
+        }
+        if (best == 0) return 0
+        // Raw autocorrelation also peaks at 1.5 and 2 beats. Move to the faster period (2/3 or 1/2 of the lag) when it has
+        // real support of its own and stays inside the plausible range.
+        var lag = best.toDouble()
+        repeat(2) {
+            // Only below 150 BPM: at higher tempos one lag step is >5% and neighbourhood peaks stop being evidence.
+            val candidates = listOf(lag * 2.0 / 3.0, lag / 2.0).filter {
+                it >= minLag - 0.5 && 60.0 * fps / it <= 150.0 && strength(it) >= 0.6 * strength(lag) }
+            val faster = candidates.maxByOrNull { strength(it) } ?: return@repeat
+            lag = faster
+        }
+        return lag.roundToInt().coerceIn(minLag, maxLag)
+    }
+
     private fun beatGrid(): Pair<Double, Double>? {
         val flux = onset
         if (flux.size < 32) return null
@@ -398,13 +442,17 @@ class StreamingAnalyzer(
         val minLag = (60.0 / 200.0 * fps).roundToInt().coerceAtLeast(1)
         val maxLag = (60.0 / 60.0 * fps).roundToInt().coerceAtMost(flux.size / 2)
         if (maxLag <= minLag) return null
-        var bestLag = 0; var bestVal = 0.0; var sum = 0.0; var n = 0
-        for (lag in minLag..maxLag) {
+        val top = minOf(maxLag * 4, flux.size / 2)
+        val acf = DoubleArray(top + 1)
+        for (lag in minLag..top) {
             var c = 0.0
             for (k in 0 until centered.size - lag) c += centered[k] * centered[k + lag]
-            c /= (centered.size - lag); sum += c; n++
-            if (c > bestVal) { bestVal = c; bestLag = lag }
+            acf[lag] = c / (centered.size - lag)
         }
+        var sum = 0.0; var n = 0
+        for (lag in minLag..maxLag) { sum += acf[lag]; n++ }
+        val bestLag = pickTempoLag(acf, minLag, maxLag, fps)
+        val bestVal = if (bestLag > 0) acf[bestLag] else 0.0
         if (bestLag == 0 || bestVal <= 0) return null
         if (bestVal / (sum / n).coerceAtLeast(1e-12) < 1.28) return null
         val bpm = 60.0 * fps / bestLag
