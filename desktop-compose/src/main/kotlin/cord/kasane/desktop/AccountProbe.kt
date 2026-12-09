@@ -252,7 +252,8 @@ fun runHomeSectionsProbe(args: List<String>): Int = runBlocking {
             is kotlinx.serialization.json.JsonPrimitive -> "\"" + n.content.take(48).replace("\n", " ") + "\""
             else -> "null"
         }
-        println("home: GRID=" + skeleton(grid, 0, intArrayOf(0)).take(9000))
+        val parsed = cord.kasane.music.provider.CatalogJsonParser.page(root)
+        parsed.shelves.forEach { sh -> println("home: parsed \"${sh.title}\" grid=${sh.grid} items=${sh.items.size} kinds=${sh.items.groupingBy { it.kind }.eachCount()}") }
         0
     }
 }
