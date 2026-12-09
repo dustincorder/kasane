@@ -146,6 +146,16 @@ Rules:
 - Do not add telemetry. Do not commit credentials, keystores, local paths, device addresses or personal data.
 - Do not modify repository security controls (CI permissions, signing config, dependency age policies) to work around a failure.
 
+### Account safety
+
+Google ends sessions it considers suspicious (see `docs/incidents/google-session-revocation-2026-12.md`). Therefore:
+
+- Never test against a real person's account. Use a throwaway account, and only the supported web client profile
+  (`ClientProfile`); never send an account's cookies with ANDROID_MUSIC, IOS_MUSIC or any other mobile client profile.
+- One consistent identity per session: same client name/version, `User-Agent` and context for catalog, player and watch pings.
+- No retry loops on authentication errors, no bursts of automated requests, no synthetic plays or likes.
+- Account probes in `desktop-compose` need explicit environment opt-in and are not for the owner's main account.
+
 ## 10. Protected user data and environment
 
 Without explicit permission from the maintainer, do not:

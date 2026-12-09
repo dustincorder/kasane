@@ -1,5 +1,6 @@
 package cord.kasane.music.provider.verification
 
+import cord.kasane.music.provider.ClientProfile
 import cord.kasane.music.provider.ResolvedAudioStream
 import cord.kasane.music.provider.StreamResponse
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,8 @@ class VerifiedPlayerResolver(
     private val now: () -> Long = System::currentTimeMillis,
     /** Signed-in request headers (cookie + SAPISIDHASH), or null when browsing as a guest. */
     private val accountHeaders: () -> Map<String, String>? = { null },
+    /** The session's one client identity: same version, region and User-Agent as the catalog requests. */
+    private val profile: ClientProfile = ClientProfile.DESKTOP_LINUX,
 ) {
     private val lock = Mutex()
     private var protocolChecked = false
@@ -104,9 +107,11 @@ class VerifiedPlayerResolver(
         val root = post("$musicBase/youtubei/v1/player?prettyPrint=false", JSONObject()
             .put("videoId", videoId)
             .put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB_REMIX")
-                .put("clientVersion", WEB_REMIX_VERSION).put("hl", "en").put("gl", "US")))
+                .put("clientVersion", profile.clientVersion).put("hl", "en").put("gl", profile.region)
+                .put("userAgent", profile.userAgent).put("platform", profile.platform).put("osName", profile.osName)))
             .put("playbackContext", JSONObject().put("contentPlaybackContext", JSONObject().put("signatureTimestamp", sts))),
-            mapOf("X-YouTube-Client-Name" to "67", "X-YouTube-Client-Version" to WEB_REMIX_VERSION, "Origin" to "https://music.youtube.com") +
+            mapOf("X-YouTube-Client-Name" to ClientProfile.WEB_REMIX_CLIENT_ID, "X-YouTube-Client-Version" to profile.clientVersion,
+                "Origin" to "https://music.youtube.com", "User-Agent" to profile.userAgent) +
                 account.orEmpty(),
             "player") as JSONObject
         val format = selectAudioFormat(root, videoId)
@@ -187,7 +192,7 @@ class VerifiedPlayerResolver(
     companion object {
         const val PROFILE = "WEB_REMIX_VERIFIED"
         const val PROTOCOL = 1
-        const val WEB_REMIX_VERSION = "1.20250310.01.00"
+        const val WEB_REMIX_VERSION = ClientProfile.WEB_REMIX_VERSION
         private const val REQUEST_KEY = "O43z0dpjhgX20SCx4KAo"
         private const val WAA_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw"
         private const val AUDIO_ITAG = 140

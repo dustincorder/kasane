@@ -38,8 +38,11 @@ class DesktopApp(
         .addInterceptor { chain ->
             if (offlineOnly.get()) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
         }.build()
+    /** One client identity for everything that carries the account's cookies: catalog, player, watch pings. */
+    private val clientProfile = cord.kasane.music.provider.deviceClientProfile(
+        cord.kasane.music.provider.ClientProfile.DESKTOP_LINUX.userAgent, platform = "DESKTOP", osName = "X11")
     private val innerTube = InnerTubeClient(OkHttpCatalogTransport(http),
-        nowSeconds = { System.currentTimeMillis() / 1000 }, sha1Hex = JvmCatalogCrypto::sha1Hex)
+        nowSeconds = { System.currentTimeMillis() / 1000 }, sha1Hex = JvmCatalogCrypto::sha1Hex, profile = clientProfile)
     /** Secret Service when reachable, else a memory-only session the UI marks as such. */
     private val sessionStore = runCatching {
         cord.kasane.desktop.auth.SecretServiceStore(BuildInfo.secretSchema).takeIf {
@@ -60,7 +63,7 @@ class DesktopApp(
     val catalog: SharedOnlineCatalog = SharedOnlineCatalog(innerTube) { account.session() }
     val resolver = GuestPlayerResolver(http)
     val library = LocalLibrary(File(root, "library.json"))
-    private val watchReporter = cord.kasane.music.playback.WatchReporter(http, { account.signedInHeaders() }, catalog::playbackTracking,
+    private val watchReporter = cord.kasane.music.playback.WatchReporter(http, { account.signedInHeaders() }, catalog::playbackTracking, clientProfile.userAgent,
         { cord.kasane.music.diagnostics.DiagLog.i("WatchReport", it) })
     val likes = cord.kasane.desktop.library.DesktopLikes(scope, { account.session() },
         read = catalog::likeState, write = catalog::setLikedFor, writeDislike = catalog::setDislikedFor)
@@ -76,7 +79,7 @@ class DesktopApp(
         System.getenv("KASANE_VERIFIER_IDLE_MS")?.toLongOrNull() ?: 180_000)
     private val selector = cord.kasane.desktop.playback.StreamSelector(proxy, resolver, cord.kasane.music.provider.IosHlsResolver(http),
         cord.kasane.music.provider.verification.VerifiedPlayerResolver(http, verifier,
-            accountHeaders = { account.signedInHeaders() }))
+            accountHeaders = { account.signedInHeaders() }, profile = clientProfile))
     /** Shared lyrics resolver over JSON-file storage; AMLL TTML → LRCLIB → YouTube Music. */
     val lyrics = cord.kasane.desktop.lyrics.DesktopLyrics(http, catalog, { account.session() },
         cord.kasane.desktop.lyrics.FileLyricsStore(File(root, "lyrics.json")))

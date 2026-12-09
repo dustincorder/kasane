@@ -16,7 +16,7 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
     private val mutableLinks = MutableStateFlow<Map<String, TrackLinks>>(emptyMap())
     val trackLinks = mutableLinks.asStateFlow()
     suspend fun request(endpoint: String, payload: JsonObject = JsonObject(emptyMap()), account: AccountSession? = null,
-        clientVersion: String = "1.20240101.01.00"): JsonObject = withContext(Dispatchers.Default) {
+        clientVersion: String = ClientProfile.WEB_REMIX_VERSION): JsonObject = withContext(Dispatchers.Default) {
         val response = client.request(endpoint, payload, account, clientVersion)
         val links = TrackLinksJsonParser.parse(response)
         if (links.isNotEmpty()) mutableLinks.update { old -> (old + links).entries.toList().takeLast(1000).associate { it.key to it.value } }

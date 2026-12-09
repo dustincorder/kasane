@@ -121,6 +121,10 @@ class KasaneApplication : Application() {
             playerDiagnostic = { cord.kasane.music.diagnostics.DiagLog.d("playback", it) },
             accountSession = { accountRepository.session() },
             verificationRuntime = cord.kasane.music.provider.verification.WebViewVerificationRuntime(applicationContext),
+            clientProfile = cord.kasane.music.provider.deviceClientProfile(
+                userAgent = android.webkit.WebSettings.getDefaultUserAgent(applicationContext),
+                platform = if (resources.configuration.smallestScreenWidthDp >= 600) "TABLET" else "MOBILE",
+                osName = "Android", osVersion = android.os.Build.VERSION.RELEASE),
         )
         accountLibraryProvider = ytProvider.catalog
         catalogCache = CatalogCache(RoomCatalogCacheStore(database.catalogCacheDao()))

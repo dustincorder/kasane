@@ -395,7 +395,7 @@ class PlaybackService : MediaSessionService() {
     private fun reportWatch(app: KasaneApplication, videoId: String, positionSec: Double, durationSec: Double) {
         val reporter = cord.kasane.music.playback.WatchReporter(app.httpClient,
             { app.accountRepository.session()?.let { cord.kasane.music.provider.signedInHeaders(it) } },
-            app.ytProvider.catalog::playbackTracking,
+            app.ytProvider.catalog::playbackTracking, app.ytProvider.clientProfile.userAgent,
             { android.util.Log.i("KasaneWatch", it) })
         scope.launch(kotlinx.coroutines.Dispatchers.IO) { reporter.report(videoId, positionSec, durationSec) }
     }

@@ -48,8 +48,14 @@ class InnerTubeClient(
     private val sha1Hex: (String) -> String,
     private val baseUrl: String = "https://music.youtube.com/",
     allowLocalTestOrigin: Boolean = false,
+    private val profile: ClientProfile = ClientProfile.DESKTOP_LINUX,
 ) {
-    companion object { const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024 }
+    companion object {
+        const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+    }
+    /** Credentials YouTube refused; they stay refused locally until the user signs in again (new cookies = new id). */
+    private val rejectedAccounts = mutableMapOf<String, String>()
+    private fun credentialsId(account: AccountSession) = "${account.authUser}:${account.channelId.orEmpty()}:${account.delegatedSessionId.orEmpty()}:${account.cookie.hashCode()}"
     // Ephemeral in-memory visitor context required by YouTube Music for stateful browse continuations
     // (FEmusic_home, playlists). Strictly RAM-only; guest and account contexts never mix.
     @kotlin.concurrent.Volatile private var guestVisitorData: String? = null
@@ -62,8 +68,20 @@ class InnerTubeClient(
             "InnerTube credentials may only target YouTube Music."
         }
     }
+    private fun markRejected(account: AccountSession) { synchronized(rejectedAccounts) { rejectedAccounts[credentialsId(account)] = "rejected" } }
+    /** YouTube can say "signed out" only through the GFEEDBACK tracking param (`logged_in` = 0) instead of `loggedOut`. */
+    private fun servedSignedOut(root: JsonObject): Boolean =
+        (root.optJsonObject("responseContext")?.get("serviceTrackingParams") as? kotlinx.serialization.json.JsonArray)?.any { service ->
+            val s = service as? JsonObject
+            s?.optString("service") == "GFEEDBACK" && (s["params"] as? kotlinx.serialization.json.JsonArray)?.any { p ->
+                val o = p as? JsonObject; o?.optString("key") == "logged_in" && o.optString("value") == "0" } == true
+        } == true
     suspend fun request(endpoint: String, payload: JsonObject = JsonObject(emptyMap()),
-        account: AccountSession? = null, clientVersion: String = "1.20240101.01.00"): JsonObject = withContext(Dispatchers.Default) {
+        account: AccountSession? = null, clientVersion: String = profile.clientVersion): JsonObject = withContext(Dispatchers.Default) {
+        // A rejected session is not retried: hammering YouTube with credentials it just refused looks like abuse and can
+        // end the Google session for good. The same cookies are refused locally until the user signs in again.
+        if (account != null && synchronized(rejectedAccounts) { rejectedAccounts[credentialsId(account)] } != null)
+            throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED, 401)
         require(endpoint.matches(Regex("[a-zA-Z_/]+")))
         require(clientVersion.matches(Regex("[0-9.]{3,40}")))
         val origin = "https://music.youtube.com"
@@ -76,7 +94,12 @@ class InnerTubeClient(
         }
         val context = buildJsonObject {
             put("client", buildJsonObject {
-                put("clientName", "WEB_REMIX"); put("clientVersion", clientVersion); put("hl", "en"); put("gl", "US")
+                put("clientName", "WEB_REMIX"); put("clientVersion", clientVersion); put("hl", "en"); put("gl", profile.region)
+                put("userAgent", profile.userAgent); put("platform", profile.platform); put("osName", profile.osName)
+                profile.osVersion?.let { put("osVersion", it) }
+                put("browserName", profile.browserName); put("browserVersion", profile.browserVersion)
+                profile.timeZone?.let { put("timeZone", it) }; profile.utcOffsetMinutes?.let { put("utcOffsetMinutes", it) }
+                put("originalUrl", "$origin/")
                 activeVisitor?.let { put("visitorData", it) }
             })
             account?.delegatedSessionId?.takeIf { it.isNotBlank() }?.let { delegated ->
@@ -91,7 +114,7 @@ class InnerTubeClient(
             query.putAll(mapOf("ctoken" to token, "continuation" to token, "type" to "next"))
         }
         val headers = mutableMapOf("Origin" to origin, "Referer" to "$origin/",
-            "X-Youtube-Client-Name" to "67", "X-Youtube-Client-Version" to clientVersion, "User-Agent" to "Mozilla/5.0")
+            "X-Youtube-Client-Name" to ClientProfile.WEB_REMIX_CLIENT_ID, "X-Youtube-Client-Version" to clientVersion, "User-Agent" to profile.userAgent)
         activeVisitor?.let { headers["X-Goog-Visitor-Id"] = it }
         if (account != null) {
             val cookies = account.cookie.split(';').mapNotNull { value ->
@@ -115,7 +138,7 @@ class InnerTubeClient(
             catch (failure: CatalogFailure) { throw failure }
             catch (_: Exception) { throw CatalogFailure(CatalogFailureReason.NETWORK) }
         when {
-            response.status == 401 && account != null -> throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED, 401)
+            response.status == 401 && account != null -> { markRejected(account); throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED, 401) }
             response.status == 403 && endpoint == "player" -> throw CatalogFailure(CatalogFailureReason.PLAYER_DENIED, 403)
             response.status == 403 -> throw CatalogFailure(CatalogFailureReason.ACCESS_DENIED, 403)
             response.status in 300..399 -> throw CatalogFailure(CatalogFailureReason.REDIRECT, response.status)
@@ -126,10 +149,12 @@ class InnerTubeClient(
         val root = try { Json.parseToJsonElement(response.body) as? JsonObject ?: throw CatalogFailure(CatalogFailureReason.INVALID_RESPONSE) }
             catch (failure: CatalogFailure) { throw failure }
             catch (_: Exception) { throw CatalogFailure(CatalogFailureReason.INVALID_RESPONSE) }
-        if (root.optJsonObject("error")?.optLong("code") == 401L) throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED)
+        if (root.optJsonObject("error")?.optLong("code") == 401L) { account?.let(::markRejected); throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED) }
         if (root.containsKey("error")) throw CatalogFailure(CatalogFailureReason.API_ERROR)
-        if (account != null && CatalogJsonParser.objects(root, "mainAppWebResponseContext").any { it.optBoolean("loggedOut") })
+        if (account != null && (CatalogJsonParser.objects(root, "mainAppWebResponseContext").any { it.optBoolean("loggedOut") } || servedSignedOut(root))) {
+            markRejected(account)
             throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED)
+        }
         val returnedVisitor = root.optJsonObject("responseContext")?.optString("visitorData")
             ?.takeIf { it.isNotBlank() && it.length <= 512 && it.all { ch -> ch.code in 33..126 } }
         if (returnedVisitor != null) {

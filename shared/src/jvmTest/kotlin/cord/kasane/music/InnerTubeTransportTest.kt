@@ -14,6 +14,7 @@ import kotlin.test.*
 
 class InnerTubeTransportTest {
     private val account = AccountSession("SAPISID=fixture-secret", 2, "UCfixture", "delegated", "visitor", "delegated||user")
+    private fun AccountSession.withCookie(cookie: String) = AccountSession(cookie, authUser, channelId, delegatedSessionId, visitorData, dataSyncId)
     private fun client(server: MockWebServer, http: OkHttpClient = OkHttpClient()) = InnerTubeClient(
         OkHttpCatalogTransport(http), { 12345L }, JvmCatalogCrypto::sha1Hex, server.url("/").toString(), true)
     private suspend fun failure(expected: CatalogFailureReason, block: suspend () -> Unit): CatalogFailure {
@@ -71,10 +72,11 @@ class InnerTubeTransportTest {
             val api = client(server)
             server.enqueue(MockResponse().setResponseCode(401))
             failure(CatalogFailureReason.SESSION_EXPIRED) { api.request("browse", account = account) }
+            // The refused credentials are not tried again; each scenario below is a fresh sign-in.
             server.enqueue(MockResponse().setResponseCode(403))
-            failure(CatalogFailureReason.PLAYER_DENIED) { api.request("player", account = account) }
+            failure(CatalogFailureReason.PLAYER_DENIED) { api.request("player", account = account.withCookie("SAPISID=second")) }
             server.enqueue(MockResponse().setResponseCode(403))
-            failure(CatalogFailureReason.ACCESS_DENIED) { api.request("browse", account = account) }
+            failure(CatalogFailureReason.ACCESS_DENIED) { api.request("browse", account = account.withCookie("SAPISID=third")) }
             assertEquals(3, server.requestCount)
         }
     }
@@ -86,7 +88,7 @@ class InnerTubeTransportTest {
             server.enqueue(MockResponse().setBody("not json: fixture-secret"))
             failure(CatalogFailureReason.INVALID_RESPONSE) { api.request("browse") }
             server.enqueue(MockResponse().setBody("{}"))
-            failure(CatalogFailureReason.INVALID_LIBRARY) { CatalogJsonParser.libraryPage(api.request("browse", account = account)) }
+            failure(CatalogFailureReason.INVALID_LIBRARY) { CatalogJsonParser.libraryPage(api.request("browse", account = account.withCookie("SAPISID=fresh"))) }
         }
     }
     @Test fun oversizedDecodedBodyIsBoundedBeforeJsonParsing() = runBlocking<Unit> {

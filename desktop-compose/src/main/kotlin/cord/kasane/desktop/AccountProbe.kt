@@ -20,6 +20,7 @@ import kotlinx.serialization.json.put
  * presence). Prints no cookies, tokens or ids beyond the playlist-id prefix; performs only browse reads.
  */
 fun runAccountProbe(args: List<String>): Int = runBlocking {
+    if (!probeAllowed(mutating = false)) return@runBlocking 2
     val pages = args.firstOrNull()?.toIntOrNull() ?: 3
     val version = args.getOrNull(1) ?: "1.20240101.01.00"
     DesktopApp(audioOutput = "null", autoStartConnect = false).use { app ->
@@ -38,28 +39,6 @@ fun runAccountProbe(args: List<String>): Int = runBlocking {
                 if (token == null) break
                 body = buildJsonObject { put("continuation", token) }
             }
-        }
-        if (args.getOrNull(2) == "android") {
-            val session = app.account.session()!!
-            val secret = session.cookie.split(';').map { it.trim().split('=', limit = 2) }.firstOrNull { it[0] == "SAPISID" }?.get(1) ?: return@runBlocking 2
-            val t = System.currentTimeMillis() / 1000
-            val hash = java.security.MessageDigest.getInstance("SHA-1").digest("$t $secret https://music.youtube.com".toByteArray()).joinToString("") { "%02x".format(it) }
-            val name = args.getOrNull(3) ?: "ANDROID_MUSIC"
-            val body = """{"context":{"client":{"clientName":"$name","clientVersion":"${args.getOrNull(4) ?: "8.12.51"}","androidSdkVersion":34,"hl":"ru","gl":"UA"}},"browseId":"FEmusic_home"}"""
-            val req = okhttp3.Request.Builder().url("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
-                .post(okhttp3.RequestBody.create("application/json".toMediaType(), body))
-                .header("Cookie", session.cookie).header("Authorization", "SAPISIDHASH ${t}_$hash").header("Origin", "https://music.youtube.com")
-                .header("X-Goog-AuthUser", session.authUser.toString()).header("X-Youtube-Client-Name", when (name) { "ANDROID_MUSIC" -> "21"; "IOS_MUSIC" -> "26"; "MWEB_REMIX", "WEB_REMIX" -> "67"; else -> "67" })
-                .header("User-Agent", if (name == "IOS_MUSIC") "com.google.ios.youtubemusic/${args.getOrNull(4)} (iPhone16,2; U; CPU iOS 17_5 like Mac OS X)" else if (name == "ANDROID_MUSIC") "com.google.android.apps.youtube.music/${args.getOrNull(4) ?: "8.12.51"} (Linux; U; Android 14) gzip" else "Mozilla/5.0").build()
-            app.http.newCall(req).execute().use { r ->
-                println("android-client http=${r.code}")
-                val text = r.body!!.string()
-                if (!r.isSuccessful) { println(text.take(400)); return@use }
-                val root = kotlinx.serialization.json.Json.parseToJsonElement(text) as JsonObject
-                println("   renderers=${renderers(root).groupingBy { it }.eachCount().filterKeys { it.contains("Shelf") || it.contains("Grid") || it.contains("Carousel") }}")
-                describe(root)
-            }
-            return@runBlocking 0
         }
         feed("HOME", buildJsonObject { put("browseId", "FEmusic_home") })
         feed("HISTORY", buildJsonObject { put("browseId", "FEmusic_history") })
@@ -160,6 +139,7 @@ private fun renderers(n: JsonElement?): List<String> = when (n) {
  * checks whether it reaches the account's YouTube Music history. Prints the history head before and after.
  */
 fun runSyncProbe(args: List<String>): Int = runBlocking {
+    if (!probeAllowed(mutating = true)) return@runBlocking 2
     val root = kotlin.io.path.createTempDirectory("kasane-sync").toFile()
     DesktopApp(audioOutput = "null", root = root, autoStartConnect = false).use { app ->
         val state = runCatching { withTimeout(20_000) { app.account.state.first { it is AccountState.SignedIn || it is AccountState.Expired } } }.getOrNull()
@@ -187,6 +167,7 @@ fun runSyncProbe(args: List<String>): Int = runBlocking {
 
 /** `--probe-tracking VIDEOID`: shape (keys only) of the player response's playbackTracking block. */
 fun runTrackingProbe(args: List<String>): Int = runBlocking {
+    if (!probeAllowed(mutating = false)) return@runBlocking 2
     DesktopApp(audioOutput = "null", root = kotlin.io.path.createTempDirectory("kasane-trk").toFile(), autoStartConnect = false).use { app ->
         kotlinx.coroutines.delay(3000)
         val root = app.catalog.request("player", buildJsonObject { put("videoId", args.first()); put("contentCheckOk", true); put("racyCheckOk", true) }, app.account.session())
@@ -203,6 +184,7 @@ fun runTrackingProbe(args: List<String>): Int = runBlocking {
 
 /** `--probe-ping VIDEOID [exact]`: send one history ping (ytmusicapi-style when `exact`) and poll the account history for it. */
 fun runPingProbe(args: List<String>): Int = runBlocking {
+    if (!probeAllowed(mutating = true)) return@runBlocking 2
     DesktopApp(audioOutput = "null", root = kotlin.io.path.createTempDirectory("kasane-ping").toFile(), autoStartConnect = false).use { app ->
         withTimeout(20_000) { app.account.state.first { it is AccountState.SignedIn } }
         val id = args.first()
@@ -211,7 +193,7 @@ fun runPingProbe(args: List<String>): Int = runBlocking {
         val url = if (args.getOrNull(1) == "exact") "$base&ver=2&c=WEB_REMIX&cpn=" + (1..16).map { "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[(0..63).random()] }.joinToString("")
             else cord.kasane.music.playback.WatchReport.url(base, 31.0, 200.0, cpn = "AbCdEfGhIjKlMnOp", client = "WEB_REMIX")!!
         if (args.getOrNull(1) == "reporter") {
-            println("ping: reporter ok=${cord.kasane.music.playback.WatchReporter(app.http, { app.account.signedInHeaders() }, app.catalog::playbackTracking, { println("ping: $it") }).report(id, 31.0, 200.0, 251)}")
+            println("ping: reporter ok=${cord.kasane.music.playback.WatchReporter(app.http, { app.account.signedInHeaders() }, app.catalog::playbackTracking, cord.kasane.music.provider.ClientProfile.DESKTOP_LINUX.userAgent, { println("ping: $it") }).report(id, 31.0, 200.0, 251)}")
         } else {
         val headers = app.account.signedInHeaders()!!
         val req = okhttp3.Request.Builder().url(url).get().header("User-Agent", "Mozilla/5.0").also { b -> headers.forEach { (k, v) -> b.header(k, v) } }.build()
@@ -231,6 +213,7 @@ fun runPingProbe(args: List<String>): Int = runBlocking {
 
 /** `--probe-home-sections`: top-level section kinds of the signed-in Home response and its login markers (no content). */
 fun runHomeSectionsProbe(args: List<String>): Int = runBlocking {
+    if (!probeAllowed(mutating = false)) return@runBlocking 2
     DesktopApp(audioOutput = "null", root = kotlin.io.path.createTempDirectory("kasane-hs").toFile(), autoStartConnect = false).use { app ->
         withTimeout(20_000) { app.account.state.first { it is AccountState.SignedIn } }
         val root = app.catalog.request("browse", buildJsonObject { put("browseId", "FEmusic_home") }, app.account.session(), args.firstOrNull() ?: "1.20240101.01.00")
@@ -256,4 +239,19 @@ fun runHomeSectionsProbe(args: List<String>): Int = runBlocking {
         parsed.shelves.forEach { sh -> println("home: parsed \"${sh.title}\" grid=${sh.grid} items=${sh.items.size} kinds=${sh.items.groupingBy { it.kind }.eachCount()}") }
         0
     }
+}
+
+/**
+ * Probes talk to YouTube with a real account's cookies. They must never run against the owner's main account by accident:
+ * reads need KASANE_ALLOW_ACCOUNT_PROBE=1, probes that add history entries also KASANE_ALLOW_ACCOUNT_MUTATION=1, and only
+ * the supported web client profile exists in them. Use a throwaway account.
+ */
+private fun probeAllowed(mutating: Boolean): Boolean {
+    val read = System.getenv("KASANE_ALLOW_ACCOUNT_PROBE") == "1"
+    val write = System.getenv("KASANE_ALLOW_ACCOUNT_MUTATION") == "1"
+    if (!read || (mutating && !write)) {
+        println("probe: refused — set KASANE_ALLOW_ACCOUNT_PROBE=1${if (mutating) " and KASANE_ALLOW_ACCOUNT_MUTATION=1" else ""} and use a throwaway account, not your main one")
+        return false
+    }
+    return true
 }

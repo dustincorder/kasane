@@ -24,22 +24,23 @@ class YouTubeMusicProvider(
     private val playerDiagnostic: (String) -> Unit = {},
     accountSession: () -> cord.kasane.music.auth.AccountSession? = { null },
     verificationRuntime: cord.kasane.music.provider.verification.VerificationRuntime? = null,
+    /** The one client identity of this device for every request carrying the account's cookies. */
+    val clientProfile: ClientProfile = ClientProfile.DESKTOP_LINUX,
 ) : MusicProvider {
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
-    val catalog = OnlineCatalog(client, accountSession)
+    val catalog = OnlineCatalog(client, accountSession, profile = clientProfile)
     override suspend fun search(query: String, limit: Int): List<Track> =
         catalog.search(query, cord.kasane.music.model.CatalogKind.SONG).tracks.take(limit)
 
     private val verifiedResolver = verificationRuntime?.let {
         cord.kasane.music.provider.verification.VerifiedPlayerResolver(client, it,
-            accountHeaders = { accountSession()?.let(::signedInHeaders) })
+            accountHeaders = { accountSession()?.let(::signedInHeaders) }, profile = clientProfile)
     }
     val hlsResolver = HlsPlayerResolver(client, diagnostic = { android.util.Log.i("KasanePlayback", it) },
         authenticatedPlayer = { videoId ->
-            accountSession()?.let { account -> catalog.request("player", JSONObject().put("videoId", videoId), account,
-                clientVersion = "1.20260707.12.00") }
+            accountSession()?.let { account -> catalog.request("player", JSONObject().put("videoId", videoId), account) }
         },
         verified = verifiedResolver?.let { VerifiedAdapter(it)::resolve })
     val playerResolver = GuestPlayerResolver(client, diagnostic = playerDiagnostic)

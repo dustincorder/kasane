@@ -16,10 +16,11 @@ class OnlineCatalog(
     client: OkHttpClient,
     session: () -> AccountSession? = { null },
     apiBaseUrl: HttpUrl = "https://music.youtube.com/".toHttpUrl(),
+    profile: ClientProfile = ClientProfile.DESKTOP_LINUX,
 ) : AccountLibraryProvider, AccountPlaylistProvider, cord.kasane.music.data.CatalogRemote {
     private val shared = SharedOnlineCatalog(InnerTubeClient(OkHttpCatalogTransport(client),
         nowSeconds = { System.currentTimeMillis() / 1000 }, sha1Hex = JvmCatalogCrypto::sha1Hex,
-        baseUrl = apiBaseUrl.toString(), allowLocalTestOrigin = BuildConfig.DEBUG), session)
+        baseUrl = apiBaseUrl.toString(), allowLocalTestOrigin = BuildConfig.DEBUG, profile = profile), session)
     val trackLinks = shared.trackLinks
     /** (playback, watchtime) history-ping URLs from an account-authenticated player call. */
     suspend fun playbackTracking(videoId: String) = native { shared.playbackTracking(videoId) }
@@ -33,7 +34,7 @@ class OnlineCatalog(
     }
     /** Only login and legacy stream-response consumers still require org.json. */
     suspend fun request(endpoint: String, payload: JSONObject, account: AccountSession? = null,
-        clientVersion: String = "1.20240101.01.00"): JSONObject = native {
+        clientVersion: String = ClientProfile.WEB_REMIX_VERSION): JSONObject = native {
         withContext(Dispatchers.Default) {
             val body = kotlinx.serialization.json.Json.parseToJsonElement(payload.toString()) as kotlinx.serialization.json.JsonObject
             JSONObject(shared.request(endpoint, body, account, clientVersion).toString())

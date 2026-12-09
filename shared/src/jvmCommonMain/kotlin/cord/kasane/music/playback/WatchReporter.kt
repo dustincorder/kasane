@@ -14,6 +14,8 @@ class WatchReporter(
     private val client: OkHttpClient,
     private val signedInHeaders: () -> Map<String, String>?,
     private val tracking: suspend (videoId: String) -> Pair<String?, String?>,
+    /** The same User-Agent the catalog requests of this session use (one identity per session). */
+    private val userAgent: String,
     private val log: (String) -> Unit = {},
 ) {
     /** True when both pings were accepted. */
@@ -26,7 +28,7 @@ class WatchReporter(
             template ?: continue
             val url = WatchReport.url(template, positionSec, durationSec, fmt = itag, cpn = cpn, watchtime = watch, client = "WEB_REMIX") ?: continue
             val request = Request.Builder().url(url).get().apply {
-                header("User-Agent", USER_AGENT)
+                header("User-Agent", userAgent)
                 header("Origin", "https://music.youtube.com")
                 header("Referer", "https://music.youtube.com/")
                 headers.forEach { (k, v) -> header(k, v) }
@@ -42,7 +44,6 @@ class WatchReporter(
 
     private companion object {
         const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-        const val USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         val RANDOM = SecureRandom()
     }
 }
