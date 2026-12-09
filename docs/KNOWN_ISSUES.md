@@ -46,6 +46,26 @@ Evidence levels: IMPLEMENTED, UNIT-TESTED, LIVE-VERIFIED (real signed-in account
   offline, never touching listener-queued entries (`SmartMixQueue`). Android and desktop wiring compiles; a device/window
   run is outstanding.
 
+- **SA-11 (fixed, UNIT-TESTED). Automix plans were made without the incoming track's analysis.** Removing the queue
+  reordering (SA-10) also removed the only call that analyzed the next tracks ahead of time, so at the transition the incoming
+  side was unmeasured: the match showed as unknown (-1%) and the plan said "compatible grooves" for what was really "no data".
+  Upcoming tracks are now analyzed ahead (`prefetchAnalysis`) and the plan reports "not analyzed yet" honestly.
+  Beat tools need both sides measured with a confident grid (>= 0.45) and a tempo gap that tempo-sync or a cut can use; a
+  similar-tempo pair is a crossfade by design, so rare beat tools are expected until analysis coverage and tempo accuracy improve.
+- **SA-12 (partly fixed, UNIT-TESTED). Tempo analysis was wrong on real songs.** Live: 121 BPM read as 61/81, 138 as 92
+  (autocorrelation prefers 1.5- and 2-beat periods). Harmonic support, a tempo prior and a 2/3 and 1/2 correction fix 100 and
+  121 BPM (`TempoOctaveTest`). Above ~130 BPM half-time can remain because one onset lag step (hop 1024 at 22.05 kHz) is >5%.
+- **SA-13 (open, audited). Mood inputs are crude.** Two very different real songs measured valence 0.48/0.49, arousal
+  0.73/0.73, moodConfidence 0.3 for both, danceability 1.0 for both (saturates for any dense beat-gridded track); key confidence
+  0.33/0.45. Valence/arousal are loudness/brightness/mode proxies (documented in `DspCore.energyMetrics`). Mood-driven picks
+  therefore differ little between tracks until better features exist; do not present them as mood understanding.
+- **SA-14 (fixed). A SABR attempt with HTTP 403 ran at every track start.** Android now backs off per client profile for 30
+  minutes after a 4xx/attestation refusal, retries afterwards and clears on success (`AttemptBackoff`); nothing is disabled globally.
+- **SA-15 (open). Isolated Automix recording is not possible on this machine yet.** `scripts/record-automix-isolated.sh` routes
+  both decks to a private null sink with an explicit `--audio-device` and aborts unless a muted probe stream is confirmed on it.
+  The probe landed on the user's system-wide DSP sink (`jamesdsp_sink`), which re-routes new streams, so the script aborted before
+  anything audible played. Next option: per-deck `--ao=pcm` capture mixed offline.
+
 - **SA-6 (open). InnerTube context is hard-coded to `hl=en`, `gl=US`, clientVersion `1.20240101.01.00`.** The official
   client is localized and regional ("Trending songs for you" depends on `gl`); parsers strip English type labels, so
   changing `hl` needs parser work first.

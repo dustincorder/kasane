@@ -59,7 +59,11 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
             // a music video's muted intro becomes a lyrics offset via Status.introSilenceMs.
             "--af-append=lavfi=[silencedetect=n=-45dB:d=0.5]",
         )
-        audioOutput?.let { args += "--ao=$it" }
+        // "ao@device" pins the output device explicitly (e.g. "pulse@pulse/kasane_rec"): every deck must name its device.
+        audioOutput?.let { spec ->
+            args += "--ao=${spec.substringBefore('@')}"
+            spec.substringAfter('@', "").takeIf { it.isNotEmpty() }?.let { args += "--audio-device=$it" }
+        }
         process = try {
             ProcessBuilder(args).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         } catch (e: IOException) {

@@ -19,7 +19,7 @@ fun runAutomixRecord(args: List<String>): Int = runBlocking {
     val fade = args.getOrNull(2)?.toDoubleOrNull() ?: 8.0
     val lead = args.getOrNull(3)?.toDoubleOrNull() ?: 75.0
     fun mark(text: String) = println("rec: t=${System.currentTimeMillis()} $text")
-    DesktopApp(audioOutput = "pulse", root = createTempDirectory("kasane-rec").toFile(), autoStartConnect = false).use { app ->
+    DesktopApp(audioOutput = System.getenv("KASANE_REC_OUTPUT") ?: error("set KASANE_REC_OUTPUT=pulse@pulse/<isolated sink>"), root = createTempDirectory("kasane-rec").toFile(), autoStartConnect = false).use { app ->
         app.settings.update { it.copy(mixMode = "AUTOMIX", mixCrossfadeSec = fade, mixOnlineCandidates = false) }
         suspend fun pick(query: String) = app.catalog.search(query, CatalogKind.SONG, null).tracks
             .firstOrNull { it.durationSeconds == 0.0 || it.durationSeconds in 120.0..420.0 } ?: error("no song for $query")
@@ -28,6 +28,11 @@ fun runAutomixRecord(args: List<String>): Int = runBlocking {
         app.player.playCollection(listOf(a, b), 0)
         val started = withTimeout(40_000) { app.player.state.first { (it.isPlaying && it.positionSec > 0.5) || it.error != null } }
         if (started.error != null) { mark("FAIL ${started.error}"); return@runBlocking 1 }
+        // Silent until the caller has verified that every mpv stream sits on the isolated sink and touches the go-file.
+        app.player.setVolume(0f)
+        val go = java.io.File(System.getenv("KASANE_REC_GO") ?: "/tmp/kasane-rec-go")
+        mark("A loaded, muted; waiting for ${go.path}")
+        withTimeout(120_000) { while (!go.exists()) delay(200) }
         app.player.setVolume(0.35f)
         mark("A playing dur=${started.durationSec}")
         // Let the analysis follow the real playback for a while, then jump close to the transition.
