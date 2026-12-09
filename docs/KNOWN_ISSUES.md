@@ -55,10 +55,16 @@ Evidence levels: IMPLEMENTED, UNIT-TESTED, LIVE-VERIFIED (real signed-in account
 - **SA-12 (partly fixed, UNIT-TESTED). Tempo analysis was wrong on real songs.** Live: 121 BPM read as 61/81, 138 as 92
   (autocorrelation prefers 1.5- and 2-beat periods). Harmonic support, a tempo prior and a 2/3 and 1/2 correction fix 100 and
   121 BPM (`TempoOctaveTest`). Above ~130 BPM half-time can remain because one onset lag step (hop 1024 at 22.05 kHz) is >5%.
-- **SA-13 (open, audited). Mood inputs are crude.** Two very different real songs measured valence 0.48/0.49, arousal
-  0.73/0.73, moodConfidence 0.3 for both, danceability 1.0 for both (saturates for any dense beat-gridded track); key confidence
-  0.33/0.45. Valence/arousal are loudness/brightness/mode proxies (documented in `DspCore.energyMetrics`). Mood-driven picks
-  therefore differ little between tracks until better features exist; do not present them as mood understanding.
+- **SA-13 (danceability and tempo precision fixed, mood still open). Real-corpus audit (475 cached analyses, 45 decoded tracks).**
+  Before: danceability was exactly 1.0 for 57% of tracks, tempo took only 17 distinct values (lag quantization) with 94 tracks
+  stuck at 60-69 BPM (half-time), moodConfidence was a constant 0.3. Now (`ALGO_VERSION` 5, cache re-analyzes): danceability
+  spans 0.04-0.98 with no saturation (median 0.64), tempo is interpolated (38 distinct values in 45 tracks). Valence and
+  arousal remain loudness/brightness/mode proxies with a narrow arousal band (p10-p90 0.62-0.86); moodConfidence stays low and
+  honest. They cannot separate sad-but-bright from happy; do not present them as mood understanding.
+  Neural embeddings (researched, not integrated): Essentia's MusiCNN is ~790k params / 3.1 MB with a 3 s receptive field and
+  transfer heads for mood/danceability/genre (heads are 0.1-0.5 MB); Discogs-EffNet is music-specific and larger; YAMNet is
+  general AudioSet audio, not music-specific; VGGish is 62M params / 276 MB (too heavy). Next step if mood stays weak: MusiCNN
+  plus mood heads on-device, only after a labelled evaluation against the current proxies (size, RAM and CPU to be measured).
 - **SA-14 (fixed). A SABR attempt with HTTP 403 ran at every track start.** Android now backs off per client profile for 30
   minutes after a 4xx/attestation refusal, retries afterwards and clears on success (`AttemptBackoff`); nothing is disabled globally.
 - **SA-15 (open). Isolated Automix recording is not possible on this machine yet.** `scripts/record-automix-isolated.sh` routes

@@ -178,6 +178,16 @@ class StreamingAnalyzer(
 
     private val fps get() = sampleRate.toDouble() / hop
 
+    /** Raw feature values behind the mood/danceability proxies, for calibration against real corpora (tests/tools only). */
+    internal fun debugFeatures(): Map<String, Double> {
+        val centroid = if (frames > 0) (centroidSum / frames) * (sampleRate.toDouble() / fftSize) else 0.0
+        val lufs = loudness()
+        return mapOf("fluxNorm" to (if (frames > 0) fluxNormSum / frames else 0.0), "centroidHz" to centroid,
+            "energyDb" to (if (samples > 0) 10.0 * log10((totalSumSq / samples) + 1e-12) else -100.0),
+            "lra" to lufs.second, "lufs" to lufs.first, "hasGrid" to (if (beatGrid() != null) 1.0 else 0.0),
+            "valence" to mood(centroid, lufs.second).first, "arousal" to mood(centroid, lufs.second).second)
+    }
+
     /** Compact per-track result; see [TrackAnalysis]. */
     fun result(): TrackAnalysis {
         val durSec = samples.toDouble() / sampleRate
@@ -289,7 +299,7 @@ class StreamingAnalyzer(
         var sum = 0.0; var n = 0
         for (lag in minLag..maxLag) { sum += acf[lag]; n++ }
         val bestLag = pickTempoLag(acf, minLag, maxLag, fps)
-        val bestVal = if (bestLag > 0) acf[bestLag] else 0.0
+        val bestVal = if (bestLag > 0) acf[bestLag.roundToInt()] else 0.0
         val contrast = bestVal / (sum / n).coerceAtLeast(1e-12)
         if (contrast < 1.28) return null
         // contrast 1.28 → ~0.45 confidence, 2.0+ → ~1.0: steady club grids measure well above 2
@@ -396,7 +406,7 @@ class StreamingAnalyzer(
      * harmonic support (the same period must also repeat at 2x and 4x) and a mild prior around 120 BPM (log-normal, sigma
      * 0.8 octave), and a faster candidate wins only when it has real support of its own.
      */
-    private fun pickTempoLag(acf: DoubleArray, minLag: Int, maxLag: Int, fps: Double): Int {
+    private fun pickTempoLag(acf: DoubleArray, minLag: Int, maxLag: Int, fps: Double): Double {
         fun at(lag: Int) = if (lag in 0 until acf.size) acf[lag] else 0.0
         // Mean-centered envelopes give a large negative autocorrelation floor; strength is measured above it.
         val sorted = (minLag..maxLag).map { at(it) }.sorted()
@@ -417,7 +427,7 @@ class StreamingAnalyzer(
             val score = (base + 0.5 * strength(2.0 * lag) + 0.25 * strength(4.0 * lag)) * prior
             if (score > bestScore) { bestScore = score; best = lag }
         }
-        if (best == 0) return 0
+        if (best == 0) return 0.0
         // Raw autocorrelation also peaks at 1.5 and 2 beats. Move to the faster period (2/3 or 1/2 of the lag) when it has
         // real support of its own and stays inside the plausible range.
         var lag = best.toDouble()
@@ -428,7 +438,13 @@ class StreamingAnalyzer(
             val faster = candidates.maxByOrNull { strength(it) } ?: return@repeat
             lag = faster
         }
-        return lag.roundToInt().coerceIn(minLag, maxLag)
+        // Parabolic interpolation around the integer peak: one lag step is 5-15% of the tempo at this frame rate, which
+        // quantized live tempos to 17 distinct values (e.g. 117.5, 129.2, 143.6).
+        val c = lag.roundToInt().coerceIn(minLag + 1, maxLag - 1)
+        val a = at(c - 1); val b = at(c); val d = at(c + 1)
+        val denom = a - 2 * b + d
+        val delta = if (denom < 0) (0.5 * (a - d) / denom).coerceIn(-0.5, 0.5) else 0.0
+        return (c + delta).coerceIn(minLag.toDouble(), maxLag.toDouble())
     }
 
     private fun beatGrid(): Pair<Double, Double>? {
@@ -452,8 +468,8 @@ class StreamingAnalyzer(
         var sum = 0.0; var n = 0
         for (lag in minLag..maxLag) { sum += acf[lag]; n++ }
         val bestLag = pickTempoLag(acf, minLag, maxLag, fps)
-        val bestVal = if (bestLag > 0) acf[bestLag] else 0.0
-        if (bestLag == 0 || bestVal <= 0) return null
+        val bestVal = if (bestLag > 0) acf[bestLag.roundToInt()] else 0.0
+        if (bestLag <= 0.0 || bestVal <= 0) return null
         if (bestVal / (sum / n).coerceAtLeast(1e-12) < 1.28) return null
         val bpm = 60.0 * fps / bestLag
         // beat phase: first strong onset
@@ -548,7 +564,9 @@ class StreamingAnalyzer(
         val bpmConf = if (beatGrid() != null) 1.0 else 0.0
         val fluxNorm = if (frames > 0) fluxNormSum / frames else 0.0
         // reference-measured fluxNorm span on real music: 0.15 sparse/ambient … 0.30 dense percussion
-        val dance = (bpmConf * 0.5 + (((fluxNorm - 0.10) / 0.20).coerceIn(0.0, 1.0)) * 0.5).coerceIn(0.0, 1.0)
+        // Calibrated on 40 real tracks (fluxNorm 0.146..0.383, median 0.32): the old span 0.10..0.30 clipped 57% of a 475-track
+        // library to exactly 1.0. The flux term now spans the observed range and the grid adds a bonus instead of a floor.
+        val dance = (0.7 * ((fluxNorm - 0.14) / 0.25).coerceIn(0.0, 1.0) + 0.3 * bpmConf).coerceIn(0.0, 1.0)
         return db to dance
     }
 
