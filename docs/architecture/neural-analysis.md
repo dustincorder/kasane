@@ -1,7 +1,21 @@
 # Optional neural audio analysis (MusiCNN)
 
-Status: pack manager and inference contract implemented and unit-tested; **no inference runtime is integrated yet**, so the feature
-is not exposed in Settings. DSP analysis (`DspCore`, analysis v5) is unaffected and remains the only analysis shipped.
+The shared `Musicnn` analyzer runs locally with Microsoft ONNX Runtime 1.20.0 (MIT).
+It is not yet exposed in Settings or connected to recommendations. DSP remains independent.
+
+## Runtime selection
+
+The Linux JAR retains Linux x64 and ARM64 natives (11,804,558 bytes instead of 92,987,839).
+Android ARM64 native libraries total 18,487,128 bytes uncompressed. Weights are separate.
+With one CPU thread and 40 synthetic input patches, disabling the CPU arena reduced process
+peak RSS from 181 to 164 MiB on a Mi Pad 4 and from 120 to 111 MiB on Linux x64.
+The second 20 patches took 5.93 vs 5.71 seconds on Android and 3.22 vs 3.32 seconds on Linux
+(disabled vs enabled). These are standalone process measurements, not incremental player memory.
+
+Set `KASANE_TEST_MODELS` to the parent of an enabled `essentia-musicnn` directory when running
+`:shared:jvmTest --tests '*MusicnnTest' --rerun-tasks`. No weights are downloaded by tests.
+Standalone JVM and Android ART runs on the same three-second sine wave produced a 200-element
+embedding and all seven scalar outputs agreed within 0.00001. This checks portability, not accuracy.
 
 ## What exists
 - `NeuralModelPack` / `NeuralModelPack.ESSENTIA_MUSICNN` (`shared/commonMain/.../neural/NeuralAnalysis.kt`): the pinned file list
@@ -48,7 +62,7 @@ head's JSON, not by position.
   accuracy. Essentia reports ROC-AUC 0.88 / PR-AUC 0.29 for the underlying MSD tagger.
 
 ## Next steps
-1. Choose the runtime (trimmed ONNX Runtime vs a small interpreter) by measured size, RAM and speed on Android and desktop.
+1. Check mel preprocessing against reference Essentia outputs on labelled audio.
 2. Settings screen on both clients: size/version/license, Download, Verify, Enable/Disable, Delete (uses `NeuralModelStore`).
 3. Versioned neural cache keyed by `packId:packVersion:ALGO_VERSION`, separate from the DSP cache; DSP stays the fallback.
 4. Evaluate against a labelled set (DEAM/emoMusic) before letting Mood Engine or Smart Mix use neural values.

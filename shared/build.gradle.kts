@@ -15,6 +15,15 @@ android {
     }
 }
 
+val ort by configurations.creating { isTransitive = false }
+dependencies { add(ort.name, "com.microsoft.onnxruntime:onnxruntime:1.20.0") }
+val linuxOrt by tasks.registering(Jar::class) {
+    archiveFileName.set("onnxruntime-linux-1.20.0.jar")
+    from(provider { zipTree(ort.singleFile) }) {
+        include("ai/onnxruntime/**/*.class", "ai/onnxruntime/native/linux-*/**", "META-INF/*LICENSE*", "META-INF/*NOTICE*")
+    }
+}
+
 kotlin {
     androidTarget { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     jvm {
@@ -31,6 +40,8 @@ kotlin {
         }
     }
     sourceSets {
+        androidMain.dependencies { implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }
+        jvmMain.dependencies { implementation(files(linuxOrt)) }
         commonMain.dependencies {
             api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
