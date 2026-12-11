@@ -33,6 +33,7 @@ class AndroidAnalysisController(
     private val savedCache: SimpleCache,
     private val tempCache: SimpleCache,
     private val scope: CoroutineScope,
+    private val neural: cord.kasane.music.neural.NeuralControl? = null,
 ) {
     private val cache = FileAnalysisCache(File(app.filesDir, "analysis-cache"), maxBytes = 32L * 1024 * 1024)
     @Volatile private var appInForeground = true
@@ -72,6 +73,8 @@ class AndroidAnalysisController(
 
     val orchestrator = AnalysisOrchestrator(
         cache = cache,
+        neural = neural,
+        onReused = { workEvents?.jobCompleted() },
         sampleRate = AnalysisTap.TARGET_RATE,
         pauseChecks = pauseChecks,
         opportunisticPauseChecks = opportunisticChecks,
@@ -83,7 +86,7 @@ class AndroidAnalysisController(
     )
 
     private fun submitJob(job: AnalysisJob) {
-        if (cache.has(job.trackId)) return
+        if (orchestrator.complete(job.trackId)) return
         workEvents?.jobSubmitted()
         orchestrator.submit(job)
     }
@@ -103,6 +106,12 @@ class AndroidAnalysisController(
         else false
 
     fun setForeground(foreground: Boolean) { appInForeground = foreground }
+
+    fun submitPlaybackClip(id: String, pcm: FloatArray) {
+        scope.launch(workerDispatcher) {
+            if (pauseChecks.none { it.shouldPause() }) neural?.process(id, pcm)
+        }
+    }
 
     /** UI contract for the background-analysis dialog: which track is being decoded right now.
      *  Null when the worker is idle or paused. Metadata lookup stays upstream — the controller
@@ -162,7 +171,7 @@ class AndroidAnalysisController(
             for (row in dao.all()) {
                 rows++
                 if (row.cacheKey.isEmpty() || row.contentLength <= 0) continue
-                if (cache.has(row.videoId)) { skippedCached++; continue }
+                if (orchestrator.complete(row.videoId)) { skippedCached++; continue }
                 submitted++
                 submitJob(AnalysisJob(row.videoId, AnalysisPriority.BACKGROUND) { sink, isCancelled ->
                     decodeCached(row.cacheKey, row.contentLength, sink, isCancelled)
@@ -177,7 +186,7 @@ class AndroidAnalysisController(
     /** Imported local files are the perfect analysis candidates: decode straight from disk,
      *  no cache copying, no network ever. Same never-reanalyze guard. */
     fun analyzeLocalFile(trackId: String, file: java.io.File) {
-        if (cache.has(trackId) || !file.exists()) return
+        if (orchestrator.complete(trackId) || !file.exists()) return
         submitJob(AnalysisJob(trackId, AnalysisPriority.BACKGROUND) { sink, isCancelled ->
             OfflineDecode.decode(file, AnalysisTap.TARGET_RATE, sink, isCancelled)
                 .also { ok -> android.util.Log.i("KasaneAnalysis", "decode local=$trackId ok=$ok") }

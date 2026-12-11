@@ -1,0 +1,130 @@
+package cord.kasane.music.neural
+
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+
+class NeuralLibrary(
+    root: File, client: OkHttpClient, private val scope: CoroutineScope,
+    private val offline: () -> Boolean,
+) : NeuralControl {
+    private val store = NeuralModelStore(client, root)
+    private val cache = File(root, "results")
+    private val keys = ConcurrentHashMap.newKeySet<String>()
+    private val lock = Mutex()
+    private val commands = Mutex()
+    @Volatile private var active: Musicnn? = null
+    override val state = MutableStateFlow(PackState())
+    private val version = store.pack.version + ":mono22050-first6-v1"
+    private fun key(id: String) = MessageDigest.getInstance("SHA-256")
+        .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+
+    init {
+        command {
+            cache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
+                if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
+                    file.extension == "json" && file.length() in 1..16384 &&
+                    runCatching { Json.decodeFromString<NeuralFeatures>(file.readText()).embedding?.size == 200 }.getOrDefault(false)
+                ) keys.add(file.nameWithoutExtension) else file.delete()
+            }
+            if (store.isInstalled() && !store.verifyInstalled()) {
+                store.setEnabled(false)
+                error("Invalid weights")
+            }
+        }
+    }
+
+    private fun command(action: suspend () -> Unit) {
+        if (!commands.tryLock()) return
+        state.update { it.copy(busy = true, enabled = false, error = null) }
+        active?.close()
+        scope.launch(Dispatchers.IO) {
+            try {
+                lock.withLock { action() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.update { it.copy(error = "Could not update the pack. Check storage, connection and file integrity.") }
+            } finally {
+                state.update { it.copy(installed = store.isInstalled(), enabled = store.isEnabled(),
+                    count = keys.size, busy = false, progress = null) }
+                commands.unlock()
+            }
+        }
+    }
+
+    override fun download() = command {
+        check(!offline())
+        store.download { done, total ->
+            check(!offline())
+            state.update { it.copy(progress = done.toFloat() / total) }
+        }
+    }
+
+    override fun enable(value: Boolean) = command {
+        if (value) check(store.verifyInstalled())
+        store.setEnabled(value)
+        check(store.isEnabled() == value)
+    }
+
+    override fun delete() = command {
+        store.setEnabled(false)
+        store.delete()
+        keys.clear()
+        check(cache.deleteRecursively() && !store.isInstalled())
+    }
+
+    override fun needs(id: String) = state.value.enabled && key(id) !in keys
+
+    // Called on the platform's minimum-priority analysis worker, never the audio thread.
+    override suspend fun process(id: String, pcm: FloatArray) = lock.withLock {
+        if (!needs(id)) return@withLock
+        val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
+        val analyzer = Musicnn(store, dispatcher)
+        active = analyzer
+        try {
+            if (!needs(id)) return@withLock
+            val result = analyzer.analyze(resample(pcm))
+            if (!state.value.enabled) return@withLock
+            cache.mkdirs()
+            val name = key(id)
+            val tmp = File(cache, "$name.part")
+            try {
+                tmp.writeText(Json.encodeToString(result))
+                check(tmp.renameTo(File(cache, "$name.json")))
+            } finally { tmp.delete() }
+            keys.add(name)
+            if (keys.size > 4096) {
+                val oldest = cache.listFiles()?.minByOrNull { it.lastModified() }
+                if (oldest != null && oldest.delete()) keys.remove(oldest.nameWithoutExtension)
+            }
+            state.update { it.copy(count = keys.size, error = null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (state.value.enabled) state.update { it.copy(error = "Local analysis failed. Verify the pack or check storage.") }
+        } catch (e: LinkageError) {
+            state.update { it.copy(enabled = false, error = "Runtime unavailable on this device.") }
+        } finally {
+            analyzer.close()
+            active = null
+        }
+    }
+
+    private fun resample(pcm: FloatArray): FloatArray {
+        require(pcm.size == 22050 * 6)
+        return FloatArray(16000 * 6) { i ->
+            val pos = i * 441
+            val j = pos / 320
+            pcm[j] + (pcm[j + 1] - pcm[j]) * (pos % 320) / 320f
+        }
+    }
+}

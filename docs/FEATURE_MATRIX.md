@@ -1,7 +1,7 @@
 # Матрица функциональности
 
-Optional MusiCNN: shared local inference tested on Linux JVM and Android ART outside the player.
-No Settings entry, persistent neural cache or recommendation integration yet.
+Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
+analysis and separate versioned cache. No recommendation integration.
 
 Аудит 2026-11-23, ветка `exp/compose-desktop`. Обновляй строку при каждом изменении функции.
 

@@ -13,6 +13,8 @@ import java.nio.ByteBuffer
 class AnalysisTap(
     private val onDone: (trackId: String, analysis: TrackAnalysis) -> Unit,
     private val targetRate: Int = 22050,
+    private val capture: (String) -> Boolean = { false },
+    private val onClip: (String, FloatArray) -> Unit = { _, _ -> },
 ) : TeeAudioProcessor.AudioBufferSink {
     companion object { const val TARGET_RATE = 22050 }
 
@@ -24,6 +26,14 @@ class AnalysisTap(
     private var frameCursor = 0L
     private var block = FloatArray(1024)
     private var blockPos = 0
+    private var sourceRate = 0
+    @Volatile private var clip: Clip? = null
+
+    private class Clip(val id: String) {
+        val samples = FloatArray(TARGET_RATE * 6)
+        var pos = 0
+        var phase = 0
+    }
 
     /** Arm for a new media item. The previous track (if any) is finished first — its partial
      *  analysis is still worth caching: duration honestly reflects what was heard. */
@@ -31,6 +41,7 @@ class AnalysisTap(
         if (trackId == id) return
         finish()
         trackId = id
+        clip = if (capture(id)) Clip(id) else null
         analyzer = StreamingAnalyzer(targetRate)
         frameCursor = 0; blockPos = 0; block = FloatArray(1024)
     }
@@ -38,6 +49,7 @@ class AnalysisTap(
     fun finish() {
         val id = trackId; val a = analyzer ?: return
         trackId = null; analyzer = null
+        clip = null
         flushBlock(a)
         if (id != null && a.framesAnalyzed() > 0) onDone(id, a.result())
     }
@@ -51,6 +63,7 @@ class AnalysisTap(
 
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
         this.channelCount = channelCount; this.encoding = encoding
+        sourceRate = sampleRateHz
         stride = maxOf(1, sampleRateHz / targetRate)
     }
 
@@ -60,12 +73,22 @@ class AnalysisTap(
         if (encoding != C.ENCODING_PCM_16BIT && encoding != C.ENCODING_PCM_FLOAT) return
         val bytesPerSample = if (encoding == C.ENCODING_PCM_16BIT) 2 else 4
         val bytesPerFrame = channelCount * bytesPerSample
+        val current = clip
         while (buffer.remaining() >= bytesPerFrame) {
             var mono = 0f
             for (ch in 0 until channelCount) {
                 mono += if (bytesPerSample == 2) buffer.short / 32768f else buffer.float
             }
             mono /= channelCount
+            // Use a fractional step: 48 kHz is not an integer multiple of the worker rate.
+            if (current != null && sourceRate >= TARGET_RATE && current.pos < current.samples.size) {
+                current.phase += TARGET_RATE
+                if (current.phase >= sourceRate) {
+                    current.phase -= sourceRate
+                    current.samples[current.pos++] = mono
+                    if (current.pos == current.samples.size && current === clip) onClip(current.id, current.samples)
+                }
+            }
             if (frameCursor % stride == 0L) {
                 block[blockPos++] = mono
                 if (blockPos == 1024) flushBlock(a)

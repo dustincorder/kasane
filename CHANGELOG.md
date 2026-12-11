@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional MusiCNN pack controls and background analysis of decoded music on Android and Linux.
+
 Work since 0.2.0-alpha. Several items are experimental and are being stabilized; see
 `docs/FEATURE_MATRIX.md` for what is verified on which client.
 

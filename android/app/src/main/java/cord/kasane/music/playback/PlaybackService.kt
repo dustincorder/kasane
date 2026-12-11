@@ -163,7 +163,7 @@ class PlaybackService : MediaSessionService() {
         val analysisTap = cord.kasane.music.analysis.AnalysisTap(onDone = { id, analysis ->
             app.analysisController.onAnalysis(id, analysis)
             app.profileManager.onAnalysisReady(id, analysis)
-        })
+        }, capture = app.neural::needs, onClip = app.analysisController::submitPlaybackClip)
         // ListeningRecorder: same player hooks as history, but events feed the listener profile
         // (documented dedup decision — history schema can't grow without destructive migration).
         val recorder = cord.kasane.music.profile.ListeningRecorder(emit = { app.profileManager.record(it) })

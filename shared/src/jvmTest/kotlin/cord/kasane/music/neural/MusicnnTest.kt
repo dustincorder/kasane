@@ -6,9 +6,39 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import kotlin.io.path.createTempDirectory
 import okhttp3.OkHttpClient
 
 class MusicnnTest {
+    @Test fun offlineCacheSurvivesRestartAndIsRemovedWithPack() = runBlocking {
+        val source = System.getenv("KASANE_TEST_MODELS") ?: return@runBlocking
+        val root = createTempDirectory().toFile()
+        val client = OkHttpClient.Builder().addInterceptor { error("Unexpected network") }.build()
+        try {
+            File(source, "essentia-musicnn").copyRecursively(File(root, "essentia-musicnn"))
+            val owner = this
+            suspend fun open(): NeuralLibrary {
+                val library = NeuralLibrary(root, client, owner) { true }
+                withTimeout(10000) { library.state.first { !it.busy } }
+                return library
+            }
+            val library = open()
+            assertTrue(library.needs("audio"))
+            library.process("audio", FloatArray(132300) { sin(it * 0.17).toFloat() })
+            assertEquals(1, library.state.value.count)
+            val restarted = open()
+            assertTrue(!restarted.needs("audio") && restarted.needs("other"))
+            restarted.enable(false)
+            withTimeout(10000) { restarted.state.first { !it.busy } }
+            assertTrue(!restarted.needs("other"))
+            restarted.delete()
+            withTimeout(10000) { restarted.state.first { !it.busy } }
+            assertTrue(!restarted.state.value.installed && !File(root, "results").exists())
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun localPack() = runBlocking {
         val root = System.getenv("KASANE_TEST_MODELS") ?: return@runBlocking
         val store = NeuralModelStore(OkHttpClient(), File(root))

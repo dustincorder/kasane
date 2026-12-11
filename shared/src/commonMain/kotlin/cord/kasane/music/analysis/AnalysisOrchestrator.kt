@@ -60,6 +60,8 @@ class AnalysisOrchestrator(
     /** Terminal failure or cancellation — the job will never produce a result. For observability feeds. */
     private val onFailure: (trackId: String) -> Unit = {},
     externalScope: CoroutineScope? = null,
+    private val neural: cord.kasane.music.neural.NeuralControl? = null,
+    private val onReused: (String) -> Unit = {},
 ) {
     private val ownScope = externalScope == null
     private val scope = externalScope ?: CoroutineScope(Dispatchers.Default)
@@ -84,9 +86,10 @@ class AnalysisOrchestrator(
 
     val pendingCount: Int get() = queue.size
 
-    /** Drop jobs for tracks already analyzed at the current algorithm version — never reanalyze. */
+    fun complete(id: String) = cache.has(id) && neural?.needs(id) != true
+
     fun submit(job: AnalysisJob) {
-        if (cache.has(job.trackId)) return
+        if (complete(job.trackId)) return
         scope.launch {
             lock.withLock {
                 if (queue.any { it.second.trackId == job.trackId }) return@withLock
@@ -128,7 +131,10 @@ class AnalysisOrchestrator(
                 lock.withLock { cancelled -= job.trackId }
                 continue
             }
-            if (cache.has(job.trackId)) continue // analyzed while queued — skip
+            if (complete(job.trackId)) {
+                onReused(job.trackId)
+                continue
+            }
             // cooperative pause: hard checks gate everything; opportunistic checks (foreground
             // state) gate only bulk background work — never the queue-ahead window
             while (pauseChecks.any { it.shouldPause() } ||
@@ -139,16 +145,33 @@ class AnalysisOrchestrator(
             paused = false
             runningTrackId = job.trackId
             runningJob = job
-            val analyzer = StreamingAnalyzer(sampleRate)
+            val reuse = cache.has(job.trackId)
+            if (reuse && neural?.needs(job.trackId) != true) {
+                runningTrackId = null
+                runningJob = null
+                onReused(job.trackId)
+                continue
+            }
+            val analyzer = if (reuse) null else StreamingAnalyzer(sampleRate)
+            val clip = if (neural?.needs(job.trackId) == true) FloatArray(sampleRate * 6) else null
+            var copied = 0
             var failed = false
             try {
-                if (!job.decode({ block -> analyzer.feed(block) },
-                        { job.trackId in cancelled || job.trackId in preempted })) failed = true
+                if (!job.decode({ block ->
+                        analyzer?.feed(block)
+                        if (clip != null && copied < clip.size) {
+                            val n = minOf(block.size, clip.size - copied)
+                            block.copyInto(clip, copied, 0, n)
+                            copied += n
+                        }
+                    },
+                        { job.trackId in cancelled || job.trackId in preempted ||
+                            (reuse && (copied == clip?.size || neural?.state?.value?.enabled != true)) })) failed = true
             } catch (_: Throwable) { failed = true }
             runningTrackId = null
             runningJob = null
             val wasPreempted = lock.withLock { (job.trackId in preempted).also { if (it) preempted -= job.trackId } }
-            if (wasPreempted && job.trackId !in cancelled && !cache.has(job.trackId)) {
+            if (wasPreempted && job.trackId !in cancelled && !complete(job.trackId)) {
                 // aborted for priority traffic — requeue behind it, never lose the work
                 lock.withLock {
                     if (queue.none { it.second.trackId == job.trackId }) {
@@ -159,7 +182,12 @@ class AnalysisOrchestrator(
                 continue
             }
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
-            val result = if (!failed && !wasCancelled) analyzer.result() else null
+            if (reuse) {
+                onReused(job.trackId)
+                if (!wasCancelled && !wasPreempted && clip != null && copied == clip.size) neural?.process(job.trackId, clip)
+                continue
+            }
+            val result = if (!failed && !wasCancelled) analyzer?.result() else null
             // Poison guard: partial decodes must never become cache entries. A measured length far
             // short of the known track length means the stream/decode died early — caching it would
             // poison every downstream consumer (live-caught: 0.65s and 18.9s analyses of 128s/288s
@@ -167,7 +195,10 @@ class AnalysisOrchestrator(
             val expected = job.expectedDurationSec
             val poisoned = result != null && expected > 0 && result.durationSec > 0 &&
                 kotlin.math.abs(result.durationSec - expected) > maxOf(6.0, expected * 0.08)
-            if (result != null && !poisoned) onResult(job.trackId, result)
+            if (result != null && !poisoned) {
+                onResult(job.trackId, result)
+                if (clip != null && copied == clip.size) neural?.process(job.trackId, clip)
+            }
             else onFailure(job.trackId)
         }
     }

@@ -66,7 +66,8 @@ Evidence levels: IMPLEMENTED, UNIT-TESTED, LIVE-VERIFIED (real signed-in account
   general AudioSet audio, not music-specific; VGGish is 62M params / 276 MB (too heavy). Next step if mood stays weak: MusiCNN
   plus mood heads on-device, only after a labelled evaluation against the current proxies (size, RAM and CPU to be measured).
 - **SA-16 (partly implemented). Optional neural analysis.** Pack manager (download, checksum, enable, delete), license display data and the
-  shared ONNX inference work in standalone tests; Settings UI and neural cache are not built yet. Measurements,
+  shared ONNX inference, Settings UI and neural cache exist. Only the first six seconds of a background
+  decode are sampled; intros may be unrepresentative and short tracks are skipped. Measurements,
   licenses (weights CC BY-NC-SA 4.0, kept separate from the GPL code) and next steps: `docs/architecture/neural-analysis.md`.
 - **SA-14 (fixed). A SABR attempt with HTTP 403 ran at every track start.** Android now backs off per client profile for 30
   minutes after a 4xx/attestation refusal, retries afterwards and clears on success (`AttemptBackoff`); nothing is disabled globally.

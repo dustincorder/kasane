@@ -1,7 +1,16 @@
 # Optional neural audio analysis (MusiCNN)
 
 The shared `Musicnn` analyzer runs locally with Microsoft ONNX Runtime 1.20.0 (MIT).
-It is not yet exposed in Settings or connected to recommendations. DSP remains independent.
+Open Settings > Playback > Neural audio analysis > View pack. Review the license and
+checksums, download while online, then enable MusiCNN. Disable to stop analysis without
+losing results, or delete the pack and its cached results. DSP and recommendations are independent.
+
+The low-priority worker takes the first six seconds of mono 22.05 kHz PCM during the existing
+background decode and resamples to 16 kHz. A DSP cache hit only needs a local prefix decode.
+No additional stream is requested. Audio excerpts are not persisted. Results are keyed by
+track ID, pack version and preprocessing revision, capped at 4096 files and aged out at
+startup after 90 days. Disabling stops work between inference calls; each graph is closed
+after use. Native runtime libraries can remain mapped for the lifetime of the process.
 
 ## Runtime selection
 
@@ -24,7 +33,7 @@ embedding and all seven scalar outputs agreed within 0.00001. This checks portab
   failed download leaves nothing), enable/disable, delete, re-verify. Reading an installed pack needs no network, so Offline Only is
   unaffected. Tests: `NeuralModelStoreTest`.
 - `NeuralAudioAnalyzer` interface (mono 16 kHz PCM in, `NeuralFeatures` out, each value optional, tied to `packId`/`packVersion` so a
-  versioned cache can be invalidated). Android and desktop will share it; each supplies a runtime.
+  versioned cache can be invalidated). Both clients share the same implementation.
 
 ## Model pack (all from https://essentia.upf.edu/models/, ONNX)
 | File | Size |
@@ -40,18 +49,12 @@ head's JSON, not by position.
   attribution, share-alike. The weights are never part of Kasane's source or binaries: downloaded by the user, stored separately, so
   they do not touch the GPL-3.0-only status of the code; the UI must show the license before download and Kasane must not bundle
   or redistribute them. Anyone distributing Kasane commercially would need the proprietary license.
-- Runtime candidates: ONNX Runtime is MIT.
+- ONNX Runtime is MIT.
 
 ## Measurements (desktop, Python onnxruntime 1.32 single thread, evaluation only — Python is not part of the app)
 - Pre-processing: 16 kHz mono, 512/256 STFT, 96 slaney mel bands to 8 kHz, log10(1+10000x), 187-frame patches (hop 93). Tag output
   is sane on real tracks (electronic/dance/House for Caravan Palace; ambient for an ambient piece), so the front end matches.
-- CPU: ~14 s for 60 s of audio (39 patches), i.e. ~0.23x real time on one thread; a 3.5 min track would take ~50 s. Analyze a 60 s
-  excerpt (middle of the track) in the background, never during a transition.
-- RAM: max RSS 340 MB with batches of 4 patches (Python + onnxruntime, not representative of a trimmed JVM/Android binding);
-  an arena-free single-patch run should be far lower and must be measured on the real runtime.
-- Runtime size: ONNX Runtime JVM jar 93 MB (all desktop natives) and Android AAR 27.9 MB (all ABIs, ~7 MB per ABI after splits):
-  too heavy to ship by default. Alternatives: a trimmed ONNX Runtime build with only the needed ops, or a small purpose-built
-  interpreter (MusiCNN uses Conv, pooling, batch-norm, dense and a few reshapes). Decision pending.
+- CPU: ~14 s for 60 s of audio (39 patches). Peak RSS 340 MB in Python with batches of four.
 
 ## Quality (16 real tracks of the owner's library, no labels; heads read with the correct class order)
 - Discriminates: arousal (DEAM) 3.96-5.08 for the two ambient pieces vs 5.5-6.9 for dance/pop; `mood_relaxed` 0.70/0.55 for the
@@ -93,6 +96,4 @@ Do not use these scores as ranking targets without independent validation.
 
 ## Next steps
 1. Validate against labelled music and test longer excerpts.
-2. Settings screen on both clients: size/version/license, Download, Verify, Enable/Disable, Delete (uses `NeuralModelStore`).
-3. Versioned neural cache keyed by `packId:packVersion:ALGO_VERSION`, separate from the DSP cache; DSP stays the fallback.
-4. Evaluate against a labelled set (DEAM/emoMusic) before letting Mood Engine or Smart Mix use neural values.
+2. Evaluate against a labelled set (DEAM/emoMusic) before letting Mood Engine or Smart Mix use neural values.

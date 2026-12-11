@@ -146,6 +146,7 @@ fun SettingsScreen(
                 SettingsSwitchRow("Skip silence", "Automatically pass silent sections", skipSilence, onChange = app.settings::setSkipSilence)
                 cord.kasane.music.ui.components.EqualizerSettingsSection(app.settings)
             }
+            cord.kasane.ui.components.NeuralSettings(app.neural, app.settings.offlineOnly.collectAsState().value)
             SettingsSection("Scrobbling") {
                 val scrobbleConfig by app.settings.scrobbleConfig.collectAsState()
                 var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }

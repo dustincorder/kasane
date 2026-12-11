@@ -11,13 +11,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Local inference only. DEAM scores retain their native scale. */
-class Musicnn(private val store: NeuralModelStore) : NeuralAudioAnalyzer {
+class Musicnn(
+    private val store: NeuralModelStore,
+    private val dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+) : NeuralAudioAnalyzer {
     override val packId = store.pack.id
     override val packVersion = store.pack.version
     @Volatile private var closed = false
     override fun close() { closed = true }
 
-    override suspend fun analyze(pcm16k: FloatArray): NeuralFeatures = withContext(Dispatchers.Default) {
+    override suspend fun analyze(pcm16k: FloatArray): NeuralFeatures = withContext(dispatcher) {
         require(pcm16k.size >= 48000 && pcm16k.all { it.isFinite() })
         check(!closed && store.pack == NeuralModelPack.ESSENTIA_MUSICNN && store.isEnabled() && store.verifyInstalled())
         val env = OrtEnvironment.getEnvironment()

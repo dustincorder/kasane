@@ -8,6 +8,10 @@ Connect logic. This is an early alpha: interfaces and provider behavior are stil
 
 ## Clients
 
+In Settings > Playback, [optional MusiCNN analysis](docs/architecture/neural-analysis.md)
+can cache local audio features. Download the separately licensed weights before going offline,
+then enable analysis. It does not change recommendations.
+
 | Client | Stack | Status |
 |---|---|---|
 | Android (`cord.kasane.music`) | Kotlin, Jetpack Compose, Media3/ExoPlayer, Room | Active development |

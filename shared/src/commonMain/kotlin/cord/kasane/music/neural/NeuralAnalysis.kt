@@ -37,11 +37,26 @@ data class NeuralModelPack(
 }
 
 /** What a neural pass adds to a track. Each value is optional: a missing head is "unknown", never a guess. */
+@kotlinx.serialization.Serializable
 data class NeuralFeatures(
     val valence: Float? = null, val arousal: Float? = null,
     val happy: Float? = null, val sad: Float? = null, val relaxed: Float? = null, val aggressive: Float? = null,
     val danceable: Float? = null, val embedding: FloatArray? = null,
 )
+
+data class PackState(
+    val installed: Boolean = false, val enabled: Boolean = false, val busy: Boolean = true,
+    val count: Int = 0, val error: String? = null, val progress: Float? = null,
+)
+
+interface NeuralControl {
+    val state: kotlinx.coroutines.flow.StateFlow<PackState>
+    fun download()
+    fun enable(value: Boolean)
+    fun delete()
+    fun needs(id: String): Boolean
+    suspend fun process(id: String, pcm: FloatArray)
+}
 
 /**
  * Platform-independent inference contract. Input is mono 16 kHz PCM; implementations run fully locally (Offline Only included)

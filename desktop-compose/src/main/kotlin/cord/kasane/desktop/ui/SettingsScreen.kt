@@ -272,6 +272,7 @@ fun SettingsScreen(
                 }
                 EqualizerSettingsSection(app.settings)
             }
+            cord.kasane.ui.components.NeuralSettings(app.neural, prefs.offlineOnly)
         }
 
         SettingsGroup.STORAGE -> SettingsSubScreen(SettingsGroup.STORAGE, { group = null }, showBack = !wide) {

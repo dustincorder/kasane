@@ -14,6 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -91,7 +94,8 @@ class DesktopApp(
     /** Audio-analysis adapter (MI-1): ffmpeg streaming decode, single low-priority worker,
      *  versioned cache; saved/cached files only — online streams are analyzed from the
      *  write-through cache once complete, never re-downloaded (KNOWN_ISSUES limitation). */
-    val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root)
+    val neural = cord.kasane.music.neural.NeuralLibrary(File(root, "neural"), http, scope) { settings.prefs.value.offlineOnly }
+    val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root, neural = neural)
     /** Intelligence integration (MI-2): listening events → persisted profile, mood tags from
      *  the analysis cache, session mood with manual override. Local file only. */
     val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root, scope, analysis.cache)
@@ -140,7 +144,7 @@ class DesktopApp(
             // Reactive, not polled: the records flow emits once the index loads and again whenever
             // a stream-cache entry completes — both are exactly when new analysis input appears.
             // Duplicate submissions are cheap: the orchestrator drops cached/queued tracks.
-            offline.records.collect { rows ->
+            offline.records.combine(neural.state.map { it.enabled }.distinctUntilChanged()) { rows, _ -> rows }.collect { rows ->
                 rows.filter { (it.pinned && it.state == "saved") || (!it.pinned && it.state == "cached") }
                     .forEach { row -> offline.localFile(row.videoId)?.let { analysis.submit(row.videoId, it, displayTitle = row.track?.title, displayArtist = row.track?.artist) } }
             }
@@ -148,7 +152,7 @@ class DesktopApp(
         // Imported local music analyzes straight from disk — the managed file IS the decode
         // source, no stream follow, no network. Reactive: imports land mid-session.
         scope.launch {
-            localLibrary.tracks.collect { list ->
+            localLibrary.tracks.combine(neural.state.map { it.enabled }.distinctUntilChanged()) { list, _ -> list }.collect { list ->
                 list.forEach { t -> t.streamUri?.let { path ->
                     val f = java.io.File(path)
                     if (f.exists()) analysis.submit(t.id, f, displayTitle = t.title, displayArtist = t.artist)
@@ -237,6 +241,7 @@ class DesktopApp(
      *  helper processes (verifier, login window) down instead of leaving the sound playing. */
     private val shutdownHook = Thread({
         runCatching { engine.close() }
+        runCatching { analysis.close() }
         runCatching { ProcessHandle.current().descendants().forEach { it.destroyForcibly() } }
     }, "kasane-shutdown")
 

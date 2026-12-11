@@ -2,6 +2,8 @@ package cord.kasane.music
 
 import android.app.Application
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.room.Room
 import cord.kasane.music.data.KasaneDatabase
 import cord.kasane.music.data.CatalogCache
@@ -12,6 +14,11 @@ import cord.kasane.music.provider.YouTubeMusicProvider
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class KasaneApplication : Application() {
+    val neural by lazy {
+        cord.kasane.music.neural.NeuralLibrary(java.io.File(noBackupFilesDir, "neural"), httpClient, applicationScope) {
+            settings.offlineOnly.value
+        }
+    }
 
     lateinit var database: KasaneDatabase
         private set
@@ -168,7 +175,17 @@ class KasaneApplication : Application() {
         )
 
         analysisController = cord.kasane.music.analysis.AndroidAnalysisController(
-            this, database.audioDao(), audioStores.saved, audioStores.temp, applicationScope)
+            this, database.audioDao(), audioStores.saved, audioStores.temp, applicationScope, neural)
+        applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            neural.state.map { it.enabled }.distinctUntilChanged().collect { enabled ->
+                if (enabled) {
+                    analysisController.scanCollection()
+                    localLibrary.tracks.value.forEach { track ->
+                        track.streamUri?.let { analysisController.analyzeLocalFile(track.id, java.io.File(it)) }
+                    }
+                }
+            }
+        }
         backgroundWork = cord.kasane.music.backgroundwork.AndroidBackgroundWork(
             analysisController, offline, database.trackDao(), applicationScope)
         analysisController.workEvents = backgroundWork

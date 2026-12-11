@@ -16,6 +16,19 @@ import kotlin.math.sin
  * MediaCodec decode itself (OfflineDecode) is platform machinery and is exercised on-device.
  */
 class AnalysisTapTest {
+    @Test fun `one complete playback clip at 48 kHz without mixing skipped tracks`() {
+        val clips = mutableListOf<Pair<String, FloatArray>>()
+        val tap = AnalysisTap(onDone = { _, _ -> }, capture = { true }, onClip = { id, pcm -> clips.add(id to pcm) })
+        tap.flush(48000, 2, C.ENCODING_PCM_16BIT)
+        tap.beginTrack("skipped")
+        tap.handleBuffer(pcm16(100.0, 1f, 48000))
+        tap.beginTrack("played")
+        tap.handleBuffer(pcm16(440.0, 5.9f, 48000))
+        assertTrue(clips.isEmpty())
+        tap.handleBuffer(pcm16(440.0, 1f, 48000))
+        assertEquals("played", clips.single().first)
+        assertEquals(6 * 22050, clips.single().second.size)
+    }
 
     /** Stereo 16-bit PCM buffer of a sine at [freq]. */
     private fun pcm16(freq: Double, seconds: Float, rate: Int, channels: Int = 2, amp: Float = 0.5f): ByteBuffer {

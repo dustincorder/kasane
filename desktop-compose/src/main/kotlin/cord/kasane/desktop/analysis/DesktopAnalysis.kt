@@ -38,6 +38,7 @@ class DesktopAnalysis(
     cacheBudgetBytes: Long = 64L * 1024 * 1024,
     private val cpuLoad: () -> Double = ::systemCpuLoad,
     private val onBattery: () -> Boolean = { linuxOnBattery() },
+    private val neural: cord.kasane.music.neural.NeuralControl? = null,
     private val decodeStream: (File, (FloatArray) -> Unit, () -> Boolean) -> Boolean = { f, sink, cancel -> streamDecodeFfmpeg(f, sink, cancel) },
 ) {
     val cache: AnalysisCache = FileAnalysisCache(root, cacheBudgetBytes)
@@ -53,6 +54,8 @@ class DesktopAnalysis(
 
     private val orchestrator = AnalysisOrchestrator(
         cache = cache,
+        neural = neural,
+        onReused = { settleJob(it, ok = true) },
         pauseChecks = listOf(
             // Deliberately NOT "playback active": KI-74 closure — the playing track is analyzed
             // during listening (stream follower is network-paced, ~1% CPU; ffmpeg is reniced;
@@ -127,7 +130,7 @@ class DesktopAnalysis(
         displayArtist: String? = null,
     ) {
         if (!file.isFile || file.length() <= 0) return
-        if (cache.has(trackId)) return
+        if (orchestrator.complete(trackId)) return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
         orchestrator.submit(AnalysisJob(trackId, priority, displayTitle = displayTitle, displayArtist = displayArtist) { sink, isCancelled ->
             decodeStream(file, sink, isCancelled)
