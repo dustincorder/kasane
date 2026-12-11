@@ -61,8 +61,38 @@ head's JSON, not by position.
 - No labelled-dataset evaluation has been run (DEAM/emoMusic audio is not available offline here); numbers above are sanity checks, not
   accuracy. Essentia reports ROC-AUC 0.88 / PR-AUC 0.29 for the underlying MSD tagger.
 
+## Reference parity and retrieval
+
+Reference: essentia-tensorflow 2.1b6.dev1389, official frozen graphs, `TensorflowInputMusiCNN`,
+`TensorflowPredictMusiCNN` (`model/dense/BiasAdd`) and `TensorflowPredict2D` for each head.
+For 30 distinct recordings, both paths received identical mono 16 kHz float PCM from 30-36 s.
+Compare three 187-frame mel patches at offsets 0, 93 and 186, then average embeddings and
+per-patch head outputs separately. The old implementation reset context at each patch and
+averaged only two non-overlapping predictions. The corrected path preserves frame context.
+For long clips Kasane still samples at most 20 patches, not the full Essentia average.
+
+| Mean absolute error | Before | After |
+|---|---:|---:|
+| Mel, matching patch offsets | 0.001857 | 0.00000543 |
+| Embedding coordinates | 0.24534 | 0.00001138 |
+| DEAM valence | 0.11654 | 0.00000555 |
+| DEAM arousal | 0.13285 | 0.00000761 |
+| Happy | 0.06553 | 0.00000274 |
+| Sad | 0.01232 | 0.00000110 |
+| Relaxed | 0.01975 | 0.00000046 |
+| Aggressive | 0.03665 | 0.00000193 |
+| Danceable | 0.000103 | 0.000000022 |
+
+Using the reference embeddings to retrieve 45-51 s excerpts from the 30-36 s queries by
+cosine similarity found the same recording first 22/30 times and in the top five 27/30 times.
+This supports testing acoustic similarity, not listener preference or mood accuracy.
+Across 60 excerpts, danceability exceeded 0.99 on 59; sad and relaxed were outside
+[0.01, 0.99] on 40 and 38 respectively. Happy and aggressive had more spread but no
+ground truth. DEAM rank correlations between excerpts were only 0.45 and 0.42.
+Do not use these scores as ranking targets without independent validation.
+
 ## Next steps
-1. Check mel preprocessing against reference Essentia outputs on labelled audio.
+1. Validate against labelled music and test longer excerpts.
 2. Settings screen on both clients: size/version/license, Download, Verify, Enable/Disable, Delete (uses `NeuralModelStore`).
 3. Versioned neural cache keyed by `packId:packVersion:ALGO_VERSION`, separate from the DSP cache; DSP stays the fallback.
 4. Evaluate against a labelled set (DEAM/emoMusic) before letting Mood Engine or Smart Mix use neural values.

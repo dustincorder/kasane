@@ -21,7 +21,10 @@ class Musicnn(private val store: NeuralModelStore) : NeuralAudioAnalyzer {
         require(pcm16k.size >= 48000 && pcm16k.all { it.isFinite() })
         check(!closed && store.pack == NeuralModelPack.ESSENTIA_MUSICNN && store.isEnabled() && store.verifyInstalled())
         val env = OrtEnvironment.getEnvironment()
-        val patches = min(20, pcm16k.size / 48000)
+        // Essentia centers the first frame at zero and discards incomplete 187-frame patches.
+        val frames = (pcm16k.size - 1) / 256 + 2
+        val available = 1 + (frames - 187) / 93
+        val patches = min(20, available)
         val embeddings = Array(patches) { FloatArray(200) }
         val heads = Array(6) { FloatArray(2) }
         OrtSession.SessionOptions().use { options ->
@@ -37,7 +40,8 @@ class Musicnn(private val store: NeuralModelStore) : NeuralAudioAnalyzer {
                         ensureActive()
                         check(!closed)
                         val base = index == 0
-                        val start = ((pcm16k.size - 48000L) * i / max(1, patches - 1)).toInt()
+                        // Subsample long clips on the original grid, never between patch boundaries.
+                        val start = ((available - 1L) * i / max(1, patches - 1)).toInt() * 93 * 256
                         val input = if (base) mel(pcm16k, start) else embeddings[i]
                         val shape = if (base) longArrayOf(1, 187, 96) else longArrayOf(1, 200)
                         val output = if (base) "embeddings" else session.outputNames.single()
@@ -78,8 +82,8 @@ class Musicnn(private val store: NeuralModelStore) : NeuralAudioAnalyzer {
         val im = FloatArray(512)
         repeat(187) { frame ->
             for (i in re.indices) {
-                val sample = frame * 256 + i - 256
-                re[i] = if (sample < 0) 0f else pcm[start + sample] * window[i]
+                val sample = start + frame * 256 + i - 256
+                re[i] = if (sample in pcm.indices) pcm[sample] * window[i] else 0f
             }
             im.fill(0f)
             val spectrum = Fft.magnitudes(re, im)
