@@ -112,6 +112,8 @@ data class MixTrack(
     val mood: MoodVector? = null,
     /** Online candidates (radio/similar) vs offline library — for the source gate. */
     val online: Boolean = false,
+    val embedding: FloatArray? = null,
+    val preference: Double = 0.0,
 )
 
 /** One scored candidate with the breakdown — the spec requires explainability. */
@@ -401,6 +403,12 @@ object AutomixEngine {
         val raw = 0.30 * featureScale * bpmScore + 0.25 * featureScale * keyScore +
             0.25 * featureScale * energyScore + moodWeight * moodScore
         var score = (raw * confidence + 0.5 * (1 - confidence)) * diversity
+        val acoustic = if (settings.mode == MixMode.SMART_MIX)
+            cord.kasane.music.recommend.acousticSimilarity(current.embedding, candidate.embedding) else null
+        if (settings.mode == MixMode.SMART_MIX) {
+            val steer = if (effTargetManual) .5 else 1.0
+            score *= 1.0 + steer * (.15 * candidate.preference + .32 * ((acoustic ?: .5f) - .5))
+        }
         if (effTargetMood != null && effTargetManual && settings.moodStrictness == MoodStrictness.STRICT)
             score *= 0.3 + 0.7 * targetAff
         if (settings.vibe != SmartMixVibe.AUTO) {
@@ -415,6 +423,7 @@ object AutomixEngine {
         }
 
         val explanation = buildString {
+            if (acoustic != null) append(", acoustic=%.2f".format(acoustic))
             if (ca?.bpm != null && na?.bpm != null)
                 append("%.0f→%.0f BPM".format(ca.bpm, na.bpm))
             if (ca != null && na != null && ca.keyTonic >= 0 && na.keyTonic >= 0)

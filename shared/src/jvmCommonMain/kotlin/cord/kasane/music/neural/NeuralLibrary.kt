@@ -18,7 +18,8 @@ class NeuralLibrary(
 ) : NeuralControl {
     private val store = NeuralModelStore(client, root)
     private val cache = File(root, "results")
-    private val keys = ConcurrentHashMap.newKeySet<String>()
+    private val results = ConcurrentHashMap<String, NeuralFeatures>()
+    private val keys get() = results.keys
     private val lock = Mutex()
     @Volatile private var active: Musicnn? = null
     override val state = MutableStateFlow(PackState())
@@ -29,10 +30,11 @@ class NeuralLibrary(
     init {
         command(initializing = true) {
             cache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
-                if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
+                val features = if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
                     file.name.startsWith("v2-") && file.extension == "json" && file.length() in 1..16384 &&
-                    runCatching { Json.decodeFromString<NeuralFeatures>(file.readText()).embedding?.size == 200 }.getOrDefault(false)
-                ) keys.add(file.nameWithoutExtension) else file.delete()
+                    file.isFile
+                ) runCatching { Json.decodeFromString<NeuralFeatures>(file.readText()) }.getOrNull() else null
+                if (features?.embedding?.size == 200) results[file.nameWithoutExtension] = features else file.delete()
             }
             if (store.isInstalled() && !store.verifyInstalled()) {
                 store.setEnabled(false)
@@ -85,6 +87,8 @@ class NeuralLibrary(
 
     override fun needs(id: String) = state.value.enabled && key(id) !in keys
 
+    fun features(id: String): NeuralFeatures? = if (state.value.enabled) results[key(id)] else null
+
     // Called on the platform's minimum-priority analysis worker, never the audio thread.
     override suspend fun process(id: String, pcm: FloatArray) = lock.withLock {
         if (!needs(id)) return@withLock
@@ -102,7 +106,7 @@ class NeuralLibrary(
                 tmp.writeText(Json.encodeToString(result))
                 check(tmp.renameTo(File(cache, "$name.json")))
             } finally { tmp.delete() }
-            keys.add(name)
+            results[name] = result
             if (keys.size > 4096) {
                 val oldest = cache.listFiles()?.minByOrNull { it.lastModified() }
                 if (oldest != null && oldest.delete()) keys.remove(oldest.nameWithoutExtension)

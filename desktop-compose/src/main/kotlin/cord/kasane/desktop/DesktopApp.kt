@@ -98,7 +98,7 @@ class DesktopApp(
     val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root, neural = neural)
     /** Intelligence integration (MI-2): listening events → persisted profile, mood tags from
      *  the analysis cache, session mood with manual override. Local file only. */
-    val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root, scope, analysis.cache)
+    val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root, scope, analysis.cache, neural = neural)
     val musicSegments = cord.kasane.music.playback.MusicSegments(root, http, scope,
         allowed = { !settings.prefs.value.offlineOnly && settings.prefs.value.skipNonMusic })
     val offline: cord.kasane.desktop.offline.DesktopOffline = cord.kasane.desktop.offline.DesktopOffline(root, http, scope, settings, selector::resolveForSave,

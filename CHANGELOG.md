@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use optional local MusiCNN similarity and mood hints alongside listening history in Smart Mix and offline recommendations.
+
 - Sample separated music sections for MusiCNN instead of the opening six seconds. Refresh the neural cache only.
 
 - Compress native libraries in Android APKs and support opt-in per-ABI builds.

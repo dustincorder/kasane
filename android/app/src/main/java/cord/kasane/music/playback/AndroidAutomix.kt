@@ -44,13 +44,8 @@ class AndroidAutomix(
     /** watcher ticks at 250ms — a poisoned-analysis drop is logged once per track, not per tick */
     private val poisonedLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-    private fun mixTrackOf(track: Track, online: Boolean): MixTrack = MixTrack(
-        id = track.id,
-        artist = track.artist,
-        analysis = analysis.analysis(track.id),
-        mood = runCatching { profile.moodOf(track.id) }.getOrNull(),
-        online = online,
-    )
+    private fun mixTrackOf(track: Track, online: Boolean): MixTrack =
+        profile.taste().track(track.id, track.artist, online)
 
     /**
      * Offline library candidates: complete saved or stream-cached rows only — a pick that
@@ -62,10 +57,7 @@ class AndroidAutomix(
         rows.filter { it.complete && it.cacheKey.isNotEmpty() }.mapNotNull { row ->
             val meta = runCatching { trackDao.getTrackById(row.videoId) }.getOrNull() ?: return@mapNotNull null
             val t = meta.copy(streamUri = null) // resolution still flows the normal cache-first path
-            t to MixTrack(id = row.videoId, artist = meta.artist,
-                analysis = analysis.analysis(row.videoId),
-                mood = runCatching { profile.moodOf(row.videoId) }.getOrNull(),
-                online = false)
+            t to profile.taste().track(row.videoId, meta.artist)
         }
     }
 
@@ -79,6 +71,7 @@ class AndroidAutomix(
      */
     private suspend fun pool(anchor: Track, settings: AutomixSettings, exclude: Set<String>): List<Pair<Track, MixTrack>> {
         val networkUp = offline.networkUp() && !offline.offlineOnly
+        if (networkUp && !settings.onlineCandidates) return emptyList()
         val remote = cord.kasane.music.automix.SmartMixQueue.pool(networkUp) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
         if (remote) {
             val fromRadio = runCatching { ytProvider.catalog.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
@@ -99,7 +92,7 @@ class AndroidAutomix(
     fun signature(settings: AutomixSettings): String {
         val session = profile.sessionMood.value
         return cord.kasane.music.automix.SmartMixQueue.signature(settings, session.vector.takeIf { it.confidence > 0f },
-            session.mode == cord.kasane.music.profile.MoodMode.MANUAL)
+            session.mode == cord.kasane.music.profile.MoodMode.MANUAL) + "|${profile.neuralEnabled}"
     }
 
     /** A chain of up to [count] Smart Mix picks continuing from [anchor], best first. */

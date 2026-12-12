@@ -195,7 +195,7 @@ class KasaneApplication : Application() {
             runCatching { database.trackDao().getTrackById(id) }.getOrNull()?.let { it.title to it.artist }
         }
         profileManager = cord.kasane.music.profile.ProfileManager(
-            this, applicationScope, analysisController::analysis)
+            this, applicationScope, analysisController::analysis, neural)
         // foreground/background pause hook — zero-dependency activity counting
         var startedActivities = 0
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

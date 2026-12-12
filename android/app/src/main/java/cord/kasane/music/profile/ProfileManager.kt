@@ -22,7 +22,12 @@ class ProfileManager(
     app: Application,
     private val scope: CoroutineScope,
     private val analysisLookup: (trackId: String) -> cord.kasane.music.analysis.TrackAnalysis?,
+    private val neural: cord.kasane.music.neural.NeuralLibrary,
 ) {
+    fun taste() = cord.kasane.music.recommend.MusicTaste(profile.value, sessionMood.value,
+        System.currentTimeMillis(), analysisLookup, neural::features)
+    val neuralEnabled get() = neural.state.value.enabled
+
     private val profileStore = ProfileStore(File(app.filesDir, "listener-profile.json"))
     private val moodStore = MoodStore(File(app.filesDir, "mood-tags.json"))
     private val sessionMoodStore = SessionMoodStore(File(app.filesDir, "session-mood.json"))
@@ -41,8 +46,9 @@ class ProfileManager(
     private val maxEvidence = 24
 
     /** Serialized mutation pipeline — all writes funnel here, off the main thread. */
+    private val mutations = Dispatchers.IO.limitedParallelism(1)
     private fun mutate(block: () -> Unit) {
-        scope.launch(Dispatchers.IO) { block() }
+        scope.launch(mutations) { block() }
     }
 
     fun record(event: ListeningEvent) {
@@ -70,6 +76,9 @@ class ProfileManager(
 
     /** Mood tag for a track — cached if present, computed-and-cached if features exist, null else. */
     fun moodOf(trackId: String): MoodVector? {
+        neural.features(trackId)?.let { n ->
+            analysisLookup(trackId)?.let { return TrackMoodClassifier.classify(it, n) }
+        }
         moods[trackId]?.let { return it }
         val analysis = analysisLookup(trackId) ?: return null
         val vector = TrackMoodClassifier.classify(analysis)
@@ -92,7 +101,8 @@ class ProfileManager(
         if (_sessionMood.value.mode == MoodMode.MANUAL) return // manual wins until reset — spec §3
         val now = System.currentTimeMillis()
         val evidence = recentEvidence.map { (id, completion, ts) ->
-            Triple(moods[id], completion, (now - ts).coerceAtLeast(0))
+            val vector = analysisLookup(id)?.let { TrackMoodClassifier.classify(it, neural.features(id)) } ?: moods[id]
+            Triple(vector, completion, (now - ts).coerceAtLeast(0))
         }
         // local time-of-day: device timezone shift, same contract as the recorder
         val localNow = now + java.util.TimeZone.getDefault().getOffset(now)

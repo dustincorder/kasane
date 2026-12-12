@@ -372,18 +372,27 @@ private fun OfflineHome(
     if (!offlineOnly) LaunchedEffect(Unit) {
         while (true) { delay(15_000); retry() }
     }
-    val sections = remember(history, saved, offlineRecords, likeStates) {
+    val pack by app.neural.state.collectAsState()
+    val tasteProfile by app.intelligence.profile.collectAsState()
+    val tasteMood by app.intelligence.sessionMood.collectAsState()
+    val imported by app.localLibrary.tracks.collectAsState()
+    val sections by produceState<List<DesktopHomeSection>>(emptyList(), history, saved, offlineRecords, likeStates,
+        pack.enabled, pack.count, tasteProfile, tasteMood, imported) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         // Signals merge in one place: plays/skips/recency from history, the day a track was
         // saved from its offline record, likes from the mirrored YouTube Music state.
         val addedAt = offlineRecords.filter { it.pinned && it.state == "saved" }.associate { it.videoId to it.updatedAt }
-        val signals = app.library.signals().mapValues { (id, s) ->
+        val played = app.library.signals()
+        val signals = played.mapValues { (id, s) ->
             s.copy(addedAt = addedAt[id] ?: 0L,
                 liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
-        } + addedAt.filterKeys { it !in app.library.signals() }.mapValues { (id, at) ->
+        } + addedAt.filterKeys { it !in played }.mapValues { (id, at) ->
             cord.kasane.music.recommend.TrackSignal(id, addedAt = at,
                 liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
         }
-        HomeComposer.build(emptyList(), saved = saved, offlineOnly = true, signals = signals, now = System.currentTimeMillis())
+        HomeComposer.build(emptyList(), saved = (saved + imported).distinctBy { it.id }, offlineOnly = true, signals = signals, now = System.currentTimeMillis(),
+            taste = app.intelligence.taste())
+        }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 560.dp

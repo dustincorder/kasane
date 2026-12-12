@@ -49,8 +49,9 @@ internal object HomeComposer {
         offlineOnly: Boolean,
         signals: Map<String, cord.kasane.music.recommend.TrackSignal> = emptyMap(),
         now: Long = 0L,
+        taste: cord.kasane.music.recommend.MusicTaste? = null,
     ): List<HomeSection> =
-        if (offlineOnly) offline(history, saved, signals, now)
+        if (offlineOnly) offline(history, saved, signals, now, taste)
         else remote.mapIndexedNotNull { index, shelf -> classify(index, shelf) }
 
     private fun offline(
@@ -58,6 +59,7 @@ internal object HomeComposer {
         saved: List<Track>,
         signals: Map<String, cord.kasane.music.recommend.TrackSignal>,
         now: Long,
+        taste: cord.kasane.music.recommend.MusicTaste?,
     ): List<HomeSection> {
         val out = mutableListOf<HomeSection>()
         val engine = cord.kasane.music.recommend.RecommendationEngine
@@ -73,11 +75,11 @@ internal object HomeComposer {
         if (signals.isNotEmpty()) {
             val added = engine.recentlyAdded(saved, signals, 12)
             if (added.size >= 3) out += HomeSection.SongRows("recently-added", "Recently added", added)
-            val mix = engine.personalMix(saved, signals, now, 25)
+            val mix = engine.personalMix(saved, signals, now, 25, taste)
             if (mix.size >= 4) out += HomeSection.SongRows("your-mix", "Your offline mix", mix)
             val seed = engine.heavyRotation(saved, signals, now, 1).firstOrNull()
             if (seed != null) {
-                val radioTracks = engine.localRadio(seed, saved, signals, now, 25)
+                val radioTracks = engine.localRadio(seed, saved, signals, now, 25, taste)
                 if (radioTracks.size >= 4) out += HomeSection.SongRows("local-radio", "Local radio — ${seed.artist}", radioTracks)
             }
         } else {

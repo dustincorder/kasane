@@ -1,7 +1,7 @@
 # Матрица функциональности
 
 Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
-analysis and separate versioned cache. No recommendation integration.
+analysis and separate versioned cache. Optional acoustic and mood signals for Smart Mix and offline recommendations.
 
 Аудит 2026-11-23, ветка `exp/compose-desktop`. Обновляй строку при каждом изменении функции.
 

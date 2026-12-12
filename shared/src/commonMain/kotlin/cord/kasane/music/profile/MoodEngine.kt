@@ -1,6 +1,7 @@
 package cord.kasane.music.profile
 
 import cord.kasane.music.analysis.TrackAnalysis
+import cord.kasane.music.neural.NeuralFeatures
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.exp
@@ -70,14 +71,21 @@ data class MoodVector(
  */
 object TrackMoodClassifier {
 
-    fun classify(a: TrackAnalysis): MoodVector {
+    fun classify(a: TrackAnalysis): MoodVector = classify(a, null)
+
+    fun classify(a: TrackAnalysis, neural: NeuralFeatures?): MoodVector {
         val bpm = a.bpm?.toDouble()
         // normalized feature helpers, all 0..1
         val energy = ((a.energyDb + 60f) / 45f).coerceIn(0f, 1f)  // -60..-15 dBFS span
         // NB: newline-leading dots bind to the literal, not the division — keep one expression
         val tempoNorm = (((bpm?.toFloat() ?: 100f) - 60f) / 140f).coerceIn(0f, 1f) // 60..200 BPM span
-        val arousal = a.arousal.coerceIn(0f, 1f)
-        val valence = a.valence.coerceIn(0f, 1f)
+        // DEAM uses a 1..9 scale. Keep the DSP proxy dominant even with valid scores.
+        fun blend(dsp: Float, deam: Float?): Float {
+            val base = dsp.coerceIn(0f, 1f)
+            return if (deam != null && deam in 1f..9f) .65f * base + .35f * ((deam - 1f) / 8f) else base
+        }
+        val arousal = blend(a.arousal, neural?.arousal)
+        val valence = blend(a.valence, neural?.valence)
         val dance = a.danceability.coerceIn(0f, 1f)
         val minor = if (a.keyTonic >= 0 && a.keyMinor) 1f else 0f
         val major = if (a.keyTonic >= 0 && !a.keyMinor) 1f else 0f
@@ -109,6 +117,15 @@ object TrackMoodClassifier {
             // focused: mid-tempo gaussian + mid energy + valence near neutral
             Mood.FOCUSED to (0.35f * gauss(tempoNorm, 0.45f, 0.2f) + 0.30f * gauss(energy, 0.5f, 0.2f) + 0.35f * gauss(abs(valence - 0.5f), 0f, 0.3f)) * 0.8f,
         )
+
+        fun hint(mood: Mood, value: Float?) {
+            if (value != null && value in 0f..1f) raw[mood] = .85f * raw.getValue(mood) + .15f * value
+        }
+        hint(Mood.EUPHORIC, neural?.happy)
+        hint(Mood.AGGRESSIVE, neural?.aggressive)
+        // Saturated heads are positive evidence only, never a veto.
+        hint(Mood.RELAXED, neural?.relaxed?.takeIf { it > .65f })
+        hint(Mood.MELANCHOLIC, neural?.sad?.takeIf { it > .65f })
 
         // confidence: feature presence drives it — no BPM/null key lowers certainty
         var confidence = 0.55f

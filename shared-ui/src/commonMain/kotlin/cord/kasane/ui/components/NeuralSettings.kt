@@ -18,7 +18,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     var deleting by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Neural audio analysis", style = MaterialTheme.typography.titleMedium)
-        Text("Analyze music locally in the background. Results stay on this device and do not affect recommendations.",
+        Text("Use local audio analysis for mood, Smart Mix and offline suggestions. YouTube Music shelves stay unchanged.",
             style = MaterialTheme.typography.bodyMedium)
         if (state.installed) {
             KasaneSettingsSwitch("MusiCNN", "${state.count} tracks analyzed", state.enabled, !state.busy, control::enable)

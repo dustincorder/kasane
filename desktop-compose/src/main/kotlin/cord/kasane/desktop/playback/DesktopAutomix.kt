@@ -45,13 +45,8 @@ class DesktopAutomix(
     val analysisRevision: Int get() = 31 * analysis.analyses.value.hashCode() + intelligence.sessionMood.value.hashCode()
     fun analysisFor(trackId: String) = analysis.analysisFor(trackId)
 
-    fun mixTrackOf(track: Track, online: Boolean): MixTrack = MixTrack(
-        id = track.id,
-        artist = track.artist,
-        analysis = analysis.analysisFor(track.id),
-        mood = runCatching { intelligence.moodFor(track.id) }.getOrNull(),
-        online = online,
-    )
+    fun mixTrackOf(track: Track, online: Boolean): MixTrack =
+        intelligence.taste().track(track.id, track.artist, online)
 
     /** Offline library candidates — saved and fully cached tracks, with whatever analysis exists.
      *  Rows without metadata never become candidates: an unnamed pick in the queue is worse than none. */
@@ -60,10 +55,7 @@ class DesktopAutomix(
             .filter { ((it.pinned && it.state == "saved") || (!it.pinned && it.state == "cached")) && it.track != null }
             .map { row ->
                 val t = row.track!!
-                t to MixTrack(id = row.videoId, artist = t.artist,
-                    analysis = analysis.analysisFor(row.videoId),
-                    mood = runCatching { intelligence.moodFor(row.videoId) }.getOrNull(),
-                    online = false)
+                t to intelligence.taste().track(row.videoId, t.artist)
             }
 
     /**
@@ -105,11 +97,12 @@ class DesktopAutomix(
     fun signature(settings: AutomixSettings): String {
         val session = runCatching { intelligence.sessionMood.value }.getOrNull()
         return cord.kasane.music.automix.SmartMixQueue.signature(settings, session?.vector?.takeIf { it.confidence > 0f },
-            session?.mode == cord.kasane.music.profile.MoodMode.MANUAL)
+            session?.mode == cord.kasane.music.profile.MoodMode.MANUAL) + "|${intelligence.neuralEnabled}"
     }
 
     /** One pool by connectivity: YouTube Music radio while online, the local library offline (never both). */
     private suspend fun pool(anchor: Track, settings: AutomixSettings, exclude: Set<String>): List<Pair<Track, MixTrack>> {
+        if (offline.networkUsable && !settings.onlineCandidates) return emptyList()
         val remote = cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUsable) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
         if (remote) {
             val fromRadio = runCatching { radio.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()

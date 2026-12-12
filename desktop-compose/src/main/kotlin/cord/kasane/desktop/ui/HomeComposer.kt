@@ -36,10 +36,12 @@ internal object HomeComposer {
         offlineOnly: Boolean = false,
         signals: Map<String, cord.kasane.music.recommend.TrackSignal> = emptyMap(),
         now: Long = 0L,
+        taste: cord.kasane.music.recommend.MusicTaste? = null,
     ): List<DesktopHomeSection> =
-        if (offlineOnly) offline(saved, signals, now) else remote.mapIndexedNotNull { index, shelf -> classify(index, shelf) }
+        if (offlineOnly) offline(saved, signals, now, taste) else remote.mapIndexedNotNull { index, shelf -> classify(index, shelf) }
 
-    private fun offline(saved: List<Track>, signals: Map<String, cord.kasane.music.recommend.TrackSignal>, now: Long): List<DesktopHomeSection> {
+    private fun offline(saved: List<Track>, signals: Map<String, cord.kasane.music.recommend.TrackSignal>, now: Long,
+        taste: cord.kasane.music.recommend.MusicTaste?): List<DesktopHomeSection> {
         val out = mutableListOf<DesktopHomeSection>()
         val clock = if (now > 0) now else 1L
         val engine = cord.kasane.music.recommend.RecommendationEngine
@@ -51,10 +53,10 @@ internal object HomeComposer {
         saved.distinctBy { it.id }.take(12).takeIf { it.isNotEmpty() }?.let { out += DesktopHomeSection.SavedOffline("Saved for offline", it) }
         val added = engine.recentlyAdded(saved, signals, 12)
         if (added.size >= 3) out += DesktopHomeSection.OfflineShelf("recently-added", "Recently added", added)
-        val mix = engine.personalMix(saved, signals, clock, 25)
+        val mix = engine.personalMix(saved, signals, clock, 25, taste)
         if (mix.size >= 4) out += DesktopHomeSection.OfflineShelf("your-mix", "Your offline mix", mix)
         rotation.firstOrNull()?.let { seed ->
-            val radioTracks = engine.localRadio(seed, saved, signals, clock, 25)
+            val radioTracks = engine.localRadio(seed, saved, signals, clock, 25, taste)
             if (radioTracks.size >= 4) out += DesktopHomeSection.OfflineShelf("local-radio", "Local radio — ${seed.artist}", radioTracks)
         }
         return out

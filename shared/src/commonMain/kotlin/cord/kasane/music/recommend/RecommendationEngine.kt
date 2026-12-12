@@ -87,17 +87,17 @@ object RecommendationEngine {
      * queue is neither a plain repeat of the top-10 nor a random walk. Interleaves one
      * discovery (unplayed/skipped rarely, similar to a loved track) after every two staples.
      */
-    fun personalMix(tracks: List<Track>, signals: Map<String, TrackSignal>, now: Long, limit: Int): List<Track> {
-        val scored = tracks.map { it to score(signals[it.id], now) }
+    fun personalMix(tracks: List<Track>, signals: Map<String, TrackSignal>, now: Long, limit: Int, taste: MusicTaste? = null): List<Track> {
+        val scored = tracks.map { it to score(signals[it.id], now) * (taste?.boost(it) ?: 1f) }
         val staples = scored.filter { it.second > 0f }.sortedByDescending { it.second }
         if (staples.isEmpty()) return emptyList()
         val seeds = staples.take(10).map { it.first }
         fun discoveryScore(t: Track): Float {
-            val sim = seeds.maxOf { similarity(it, t) }
+            val sim = seeds.maxOf { taste?.similarity(it, t) ?: similarity(it, t) }
             if (sim <= 0f) return 0f
             val habit = score(signals[t.id], now)
             val novelty = if ((signals[t.id]?.plays ?: 0) == 0) 1f else 0.3f
-            return sim * novelty * (1f - (signals[t.id]?.skipRate ?: 0f)) + habit * 0.2f
+            return sim * novelty * (1f - (signals[t.id]?.skipRate ?: 0f)) * (taste?.boost(t) ?: 1f) + habit * 0.2f
         }
         val discoveries = tracks.filter { t -> seeds.none { it.id == t.id } && staples.none { it.first.id == t.id } }
             .map { it to discoveryScore(it) }.filter { it.second > 0f }
@@ -122,13 +122,13 @@ object RecommendationEngine {
      * similarity neighbours first, ordered by blended similarity + habit score, skipping
      * anything the listener keeps skipping.
      */
-    fun localRadio(seed: Track, tracks: List<Track>, signals: Map<String, TrackSignal>, now: Long, limit: Int): List<Track> {
+    fun localRadio(seed: Track, tracks: List<Track>, signals: Map<String, TrackSignal>, now: Long, limit: Int, taste: MusicTaste? = null): List<Track> {
         data class Row(val track: Track, val rank: Float)
         val rows = tracks.filter { it.id != seed.id }.map { t ->
-            val sim = similarity(seed, t)
+            val sim = taste?.similarity(seed, t) ?: similarity(seed, t)
             val habit = score(signals[t.id], now)
             val penalty = (signals[t.id]?.skipRate ?: 0f)
-            Row(t, sim * 2f + habit - penalty * 2f)
+            Row(t, (sim * 2f + habit) * (taste?.boost(t) ?: 1f) - penalty * 2f)
         }.filter { it.rank > 0f }.sortedByDescending { it.rank }
         return listOf(seed) + rows.map { it.track }.take(limit - 1)
     }

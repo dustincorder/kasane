@@ -3,7 +3,38 @@
 The shared `Musicnn` analyzer runs locally with Microsoft ONNX Runtime 1.20.0 (MIT).
 Open Settings > Playback > Neural audio analysis > View pack. Review the license and
 checksums, download while online, then enable MusiCNN. Disable to stop analysis without
-losing results, or delete the pack and its cached results. DSP and recommendations are independent.
+losing results, or delete the pack and its cached results. Disabling hides cached features
+from ranking. No model is required for playback, mood classification or Smart Mix.
+
+## Ranking
+
+Smart Mix uses embedding cosine only when both tracks have valid vectors. The acoustic
+adjustment is bounded to 16% in either direction. Decayed listener affinity and early
+skips contribute separately. A manual target halves both adjustments. Offline radio
+and personal mixes combine local metadata, listening signals, mood and acoustic proximity.
+Online Home shelves are not ranked here. Ordinary queues are not edited by the scorer.
+
+DEAM contributes 35% to the valence/arousal inputs when in range. Happy and aggressive
+are secondary hints; sad and relaxed only supply strong positive evidence. The saturated
+danceability head is ignored. Timing, harmony, danceability and transitions remain DSP-based.
+These weights are heuristics, not calibrated emotion probabilities.
+
+### Paired ranking check
+
+`MusicTasteTest.realSelections` compares DSP-only and enhanced ranking with the same
+30 recordings, one seed per recording, seven manual moods and five successive picks
+per seed. Independent, non-overlapping excerpts from the same recordings are scored
+by the same model. Mean adjacent cosine rose from 0.672 to 0.732. The energetic minus
+relaxed arousal gap rose from 0.192 to 0.382. For local radio, mean seed-to-pick cosine
+rose from 0.700 to 0.812. This isolates the feature contribution, not listener satisfaction:
+artist IDs are anonymized per recording, with no history, and no independent mood labels.
+Higher similarity can also reduce variety.
+
+To repeat, set `KASANE_RANK_CORPUS` to a private directory containing `dsp.jsonl`
+(one serialized TrackAnalysis per track) and `features` (four space-separated numeric
+rows per track: prefix and structure, then shifted prefix and shifted structure).
+Rows contain 200 embedding coordinates followed by valence, arousal, happy, sad,
+relaxed, aggressive and danceability. No audio or private listening data is bundled.
 
 The low-priority worker samples up to twelve three-second windows during a streaming
 decode (3,175,200 bytes of 22.05 kHz mono candidate PCM). When full, the sampler keeps
@@ -166,4 +197,4 @@ patches. These are repeatability measurements, not accuracy against mood labels.
 
 ## Next steps
 1. Validate against labelled music and test longer excerpts.
-2. Evaluate against a labelled set (DEAM/emoMusic) before letting Mood Engine or Smart Mix use neural values.
+2. Validate mood hints against independent labels before increasing their influence.

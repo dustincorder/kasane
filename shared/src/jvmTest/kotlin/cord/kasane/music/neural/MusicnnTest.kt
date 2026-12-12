@@ -30,9 +30,11 @@ class MusicnnTest {
             assertEquals(1, library.state.value.count)
             val restarted = open()
             assertTrue(!restarted.needs("audio") && restarted.needs("other"))
+            assertEquals(200, restarted.features("audio")?.embedding?.size)
             restarted.enable(false)
             withTimeout(10000) { restarted.state.first { !it.busy } }
             assertTrue(!restarted.needs("other"))
+            assertEquals(null, restarted.features("audio"))
             restarted.delete()
             withTimeout(10000) { restarted.state.first { !it.busy } }
             assertTrue(!restarted.state.value.installed && !File(root, "results").exists())

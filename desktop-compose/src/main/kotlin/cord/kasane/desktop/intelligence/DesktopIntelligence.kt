@@ -38,7 +38,16 @@ class DesktopIntelligence(
     private val analysisCache: AnalysisCache,
     private val now: () -> Long = System::currentTimeMillis,
     private val hourOfDay: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
+    private val neural: cord.kasane.music.neural.NeuralLibrary? = null,
 ) {
+    fun taste() = cord.kasane.music.recommend.MusicTaste(profile.value, sessionMood.value, now(),
+        analysisCache::get) { neural?.features(it) }
+    val neuralEnabled get() = neural?.state?.value?.enabled == true
+
+    private fun enhanced(id: String): MoodVector? {
+        val features = neural?.features(id) ?: return null
+        return analysisCache.get(id)?.let { TrackMoodClassifier.classify(it, features) }
+    }
     @Serializable
     private data class MoodEntry(val vector: MoodVector, val algoVersion: Int)
 
@@ -111,6 +120,7 @@ class DesktopIntelligence(
      * was never analyzed (unknown is absent, not neutral).
      */
     fun moodFor(trackId: String): MoodVector? {
+        enhanced(trackId)?.let { return it }
         synchronized(lock) {
             state.moods[trackId]?.takeIf { it.algoVersion == TrackAnalysis.ALGO_VERSION }?.let { return it.vector }
         }
@@ -162,6 +172,7 @@ class DesktopIntelligence(
 
     /** Lock-free memo read + lazy classify without persist recursion (persist happens at event level). */
     private fun moodForNoPersist(trackId: String): MoodVector? {
+        enhanced(trackId)?.let { return it }
         state.moods[trackId]?.takeIf { it.algoVersion == TrackAnalysis.ALGO_VERSION }?.let { return it.vector }
         val analysis = analysisCache.get(trackId) ?: return null
         return TrackMoodClassifier.classify(analysis)

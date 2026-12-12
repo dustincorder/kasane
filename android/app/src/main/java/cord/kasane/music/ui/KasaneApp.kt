@@ -305,7 +305,9 @@ private fun KasaneContent(app: KasaneApplication) {
         val history = remember(allHistory, historyOwner) { allHistory.filter { it.owner == historyOwner } }
         val monthAgo = remember { System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000 }
         val topPlayed by remember { app.database.trackDao().topPlayed(monthAgo) }.collectAsState(initial = emptyList())
-        val recentlySaved by remember { app.database.trackDao().recentlySaved() }.collectAsState(initial = emptyList())
+        val recentlySaved by remember(offlineOnly) {
+            app.database.trackDao().recentlySaved(if (offlineOnly) Int.MAX_VALUE else 20)
+        }.collectAsState(initial = emptyList())
         // Home feed recommendations from YouTube Music
         var homeRecommendations by remember { mutableStateOf<List<Track>>(emptyList()) }
         var isHomeLoading by remember { mutableStateOf(false) }
@@ -421,9 +423,14 @@ private fun KasaneContent(app: KasaneApplication) {
             if (offlineOnly || knownLinks.containsKey(id) || !id.matches(Regex("[A-Za-z0-9_-]{11}"))) return@LaunchedEffect
             try { app.ytProvider.catalog.loadTrackLinks(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
-        val homeSections = remember(homeShelves, chipShelves, selectedChip, topPlayed, history, recentlySaved, offlineOnly) {
-            if (selectedChip != null) HomeComposer.build(chipShelves, emptyList(), emptyList(), false)
-            else {
+        val offlinePack = if (offlineOnly) app.neural.state.collectAsState().value else null
+        val offlineProfile = if (offlineOnly) app.profileManager.profile.collectAsState().value else null
+        val homeSections = if (!offlineOnly) remember(homeShelves, chipShelves, selectedChip) {
+            HomeComposer.build(if (selectedChip != null) chipShelves else homeShelves, emptyList(), emptyList(), false)
+        } else androidx.compose.runtime.produceState<List<HomeSection>>(emptyList(), topPlayed, history, recentlySaved,
+            offlinePack?.enabled, offlinePack?.count, offlineProfile, sessionMood, likedIds, localTracks) {
+            value = withContext(Dispatchers.Default) {
+                val collection = (recentlySaved + localTracks).distinctBy { it.id }
                 val nowMs = System.currentTimeMillis()
                 // Signals for the offline recommender: plays/recency from Room stats and history,
                 // addedAt from the saved records' first appearance, likes from the cloud mirror.
@@ -433,13 +440,14 @@ private fun KasaneContent(app: KasaneApplication) {
                     stat.trackId to cord.kasane.music.recommend.TrackSignal(stat.trackId, plays = stat.plays,
                         lastPlayedAt = stat.lastPlayed, liked = stat.trackId in likedIds)
                 }
-                val signals = recSignals + recentlySaved.filter { it.id !in recSignals }.associate {
+                val signals = recSignals + collection.filter { it.id !in recSignals }.associate {
                     it.id to cord.kasane.music.recommend.TrackSignal(it.id, lastPlayedAt = lastPlayed[it.id] ?: 0L,
                         liked = it.id in likedIds)
                 }
-                HomeComposer.build(homeShelves, history, recentlySaved, offlineOnly, signals = signals, now = nowMs)
+                HomeComposer.build(emptyList(), history, collection, true, signals = signals, now = nowMs,
+                    taste = app.profileManager.taste())
             }
-        }
+        }.value
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.
         LaunchedEffect(selectedChip, accountState, offlineOnly) {
             val params = selectedChip

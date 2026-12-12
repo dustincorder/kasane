@@ -10,7 +10,7 @@ Connect logic. This is an early alpha: interfaces and provider behavior are stil
 
 In Settings > Playback, [optional MusiCNN analysis](docs/architecture/neural-analysis.md)
 can cache local audio features. Download the separately licensed weights before going offline,
-then enable analysis. It does not change recommendations.
+then enable analysis. It helps Smart Mix, mood estimates and offline suggestions without changing YouTube Music shelves.
 Android releases use a compressed universal APK. For local single-ABI builds see
 [Android packaging](docs/architecture/neural-analysis.md#android-packaging).
 
