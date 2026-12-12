@@ -20,7 +20,6 @@ class NeuralLibrary(
     private val cache = File(root, "results")
     private val keys = ConcurrentHashMap.newKeySet<String>()
     private val lock = Mutex()
-    private val commands = Mutex()
     @Volatile private var active: Musicnn? = null
     override val state = MutableStateFlow(PackState())
     private val version = store.pack.version + ":mono22050-first6-v1"
@@ -28,7 +27,7 @@ class NeuralLibrary(
         .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 
     init {
-        command {
+        command(initializing = true) {
             cache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
                 if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
                     file.extension == "json" && file.length() in 1..16384 &&
@@ -42,9 +41,12 @@ class NeuralLibrary(
         }
     }
 
-    private fun command(action: suspend () -> Unit) {
-        if (!commands.tryLock()) return
-        state.update { it.copy(busy = true, enabled = false, error = null) }
+    private fun command(initializing: Boolean = false, action: suspend () -> Unit) {
+        // Publishing idle must also make the next command admissible immediately.
+        state.update {
+            if (it.busy && !initializing) return
+            it.copy(busy = true, enabled = false, error = null)
+        }
         active?.close()
         scope.launch(Dispatchers.IO) {
             try {
@@ -56,7 +58,6 @@ class NeuralLibrary(
             } finally {
                 state.update { it.copy(installed = store.isInstalled(), enabled = store.isEnabled(),
                     count = keys.size, busy = false, progress = null) }
-                commands.unlock()
             }
         }
     }
