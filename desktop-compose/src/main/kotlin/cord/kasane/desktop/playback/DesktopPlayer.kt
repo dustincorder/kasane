@@ -12,6 +12,9 @@ import cord.kasane.music.provider.RadioPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -756,6 +759,10 @@ class DesktopPlayer(
         if (s.positionSec > 3 || s.index <= 0) seek(0.0) else moveTo(s.index - 1)
     }
 
+    // Position samples cannot distinguish a short seek from normal playback.
+    private val _seeks = MutableSharedFlow<Double>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    internal val seeks = _seeks.asSharedFlow()
+
     fun seek(sec: Double) {
         val target = sec.coerceAtLeast(0.0)
         seeking = true
@@ -766,6 +773,7 @@ class DesktopPlayer(
                 cancelMix()
                 engine.seek(target)
                 _state.update { it.copy(positionSec = target) }
+                _seeks.tryEmit(target)
             }
         } finally { seeking = false }
     }

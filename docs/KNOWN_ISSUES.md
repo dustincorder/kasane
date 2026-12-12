@@ -4,6 +4,12 @@ Older Desktop downloads may contain repeated audio when a server ignored byte ra
 Length alone cannot identify those files. Re-save affected tracks explicitly; existing
 downloads are not automatically removed. New multipart saves require matching Content-Range.
 
+The Desktop stream proxy also used to forward incorrect ranges to mpv and the listen cache,
+and would repeat an empty response indefinitely. It now checks the slice size, requires
+Content-Range on HTTP 206 and checks it whenever supplied on HTTP 200. For URL range queries
+returning HTTP 200 without that header, the offset cannot be independently verified.
+Previously cached audio is unchanged.
+
 # Известные проблемы
 
 Аудит 2026-11-23. Каждая запись подтверждена чтением кода или запуском; где подтверждения нет,

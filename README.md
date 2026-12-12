@@ -27,8 +27,11 @@ Android releases use a compressed universal APK. For local single-ABI builds see
   queue with play-next/reorder/remove, shuffle, repeat, and radio continuation.
 - Account: Google sign-in (Android WebView, Linux system WebKitGTK) or guest mode; account
   library, likes and remote listening history when signed in.
+- Linux media controls support precise seeking through MPRIS. The player ignores stale
+  position requests after a track change.
 - Offline: saved music with resumable downloads, listen cache, Offline Only mode — on both
-  Android and Linux.
+  Android and Linux. On Linux, the player checks audio chunk lengths and reported byte
+  ranges before passing data to mpv and the listen cache.
 - Lyrics: synchronized (word/line) lyrics from AMLL TTML DB, LRCLIB and YouTube Music, manual
   source selection and ±250 ms offset.
 - Release metadata: MusicBrainz + Cover Art Archive enrichment for saved tracks.

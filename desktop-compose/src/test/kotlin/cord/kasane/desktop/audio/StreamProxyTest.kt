@@ -23,7 +23,8 @@ class StreamProxyTest {
     private fun bytes(size: Int) = ByteArray(size) { (it * 31 % 251).toByte() }
 
     /** A CDN that serves `?range=START-END` chunks, refusing every offset at or past [refuseFrom]. */
-    private class AudioServer(val bytes: ByteArray, val refuseFrom: Long = Long.MAX_VALUE) : AutoCloseable {
+    private class AudioServer(val bytes: ByteArray, val refuseFrom: Long = Long.MAX_VALUE,
+        val queryOnly: Boolean = false) : AutoCloseable {
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { it.start() }
         val url = "http://127.0.0.1:${server.address.port}/audio"
         val requests = AtomicInteger()
@@ -37,8 +38,8 @@ class StreamProxyTest {
                     ex.sendResponseHeaders(403, -1); ex.close(); return@createContext
                 }
                 val slice = bytes.copyOfRange(from.toInt(), (to + 1).toInt().coerceAtMost(bytes.size))
-                ex.responseHeaders.add("Content-Range", "bytes $from-${from + slice.size - 1}/${bytes.size}")
-                ex.sendResponseHeaders(200, slice.size.toLong())
+                if (!queryOnly) ex.responseHeaders.add("Content-Range", "bytes $from-${from + slice.size - 1}/${bytes.size}")
+                ex.sendResponseHeaders(200, if (queryOnly) 0L else slice.size.toLong())
                 ex.responseBody.write(slice)
                 ex.close()
             }
@@ -57,6 +58,44 @@ class StreamProxyTest {
         fun stream(url: String, contentLength: Long) =
             ResolvedAudioStream(url, 140, "audio/mp4", System.currentTimeMillis() + 3_600_000, contentLength)
     }
+
+    private fun rejectChunk(code: Int, range: String?, size: Int) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val requests = AtomicInteger()
+        server.createContext("/audio") { exchange ->
+            exchange.use {
+                // Bound the fixture even when the broken proxy retries an empty body forever.
+                if (requests.incrementAndGet() > 1) {
+                    it.sendResponseHeaders(500, -1)
+                } else {
+                    if (range != null) it.responseHeaders.add("Content-Range", range)
+                    it.sendResponseHeaders(code, size.toLong())
+                    it.responseBody.write(bytes(size))
+                }
+            }
+        }
+        server.start()
+        try {
+            Rig().use { rig ->
+                val cached = AtomicInteger()
+                rig.proxy.streamSink = { _, _, _, _, _, _, _, n -> cached.addAndGet(n) }
+                val stream = rig.stream("http://127.0.0.1:${server.address.port}/audio", 800)
+                val url = rig.proxy.register(videoId, stream)
+                rig.get(url, "bytes=100-199").use { r ->
+                    kotlin.test.assertFailsWith<java.io.IOException> { r.body!!.byteStream().read() }
+                }
+                assertEquals(0, cached.get())
+                assertEquals(1, requests.get())
+            }
+        } finally { server.stop(0) }
+    }
+
+    @Test fun wrongOffsetNeverReachesPlayerOrCache() = rejectChunk(206, "bytes 0-99/800", 100)
+    @Test fun ignoredRangeNeverReachesPlayerOrCache() = rejectChunk(200, null, 800)
+    @Test fun emptyChunkDoesNotRetry() = rejectChunk(200, null, 0)
+    @Test fun partialResponseRequiresRange() = rejectChunk(206, null, 100)
+    @Test fun wrongTotalIsRejected() = rejectChunk(200, "bytes 100-199/900", 100)
+    @Test fun truncatedChunkIsRejected() = rejectChunk(206, "bytes 100-199/800", 50)
 
     @Test fun `get without range returns the whole stream`() = Rig().use { rig ->
         AudioServer(bytes(800)).use { cdn ->
@@ -78,6 +117,16 @@ class StreamProxyTest {
                 assertEquals(206, r.code)
                 assertEquals("bytes 100-199/800", r.header("Content-Range"))
                 assertTrue(r.body!!.bytes().contentEquals(data.copyOfRange(100, 200)))
+            }
+        }
+    }
+
+    @Test fun exactChunkedQuerySliceWithoutRangeHeaderIsPlayable() = Rig().use { rig ->
+        val data = bytes(800)
+        AudioServer(data, queryOnly = true).use { cdn ->
+            val url = rig.proxy.register(videoId, rig.stream(cdn.url, 800))
+            rig.get(url, "bytes=100-199").use { response ->
+                assertTrue(response.body!!.bytes().contentEquals(data.copyOfRange(100, 200)))
             }
         }
     }

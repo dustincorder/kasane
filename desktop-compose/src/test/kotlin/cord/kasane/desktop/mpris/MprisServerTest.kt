@@ -84,6 +84,7 @@ class MprisServerTest {
     interface RemotePlayer : DBusInterface {
         fun PlayPause()
         fun Seek(offsetUs: Long)
+        fun SetPosition(trackId: org.freedesktop.dbus.DBusPath, positionUs: Long)
     }
 
     private fun awaitPlayerctl(condition: (Properties) -> Boolean, props: Properties) {
@@ -129,20 +130,79 @@ class MprisServerTest {
                 remote.PlayPause()
                 awaitPlayerctl({ p -> p.Get<String>(MprisServer.PLAYER_IFACE, "PlaybackStatus") == "Playing" }, props)
 
+                val seeks = java.util.concurrent.LinkedBlockingQueue<Long>()
+                val changes = java.util.concurrent.LinkedBlockingQueue<Set<String>>()
+                client.addSigHandler(MprisServer.Player.Seeked::class.java) { seeks.add(it.positionUs) }
+                client.addSigHandler(Properties.PropertiesChanged::class.java) { changes.add(it.propertiesChanged.keys) }
                 remote.Seek(42_000_000L)
                 awaitPlayerctl({ p -> (p.Get<Any>(MprisServer.PLAYER_IFACE, "Position") as? Number)?.toLong() == 42_000_000L }, props)
+                remote.SetPosition(org.freedesktop.dbus.DBusPath("/org/mpris/MediaPlayer2/track/old"), 10_000_000L)
+                assertEquals(42_000_000L, props.Get<Long>(MprisServer.PLAYER_IFACE, "Position"))
+
+                val path = metaValue("mpris:trackid") as org.freedesktop.dbus.DBusPath
+                remote.SetPosition(path, -1)
+                remote.SetPosition(path, 200_000_001)
+                assertEquals(42_000_000L, props.Get<Long>(MprisServer.PLAYER_IFACE, "Position"))
+                assertEquals(42_000_000L, seeks.poll(2, java.util.concurrent.TimeUnit.SECONDS))
+                remote.SetPosition(path, 42_500_000)
+                assertEquals(42_500_000L, seeks.poll(2, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals(42_500_000L, props.Get<Long>(MprisServer.PLAYER_IFACE, "Position"))
 
                 props.Set(MprisServer.PLAYER_IFACE, "LoopStatus", "Track")
                 assertEquals(RepeatMode.ONE, rig.player.state.value.repeat)
                 props.Set(MprisServer.PLAYER_IFACE, "Shuffle", true)
                 assertTrue(rig.player.state.value.shuffle)
 
+                awaitPlayerctl({ changes.any { "Shuffle" in it } }, props)
+                assertTrue(changes.none { "Position" in it })
                 assertNotNull(props.GetAll(MprisServer.PLAYER_IFACE)["CanControl"])
+                fun restorePath(id: String): Any? {
+                    rig.player.restore(listOf(track(id)), 0, 0.0, false, RepeatMode.OFF, 0f)
+                    val metadata = props.GetAll(MprisServer.PLAYER_IFACE).getValue("Metadata").value as Map<*, *>
+                    return (metadata["mpris:trackid"] as Variant<*>).value
+                }
+                val old = restorePath("a-b") as org.freedesktop.dbus.DBusPath
+                assertTrue(old.path != (restorePath("a_b") as org.freedesktop.dbus.DBusPath).path)
+                remote.SetPosition(old, 123_000)
+                assertEquals(0L, props.Get<Long>(MprisServer.PLAYER_IFACE, "Position"))
                 client.disconnect()
             }
         } finally {
             rig.done(); proc.destroyForcibly()
         }
+    }
+
+    /** Optional session smoke test. Never send commands to a running Kasane instance. */
+    @Test fun pausedSessionBusProbe() = runTest {
+        if (System.getenv("KASANE_MPRIS_SESSION_TEST") != "1") return@runTest
+        val name = "org.mpris.MediaPlayer2.kasane_probe_" + ProcessHandle.current().pid()
+        val rig = Rig(UnconfinedTestDispatcher())
+        try {
+            fun restore(id: String) = rig.player.restore(listOf(track(id)), 0, 12.0, false, RepeatMode.OFF, 0f)
+            restore("a-b")
+            MprisServer(rig.player, rig.scope, busName = name).use { server ->
+                assertTrue(server.start())
+                fun bus(command: String, vararg args: String): String {
+                    val process = ProcessBuilder("busctl", "--user", "--timeout=3s", command, name,
+                        MprisServer.OBJECT_PATH, MprisServer.PLAYER_IFACE, *args).start()
+                    val result = process.inputStream.bufferedReader().use { it.readText().trim() }
+                    assertEquals(0, process.waitFor())
+                    return result
+                }
+                assertEquals("s \"Paused\"", bus("get-property", "PlaybackStatus"))
+                bus("call", "Seek", "x", "500000")
+                assertEquals("x 12500000", bus("get-property", "Position"))
+                val metadata = bus("get-property", "Metadata")
+                assertTrue(metadata.contains("Title a-b"))
+                val path = Regex("/org/mpris/MediaPlayer2/track/[A-Za-z0-9_]+").find(metadata)!!.value
+                bus("call", "SetPosition", "ox", path, "13000000")
+                assertEquals("x 13000000", bus("get-property", "Position"))
+                restore("a_b")
+                bus("call", "SetPosition", "ox", path, "21000000")
+                assertEquals("x 12000000", bus("get-property", "Position"))
+                assertEquals("s \"Paused\"", bus("get-property", "PlaybackStatus"))
+            }
+        } finally { rig.done() }
     }
 
     /**

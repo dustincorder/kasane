@@ -6,6 +6,7 @@ import cord.kasane.desktop.playback.PlayerState
 import cord.kasane.desktop.playback.RepeatMode
 import cord.kasane.music.model.Track
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
@@ -43,7 +44,6 @@ class MprisServer(
         private set
     private var conn: DBusConnection? = null
     private var watch: Job? = null
-    private var lastPositionSec = 0.0
 
     fun start(): Boolean {
         if (running) return true
@@ -67,27 +67,28 @@ class MprisServer(
         }
         conn = connection
         running = true
-        watch = scope.launch {
+        watch = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                player.seeks.collect { seconds ->
+                    if (player.state.value.current != null) {
+                        runCatching { connection.sendMessage(Player.Seeked(OBJECT_PATH, (seconds * 1_000_000).toLong())) }
+                            .onFailure { System.err.println("mpris: failed to send Seeked") }
+                    }
+                }
+            }
             var last = published(player.state.value)
             player.state.collect { s ->
                 val now = published(s)
-                val changed = now.filter { (k, v) -> last[k]?.value != v.value }
+                val changed = now.filter { (k, v) -> k != "Position" && last[k]?.value != v.value }
                 if (changed.isNotEmpty()) {
                     last = now
                     runCatching {
                         conn?.sendMessage(Properties.PropertiesChanged(OBJECT_PATH, PLAYER_IFACE, changed, emptyList()))
                     }
                 }
-                if (kotlin.math.abs(s.positionSec - lastPositionSec) > SEEK_JUMP_SEC) emitSeeked(s)
             }
         }
         return true
-    }
-
-    private fun emitSeeked(s: PlayerState) {
-        lastPositionSec = s.positionSec
-        if (s.current == null) return
-        runCatching { conn?.sendMessage(Seeked(OBJECT_PATH, (s.positionSec * 1_000_000).toLong())) }
     }
 
     private fun playbackStatus(s: PlayerState): String = when {
@@ -100,7 +101,8 @@ class MprisServer(
         RepeatMode.ONE -> "Track"; RepeatMode.ALL -> "Playlist"; RepeatMode.OFF -> "None"
     }
 
-    private fun trackPath(id: String) = "/org/mpris/MediaPlayer2/track/" + id.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")
+    private fun trackPath(id: String) = "/org/mpris/MediaPlayer2/track/t" +
+        java.util.HexFormat.of().formatHex(id.encodeToByteArray())
 
     private fun metadata(t: Track?): Map<String, Variant<*>> {
         if (t == null) return mapOf("mpris:trackid" to Variant(DBusPath("/org/mpris/MediaPlayer2/track/none")))
@@ -159,10 +161,10 @@ class MprisServer(
     interface Player : DBusInterface {
         fun Play(); fun Pause(); fun PlayPause(); fun Stop(); fun Next(); fun Previous()
         fun Seek(offsetUs: Long); fun SetPosition(trackId: DBusPath, positionUs: Long)
-    }
 
-    /** `org.mpris.MediaPlayer2.Player.Seeked` — member name is the class name. */
-    class Seeked(path: String, positionUs: Long) : DBusSignal(path, positionUs)
+        // dbus-java derives the signal interface from its enclosing type.
+        class Seeked(path: String, val positionUs: Long) : DBusSignal(path, positionUs)
+    }
 
     /** Exported object — kept non-private so reflective dispatch can invoke its methods. */
     inner class MprisObject : Root, Player, Properties {
@@ -180,8 +182,21 @@ class MprisServer(
         override fun Stop() { player.pause(); player.seek(0.0) }
         override fun Next() = player.next()
         override fun Previous() = player.previous()
-        override fun Seek(offsetUs: Long) = player.seek(player.state.value.positionSec + offsetUs / 1e6)
-        override fun SetPosition(trackId: DBusPath, positionUs: Long) = player.seek(positionUs / 1e6)
+        override fun Seek(offsetUs: Long) {
+            val state = player.state.value
+            val track = state.current ?: return
+            val target = state.positionSec + offsetUs / 1e6
+            val duration = state.durationSec.takeIf { it > 0 } ?: track.durationSeconds
+            if (duration > 0 && target > duration) player.next() else player.seek(target)
+        }
+        override fun SetPosition(trackId: DBusPath, positionUs: Long) {
+            val state = player.state.value
+            val track = state.current ?: return
+            if (trackId.path != trackPath(track.id) || positionUs < 0) return
+            val seconds = positionUs / 1e6
+            val duration = state.durationSec.takeIf { it > 0 } ?: track.durationSeconds
+            if (duration <= 0 || seconds <= duration) player.seek(seconds)
+        }
 
         // org.freedesktop.DBus.Properties
         @Suppress("UNCHECKED_CAST")
@@ -221,6 +236,5 @@ class MprisServer(
         const val OBJECT_PATH = "/org/mpris/MediaPlayer2"
         const val ROOT_IFACE = "org.mpris.MediaPlayer2"
         const val PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
-        private const val SEEK_JUMP_SEC = 2.0
     }
 }

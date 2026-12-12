@@ -105,8 +105,9 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
         val buffer = ByteArray(64 * 1024)
         while (position <= endInclusive) {
             val length = minOf(AudioRange.length(endInclusive - position + 1), endInclusive - position + 1)
-            val request = Request.Builder().url(AudioRange.url(entry.stream.url, position, length))
-                .apply { entry.stream.headers.forEach { (k, v) -> header(k, v) } }.build()
+            val stream = entry.stream
+            val request = Request.Builder().url(AudioRange.url(stream.url, position, length))
+                .apply { stream.headers.forEach { (k, v) -> header(k, v) } }.build()
             http.newCall(request).execute().use { response ->
                 if (response.code == 403 || response.code == 410) {
                     try { budget.beforeRefresh() } catch (e: IOException) { throw CdnRefusedException() }
@@ -114,14 +115,28 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
                     return@use
                 }
                 log("chunk $position+$length -> ${response.code} len=${response.header("Content-Length")}")
-                if (!response.isSuccessful) throw IOException("Audio server returned ${response.code}.")
-                val body = response.body?.byteStream() ?: throw IOException("Empty audio response.")
-                while (true) {
-                    val n = body.read(buffer)
-                    if (n < 0) break
+                // A URL range query can return 200. A 206 must identify its slice, and
+                // any supplied range must match before bytes reach mpv or the listen cache.
+                val expected = "bytes $position-${position + length - 1}/${entry.total}"
+                val range = response.header("Content-Range")
+                if (response.code != 200 && response.code != 206) throw IOException("Audio server returned ${response.code}.")
+                if ((response.code == 206 || range != null) && range != expected)
+                    throw IOException("Unexpected audio byte range.")
+                val body = response.body ?: throw IOException("Empty audio response.")
+                val source = body.source()
+                val size = body.contentLength()
+                // For chunked transfers, look ahead by at most one bounded slice plus a byte.
+                val validLength = if (size >= 0) size == length else source.request(length) && !source.request(length + 1)
+                if (!validLength)
+                    throw IOException("Unexpected audio chunk length.")
+                var remaining = length
+                while (remaining > 0) {
+                    val n = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    if (n <= 0) throw IOException("Incomplete audio chunk.")
+                    remaining -= n
                     out.write(buffer, 0, n)
-                    streamSink?.let { sink -> runCatching { sink(entry.videoId, entry.stream.itag,
-                        entry.stream.mimeType, entry.total, position, buffer, 0, n) } }
+                    streamSink?.let { sink -> runCatching { sink(entry.videoId, stream.itag,
+                        stream.mimeType, entry.total, position, buffer, 0, n) } }
                     position += n
                     budget.onBytesRead(n)
                 }

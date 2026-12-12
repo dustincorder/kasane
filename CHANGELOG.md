@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Linux media controls report short seeks and ignore stale or out-of-bounds position requests.
+
+- Desktop rejects mismatched audio slices and stops on empty responses during streaming.
 - Desktop reads Offline Only before the first HTTP request, rejects incorrect audio ranges and preserves saved artwork metadata.
 
 - Use optional local MusiCNN similarity and mood hints alongside listening history in Smart Mix and offline recommendations.
