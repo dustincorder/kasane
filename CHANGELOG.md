@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop reads Offline Only before the first HTTP request, rejects incorrect audio ranges and preserves saved artwork metadata.
+
 - Use optional local MusiCNN similarity and mood hints alongside listening history in Smart Mix and offline recommendations.
 
 - Sample separated music sections for MusiCNN instead of the opening six seconds. Refresh the neural cache only.

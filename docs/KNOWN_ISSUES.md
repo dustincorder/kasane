@@ -1,3 +1,9 @@
+# Offline download integrity
+
+Older Desktop downloads may contain repeated audio when a server ignored byte ranges.
+Length alone cannot identify those files. Re-save affected tracks explicitly; existing
+downloads are not automatically removed. New multipart saves require matching Content-Range.
+
 # Известные проблемы
 
 Аудит 2026-11-23. Каждая запись подтверждена чтением кода или запуском; где подтверждения нет,

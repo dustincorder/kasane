@@ -36,10 +36,10 @@ class DesktopApp(
 ) : AutoCloseable {
     val scope = scope
     /** Offline Only gate: every OkHttp request is refused while the setting is on (Android parity). */
-    private val offlineOnly = java.util.concurrent.atomic.AtomicBoolean(false)
+    val settings = DesktopSettings(File(root, "settings.json"))
     val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
-            if (offlineOnly.get()) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
+            if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
         }.build()
     /** One client identity for everything that carries the account's cookies: catalog, player, watch pings. */
     private val clientProfile = cord.kasane.music.provider.deviceClientProfile(
@@ -57,7 +57,6 @@ class DesktopApp(
         if (it == null) cord.kasane.music.diagnostics.DiagLog.w("SessionStore",
             "Secret Service unavailable — the session lives in memory only and will NOT survive a restart")
     }
-    val settings = DesktopSettings(File(root, "settings.json"))
     /** Diagnostics opt-in wiring: file log, crash store, bundle export, Sentry upload. */
     val diagnostics = cord.kasane.desktop.diagnostics.DesktopDiagnostics(root, settings, http, scope)
     val account = cord.kasane.desktop.auth.DesktopAccount(scope, sessionStore,
@@ -252,7 +251,6 @@ class DesktopApp(
         connectError = created.exceptionOrNull()?.message
         if (autoStartConnect && settings.prefs.value.connectEnabled) connect?.start()
         proxy.streamSink = offline::onStreamBytes
-        scope.launch { settings.prefs.collect { offlineOnly.set(it.offlineOnly) } }
         scope.launch {
             settings.prefs.collect {
                 scrobbler.submitter = settings.scrobbleConfig().submitter(http)

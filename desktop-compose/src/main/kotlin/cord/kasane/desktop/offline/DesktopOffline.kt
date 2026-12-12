@@ -388,10 +388,11 @@ class DesktopOffline(
                 null
             } catch (e: CancellationException) { throw e } catch (e: Throwable) { e }
             if (error == null) {
-                val current = record(id) ?: return
+                if (record(id) == null) return
                 val file = File(dir, key)
                 if ((part.isFile && part.renameTo(file) || file.isFile) && file.length() >= stream.contentLength) {
                     if (row.pinned) saveArtwork(id)
+                    val current = record(id) ?: return
                     transient.remove(id); persist()
                     upsert(current.copy(state = if (row.pinned) "saved" else "cached", ranges = emptyList(),
                         bytesDone = stream.contentLength, failure = null, updatedAt = now()))
@@ -433,27 +434,35 @@ class DesktopOffline(
         val committed = if (part.isFile && part.length() >= stream.contentLength)
             start.ranges.chunked(2).map { it[0] to it[1] } else emptyList()
         RandomAccessFile(part, "rw").use { f -> f.setLength(stream.contentLength) }
-        val channel = java.io.RandomAccessFile(part, "rw").channel
         val fetched = java.util.concurrent.atomic.AtomicLong(committed.sumOf { it.second })
         val pending = parts.filter { (pos, len) -> committed.none { (cp, cl) -> cp <= pos && cp + cl >= pos + len } }
         pending.map { (position, length) ->
             async(Dispatchers.IO) {
+                val channel = RandomAccessFile(part, "rw").channel
+                try {
                 val buffer = ByteArray(64 * 1024)
                 var offset = 0L
                 http.newCall(Request.Builder().url(stream.url).header("Range", "bytes=$position-${position + length - 1}")
                     .apply { stream.headers.forEach { (k, v) -> header(k, v) } }.build()).execute().use { response ->
                     if (response.code == 403 || response.code == 410) throw AudioHttpException(response.code)
                     if (!response.isSuccessful) throw IOException("Audio server returned ${response.code}.")
+                    if (response.code != 206 && (position != 0L || length != stream.contentLength))
+                        throw IOException("Audio server ignored the requested byte range.")
+                    val expected = "bytes $position-${position + length - 1}/${stream.contentLength}"
+                    if (response.code == 206 && response.header("Content-Range") != expected)
+                        throw IOException("Unexpected audio byte range.")
                     val body = response.body?.byteStream() ?: throw IOException("Empty audio response.")
                     while (offset < length) {
                         val n = body.read(buffer, 0, minOf(buffer.size.toLong(), length - offset).toInt())
                         if (n < 0) break
-                        channel.write(java.nio.ByteBuffer.wrap(buffer, 0, n), position + offset)
+                        val bytes = java.nio.ByteBuffer.wrap(buffer, 0, n)
+                        while (bytes.hasRemaining()) channel.write(bytes, position + offset + bytes.position())
                         offset += n
                         onProgress(fetched.addAndGet(n.toLong()))
                     }
                 }
                 if (offset != length) throw IOException("Short read: $offset of $length bytes at $position")
+                } finally { channel.close() }
                 synchronized(indexLock) {
                     index.records.firstOrNull { it.videoId == start.videoId }?.let { row ->
                         index = index.copy(records = index.records.map { if (it.videoId == start.videoId)
@@ -462,7 +471,6 @@ class DesktopOffline(
                 }
             }
         }.awaitAll()
-        channel.close()
     }
 
     /** High-resolution cover is validated and published under a content-addressed URI. */

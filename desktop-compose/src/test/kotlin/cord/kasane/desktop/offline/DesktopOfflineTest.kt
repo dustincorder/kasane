@@ -29,15 +29,16 @@ class DesktopOfflineTest {
     private fun track(id: String, title: String = "Song $id") = Track(id, title, "Artist")
 
     /** Serves `bytes` with Range support, like googlevideo does for progressive audio. */
-    private class AudioServer(val bytes: ByteArray) : AutoCloseable {
+    private class AudioServer(val bytes: ByteArray, ignoreRange: Boolean = false) : AutoCloseable {
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { it.start() }
         val url = "http://127.0.0.1:${server.address.port}/audio"
         init {
             server.createContext("/audio") { ex ->
-                val range = ex.requestHeaders.getFirst("Range")
+                val range = ex.requestHeaders.getFirst("Range").takeUnless { ignoreRange }
                 val (from, to) = range?.removePrefix("bytes=")?.split('-')
                     ?.let { it[0].toLong() to it[1].toLong() } ?: (0L to bytes.size - 1L)
                 val body = bytes.copyOfRange(from.toInt(), (to + 1).toInt().coerceAtMost(bytes.size))
+                if (range != null) ex.responseHeaders.add("Content-Range", "bytes $from-$to/${bytes.size}")
                 ex.sendResponseHeaders(if (range != null) 206 else 200, body.size.toLong())
                 ex.responseBody.use { it.write(body) }
                 ex.close()
@@ -65,6 +66,20 @@ class DesktopOfflineTest {
         return server to Rig(server, createTempDirectory("offline").toFile())
     }
 
+    @Test fun ignoredRangesNeverPublishRepeatedPrefixes() = runBlocking {
+        AudioServer(ByteArray((DesktopOffline.MIN_RANGE_BYTES * 3).toInt()) { (it % 251).toByte() }, true).use { server ->
+            val r = Rig(server, createTempDirectory("ignored-range").toFile())
+            try {
+                val id = "abcdefghijk"
+                r.offline.save(listOf(track(id)))
+                withTimeout(45000) { while (r.offline.record(id)?.state !in listOf("saved", "failed")) delay(25) }
+                val file = r.offline.localFile(id)
+                if (file != null) assertTrue(server.bytes.contentEquals(file.readBytes()))
+                else assertEquals("failed", r.offline.record(id)?.state)
+            } finally { r.done() }
+        }
+    }
+
     @Test fun saveDownloadsTheWholeFileAndReportsIt() = runBlocking {
         val (server, r) = rig(); server.use {
             val t = track("abcdefghijk")
@@ -79,6 +94,28 @@ class DesktopOfflineTest {
             assertEquals(listOf("abcdefghijk"), r.offline.searchSaved("song").map { it.id })
         }
         r.done()
+    }
+
+    @Test fun offlineDecodeAfterServerShutdown() = runBlocking {
+        val source = System.getenv("KASANE_OFFLINE_AUDIO")?.let(::File) ?: return@runBlocking
+        val root = createTempDirectory("offline-decode").toFile()
+        val server = AudioServer(source.readBytes())
+        val id = "abcdefghijk"
+        val first = Rig(server, root)
+        try {
+            first.offline.save(listOf(track(id)))
+            first.awaitState(id, "saved")
+            first.settings.update { it.copy(offlineOnly = true) }
+        } finally { first.done(); server.close() }
+        val second = Rig(server, root)
+        try {
+            assertTrue(second.settings.prefs.value.offlineOnly)
+            val file = assertNotNull(second.offline.localFile(id))
+            assertTrue(file.readBytes().contentEquals(server.bytes))
+            val process = ProcessBuilder("ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                "-protocol_whitelist", "file", "-i", file.absolutePath, "-map", "0:a:0", "-f", "null", "-").start()
+            assertEquals(0, process.waitFor())
+        } finally { second.done(); root.deleteRecursively() }
     }
 
     @Test fun indexAndBytesSurviveARestart() = runBlocking {
