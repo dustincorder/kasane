@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Compress native libraries in Android APKs and support opt-in per-ABI builds.
+- Prevent an immediate disable or delete action being lost when model verification finishes.
+
 - Add optional MusiCNN pack controls and background analysis of decoded music on Android and Linux.
 
 Work since 0.2.0-alpha. Several items are experimental and are being stabilized; see

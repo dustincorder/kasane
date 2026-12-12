@@ -12,6 +12,44 @@ track ID, pack version and preprocessing revision, capped at 4096 files and aged
 startup after 90 days. Disabling stops work between inference calls; each graph is closed
 after use. Native runtime libraries can remain mapped for the lifetime of the process.
 
+## Android packaging
+
+The default `:app:assembleNightlyRelease` and `:app:assembleRelease` tasks produce the
+same universal filenames as before. Android extracts compressed JNI libraries for the
+matching ABI at install time. Download size falls, but the installed size includes both
+the compressed APK and the extracted libraries. Allow for installation time and storage.
+
+For local distribution, run from `android/`:
+
+```sh
+./gradlew :app:assembleNightlyRelease -PkasaneAbiSplits=true
+```
+
+This produces four standalone APKs instead of the universal APK. Select the correct
+ABI (e.g. `app-arm64-v8a-nightlyRelease.apk` for ARM64). Copy them out before rebuilding
+without the flag. Do not publish these alongside updater assets: the existing updater
+matches product and channel, not ABI. Use universal builds in the release workflow.
+
+The runtime stays inside the signed APK. A native-code downloader would need a separate
+secure update, ABI selection and rollback mechanism. Only the pinned weights are downloaded.
+
+### Reduced operators
+
+Inspection of all seven original graphs found 17 standard ONNX opset 13 operators:
+
+```text
+ai.onnx;13;Add,BatchNormalization,Concat,Conv,Flatten,MatMul,MaxPool,Mul,ReduceMax,ReduceMean,Relu,Reshape,Sigmoid,Softmax,Squeeze,Transpose,Unsqueeze
+```
+
+This is **not** a release kernel allowlist. With ONNX Runtime 1.20.0 on Linux x64,
+basic optimization also emitted Gemm, extended emitted FusedConv and FusedGemm, and
+full optimization used com.microsoft.nchwc Conv and ReorderOutput. Target-specific
+optimizations and fallback kernels must be checked on all ABIs. A future custom build
+must keep the ONNX reader (`--include_ops_by_config`, not an ORT-only minimal build),
+preserve JNI and pass the reference test on every target. No custom binary ships.
+See [custom builds](https://onnxruntime.ai/docs/build/custom.html) and
+[reduced operator configuration](https://onnxruntime.ai/docs/reference/operators/reduced-operator-config-file.html).
+
 ## Runtime selection
 
 The Linux JAR retains Linux x64 and ARM64 natives (11,804,558 bytes instead of 92,987,839).

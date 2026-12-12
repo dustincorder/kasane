@@ -8,6 +8,18 @@ plugins {
 
 android {
     namespace = "cord.kasane.music"
+    // Compress JNI payloads in APKs. Android extracts only the device's ABI on install.
+    packaging.jniLibs.useLegacyPackaging = true
+
+    // Release automation and the updater expect the default, unsuffixed universal APK.
+    if (providers.gradleProperty("kasaneAbiSplits").orNull == "true") {
+        splits.abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = false
+        }
+    }
     compileSdk = 37
     compileSdkMinor = 1
 
