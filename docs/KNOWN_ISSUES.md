@@ -12,6 +12,27 @@ Previously cached audio is unchanged.
 
 # Известные проблемы
 
+### Android offline playback CPU
+
+Playback used to repeat the entire DSP pass for cached tracks. A skip could replace a full
+result with a partial one. Integer decimation also made 48 kHz audio appear 8.84% longer
+to the analyzer, outside the queue's duration tolerance. The playback tap now checks cached
+duration and version, and both Android PCM paths use the target sample clock. Older results
+with unknown source duration cannot be checked for this discrepancy. No user cache is cleared.
+Background decoding and ONNX inference still cost CPU while filling missing entries.
+
+### Remaining stabilization checks
+
+1. **P0 — Mi Pad 4.** The [isolated CPU measurements](architecture/neural-analysis.md#offline-playback-cpu)
+   exclude the UI and audio output. Recheck the reported 138–143% CPU in the full app
+   before and after updating nightly. Use the same offline tracks for plain playback,
+   Smart Mix, active MusiCNN and warm-cache replay. Compare sustained usage and peaks
+   with the screen on and off. Confirm 48 kHz tracks reuse their analysis.
+2. **P0 — Audio continuity.** Record output on Android and Linux during Automix,
+   especially around seeks, skips and EOF. Check for gaps, repeated audio and gain jumps.
+3. **P1 — Linux integration.** Verify seeking from the Plasma widget and Bluetooth
+   controls, then check live streaming and offline replay of newly cached audio.
+
 Аудит 2026-11-23. Каждая запись подтверждена чтением кода или запуском; где подтверждения нет,
 стоит пометка «риск». Закрытую запись удаляй вместе с правкой `FEATURE_MATRIX.md`.
 

@@ -2,10 +2,26 @@ package cord.kasane.music.analysis
 
 import kotlin.math.*
 
-/** Iterative radix-2 FFT, in-place, zero-allocation per call after warmup. Pure Kotlin. */
+/** Iterative radix-2 FFT with immutable twiddles shared by the playback and analysis workers. */
 object Fft {
+    // A smaller radix-2 stage uses an exact power-of-two stride through this table.
+    // Limit shared storage to the sizes used by DSP (2048) and MusiCNN (512).
+    private class Twiddles(n: Int) {
+        private val angle = -2.0 * PI / n
+        val real = FloatArray(n / 2) { cos(angle * it).toFloat() }
+        val imaginary = FloatArray(n / 2) { sin(angle * it).toFloat() }
+    }
+
+    private val dsp = Twiddles(2048)
+    private val mel = Twiddles(512)
+
     fun magnitudes(re: FloatArray, im: FloatArray): FloatArray {
         val n = re.size
+        val table = when (n) {
+            2048 -> dsp
+            512 -> mel
+            else -> Twiddles(n)
+        }
         var j = 0
         for (i in 0 until n) {
             if (i < j) { val t = re[i]; re[i] = re[j]; re[j] = t; val u = im[i]; im[i] = im[j]; im[j] = u }
@@ -16,10 +32,11 @@ object Fft {
         var len = 2
         while (len <= n) {
             val half = len / 2
-            val ang = -2.0 * PI / len
+            val stride = n / len
             for (i in 0 until n step len) {
                 for (k in 0 until half) {
-                    val wr = cos(ang * k).toFloat(); val wi = sin(ang * k).toFloat()
+                    val wr = table.real[stride * k]
+                    val wi = table.imaginary[stride * k]
                     val a = i + k; val b = a + half
                     val xr = re[b] * wr - im[b] * wi; val xi = re[b] * wi + im[b] * wr
                     re[b] = re[a] - xr; im[b] = im[a] - xi

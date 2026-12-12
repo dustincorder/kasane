@@ -85,6 +85,11 @@ class AutomixEchoProcessor : AudioProcessor {
         val engaged = inputEngaged
         val chs = format.channelCount
         val bypass = mix <= 0f && tailDrained
+        if (bypass && gainSmooth == 1f && gainTarget == 1f) {
+            outputBuffer.put(input)
+            outputBuffer.flip()
+            return
+        }
         // one-pole smoother coefficient ≈ 20ms time constant at the configured rate
         val smoothK = (1.0 - kotlin.math.exp(-1.0 / (format.sampleRate * 0.02))).toFloat()
         for (f in 0 until frames) {

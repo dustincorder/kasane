@@ -2,6 +2,8 @@
 
 Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
 analysis and separate versioned cache. Optional acoustic and mood signals for Smart Mix and offline recommendations.
+Android's PCM tap checks the DSP result independently of the neural result. Both clients
+reuse fixed FFT coefficients for DSP and MusiCNN. See [analysis performance](architecture/neural-analysis.md#offline-playback-cpu).
 
 Аудит 2026-11-23, ветка `exp/compose-desktop`. Обновляй строку при каждом изменении функции.
 

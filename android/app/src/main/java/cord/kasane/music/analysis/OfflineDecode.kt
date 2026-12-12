@@ -40,8 +40,7 @@ object OfflineDecode {
                 val inRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                 val channels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT))
                     format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
-                val stride = maxOf(1, inRate / targetRate)
-                var frameCursor = 0L
+                val resampler = AnalysisResampler(inRate, targetRate)
                 var block = FloatArray(4096)
                 var blockPos = 0
                 var inputDone = false
@@ -75,14 +74,13 @@ object OfflineDecode {
                                 var mono = 0f
                                 for (ch in 0 until channels) mono += out.short / 32768f
                                 mono /= channels
-                                if (frameCursor % stride == 0L) {
-                                    block[blockPos++] = mono
+                                resampler.push(mono) { sample ->
+                                    block[blockPos++] = sample
                                     if (blockPos == block.size) {
                                         sink(block)
                                         block = FloatArray(4096); blockPos = 0
                                     }
                                 }
-                                frameCursor++
                             }
                         }
                         codec.releaseOutputBuffer(outIdx, false)

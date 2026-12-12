@@ -57,7 +57,7 @@ class AutomixEchoProcessorTest {
         p.queueInput(input)
         val out = drain(p)
         val exp = ShortArray(expect.remaining() / 2).also { for (i in it.indices) it[i] = expect.short }
-        for (i in exp.indices) assertEquals("bypass sample $i", exp[i].toDouble(), out[i].toDouble(), 1.0)
+        for (i in exp.indices) assertEquals("bypass sample $i", exp[i].toDouble(), out[i].toDouble(), 0.0)
     }
 
     @Test fun `gain stage reaches target and smooths`() {

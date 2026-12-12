@@ -92,6 +92,45 @@ preserve JNI and pass the reference test on every target. No custom binary ships
 See [custom builds](https://onnxruntime.ai/docs/build/custom.html) and
 [reduced operator configuration](https://onnxruntime.ai/docs/reference/operators/reduced-operator-config-file.html).
 
+## Offline playback CPU
+
+Android reuses the current DSP version when the measured duration agrees with the track
+(within 8% when metadata is available). Missing neural features still trigger excerpt
+capture. The tap checks again at completion so a decode that finished while playing wins.
+For 48 kHz input the old integer stride produced 24,000 samples per second on a 22,050 Hz
+clock. The tap and offline decoder now interpolate on the target clock. At 44.1 kHz they
+still select the original even frames. This conversion affects analysis only.
+
+The shared FFT uses immutable cosine and sine tables for 512 and 2,048 samples
+(10 KiB of float data in total). A radix-2 stage indexes every N/length element of
+its table. FFT size, hop, window, selected excerpts, inference patches and heads are unchanged.
+
+### Measurement method
+
+Mi Pad 4, Android API 36, isolated ART process with debug DEX and a silent output sink.
+Decode the same 10-second stereo AAC file (44.1 kHz, synthetic two-tone signal) through
+MediaExtractor and MediaCodec at playback speed. Feed PCM to AnalysisTap and the idle
+AutomixEchoProcessor. After one unpaced warm-up, run each mode three times. Smart Mix
+selects five tracks from 200 offline candidates once per run. The active case also captures
+excerpts and runs one concurrent offline decode with DSP and real MusiCNN inference.
+The warm-cache case supplies a matching DSP result to the tap and requires no neural work.
+
+Mean CPU is process CPU time divided by elapsed time, with 100% equal to one core.
+Peak is the maximum observed over approximately one second using process ticks and uptime.
+These figures exclude Compose, the media session, AudioTrack and system codec processes.
+They do not predict total CPU use of an installed release or battery life.
+
+| Mode | Mean before | Mean after | Peak before | Peak after |
+|---|---:|---:|---:|---:|
+| Plain playback | 42.0% | 32.4% | 51.0% | 41.0% |
+| Smart Mix | 42.0% | 32.4% | 51.0% | 41.3% |
+| Smart Mix with a background MusiCNN job | 72.2% | 64.0% | 134.0% | 126.2% |
+| Smart Mix with cached analysis | 43.5% | 29.1% | 51.0% | 33.3% |
+
+On a cache hit the tap used 1224 ms of thread CPU per ten seconds before the change
+and 7 ms afterwards. A background job still produces a burst of CPU activity. The test
+fixture produced matching DSP and embedding checksums before and after the change.
+
 ## Runtime selection
 
 The Linux JAR retains Linux x64 and ARM64 natives (11,804,558 bytes instead of 92,987,839).

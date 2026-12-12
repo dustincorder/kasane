@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reuse Android playback analysis and preserve full results on skips. Correct the analysis clock
+  for 48 kHz audio and pass PCM through unchanged when echo and gain processing are idle.
+- Reuse FFT coefficients on Android and Linux without reducing spectral resolution or MusiCNN coverage.
+
 - Linux media controls report short seeks and ignore stale or out-of-bounds position requests.
 
 - Desktop rejects mismatched audio slices and stops on empty responses during streaming.

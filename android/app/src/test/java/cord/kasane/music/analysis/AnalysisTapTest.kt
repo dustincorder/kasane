@@ -99,6 +99,62 @@ class AnalysisTapTest {
         assertEquals(0, calls)
     }
 
+    @Test fun `skipping a track does not persist partial DSP over a full result`() {
+        var calls = 0
+        val tap = AnalysisTap(onDone = { _, _ -> calls++ })
+        tap.flush(44100, 2, C.ENCODING_PCM_16BIT)
+        tap.beginTrack("skipped", 180.0)
+        tap.handleBuffer(pcm16(440.0, 2f, 44100))
+        tap.finish()
+        assertEquals(0, calls)
+    }
+
+    @Test fun `cached DSP skips playback analysis but still guides missing neural excerpts`() {
+        val known = TrackAnalysis(TrackAnalysis.ALGO_VERSION, durationSec = 7f)
+        val clips = mutableListOf<FloatArray>()
+        val tap = AnalysisTap(onDone = { _, _ -> error("recomputed cached DSP") },
+            cachedAnalysis = { known }, capture = { it == "needs-neural" }, onClip = { _, pcm -> clips += pcm })
+        tap.flush(44100, 2, C.ENCODING_PCM_16BIT)
+        val pcm = pcm16(440.0, 7f, 44100)
+        tap.beginTrack("complete", 7.0)
+        tap.handleBuffer(pcm)
+        assertEquals(0, pcm.position())
+        tap.beginTrack("needs-neural", 7.0)
+        tap.handleBuffer(pcm)
+        tap.finish()
+        assertEquals(6 * 22050, clips.single().size)
+    }
+
+    @Test fun `stale or short entries do not suppress fresh analysis`() {
+        val done = mutableListOf<String>()
+        val tap = AnalysisTap(onDone = { id, _ -> done += id }, cachedAnalysis = { id ->
+            if (id == "old") TrackAnalysis(TrackAnalysis.ALGO_VERSION - 1, durationSec = 3f)
+            else TrackAnalysis(TrackAnalysis.ALGO_VERSION, durationSec = 1f)
+        })
+        tap.flush(44100, 2, C.ENCODING_PCM_16BIT)
+        for (id in listOf("old", "short")) {
+            tap.beginTrack(id, 3.0)
+            tap.handleBuffer(pcm16(440.0, 3f, 44100))
+            tap.finish()
+        }
+        assertEquals(listOf("old", "short"), done)
+    }
+
+    @Test fun `48 kHz analysis keeps the real duration and is reusable`() {
+        var known: TrackAnalysis? = null
+        val tap = AnalysisTap(onDone = { _, analysis -> known = analysis }, cachedAnalysis = { known })
+        tap.flush(48000, 2, C.ENCODING_PCM_16BIT)
+        val pcm = pcm16(440.0, 3f, 48000)
+        tap.beginTrack("opus", 3.0)
+        tap.handleBuffer(pcm)
+        tap.finish()
+        assertEquals(3f, known!!.durationSec, .001f)
+        pcm.rewind()
+        tap.beginTrack("opus", 3.0)
+        tap.handleBuffer(pcm)
+        assertEquals(0, pcm.position())
+    }
+
     @Test fun `switching tracks finishes the previous one`() {
         val done = mutableListOf<String>()
         val tap = AnalysisTap(onDone = { id, _ -> done += id })
