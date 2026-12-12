@@ -1110,10 +1110,13 @@ private fun NowPlayingControlDeck(
                         maxLines = if (compactVertical) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val albumName = track.album?.takeIf(String::isNotBlank) ?: links?.album?.title
+                    val albumName = links?.album?.title?.takeIf(String::isNotBlank) ?: track.album
+                    val linkedArtist = links?.artist?.title?.takeIf(String::isNotBlank)
+                    val artistName = if (track.artist.isBlank() || track.artist.equals(albumName, ignoreCase = true))
+                        linkedArtist.orEmpty() else track.artist
                     TrackByline(
-                        artist = track.artist,
-                        album = albumName,
+                        artist = artistName,
+                        album = albumName?.takeIf { artistName.isNotBlank() },
                         links = links,
                         style = if (compactVertical) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
                         onOpen = onCloseAndOpen,

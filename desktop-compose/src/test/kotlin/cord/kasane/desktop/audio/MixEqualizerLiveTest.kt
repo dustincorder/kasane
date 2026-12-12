@@ -14,8 +14,8 @@ import java.io.File
 
 /** Opt-in real mpv, generated local audio, null output; no user files/network. */
 class MixEqualizerLiveTest {
-    private fun wave(file: File, frequency: Double) {
-        val frames = 48000 * 15
+    private fun wave(file: File, frequency: Double, seconds: Int = 15) {
+        val frames = 48000 * seconds
         val b = ByteBuffer.allocate(44 + frames * 2).order(ByteOrder.LITTLE_ENDIAN)
         b.put("RIFF".toByteArray()); b.putInt(36 + frames * 2); b.put("WAVEfmt ".toByteArray())
         b.putInt(16); b.putShort(1); b.putShort(1); b.putInt(48000); b.putInt(96000); b.putShort(2); b.putShort(16)
@@ -88,6 +88,36 @@ class MixEqualizerLiveTest {
             println("LIVE_MIX_EQ_PASS handoff=$atHandoff continued=$after volume=0")
         } finally { engine.close(); scope.cancel(); root.deleteRecursively() }
     }
+    @Test fun sixSecondSeekReplay() = runBlocking {
+        assumeTrue(System.getenv("KASANE_DSP_LIVE") == "1")
+        val root = createTempDirectory("mix-rewind").toFile()
+        try {
+            File(root, "settings.json").writeText("""{"offlineOnly":true,"connectEnabled":false,"enrichMetadata":false,"onboardingDone":true,"sessionMode":"GUEST","volume":0.0,"mixMode":"AUTOMIX","mixCrossfadeSec":6.0}""")
+            cord.kasane.desktop.DesktopApp(audioOutput = "null", root = root, autoStartConnect = false).use { app ->
+                app.player.setVolume(0f)
+                app.localLibrary.importFiles(listOf(File(root,"a.wav").also { wave(it,220.0,42) },
+                    File(root,"b.wav").also { wave(it,330.0,42) }))
+                val tracks = app.localLibrary.tracks.value
+                val outro = cord.kasane.music.analysis.Segment(23f,42f,1,2)
+                val dsp = cord.kasane.music.analysis.TrackAnalysis(cord.kasane.music.analysis.TrackAnalysis.ALGO_VERSION,
+                    durationSec = 42f, structure = listOf(outro))
+                tracks.forEach { app.analysis.cache.put(it.id,dsp,512L) }
+                app.player.playCollection(tracks)
+                withTimeout(15000) { app.player.state.first { it.isPlaying && it.positionSec > .2 } }
+                app.player.seek(21.0)
+                withTimeout(22000) { app.player.state.first { (it.liveTransition?.progress ?: 0f) > .08f } }
+                println("first fade ${app.player.state.value.positionSec}")
+                app.player.seek(20.0)
+                assertNull(app.engine.transitionProgress)
+                delay(11500)
+                println("after rewind index=${app.player.state.value.index} position=${app.player.state.value.positionSec}")
+                assertEquals(0, app.player.state.value.index)
+                withTimeout(15000) { app.player.state.first { it.index == 1 && it.isPlaying } }
+                Unit
+            }
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun `real player replays a cancelled mix and keeps incoming position`() = runBlocking {
         assumeTrue(System.getenv("KASANE_DSP_LIVE") == "1")
         val root = createTempDirectory("kasane-player-mix-live").toFile()

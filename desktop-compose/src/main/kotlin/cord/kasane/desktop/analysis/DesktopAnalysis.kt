@@ -138,6 +138,7 @@ class DesktopAnalysis(
     }
 
     internal fun settleJob(trackId: String, ok: Boolean) {
+        lookAheadIds.remove(trackId)
         if (inFlight.remove(trackId)) {
             if (ok) workEvents?.jobCompleted() else workEvents?.jobFailed()
         }

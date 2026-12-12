@@ -97,7 +97,7 @@ class DesktopAutomix(
     fun signature(settings: AutomixSettings): String {
         val session = runCatching { intelligence.sessionMood.value }.getOrNull()
         return cord.kasane.music.automix.SmartMixQueue.signature(settings, session?.vector?.takeIf { it.confidence > 0f },
-            session?.mode == cord.kasane.music.profile.MoodMode.MANUAL) + "|${intelligence.neuralEnabled}"
+            session?.mode == cord.kasane.music.profile.MoodMode.MANUAL) + "|${session?.vector?.weights}|${intelligence.neuralEnabled}"
     }
 
     /** One pool by connectivity: YouTube Music radio while online, the local library offline (never both). */

@@ -1148,7 +1148,8 @@ private fun HistoryTab(
     onOpenHome: (() -> Unit)? = null,
 ) {
     val local by app.library.history.collectAsState()
-    val (load, retry) = rememberLoad(signedIn) {
+    val revision by app.historyRevision.collectAsState()
+    val (load, retry) = rememberLoad(signedIn, revision) {
         if (!signedIn) null else CatalogJsonParser.page(
             app.catalog.request("browse", buildJsonObject { put("browseId", "FEmusic_history") }, app.account.session()),
         )

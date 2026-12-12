@@ -187,6 +187,7 @@ class DesktopApp(
                 }
             }
         })
+    val historyRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
     val player = DesktopPlayer(scope, engine, streams, cord.kasane.desktop.playback.RadioSource(catalog::radioPage), library,
         skippedIntervals = ::skippedIntervals,
         requestSegments = { id -> if (settings.prefs.value.skipNonMusic) musicSegments.request(id) },
@@ -207,7 +208,10 @@ class DesktopApp(
         onCountedPlay = { track, stream, positionSec, durationSec ->
             // Counted plays report back to YouTube's watch endpoints so the signed-in history feed
             // picks them up — the same ping the web client sends, fire-and-forget.
-            if (!track.isLocal) scope.launch(Dispatchers.IO) { watchReporter.report(track.id, positionSec, durationSec, stream?.itag ?: 0) }
+            if (!track.isLocal) scope.launch(Dispatchers.IO) {
+                if (watchReporter.report(track.id, positionSec, durationSec, stream?.itag ?: 0))
+                    historyRevision.value = System.nanoTime()
+            }
         })
     /** Saved queue/position/modes survive restarts; restores into `player` at construction. */
     val playbackPersistence = cord.kasane.desktop.playback.PlaybackPersistence(
@@ -226,6 +230,7 @@ class DesktopApp(
             player.crossfadeSec = p.crossfadeSec
             player.mixSettings = DesktopSettings.automixSettingsOf(p)
         } }
+        scope.launch { intelligence.sessionMood.collect { player.onMoodChanged() } }
     }
     init {
         // Now that the player exists the analyzer can yield to active playback.

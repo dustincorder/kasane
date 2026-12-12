@@ -218,7 +218,12 @@ object CatalogJsonParser {
             if (id.isBlank()) null else {
                 // longBylineText is "Artist • Album • Year": split it instead of storing the whole line as the artist.
                 val by = bylineFromParts(bylineParts(it.optJsonObject("longBylineText")))
+                val length = text(it.optJsonObject("lengthText")).trim()
+                val seconds = if (length.matches(Regex("""\d+(?::\d{2}){1,2}""")))
+                    length.split(':').fold(0.0) { total, part -> total * 60 + part.toDouble() }
+                else it.optString("lengthSeconds").toDoubleOrNull() ?: 0.0
                 Track(id, text(it.optJsonObject("title")), by.artist ?: stripTypeLabel(text(it.optJsonObject("shortBylineText"))), by.album,
+                    durationSeconds = seconds,
                     thumbnailUri = ThumbnailJsonParser.bestUrl(it.optJsonObject("thumbnail")))
             }
         }.distinctBy { it.id }

@@ -12,6 +12,7 @@ import cord.kasane.music.provider.RadioPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -110,7 +111,7 @@ class DesktopPlayer(
     /** The stream that fed the engine for the current track; its tracking URLs report the counted play. */
     private var lastStream: PlaybackStream? = null
     /** Track ids already counted toward history this run — a repeat does not recount. */
-    private val countedPlays = mutableSetOf<String>()
+    @Volatile private var countedPlay: String? = null
     /** Which path served the current track (verified, ios-hls, guest); for diagnostics. */
     val lastSource: String get() = streams.lastSource
     /** Why the verified path was skipped for the current track, if it was (no URLs or credentials in it). */
@@ -217,11 +218,17 @@ class DesktopPlayer(
         val measured = settings.mode != MixMode.CROSSFADE
         val outA = if (measured) analysisOfPair(track.id) else null
         val inA = if (measured) analysisOfPair(next.id) else null
+        // An outro is a region, not permission to discard the rest of a long ending.
+        // Use the actual deck duration and retain beat snapping near the audible tail.
+        val tail = s.durationSec - baseFade - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC
         val geoPoints = if (!measured) null else cord.kasane.music.automix.AutomixEngine.transitionPoints(
             outA, inA, baseFade, s.durationSec)
+        val exit = geoPoints?.outroStartSec?.takeIf { it in (tail - .75)..tail }
+            ?: outA?.takeIf { measured }?.beatSectionAt(tail.toFloat())
+                ?.snapCandidates((tail - .75).toFloat(), .75f)?.maxOfOrNull { it.first.toDouble() }
+            ?: tail.coerceAtLeast(0.0)
         val pointsObj = cord.kasane.music.automix.TransitionPoints(
-            outroStartSec = geoPoints?.outroStartSec?.takeIf { it > 0.25 } ?:
-            (s.durationSec - baseFade - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0),
+            outroStartSec = exit,
             introStartSec = geoPoints?.introStartSec ?: 0.0,
             fadeSec = geoPoints?.fadeSec ?: baseFade,
             structureBased = geoPoints?.structureBased == true,
@@ -328,6 +335,15 @@ class DesktopPlayer(
      * of the system region of the upcoming queue becomes the best chain of picks and the rest keeps its order behind it. The
      * current track and everything the listener queued stay untouched.
      */
+    internal fun onMoodChanged() = synchronized(mixLock) {
+        val current = _state.value.current ?: return@synchronized
+        if (mixSettings.mode != MixMode.SMART_MIX || mixOverlapStartedFor != null) return@synchronized
+        smartPickJob?.cancel()
+        smartBackoffUntil = 0L
+        smartSignature = null
+        maintainSmartTail(current, mixSettings)
+    }
+
     private fun maintainSmartTail(current: Track, settings: AutomixSettings) {
         val mix = automix ?: return
         if (smartPickJob?.isActive == true || System.currentTimeMillis() < smartBackoffUntil) return
@@ -344,6 +360,7 @@ class DesktopPlayer(
             val exclude = st.queue.take(st.index + 1).map { it.id }.toSet() + userIds
             val picks = runCatching { mix.rankTail(current, settings, recent, exclude, SmartMixQueue.LOOKAHEAD,
                 queuedSystem = upcoming.filter { it.id in systemIds }) }.getOrDefault(emptyList())
+            if (!isActive || trigger != SmartMixQueue.trigger(current.id, mix.signature(mixSettings))) return@launch
             if (picks.isEmpty()) { smartBackoffUntil = System.currentTimeMillis() + 30_000; smartSignature = null; lastMixEvent = "smarttail:none"; return@launch }
             val now = _state.value
             if (now.current?.id != current.id || now.queue.drop(now.index + 1).map { it.id } != upcoming.map { it.id }) { smartSignature = null; return@launch }
@@ -477,9 +494,9 @@ class DesktopPlayer(
                 if (!s.paused && !s.idle) scrobbler?.playbackProgress(s.positionSec, s.durationSec)
                 // A listen counts once the position crosses the shared threshold — never on load or a skip.
                 val track = _state.value.current
-                if (track != null && !s.idle && track.id !in countedPlays &&
+                if (track != null && !s.idle && !s.paused && track.id != countedPlay &&
                     cord.kasane.music.playback.PlayThreshold.counts(s.positionSec, track.durationSeconds)) {
-                    countedPlays += track.id
+                    countedPlay = track.id
                     library.recordPlayed(track)
                     onCountedPlay(track, lastStream, s.positionSec, s.durationSec.takeIf { it > 0 } ?: track.durationSeconds)
                 }
@@ -526,7 +543,7 @@ class DesktopPlayer(
         loadRadio(context, track.id, null)
     }
 
-    /** A list (album, playlist, liked songs) in its own order; shuffle only picks the start. */
+    /** A fresh shuffle has no played prefix. Preserve the original for unshuffle. */
     fun playCollection(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false) {
         val start = QueuePolicy.collectionStart(tracks, shuffle) { (0 until it).random() } ?: return
         radioContext = null
@@ -534,8 +551,10 @@ class DesktopPlayer(
         unshuffled = null
         synchronized(radioAdded) { radioAdded.clear() }
         smartSignature = null
-        setQueue(start.items, if (shuffle) start.startIndex else startIndex.coerceIn(0, start.items.lastIndex), shuffle = false)
-        if (shuffle) toggleShuffle()
+        if (shuffle) {
+            unshuffled = start.items
+            setQueue(start.items.shuffled(), 0, shuffle = true)
+        } else setQueue(start.items, startIndex.coerceIn(0, start.items.lastIndex), shuffle = false)
     }
 
     @Synchronized
@@ -556,6 +575,10 @@ class DesktopPlayer(
                     QueuePolicy.dropSeedAliases(page.tracks, radioSeed), QueuePolicy.LIMIT - s.queue.size)
                 synchronized(radioAdded) { additions.forEach { radioAdded += it.id } }
                 s.copy(queue = s.queue + additions)
+            }
+            val queue = _state.value
+            if (radioContext == context && mixSettings.mode in setOf(MixMode.AUTOMIX, MixMode.SMART_MIX)) {
+                automix?.prefetchAnalysis(queue.queue.drop(queue.index + 1).take(3))
             }
         }
     }
@@ -585,6 +608,7 @@ class DesktopPlayer(
                 val stream = streams.resolve(track.id, forceRefresh)
                 if (_state.value.current?.id != track.id) return@launch
                 lastStream = stream
+                if (!forceRefresh) countedPlay = null
                 engine.load(stream.url, stream.userAgent, startSec, play)
                 if (streams.lastSource != "verified" && streams.lastSource != "offline") {
                     val why = streams.lastSourceNote.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
@@ -666,6 +690,7 @@ class DesktopPlayer(
         st.current?.let(::recordCompletion)
         resetMix()
         lastStream = stream
+        countedPlay = null
         val status = engine.status.value
         _state.update { it.copy(index = nextIndex, positionSec = status.positionSec,
             durationSec = status.durationSec, isLoading = status.buffering, error = null) }

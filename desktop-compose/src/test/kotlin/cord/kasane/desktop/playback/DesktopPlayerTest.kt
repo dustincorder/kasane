@@ -97,6 +97,37 @@ class DesktopPlayerTest {
 
     private fun tracks(prefix: String, n: Int) = (1..n).map { track("$prefix$it") }
 
+    @Test fun radioCarriesLengthForLookAhead() {
+        val row = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"playlistPanelVideoRenderer":{"videoId":"abcdefghijk","lengthText":{"simpleText":"3:41"}}}"""
+        ) as kotlinx.serialization.json.JsonObject
+        assertEquals(221.0, cord.kasane.music.provider.CatalogJsonParser.radio(row).tracks.single().durationSeconds)
+    }
+
+    @Test fun shuffledCollectionHasNoAlreadyPlayedPrefix() = runTest {
+        val r = rig()
+        val items = tracks("local", 30)
+        repeat(5) {
+            r.player.playCollection(items, shuffle = true)
+            assertEquals(0, r.player.state.value.index)
+            assertEquals(items.toSet(), r.player.state.value.queue.toSet())
+            r.player.toggleShuffle()
+            assertEquals(items, r.player.state.value.queue)
+        }
+        r.done()
+    }
+
+    @Test fun replayCountsAgainButPositionTicksDoNot() = runTest {
+        val r = rig()
+        repeat(2) {
+            r.player.playCollection(listOf(track("song")))
+            r.engine.seek(100.0)
+            r.engine.seek(101.0)
+        }
+        assertEquals(2, r.library.history.value.single().plays)
+        r.done()
+    }
+
     @Test fun singleTrackStartsRadioContext() = runTest {
         val r = rig(); r.radioPages += RadioPage(tracks("r", 5), "cont1")
         val t = track("seed")
