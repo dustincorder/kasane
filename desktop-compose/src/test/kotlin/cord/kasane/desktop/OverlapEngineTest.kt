@@ -26,6 +26,7 @@ private class FakeEngine : AudioEngine {
     val volumes = mutableListOf<Double>()
     @Volatile var pausedNow = true
     fun emitStatus(s: AudioEngine.Status) { _status.value = s }
+    fun eof() { _events.tryEmit(AudioEngine.Event.Ended) }
     override fun load(url: String, userAgent: String?, startSec: Double, play: Boolean) {
         log += "load:$url@$startSec"; pausedNow = !play
         _status.value = AudioEngine.Status(positionSec = startSec, durationSec = 200.0, idle = false, paused = !play)
@@ -38,6 +39,17 @@ private class FakeEngine : AudioEngine {
 }
 
 class OverlapEngineTest {
+    @Test fun `early EOF retires the old ramp before the next deck is active`() = harness { engine, decks, _ ->
+        engine.load("A", null, 0.0, true)
+        engine.prepareOverlap("B", null, 4.0, "B")
+        engine.beginOverlap(5.0)
+        delay(150)
+        decks.first().eof()
+        delay(200)
+        assertEquals(null, engine.transitionProgress)
+        assertEquals(100.0, decks.last().volumes.last(), .001)
+        assertEquals(1, decks.first().log.count { it == "close" })
+    }
     private fun harness(block: suspend (OverlapEngine, MutableList<FakeEngine>, CoroutineScope) -> Unit) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val fakes = mutableListOf<FakeEngine>()

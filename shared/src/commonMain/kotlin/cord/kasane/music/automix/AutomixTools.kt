@@ -190,8 +190,9 @@ object AutomixTools {
      */
     fun tempoSyncRatio(bpmA: Double, bpmB: Double): Pair<Float, Boolean> {
         if (bpmA <= 0 || bpmB <= 0) return 1.0f to false
-        val needed = (bpmA / bpmB).coerceIn(0.94, 1.06)
-        val residual = abs(bpmB * needed - bpmA) / bpmA
+        val folded = listOf(bpmB, bpmB * 2, bpmB / 2).minBy { abs(it - bpmA) }
+        val needed = (bpmA / folded).coerceIn(0.94, 1.06)
+        val residual = abs(folded * needed - bpmA) / bpmA
         return if (residual <= 0.01) needed.toFloat() to true else 1.0f to false
     }
 

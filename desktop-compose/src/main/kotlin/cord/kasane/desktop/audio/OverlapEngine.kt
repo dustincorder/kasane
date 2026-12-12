@@ -283,6 +283,12 @@ class OverlapEngine(
 
     /** Promote by the prepared run token, never by a freshly resolved signed URL. */
     private fun promote(incoming: Instance, play: Boolean) {
+        // EOF can promote between any two envelope writes. Retire both ramp references
+        // before publishing the new active deck, including for an in-place URL flip.
+        rampJob?.cancel()
+        rampOutgoing = null
+        rampIncoming = null
+        transitionProgress = null
         val outgoing = active
         active = incoming; standby = null
         active.fadeFactor = 1.0

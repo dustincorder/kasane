@@ -14,6 +14,17 @@ import org.junit.Test
 /** Execution-planning verification: tool selection matrix, tempo-sync ≤1% rule,
  *  loudness clamping, envelope shapes. Pure shared — no players. */
 class AutomixToolsTest {
+    @Test fun `half time tempo sync and phase survive the EOF safety margin`() {
+        val (ratio, synced) = AutomixTools.tempoSyncRatio(120.0, 61.0)
+        assertTrue(synced)
+        assertEquals(120.0, ratio * 122.0, .001)
+        fun track(phase: Float) = TrackAnalysis(5, durationSec = 100f, bpm = 120f,
+            beatSections = listOf(BeatSection(0f, 100f, 120f, phase, .9f)))
+        val points = AutomixEngine.transitionPoints(track(.4f), track(.2f), 8.0, 100.0)
+        assertTrue(points.outroStartSec <= 90.8)
+        assertEquals(.4, points.outroStartSec % .5, .001)
+        assertEquals(.2, points.introStartSec % .5, .001)
+    }
 
     private fun analysis(bpm: Float = 120f, vocal: List<VocalSection> = emptyList(),
         grid: Boolean = true, lufs: Float = -12f, dur: Float = 200f) = TrackAnalysis(

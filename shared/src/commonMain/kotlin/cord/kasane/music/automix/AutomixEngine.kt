@@ -587,7 +587,10 @@ object AutomixEngine {
         // has no confident sections and simply keeps its structural/fallback points.
         fun snap(analysis: TrackAnalysis, positionSec: Double): Pair<Double, Boolean> {
             val section = analysis.beatSectionAt(positionSec.toFloat()) ?: return positionSec to false
+            val latest = if (analysis === outgoing && durationSec > fadeSec * 2)
+                durationSec - fadeSec - EOF_SAFETY_MARGIN_SEC else Double.POSITIVE_INFINITY
             val cands = section.snapCandidates((positionSec - 0.75).toFloat(), 1.5f)
+                .filter { it.first >= 0f && it.first <= latest }
             if (cands.isEmpty()) return positionSec to false
             val best = cands.minByOrNull { (t, prio) -> prio * 10_000 + (kotlin.math.abs(t - positionSec) * 1000).toInt() }
                 ?: return positionSec to false

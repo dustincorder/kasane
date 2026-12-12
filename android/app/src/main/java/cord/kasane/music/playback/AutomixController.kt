@@ -145,7 +145,8 @@ class AutomixController(
                     // level (never a dip to zero, which punches a hole; never an instant jump to
                     // full, which slams the loudness) and glides to full over a short settle.
                     val inFr = lastInFraction.coerceIn(0f, 1f)
-                    player.volume = userVolumeAtFade * inFr
+                    // Keep the already audible copy alone until the main decoder advances.
+                    player.volume = 0f
                     val released = sb
                     standby = null
                     handoffStandby = released
@@ -170,7 +171,7 @@ class AutomixController(
                         val steps = 8
                         for (i in 1..steps) {
                             val f = i / steps.toFloat()
-                            player.volume = userVolumeAtFade * (startIn + (1f - startIn) * f)
+                            player.volume = userVolumeAtFade * f
                             released.volume = userVolumeAtFade * inFr * (1f - f)
                             delay(50)
                         }
@@ -501,8 +502,11 @@ class AutomixController(
         }
 
         if (positionSec >= schedule.fadeStartSec && fadeStartedFor != boundaryKey && primedFor == boundaryKey) {
+            if (standby?.playbackState != Player.STATE_READY) return
+            val available = minOf(schedule.fadeSec, durationMs / 1000.0 - positionSec - .1)
+            if (available < .1) return
             fadeStartedFor = boundaryKey
-            beginFade(boundaryKey, nextIndex, schedule)
+            beginFade(boundaryKey, nextIndex, schedule.copy(fadeSec = available))
         }
     }
 

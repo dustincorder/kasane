@@ -118,6 +118,9 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
 
     private fun handle(msg: JsonObject) {
         when (msg["event"]?.jsonPrimitive?.contentOrNull) {
+            // paused-for-cache may stay false across loadfile, so no property-change
+            // is guaranteed to clear the optimistic buffering flag set by load().
+            "playback-restart" -> _status.update { it.copy(buffering = false, idle = false) }
             "property-change" -> {
                 val data = msg["data"] as? JsonPrimitive
                 when (msg["name"]?.jsonPrimitive?.contentOrNull) {

@@ -145,6 +145,8 @@ class DesktopPlayer(
     private var mixPlan: cord.kasane.music.automix.AutomixTools.ExecutionPlan? = null
     private var mixSafeGeometry: cord.kasane.music.automix.TransitionPoints? = null
     private var mixPlanFor: Pair<String, String>? = null
+    private var plannedOut: cord.kasane.music.analysis.TrackAnalysis? = null
+    private var plannedIn: cord.kasane.music.analysis.TrackAnalysis? = null
     private var mixPrimingFor: String? = null
     private var mixPreparedFor: String? = null
     private var mixOverlapStartedFor: String? = null
@@ -209,7 +211,11 @@ class DesktopPlayer(
         // The transition plan: tool auto-selection + tempo-sync + loudness from the shared
         // AutomixTools core (Sona-wave). Computed once per pair — analyses are stable.
         val baseFade = settings.crossfadeSec
-        val geoPoints = if (settings.mode == MixMode.CROSSFADE) null else mix.pointsFor(track.id, next.id, baseFade)
+        val measured = settings.mode != MixMode.CROSSFADE
+        val outA = if (measured) analysisOfPair(track.id) else null
+        val inA = if (measured) analysisOfPair(next.id) else null
+        val geoPoints = if (!measured) null else cord.kasane.music.automix.AutomixEngine.transitionPoints(
+            outA, inA, baseFade, s.durationSec)
         val pointsObj = cord.kasane.music.automix.TransitionPoints(
             outroStartSec = geoPoints?.outroStartSec?.takeIf { it > 0.25 } ?:
             (s.durationSec - baseFade - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0),
@@ -219,10 +225,10 @@ class DesktopPlayer(
             reason = geoPoints?.reason ?: "time-based").let { mix.safePoints(it, track, next, s.durationSec) } ?: return
         if (mixSafeGeometry != null && mixSafeGeometry != pointsObj && mixOverlapStartedFor == null) cancelMix()
         mixSafeGeometry = pointsObj
-        if (mixPlan == null) {
-            val analyses = mix.takeIf { settings.mode != MixMode.CROSSFADE }
-            val outA = analyses?.let { analysisOfPair(track.id) }
-            val inA = analyses?.let { analysisOfPair(next.id) }
+        if (mixOverlapStartedFor != null) return
+        if (mixPlan == null || plannedOut !== outA || plannedIn !== inA) {
+            plannedOut = outA
+            plannedIn = inA
             mixPlan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pointsObj)
             mixPlanFor = track.id to next.id
             // Surface planned transition explainability to the Queue UI right away
@@ -250,12 +256,17 @@ class DesktopPlayer(
         if (mixPrimingFor != next.id && mixPreparedFor != next.id && s.positionSec >= (outroStart - PREP_LEAD_SEC).coerceAtLeast(0.0))
             primeOverlap(track, next, introStart)
         if (mixPreparedFor == next.id && mixOverlapStartedFor != next.id && s.positionSec >= outroStart) {
+            val ready = ov.standbyStatus() ?: return
+            if (ready.idle || ready.buffering || ready.durationSec <= 0) return
+            val remainingFade = minOf(fadeSec, s.durationSec - s.positionSec - .1,
+                (ready.durationSec - ready.positionSec) / plan.incomingSpeed - .1)
+            if (remainingFade < .1) return
             mixOverlapStartedFor = next.id
             // DSP execution of the shared plan — mpv audio filters and gain offsets on the decks.
             if (plan.incomingSpeed != 1.0f) ov.applyTempoSync(plan.incomingSpeed.toDouble())
             if (plan.incomingGain != 1.0f) ov.applyIncomingGain(20.0 * kotlin.math.log10(plan.incomingGain.toDouble()))
             plan.echo?.let { ov.applyEchoOut(it.delayMs, it.feedback.toDouble()) }
-            ov.beginOverlap(fadeSec, plan.tool)
+            ov.beginOverlap(remainingFade, plan.tool)
             val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(analysisOfPair(track.id), analysisOfPair(next.id), mix.scorePair(track, next, settings)) ?: -1
             _state.update { it.copy(transitionTool = plan.tool.name, transitionMatchPct = pct) }
             lastMixEvent = "overlap ${track.id}->${next.id} tool=${plan.tool} fade=${"%.2f".format(fadeSec)}s outro=${"%.1f".format(outroStart)}s structure=${points?.structureBased == true} match=$pct% why=[${plan.reason}] gap=${"%.3f".format(plan.tempoGapRel)} vocal=${"%.2f".format(plan.vocalConflict)}"
