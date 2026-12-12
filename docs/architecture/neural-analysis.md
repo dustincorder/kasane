@@ -5,8 +5,19 @@ Open Settings > Playback > Neural audio analysis > View pack. Review the license
 checksums, download while online, then enable MusiCNN. Disable to stop analysis without
 losing results, or delete the pack and its cached results. DSP and recommendations are independent.
 
-The low-priority worker takes the first six seconds of mono 22.05 kHz PCM during the existing
-background decode and resamples to 16 kHz. A DSP cache hit only needs a local prefix decode.
+The low-priority worker samples up to twelve three-second windows during a streaming
+decode (3,175,200 bytes of 22.05 kHz mono candidate PCM). When full, the sampler keeps
+alternate windows and doubles the stride. It selects two or three separated windows near
+25%, 50% and 75%, preferring body sections and rhythmic activity. Silence, long pauses
+and likely spoken introductions are filtered heuristically. Voice alone does not identify
+speech. With fewer than two usable windows, no neural result is stored.
+
+Each excerpt gets independent framing at 16 kHz; neither mel frames nor predictions
+cross a splice. At most three patches run, the same limit as the old six-second prefix.
+A DSP cache hit now requires streaming through the local file rather than just decoding
+the prefix, but does not recompute DSP. Android playback uses captured PCM at track
+completion or transition and rejects captures shorter than 80% of a known duration.
+Cache revision `mono22050-structure-v2` invalidates old prefix results.
 No additional stream is requested. Audio excerpts are not persisted. Results are keyed by
 track ID, pack version and preprocessing revision, capped at 4096 files and aged out at
 startup after 90 days. Disabling stops work between inference calls; each graph is closed
@@ -131,6 +142,27 @@ Across 60 excerpts, danceability exceeded 0.99 on 59; sad and relaxed were outsi
 [0.01, 0.99] on 40 and 38 respectively. Happy and aggressive had more spread but no
 ground truth. DEAM rank correlations between excerpts were only 0.45 and 0.42.
 Do not use these scores as ranking targets without independent validation.
+
+## Excerpt stability
+
+On 30 local recordings (at most 420 seconds each), compare the original input with
+the same PCM starting six seconds later. Recompute DSP for each input. All recordings
+were longer than 137 seconds: candidate grids were multiples of at least 12 seconds,
+so three-second windows never overlapped across the two runs. Each run used three
+patches. These are repeatability measurements, not accuracy against mood labels.
+
+| Metric | First six seconds | Structure v2 |
+|---|---:|---:|
+| Median same-track embedding cosine | 0.884 | 0.969 |
+| Median different-track cosine | 0.514 | 0.708 |
+| Same-track first among 30 | 21 | 27 |
+| Valence mean absolute difference | 0.661 | 0.338 |
+| Arousal | 0.711 | 0.318 |
+| Happy | 0.236 | 0.122 |
+| Sad | 0.221 | 0.076 |
+| Relaxed | 0.285 | 0.080 |
+| Aggressive | 0.090 | 0.097 |
+| Danceability | 0.130 | 0.022 |
 
 ## Next steps
 1. Validate against labelled music and test longer excerpts.

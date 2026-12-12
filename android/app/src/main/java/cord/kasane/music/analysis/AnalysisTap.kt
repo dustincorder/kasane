@@ -29,19 +29,18 @@ class AnalysisTap(
     private var sourceRate = 0
     @Volatile private var clip: Clip? = null
 
-    private class Clip(val id: String) {
-        val samples = FloatArray(TARGET_RATE * 6)
-        var pos = 0
+    private class Clip(val expectedSec: Double) {
+        val samples = cord.kasane.music.neural.MusicExcerpts(TARGET_RATE)
         var phase = 0
     }
 
     /** Arm for a new media item. The previous track (if any) is finished first — its partial
      *  analysis is still worth caching: duration honestly reflects what was heard. */
-    fun beginTrack(id: String) {
+    fun beginTrack(id: String, expectedSec: Double = 0.0) {
         if (trackId == id) return
         finish()
         trackId = id
-        clip = if (capture(id)) Clip(id) else null
+        clip = if (capture(id)) Clip(expectedSec) else null
         analyzer = StreamingAnalyzer(targetRate)
         frameCursor = 0; blockPos = 0; block = FloatArray(1024)
     }
@@ -49,9 +48,16 @@ class AnalysisTap(
     fun finish() {
         val id = trackId; val a = analyzer ?: return
         trackId = null; analyzer = null
+        val captured = clip
         clip = null
         flushBlock(a)
-        if (id != null && a.framesAnalyzed() > 0) onDone(id, a.result())
+        if (id != null && a.framesAnalyzed() > 0) {
+            val result = a.result()
+            onDone(id, result)
+            if (captured != null && captured.samples.durationSec >= captured.expectedSec * .8) {
+                captured.samples.select(result)?.let { onClip(id, it) }
+            }
+        }
     }
 
     private fun flushBlock(a: StreamingAnalyzer) {
@@ -81,12 +87,11 @@ class AnalysisTap(
             }
             mono /= channelCount
             // Use a fractional step: 48 kHz is not an integer multiple of the worker rate.
-            if (current != null && sourceRate >= TARGET_RATE && current.pos < current.samples.size) {
+            if (current != null && sourceRate >= TARGET_RATE) {
                 current.phase += TARGET_RATE
                 if (current.phase >= sourceRate) {
                     current.phase -= sourceRate
-                    current.samples[current.pos++] = mono
-                    if (current.pos == current.samples.size && current === clip) onClip(current.id, current.samples)
+                    current.samples.push(mono)
                 }
             }
             if (frameCursor % stride == 0L) {

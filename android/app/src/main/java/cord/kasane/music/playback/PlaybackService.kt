@@ -278,7 +278,9 @@ class PlaybackService : MediaSessionService() {
                     automaticMix = automixController?.isInternalHandoff == true)
                 preJumpPositionMs = -1
                 silenceEpoch = silenceTap.beginNewTrack()
-                player.currentMediaItem?.mediaId?.let { analysisTap.beginTrack(it) }
+                val item = player.currentMediaItem
+                if (item == null) analysisTap.finish()
+                else analysisTap.beginTrack(item.mediaId, item.mediaMetadata.extras?.getDouble("durationSeconds") ?: 0.0)
                 mediaItem?.let {
                     val t = mediaItemToTrack(it)
                     recorder.trackStarted(t.id, t.artist, player.duration.coerceAtLeast(0))
@@ -297,6 +299,7 @@ class PlaybackService : MediaSessionService() {
             override fun onRepeatModeChanged(repeatMode: Int) { if (repeatMode == Player.REPEAT_MODE_OFF) fillRadio() }
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { fillRadio() }
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) analysisTap.finish()
                 if (state == Player.STATE_READY) recorder.updateDuration(player.duration.coerceAtLeast(0))
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) fillRadio()
                 if (state == Player.STATE_ENDED || state == Player.STATE_IDLE) app.scrobbler.trackStopped()

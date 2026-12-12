@@ -20,14 +20,21 @@ class Musicnn(
     @Volatile private var closed = false
     override fun close() { closed = true }
 
-    override suspend fun analyze(pcm16k: FloatArray): NeuralFeatures = withContext(dispatcher) {
+    override suspend fun analyze(pcm16k: FloatArray): NeuralFeatures = infer(pcm16k, false)
+
+    suspend fun analyzeExcerpts(pcm16k: FloatArray): NeuralFeatures {
+        require(pcm16k.size == 96000 || pcm16k.size == 144000)
+        return infer(pcm16k, true)
+    }
+
+    private suspend fun infer(pcm16k: FloatArray, separate: Boolean): NeuralFeatures = withContext(dispatcher) {
         require(pcm16k.size >= 48000 && pcm16k.all { it.isFinite() })
         check(!closed && store.pack == NeuralModelPack.ESSENTIA_MUSICNN && store.isEnabled() && store.verifyInstalled())
         val env = OrtEnvironment.getEnvironment()
         // Essentia centers the first frame at zero and discards incomplete 187-frame patches.
         val frames = (pcm16k.size - 1) / 256 + 2
         val available = 1 + (frames - 187) / 93
-        val patches = min(20, available)
+        val patches = if (separate) pcm16k.size / 48000 else min(20, available)
         val embeddings = Array(patches) { FloatArray(200) }
         val heads = Array(6) { FloatArray(2) }
         OrtSession.SessionOptions().use { options ->
@@ -45,7 +52,11 @@ class Musicnn(
                         val base = index == 0
                         // Subsample long clips on the original grid, never between patch boundaries.
                         val start = ((available - 1L) * i / max(1, patches - 1)).toInt() * 93 * 256
-                        val input = if (base) mel(pcm16k, start) else embeddings[i]
+                        val input = when {
+                            !base -> embeddings[i]
+                            separate -> mel(pcm16k, i * 48000, i * 48000)
+                            else -> mel(pcm16k, start)
+                        }
                         val shape = if (base) longArrayOf(1, 187, 96) else longArrayOf(1, 200)
                         val output = if (base) "embeddings" else session.outputNames.single()
                         OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
@@ -79,14 +90,14 @@ class Musicnn(
     }
 
     // Essentia TensorflowInputMusiCNN: Slaney spacing, unit-area power filters, log compression.
-    private fun mel(pcm: FloatArray, start: Int): FloatArray {
+    private fun mel(pcm: FloatArray, start: Int, boundary: Int = 0): FloatArray {
         val result = FloatArray(187 * 96)
         val re = FloatArray(512)
         val im = FloatArray(512)
         repeat(187) { frame ->
             for (i in re.indices) {
                 val sample = start + frame * 256 + i - 256
-                re[i] = if (sample in pcm.indices) pcm[sample] * window[i] else 0f
+                re[i] = if (sample >= boundary && sample < pcm.size) pcm[sample] * window[i] else 0f
             }
             im.fill(0f)
             val spectrum = Fft.magnitudes(re, im)

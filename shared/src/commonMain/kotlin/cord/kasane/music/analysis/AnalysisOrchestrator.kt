@@ -145,7 +145,8 @@ class AnalysisOrchestrator(
             paused = false
             runningTrackId = job.trackId
             runningJob = job
-            val reuse = cache.has(job.trackId)
+            val cached = cache.get(job.trackId)
+            val reuse = cached != null
             if (reuse && neural?.needs(job.trackId) != true) {
                 runningTrackId = null
                 runningJob = null
@@ -153,20 +154,15 @@ class AnalysisOrchestrator(
                 continue
             }
             val analyzer = if (reuse) null else StreamingAnalyzer(sampleRate)
-            val clip = if (neural?.needs(job.trackId) == true) FloatArray(sampleRate * 6) else null
-            var copied = 0
+            val clip = if (neural?.needs(job.trackId) == true) cord.kasane.music.neural.MusicExcerpts(sampleRate) else null
             var failed = false
             try {
                 if (!job.decode({ block ->
                         analyzer?.feed(block)
-                        if (clip != null && copied < clip.size) {
-                            val n = minOf(block.size, clip.size - copied)
-                            block.copyInto(clip, copied, 0, n)
-                            copied += n
-                        }
+                        clip?.feed(block)
                     },
                         { job.trackId in cancelled || job.trackId in preempted ||
-                            (reuse && (copied == clip?.size || neural?.state?.value?.enabled != true)) })) failed = true
+                            (reuse && neural?.state?.value?.enabled != true) })) failed = true
             } catch (_: Throwable) { failed = true }
             runningTrackId = null
             runningJob = null
@@ -182,9 +178,9 @@ class AnalysisOrchestrator(
                 continue
             }
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
-            if (reuse) {
+            if (cached != null) {
                 onReused(job.trackId)
-                if (!wasCancelled && !wasPreempted && clip != null && copied == clip.size) neural?.process(job.trackId, clip)
+                if (!failed && !wasCancelled && !wasPreempted) clip?.select(cached)?.let { neural?.process(job.trackId, it) }
                 continue
             }
             val result = if (!failed && !wasCancelled) analyzer?.result() else null
@@ -197,7 +193,7 @@ class AnalysisOrchestrator(
                 kotlin.math.abs(result.durationSec - expected) > maxOf(6.0, expected * 0.08)
             if (result != null && !poisoned) {
                 onResult(job.trackId, result)
-                if (clip != null && copied == clip.size) neural?.process(job.trackId, clip)
+                clip?.select(result)?.let { neural?.process(job.trackId, it) }
             }
             else onFailure(job.trackId)
         }

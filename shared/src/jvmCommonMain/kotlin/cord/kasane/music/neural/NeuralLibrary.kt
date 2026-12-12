@@ -22,15 +22,15 @@ class NeuralLibrary(
     private val lock = Mutex()
     @Volatile private var active: Musicnn? = null
     override val state = MutableStateFlow(PackState())
-    private val version = store.pack.version + ":mono22050-first6-v1"
-    private fun key(id: String) = MessageDigest.getInstance("SHA-256")
+    private val version = store.pack.version + ":mono22050-structure-v2"
+    private fun key(id: String) = "v2-" + MessageDigest.getInstance("SHA-256")
         .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 
     init {
         command(initializing = true) {
             cache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
                 if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
-                    file.extension == "json" && file.length() in 1..16384 &&
+                    file.name.startsWith("v2-") && file.extension == "json" && file.length() in 1..16384 &&
                     runCatching { Json.decodeFromString<NeuralFeatures>(file.readText()).embedding?.size == 200 }.getOrDefault(false)
                 ) keys.add(file.nameWithoutExtension) else file.delete()
             }
@@ -93,7 +93,7 @@ class NeuralLibrary(
         active = analyzer
         try {
             if (!needs(id)) return@withLock
-            val result = analyzer.analyze(resample(pcm))
+            val result = analyzer.analyzeExcerpts(resample(pcm))
             if (!state.value.enabled) return@withLock
             cache.mkdirs()
             val name = key(id)
@@ -121,8 +121,8 @@ class NeuralLibrary(
     }
 
     private fun resample(pcm: FloatArray): FloatArray {
-        require(pcm.size == 22050 * 6)
-        return FloatArray(16000 * 6) { i ->
+        require(pcm.size == 22050 * 6 || pcm.size == 22050 * 9)
+        return FloatArray(pcm.size / 441 * 320) { i ->
             val pos = i * 441
             val j = pos / 320
             pcm[j] + (pcm[j + 1] - pcm[j]) * (pos % 320) / 320f
