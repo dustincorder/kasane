@@ -99,6 +99,7 @@ fun YtMusicLoginDialog(
         }
     }
     LaunchedEffect(sessionCaptured) {
+        cord.kasane.music.diagnostics.NightlyTrace.record("login sessionDetected=$sessionCaptured")
         if (sessionCaptured) {
             webView?.apply { stopLoading(); destroy() }
             webView = null
@@ -155,6 +156,7 @@ fun YtMusicLoginDialog(
                                 private val handler = Handler(Looper.getMainLooper())
                                 private var deadline: Runnable? = null
                                 private var attempts = 0
+                                private var pageStart = 0L
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                     val url = request.url.toString()
                                     if (WebSessionParser.isTrustedHttpsUrl(url)) return false
@@ -168,6 +170,8 @@ fun YtMusicLoginDialog(
                                     return true
                                 }
                                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                    pageStart = android.os.SystemClock.elapsedRealtime()
+                                    cord.kasane.music.diagnostics.NightlyTrace.record("login pageStart music=${url?.startsWith(MUSIC_ORIGIN) == true}")
                                     pageReady = false
                                     progress = true
                                     pageError = null
@@ -182,6 +186,8 @@ fun YtMusicLoginDialog(
                                     }
                                 }
                                 override fun onPageFinished(view: WebView, url: String?) {
+                                    val elapsed = android.os.SystemClock.elapsedRealtime() - pageStart
+                                    cord.kasane.music.diagnostics.NightlyTrace.record("login pageEnd music=${url?.startsWith(MUSIC_ORIGIN) == true} elapsedMs=$elapsed")
                                     progress = false
                                     if (url == null || !WebSessionParser.isTrustedHttpsUrl(url)) return
                                     if (url.startsWith(MUSIC_ORIGIN)) {
@@ -233,6 +239,7 @@ fun YtMusicLoginDialog(
                                     }
                                 }
                                 override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                                    if (request.isForMainFrame) cord.kasane.music.diagnostics.NightlyTrace.record("login http=${response.statusCode}")
                                     if (request.isForMainFrame && response.statusCode in listOf(400, 403, 405)) {
                                         pageError = "Google or YouTube refused this embedded sign-in page (HTTP ${response.statusCode}). Kasane will not bypass the restriction."
                                         pageReady = false
@@ -240,6 +247,7 @@ fun YtMusicLoginDialog(
                                     }
                                 }
                                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                    if (request.isForMainFrame) cord.kasane.music.diagnostics.NightlyTrace.record("login webError=${error.errorCode}")
                                     if (request.isForMainFrame && pageError?.contains("which Kasane does not allow") != true) {
                                         pageError = "Could not load the sign-in page. Check your connection and retry."
                                         pageReady = false

@@ -299,7 +299,13 @@ class PlaybackService : MediaSessionService() {
             }
             override fun onRepeatModeChanged(repeatMode: Int) { if (repeatMode == Player.REPEAT_MODE_OFF) fillRadio() }
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { fillRadio() }
+            private var bufferingSince = 0L
             override fun onPlaybackStateChanged(state: Int) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val waited = if (bufferingSince == 0L) 0L else now - bufferingSince
+                bufferingSince = if (state == Player.STATE_BUFFERING) now else 0L
+                cord.kasane.music.diagnostics.NightlyTrace.record(
+                    "media3 state=$state playWhenReady=${player.playWhenReady} bufferingMs=$waited bufferedMs=${player.totalBufferedDuration}")
                 if (state == Player.STATE_ENDED) analysisTap.finish()
                 if (state == Player.STATE_READY) recorder.updateDuration(player.duration.coerceAtLeast(0))
                 if (state == Player.STATE_READY || state == Player.STATE_ENDED) fillRadio()

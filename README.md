@@ -48,6 +48,14 @@ settings, cloud likes or history. A database-only backup has no playable audio.
 Other clients need the same Media3 archive layout or a ZIP of ordinary audio files.
 See [format limits](docs/kasane-export-format.md#opentune-offline-backups).
 
+## Troubleshoot Android Nightly
+
+Enable **Settings → Diagnostics → Share diagnostics** before reproducing a problem.
+Use **Export diagnostics** afterwards, review the archive and share it privately.
+Automatic crash reports are not required. Disable diagnostics when finished.
+Nightly records slow or failed YouTube calls, buffering, sign-in page timings and
+frame gaps around player transitions. Frame gaps are not a GPU trace or a VPN diagnosis.
+
 ## Features
 
 - YouTube Music catalog: Home shelves, five-type search, artist/album/playlist pages.

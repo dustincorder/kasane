@@ -237,6 +237,22 @@ private fun KasaneContent(app: KasaneApplication) {
         var selectedTab by rememberSaveable { mutableStateOf(0) } // Home / Search / Library
         val playerSheet = rememberPlayerSheetState()
         val isNowPlayingOpen = playerSheet.isExpanded
+        var previousExpansion by remember { mutableStateOf(isNowPlayingOpen) }
+        LaunchedEffect(isNowPlayingOpen) {
+            if (previousExpansion != isNowPlayingOpen) {
+                previousExpansion = isNowPlayingOpen
+                cord.kasane.music.diagnostics.NightlyTrace.transition(isNowPlayingOpen)
+            }
+        }
+        LaunchedEffect(playbackState.isLoading, playbackState.currentTrack?.id) {
+            if (playbackState.isLoading && cord.kasane.music.diagnostics.NightlyTrace.active()) {
+                for (seconds in listOf(5, 15, 45)) {
+                    kotlinx.coroutines.delay(when (seconds) { 5 -> 5000L; 15 -> 10000L; else -> 30000L })
+                    cord.kasane.music.diagnostics.NightlyTrace.record(
+                        "loading seconds=$seconds offlineOnly=${app.settings.offlineOnly.value} local=${playbackState.currentTrack?.isLocal}")
+                }
+            }
+        }
         var showQueue by remember { mutableStateOf(false) }
         var navBarHeightPx by remember { mutableIntStateOf(0) }
 

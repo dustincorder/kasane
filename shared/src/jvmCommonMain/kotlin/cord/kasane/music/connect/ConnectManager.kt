@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -842,12 +843,10 @@ class ConnectManager(private val config: ConnectConfig) {
         session = Session(link, clientMode = true, socket)
         session.peerFp = tls.peerFingerprint(socket) ?: ""
         wantId?.let { expectedBySession[session] = it }
-        link.send(Frame.Hello(PROTOCOL, PROTOCOL, deviceInfo))
-        link.start()
         // Wait for authOk/authRequired.
         val authed = withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
             var outcome: Boolean? = null
-            val job = launch {
+            val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                 session.pairEvents.collect { f ->
                     if (outcome == null) outcome = when (f) {
                         is Frame.AuthOk -> true
@@ -857,6 +856,8 @@ class ConnectManager(private val config: ConnectConfig) {
                     }
                 }
             }
+            link.send(Frame.Hello(PROTOCOL, PROTOCOL, deviceInfo))
+            link.start()
             while (outcome == null && !session.closed) delay(25)
             job.cancel()
             outcome
@@ -901,9 +902,10 @@ class ConnectManager(private val config: ConnectConfig) {
             if (conn.authed) return null
             val nc = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
             val commit = Sas.commit(nc).hex()
-            if (!conn.link.send(Frame.PairRequest(commit))) throw ConnectException("connection closed")
             val deadline = System.currentTimeMillis() + PAIRING_TIMEOUT_MS
-            val first = waitPairEvent(conn, deadline) { f ->
+            val first = waitPairEvent(conn, deadline, {
+                if (!conn.link.send(Frame.PairRequest(commit))) throw ConnectException("connection closed")
+            }) { f ->
                 when (f) {
                     is Frame.PairNonce -> f
                     is Frame.PairResult -> f
@@ -917,7 +919,6 @@ class ConnectManager(private val config: ConnectConfig) {
                 else -> throw ConnectException("pairing failed")
             }
             val nsBytes = ns.unhex() ?: throw ConnectException("bad nonce")
-            conn.link.send(Frame.PairReveal(nc.hex()))
             val peerFp = conn.peerFp.unhex() ?: throw ConnectException("no peer fingerprint")
             val code = Sas.code(peerFp, identity.fingerprint, nsBytes, nc)
             val promptId = UUID.randomUUID().toString()
@@ -928,10 +929,12 @@ class ConnectManager(private val config: ConnectConfig) {
             addPrompt(ConnectPairingPrompt(promptId, incoming = false,
                 peerName = conn.peer?.name ?: "device", code = code, deviceId = conn.peer?.id, awaitingPeer = true))
             refreshDevices()
-            conn.link.send(Frame.PairConfirm(true))
-            scope.launch {
+            scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                 val watcher = launch { if (!cancelled.await()) conn.link.send(Frame.PairConfirm(false)) }
-                val result = waitPairEvent(conn, deadline) { it as? Frame.PairResult }
+                val result = waitPairEvent(conn, deadline, {
+                    conn.link.send(Frame.PairReveal(nc.hex()))
+                    conn.link.send(Frame.PairConfirm(true))
+                }) { it as? Frame.PairResult }
                 watcher.cancel()
                 outgoingPrompts.remove(promptId)
                 removePrompt(promptId)
@@ -963,13 +966,15 @@ class ConnectManager(private val config: ConnectConfig) {
     private suspend fun <T : Any> waitPairEvent(
         session: Session,
         deadlineMs: Long,
+        send: () -> Unit,
         pick: (Frame) -> T?,
     ): T? {
         val left = deadlineMs - System.currentTimeMillis()
         if (left <= 0) return null
         return withTimeoutOrNull(left) {
             var found: T? = null
-            session.pairEvents.first { f -> pick(f).also { found = it } != null }
+            // SharedFlow has no replay: install the receiver before a fast peer can reply.
+            session.pairEvents.onSubscription { send() }.first { f -> pick(f).also { found = it } != null }
             found
         }
     }

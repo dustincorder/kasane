@@ -203,6 +203,7 @@ class AndroidDiagnostics(
     companion object {
         /** Live gate the early handler reads before the Application finishes onCreate. */
         private val enabled = AtomicBoolean(false)
+        internal fun traceEnabled() = enabled.get()
 
         fun diagnosticsInfo() = DiagnosticsInfo(
             appName = "Kasane", version = BuildConfig.VERSION_NAME, channel = BuildConfig.UPDATE_CHANNEL,

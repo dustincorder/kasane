@@ -115,6 +115,10 @@ class KasaneApplication : Application() {
         ).addMigrations(KasaneDatabase.MIGRATION_1_2, KasaneDatabase.MIGRATION_2_3, KasaneDatabase.MIGRATION_3_4, KasaneDatabase.MIGRATION_4_5, KasaneDatabase.MIGRATION_5_6, KasaneDatabase.MIGRATION_6_7, KasaneDatabase.MIGRATION_7_8, KasaneDatabase.MIGRATION_8_9, KasaneDatabase.MIGRATION_9_10, KasaneDatabase.MIGRATION_10_11, KasaneDatabase.MIGRATION_11_12).build()
 
         httpClient = okhttp3.OkHttpClient.Builder()
+            .apply {
+                if (BuildConfig.UPDATE_CHANNEL == "nightly")
+                    eventListenerFactory { cord.kasane.music.diagnostics.NightlyTrace.network(it) }
+            }
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .addInterceptor(cord.kasane.music.offline.OfflineGateInterceptor { settings.offlineOnly.value })
