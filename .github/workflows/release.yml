@@ -307,6 +307,14 @@ jobs:
           fi
         shell: bash
 
+      - name: Preserve Windows packaging diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-jpackage-logs
+          path: desktop-compose/build/compose/logs/createDistributableImpl/jpackage-*.txt
+          retention-days: 3
+
       - name: Pack portable ZIP
         working-directory: .
         shell: pwsh
@@ -314,10 +322,10 @@ jobs:
           $pkg = if ("${{ needs.prepare.outputs.channel }}" -eq "nightly") { "kasane-nightly" } else { "kasane-compose" }
           $v = "${{ needs.prepare.outputs.version }}"
           $appDir = "desktop-compose/build/compose/binaries/main/app/$pkg"
-          if (!(Test-Path $appDir)) { throw "expected AppDir at $appDir" }
+          if (!(Test-Path "$appDir/$pkg.exe")) { throw "Missing Windows launcher in $appDir" }
           $suffix = if ($pkg -eq "kasane-nightly") { "-nightly" } else { "" }
           New-Item -ItemType Directory -Force dist | Out-Null
-          # Portable ZIP: AppDir with bundled JRE; launch via bin\<pkg>.exe.
+          # Windows jpackage puts the launcher at the root of the app image.
           # Installer (msi/exe) would need packageMsi/packageExe + WiX on the runner.
           Compress-Archive -Path $appDir -DestinationPath "dist/kasane-desktop-windows-x86_64-$v$suffix.zip"
           Get-ChildItem dist

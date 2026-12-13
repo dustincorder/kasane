@@ -79,7 +79,9 @@ compose.desktop {
             // the packaged MPRIS endpoint dies with NoClassDefFoundError.
             modules("jdk.security.auth")
             packageName = kasanePackage
-            packageVersion = kasaneVersion
+            // Windows executable version fields are numeric. Keep the suffix in BuildInfo and ZIP names.
+            packageVersion = if (System.getProperty("os.name").startsWith("Windows"))
+                kasaneVersion.substringBefore('-') else kasaneVersion
             linux {
                 // Nightly icon slot: `assets/logo-nightly.png` (from @designer); the stable
                 // spiral is used until that file exists.
@@ -97,6 +99,7 @@ compose.desktop {
 // helpers and launch scripts can run the JVM directly and skip the buggy launcher entirely.
 tasks.matching { it.name == "createDistributable" }.configureEach {
     doLast {
+        if (System.getProperty("os.name") != "Linux") return@doLast
         val appDir = layout.buildDirectory.dir("compose/binaries/main/app/$kasanePackage").get().asFile
         val javaBin = File(appDir, "lib/runtime/bin/java")
         javaBin.parentFile.mkdirs()
