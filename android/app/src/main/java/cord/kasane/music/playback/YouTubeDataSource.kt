@@ -90,7 +90,15 @@ class YouTubeDataSource(private val upstream: DataSource, private val resolver: 
                     throw AudioHttpException(e.responseCode)
                 } catch (e: java.io.IOException) {
                     closeUpstream()
-                    throw java.io.IOException("Audio connection failed. Check your connection and retry.")
+                    val reason = when (generateSequence<Throwable>(e) { it.cause }.take(12).last()) {
+                        is java.net.SocketTimeoutException -> java.net.SocketTimeoutException()
+                        is java.net.UnknownHostException -> java.net.UnknownHostException()
+                        is javax.net.ssl.SSLException -> javax.net.ssl.SSLException("TLS")
+                        is java.net.SocketException -> java.net.SocketException()
+                        is java.io.EOFException -> java.io.EOFException()
+                        else -> null
+                    }
+                    throw java.io.IOException("Audio connection failed. Check your connection and retry.", reason)
                 }
             }, onRefresh = { markCdnRefresh(id, spec.position + readBytes, chunkRemaining) })
         }

@@ -39,7 +39,9 @@ Android releases use a compressed universal APK. For local single-ABI builds see
 ## Move offline music from OpenTune (Android)
 
 Create a local `.backup` in OpenTune under Settings → Backup and restore.
-In Kasane, open Library → Local files → Archive and select the backup on the device.
+In Kasane, open Library → Local files → Import OpenTune backup and select the backup on the device.
+To undo an import, choose Select tracks to remove, select the copies and confirm removal.
+Original files and backups are not deleted.
 Keep the original app and backup until you have checked playback and playlist order.
 Do not share backups: they may contain private settings.
 

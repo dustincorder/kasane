@@ -6,7 +6,7 @@
   buffering, sign-in page timing and player sheet frame gaps.
 - Connect: subscribe before sending pairing messages so fast replies are not lost.
 
-- Android: import complete OpenTune downloads and local playlist queues from `.backup` files in Library → Local files → Archive.
+- Android: import complete OpenTune downloads and local playlist queues from `.backup` files in Library → Local files → Import OpenTune backup. Select one or more imported copies to remove them without changing the originals.
 
 - Build Nightly on pushes to `main`. Retire the Rust/Tauri and Svelte client; keep the shared JavaScript verifier.
 - Register Connect loads before starting them so a newer load can cancel the previous one.

@@ -52,6 +52,11 @@ class ConnectForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Android 15 gives dataSync services only seconds to stop after exhausting their budget.
+        stopSelf()
+    }
+
     override fun onDestroy() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()

@@ -329,12 +329,30 @@ class LocalLibraryManager(context: Context) {
         persist()
     }
 
-    /** Remove one imported track and its file. */
-    fun remove(trackId: String) {
-        val victim = _tracks.value.firstOrNull { it.id == trackId } ?: return
-        victim.streamUri?.let { runCatching { File(it).delete() } }
-        victim.thumbnailUri?.removePrefix("file://")?.let { runCatching { File(it).delete() } }
-        _tracks.value = _tracks.value.filter { it.id != trackId }
+    suspend fun removeCopies(ids: Set<String>): Int = withContext(Dispatchers.IO) {
+        val removed = mutableSetOf<String>()
+        val tracks = _tracks.value
+        for (track in tracks) {
+            if (track.id !in ids) continue
+            val file = track.streamUri?.let(::File) ?: continue
+            if (file.parentFile != rootDir || file.name in setOf(".", "..")) continue
+            if (file.exists() && (!file.isFile || !file.delete())) continue
+            removed += track.id
+        }
+        if (removed.isEmpty()) return@withContext 0
+        val keep = tracks.filterNot { it.id in removed }
+        val retainedArt = keep.mapNotNull { it.thumbnailUri }.toSet()
+        for (track in tracks) {
+            if (track.id !in removed || track.thumbnailUri in retainedArt) continue
+            val art = File(track.thumbnailUri?.removePrefix("file://") ?: continue)
+            if (art.parentFile == artDir && art.isFile) art.delete()
+        }
+        _playlists.value = _playlists.value.mapNotNull { list ->
+            val remaining = list.ids.filterNot { it in removed }
+            if (remaining.isEmpty()) null else list.copy(ids = remaining)
+        }
+        _tracks.value = keep
         persist()
+        removed.size
     }
 }

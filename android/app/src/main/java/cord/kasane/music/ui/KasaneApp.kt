@@ -954,7 +954,20 @@ private fun KasaneContent(app: KasaneApplication) {
                                 // "*/*" on purpose: OEM document providers report zip under half a dozen
 // inconsistent mime types (or none for adb-pushed files) — a strict filter greys out
 // perfectly good archives. The import itself skips non-zip/non-audio honestly.
-onImportZip = { importZipLauncher.launch(arrayOf("*/*")) },
+                                onImportZip = { importZipLauncher.launch(arrayOf("*/*")) },
+                                onRemove = { ids ->
+                                    scope.launch {
+                                        importUiState = cord.kasane.music.locallibrary.ImportUiState.Running
+                                        try {
+                                            val count = app.localLibrary.removeCopies(ids)
+                                            appNotice = "Removed $count of ${ids.size} imported copies"
+                                        } catch (e: java.io.IOException) {
+                                            appNotice = "Could not save changes to the local library"
+                                        } finally {
+                                            importUiState = cord.kasane.music.locallibrary.ImportUiState.Idle
+                                        }
+                                    }
+                                },
                                 onPlay = { routePlayTrack(it) },
                                 onAddToQueue = { routeAddToQueue(it) },
                                 onToggleFavorite = { track -> cloud?.toggle(track.id) },
@@ -1142,7 +1155,7 @@ fun LibraryScreen(
                     LibraryCollectionRow("History", if (historyCount == 0) "Nothing played yet" else "$historyCount recently played", Icons.Default.History) {
                         onFilter("History")
                     }
-                    LibraryCollectionRow("Local files", "Imported from this device", Icons.Default.Folder) {
+                    LibraryCollectionRow("Local files", "Import OpenTune, ZIP or audio · Manage tracks", Icons.Default.Folder) {
                         onFilter("Local files")
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)

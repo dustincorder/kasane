@@ -258,13 +258,35 @@ class PlaybackService : MediaSessionService() {
                 }
             }
             override fun onPlayerError(error: PlaybackException) {
-                val http = generateSequence<Throwable>(error) { it.cause }
-                    .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>().firstOrNull()
-                android.util.Log.w("KasanePlayback", "videoId=${player.currentMediaItem?.mediaId} event=playback_error positionMs=${player.currentPosition} media3Code=${error.errorCode} http=${http?.responseCode ?: -1}")
+                val http = generateSequence<Throwable>(error) { it.cause }.take(12).firstNotNullOfOrNull {
+                    when (it) {
+                        is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException -> it.responseCode
+                        is cord.kasane.music.provider.AudioHttpException -> it.code
+                        is cord.kasane.music.provider.PlayerHttpException -> it.code
+                        else -> null
+                    }
+                } ?: -1
+                val cause = when (generateSequence<Throwable>(error) { it.cause }.take(12).last()) {
+                    is java.net.UnknownHostException -> "dns"
+                    is java.net.SocketTimeoutException -> "timeout"
+                    is javax.net.ssl.SSLException -> "tls"
+                    is java.net.SocketException -> "socket"
+                    is java.io.FileNotFoundException -> "missing_file"
+                    is java.io.EOFException -> "early_eof"
+                    is java.io.IOException -> "io"
+                    is IllegalStateException -> "state"
+                    is IllegalArgumentException -> "argument"
+                    else -> "other"
+                }
+                val source = when (player.currentMediaItem?.localConfiguration?.uri?.scheme) {
+                    "file", "content" -> "local"
+                    "https", "http" -> "http"
+                    else -> "other"
+                }
                 cord.kasane.music.diagnostics.PlaybackErrorReporter.report(
                     cord.kasane.music.diagnostics.PlaybackErrorReporter.Stage.STREAM,
                     player.currentMediaItem?.mediaId ?: "unknown",
-                    "media3 code=${error.errorCode} http=${http?.responseCode ?: -1} posMs=${player.currentPosition}")
+                    "media3 code=${error.errorCode} http=$http cause=$cause source=$source posMs=${player.currentPosition}")
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { recordHistory() }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,

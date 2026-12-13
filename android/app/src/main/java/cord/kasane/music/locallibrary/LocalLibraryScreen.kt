@@ -3,6 +3,7 @@ package cord.kasane.music.locallibrary
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.*
@@ -33,25 +34,59 @@ fun LocalLibraryScreen(
     onImportFiles: () -> Unit,
     onImportFolder: () -> Unit,
     onImportZip: () -> Unit,
+    onRemove: (Set<String>) -> Unit,
     onPlay: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onToggleFavorite: (Track) -> Unit,
 ) {
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var confirm by remember { mutableStateOf(false) }
+    val busy = importState is ImportUiState.Running
+    fun toggle(id: String) {
+        selected = if (id in selected) selected - id else selected + id
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Remove ${selected.size} imported copies?") },
+        text = { Text("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") },
+        confirmButton = { TextButton(enabled = !busy, onClick = {
+            onRemove(selected)
+            confirm = false
+            selecting = false
+            selected = emptySet()
+        }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+    )
     Column(Modifier.fillMaxSize()) {
+        if (selecting) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton(onClick = { selecting = false; selected = emptySet() }) { Text("Cancel") }
+                TextButton(onClick = { selected = tracks.map { it.id }.toSet() }) { Text("Select all") }
+                TextButton(enabled = selected.isNotEmpty() && !busy, onClick = { confirm = true }) {
+                    Text("Remove (${selected.size})")
+                }
+            }
+        } else {
+        Button(onClick = onImportZip, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Text("Import OpenTune backup")
+        }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onClick = onImportFiles, shape = MaterialTheme.shapes.small) { Text("Files") }
-            OutlinedButton(onClick = onImportFolder, shape = MaterialTheme.shapes.small) { Text("Folder") }
+            OutlinedButton(onClick = onImportFiles, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Files") }
+            OutlinedButton(onClick = onImportFolder, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Folder") }
             OutlinedButton(onClick = onImportZip, enabled = importState !is ImportUiState.Running,
-                shape = MaterialTheme.shapes.small) { Text("Archive") }
+                shape = MaterialTheme.shapes.small) { Text("ZIP") }
         }
-        Text("ZIP audio or OpenTune .backup with downloads",
-            style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(horizontal = 20.dp))
+        if (tracks.isNotEmpty()) TextButton(enabled = !busy, onClick = { selecting = true }) {
+            Text("Select tracks to remove")
+        }
+        }
         when (val s = importState) {
             is ImportUiState.Running -> Text(
-                "Importing…",
+                "Updating local library…",
                 style = MaterialTheme.typography.bodySmallMuted,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
@@ -82,14 +117,19 @@ fun LocalLibraryScreen(
         } else {
             val byId = remember(tracks) { tracks.associateBy { it.id } }
             LazyColumn(Modifier.fillMaxSize()) {
-                items(playlists) { playlist ->
+                if (!selecting) items(playlists) { playlist ->
                     val queue = remember(byId, playlist) { playlist.ids.mapNotNull(byId::get) }
                     if (queue.isNotEmpty()) TextButton(onClick = { onPlayList(queue) }) {
                         Text("Play ${playlist.name} (${queue.size})")
                     }
                 }
                 items(tracks, key = { it.id }) { track ->
-                    TrackRow(
+                    if (selecting) ListItem(
+                        headlineContent = { Text(track.title) },
+                        supportingContent = { Text(track.artist) },
+                        leadingContent = { Checkbox(track.id in selected, null) },
+                        modifier = Modifier.toggleable(track.id in selected) { toggle(track.id) },
+                    ) else TrackRow(
                         track = track,
                         isPlaying = currentTrackId == track.id && isPlaying,
                         isLoading = currentTrackId == track.id && isLoading,

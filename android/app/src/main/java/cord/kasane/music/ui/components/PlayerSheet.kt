@@ -215,6 +215,7 @@ fun PlayerSheet(
         val p = g.progress
         val miniHeight = PlayerGeometry.MiniHeight
         val height = maxHeight
+        val width = maxWidth
         val cover = g.cover
         val travel = with(density) { (height - miniHeight - dockedBottom).toPx() }.coerceAtLeast(1f)
         val scope = rememberCoroutineScope()
@@ -229,12 +230,15 @@ fun PlayerSheet(
                 .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> scope.launch { sheet.settle(-velocity / travel) } })
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (p < 0.6f) MiniContent(state, track, actions, remoteName, Modifier.graphicsLayer { alpha = (1f - p * 2.2f).coerceIn(0f, 1f) },
+                if (p < 0.6f) MiniContent(state, track, actions, remoteName, Modifier.height(miniHeight).graphicsLayer { alpha = (1f - p * 2.2f).coerceIn(0f, 1f) },
                     onOpen = sheet::expand, coverStart = 0.dp, onOpenDevices = onOpenDevices)
                 if (p > 0.02f) FullContent(state, track, actions, isFavorite, remoteName, onOpenDevices, onCollapse = sheet::collapse,
                     topInset = statusTop, bottomInset = navBottom, coverSize = cover, gapTop = g.gapTop, gap = g.gap,
                     sessionMood = sessionMood, onOpenMood = onOpenMood, onResetMood = onResetMood, trackMood = trackMood,
-                    modifier = Modifier.graphicsLayer { alpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f) })
+                    // Measure the controls at their final size; the animated surface clips the reveal.
+                    modifier = Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true)
+                        .requiredSize(width, height)
+                        .graphicsLayer { alpha = ((sheet.progress.value - 0.35f) / 0.65f).coerceIn(0f, 1f) })
 
                 // One artwork element for both states: it grows and travels, it is never swapped.
                 val coverSwipe = remember(track.id) { Animatable(0f) }
