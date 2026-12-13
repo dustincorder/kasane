@@ -148,7 +148,14 @@ class AndroidDiagnosticsTest {
 
     @Test fun togglingDiagnosticsOffMidSendStopsFurtherUploads() {
         val server = okhttp3.mockwebserver.MockWebServer()
-        repeat(3) { server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(200)) }
+        // Hold the first response until consent is withdrawn, independent of thread scheduling.
+        val release = java.util.concurrent.CountDownLatch(1)
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                val ready = release.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                return okhttp3.mockwebserver.MockResponse().setResponseCode(if (ready) 200 else 500)
+            }
+        }
         server.start()
         try {
             val settings = AppSettings(context)
@@ -160,12 +167,15 @@ class AndroidDiagnosticsTest {
             val store = CrashStore(crashesDir)
             repeat(3) { i -> store.record(sampleCrash().copy(id = "c$i", timestampMs = i.toLong())) }
             val sender = Thread { diagnostics.sendPending() }.apply { isDaemon = true; start() }
-            server.takeRequest() // first upload in flight
+            checkNotNull(server.takeRequest(10, java.util.concurrent.TimeUnit.SECONDS))
             settings.setDiagnosticsEnabled(false)
+            release.countDown()
             sender.join(10_000)
+            check(!sender.isAlive)
             assertEquals(1, server.requestCount)
             assertEquals(2, store.pendingCount())
         } finally {
+            release.countDown()
             server.shutdown()
         }
     }
