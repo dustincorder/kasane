@@ -298,7 +298,10 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             app.player.notify("Kasane quit unexpectedly last time — a crash report is saved in Settings")
         }
     }
-    val actions = remember(likeStates, likePending, trackLinks, offlineRecords, remoteName) {
+    val analyses by app.analysis.analyses.collectAsState()
+    val neuralPack by app.neural.state.collectAsState()
+    val actions = remember(likeStates, likePending, trackLinks, offlineRecords, remoteName,
+        analyses.size, neuralPack.enabled, neuralPack.count) {
         object : Actions {
             override fun play(track: Track) = routed({ app.player.playTrack(track) }, "playTrack", trackArgs(track))
             override fun playNext(track: Track) = routed({ app.player.playNext(track) }, "playNext", trackArgs(track))
@@ -721,7 +724,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         cord.kasane.ui.screens.AutomixStatusPill(
                             settings = automixCfg,
                             onClick = { nav.automixOpen = true },
-                            showWhenOff = false,
+                            showWhenOff = true,
                         )
                     })
                 // Compact bottom NavigationBar when window width < 600 dp (tiling column / phone-width)

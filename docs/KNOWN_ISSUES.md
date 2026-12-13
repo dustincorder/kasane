@@ -1,3 +1,8 @@
+# Nightly playback
+
+Automix and Smart Mix can produce abrupt transitions or cut tracks short. Changing the
+Smart Mix mood may leave upcoming tracks unchanged. Disable both modes for predictable playback.
+
 # Offline download integrity
 
 Older Desktop downloads may contain repeated audio when a server ignored byte ranges.

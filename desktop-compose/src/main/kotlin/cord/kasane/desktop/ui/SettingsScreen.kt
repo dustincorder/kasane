@@ -259,6 +259,13 @@ fun SettingsScreen(
         }
 
         SettingsGroup.PLAYBACK -> SettingsSubScreen(SettingsGroup.PLAYBACK, { group = null }, showBack = !wide) {
+            SettingsSection("Playback") {
+                SettingSwitch(
+                    title = "Offline Only",
+                    supporting = "Block network requests and play only saved and cached music",
+                    checked = prefs.offlineOnly,
+                ) { app.settings.update { it.copy(offlineOnly = !prefs.offlineOnly) } }
+            }
             SettingsSection("Automix & transitions") {
                 AutomixSection(
                     settings = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs),
@@ -302,12 +309,6 @@ fun SettingsScreen(
                     } else null,
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
-
-                SettingSwitch(
-                    title = "Offline Only",
-                    supporting = "Block network requests and play only saved and cached music",
-                    checked = prefs.offlineOnly,
-                ) { app.settings.update { it.copy(offlineOnly = !prefs.offlineOnly) } }
 
                 SettingSwitch(
                     title = "Cache streamed music",

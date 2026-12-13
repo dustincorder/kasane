@@ -241,12 +241,10 @@ object AutomixTools {
         val tool: TransitionTool
         val why: String
         when {
-            // vocal conflict first: the duck needs no grid at all — the echo delay falls back
-            // to a fixed musically-safe time on gridless material, so the tool stays reachable
-            conflict >= 0.06f && (outVoice ?: 0f) >= 0.25f && (inVoice ?: 0f) >= 0.25f -> {
-                tool = TransitionTool.ECHO_OUT; why = "vocal conflict %.2f — voice clears early".format(conflict) }
             from == null || to == null -> { tool = TransitionTool.CROSSFADE; why = "${if (to == null) "incoming" else "outgoing"} track not analyzed yet — plain blend" }
-            gridConf < 0.45f -> { tool = TransitionTool.CROSSFADE; why = "no confident grid — plain blend" }
+            minOf(gridConf, incomingGridConf) < .75f -> { tool = TransitionTool.CROSSFADE; why = "no confident grid — plain blend" }
+            (outVoice ?: 0f) >= .65f && (inVoice ?: 0f) >= .65f -> {
+                tool = TransitionTool.ECHO_OUT; why = "vocal conflict %.2f — voice clears early".format(conflict) }
             gap > 0.06 -> { tool = TransitionTool.BEAT_CUT; why = "tempo gap %.1f%% beyond sync range".format(gap * 100) }
             else -> { tool = TransitionTool.CROSSFADE; why = "compatible grooves — sustained blend" }
         }
@@ -289,6 +287,10 @@ object AutomixTools {
         val t = (elapsedSec / fadeSec).coerceIn(0.0, 1.0)
         return when (tool) {
             TransitionTool.BEAT_CUT -> (elapsedSec / 0.08).coerceIn(0.0, 1.0)
+            TransitionTool.ECHO_OUT -> {
+                val out = gainOut(tool, elapsedSec, fadeSec)
+                kotlin.math.sqrt((1.0 - out * out).coerceAtLeast(0.0))
+            }
             else -> sin(t * PI / 2.0)
         }
     }

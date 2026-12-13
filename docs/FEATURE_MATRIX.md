@@ -1,5 +1,8 @@
 # Матрица функциональности
 
+Desktop: automatic queue markers survive new playback snapshots; older snapshots lack
+ownership information. Smart Mix mood changes and Automix transition quality remain unverified.
+
 Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
 analysis and separate versioned cache. Optional acoustic and mood signals for Smart Mix and offline recommendations.
 Android's PCM tap checks the DSP result independently of the neural result. Both clients

@@ -31,6 +31,7 @@ class PlaybackPersistence(
                     else -> RepeatMode.OFF
                 },
                 s.volume,
+                s.autoAddedIds,
             )
         }
         scope.launch {
@@ -49,6 +50,7 @@ class PlaybackPersistence(
             shuffle = s.shuffle,
             repeat = s.repeat.name.lowercase(),
             wasPlaying = s.isPlaying,
+            autoAddedIds = s.autoAddedIds,
         ))
     }
 

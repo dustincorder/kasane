@@ -189,7 +189,8 @@ class DesktopPlayer(
         val track = st.current ?: return
         if (st.repeat == RepeatMode.ONE) return
         if (settings.mode == MixMode.AUTOMIX || settings.mode == MixMode.SMART_MIX) {
-            val ahead = st.queue.drop(st.index + 1).take(3)
+            val ahead = st.queue.asSequence().drop(st.index + 1).take(12)
+                .filter { mix.analysisFor(it.id) == null }.take(3).toList()
             val key = listOf(track.id) + ahead.map { it.id }
             if (key != prefetchKey) { prefetchKey = key; mix.prefetchAnalysis(ahead) }
         }
@@ -260,7 +261,12 @@ class DesktopPlayer(
             0.3.coerceAtMost(baseFade) else baseFade
         if (s.durationSec < fadeSec + 6.0 && plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) return // too short to mix meaningfully — plain cut
         val points = pointsObj
-        val outroStart = points?.outroStartSec?.takeIf { it > 0.25 }
+        val outroStart = if (plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT) {
+            // A quarter-second cut at the start of a six-second blend would skip the tail.
+            val end = points.outroStartSec + points.fadeSec - fadeSec
+            outA?.beatSectionAt(end.toFloat())?.snapCandidates((end - .75).toFloat(), .75f)
+                ?.maxOfOrNull { it.first.toDouble() } ?: end
+        } else points.outroStartSec.takeIf { it > 0.25 }
             ?: (s.durationSec - fadeSec - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0)
         val introStart = points?.introStartSec ?: 0.0
         if (mixPrimingFor != next.id && mixPreparedFor != next.id && s.positionSec >= (outroStart - PREP_LEAD_SEC).coerceAtLeast(0.0))
@@ -560,7 +566,7 @@ class DesktopPlayer(
     @Synchronized
     private fun setQueue(items: List<Track>, index: Int, shuffle: Boolean) {
         cancelScheduledMix()
-        _state.update { it.copy(queue = items, index = index, shuffle = shuffle, error = null) }
+        _state.update { it.copy(queue = items, index = index, shuffle = shuffle, error = null, autoAddedIds = emptySet()) }
         loadCurrent(0.0, play = true)
     }
 
@@ -574,7 +580,7 @@ class DesktopPlayer(
                 val additions = QueuePolicy.radioAppend(s.queue.map { it.id }.toSet(),
                     QueuePolicy.dropSeedAliases(page.tracks, radioSeed), QueuePolicy.LIMIT - s.queue.size)
                 synchronized(radioAdded) { additions.forEach { radioAdded += it.id } }
-                s.copy(queue = s.queue + additions)
+                s.copy(queue = s.queue + additions, autoAddedIds = s.autoAddedIds + additions.map { it.id })
             }
             val queue = _state.value
             if (radioContext == context && mixSettings.mode in setOf(MixMode.AUTOMIX, MixMode.SMART_MIX)) {
@@ -855,7 +861,9 @@ class DesktopPlayer(
         val without = s.queue.toMutableList().apply { if (existing != null) removeAt(existing) }
         val current = s.queue[s.index]
         without.add(target.coerceIn(0, without.size), track)
-        _state.update { it.copy(queue = without, index = without.indexOfFirst { t -> t.id == current.id }) }
+        synchronized(radioAdded) { radioAdded.remove(track.id) }
+        _state.update { it.copy(queue = without, index = without.indexOfFirst { t -> t.id == current.id },
+            autoAddedIds = it.autoAddedIds - track.id) }
     }
 
     @Synchronized
@@ -941,7 +949,8 @@ class DesktopPlayer(
      * Playback stays paused; [toggle] then reloads the current track from [positionSec].
      */
     @Synchronized
-    fun restore(queue: List<Track>, index: Int, positionSec: Double, shuffle: Boolean, repeat: RepeatMode, volume: Float) {
+    fun restore(queue: List<Track>, index: Int, positionSec: Double, shuffle: Boolean, repeat: RepeatMode, volume: Float,
+        autoAddedIds: Set<String> = emptySet()) {
         cancelScheduledMix()
         radioContext = null
         unshuffled = null
@@ -949,6 +958,7 @@ class DesktopPlayer(
             it.copy(
                 queue = queue,
                 index = index.coerceIn(-1, queue.lastIndex),
+                autoAddedIds = autoAddedIds.intersect(queue.map { it.id }.toSet()),
                 positionSec = positionSec.coerceAtLeast(0.0),
                 durationSec = queue.getOrNull(index)?.durationSeconds ?: 0.0,
                 isPlaying = false, isLoading = false,

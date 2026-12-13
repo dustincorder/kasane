@@ -53,6 +53,9 @@ jobs:
             esac
           else
             CHANNEL="${{ inputs.channel }}"
+            if [ "$GITHUB_REF" = refs/heads/exp/compose-desktop ]; then
+              CHANNEL=nightly
+            fi
             if [ "$CHANNEL" = nightly ]; then
               TAG="nightly-${GITHUB_RUN_NUMBER}"
             else
@@ -365,6 +368,11 @@ jobs:
           {
             echo "# Kasane ${{ needs.prepare.outputs.version }} — ${{ needs.prepare.outputs.channel }}"
             echo
+            if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
+              echo "> [!WARNING]"
+              echo "> Automix and Smart Mix are unreliable. Transitions can sound abrupt or skip the end of a track. Smart Mix may not refresh upcoming tracks after a mood change. Disable both for predictable playback."
+              echo
+            fi
             echo "Automated build of commit \`${{ github.sha }}\`."
             echo
             case "${{ needs.android.outputs.signed }}" in

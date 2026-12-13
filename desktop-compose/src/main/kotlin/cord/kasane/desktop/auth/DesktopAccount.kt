@@ -63,11 +63,14 @@ class DesktopAccount(
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             cord.kasane.music.diagnostics.DiagLog.w("SessionStore", "stored session could not be read", e)
-            mutableState.value = AccountState.Expired; return@withLock
+            mutableState.value = AccountState.Unavailable("Could not read the system keyring. Unlock it and retry.")
+            return@withLock
         }
         cord.kasane.music.diagnostics.DiagLog.i("SessionStore",
             "restore: store=${if (store == null) "absent" else "present"} stored-session=${if (stored == null) "absent" else "present"}")
-        if (stored != null) checkSession(stored)
+        if (stored != null) checkSession(stored, restoring = true)
+        else if (sessionMode == cord.kasane.music.auth.SessionMode.ACCOUNT)
+            mutableState.value = AccountState.Unavailable("The saved account is unavailable in the system keyring.")
     }
 
     /** "Continue as a guest" — persists the choice and invalidates any in-flight session restore. */
@@ -132,7 +135,7 @@ class DesktopAccount(
     }
 
     /** Same validation-then-persist ordering as Android's AccountRepository.checkSession. */
-    private suspend fun checkSession(session: AccountSession) {
+    private suspend fun checkSession(session: AccountSession, restoring: Boolean = false) {
         val ticket = generation.incrementAndGet()
         mutableState.value = AccountState.Checking
         try {
@@ -145,13 +148,13 @@ class DesktopAccount(
             val activeStore = store
             if (activeStore == null) {
                 cord.kasane.music.diagnostics.DiagLog.w("SessionStore", "sign-in is memory-only — no session store")
-            } else {
+            } else if (!restoring) {
                 val persisted = runCatching { withContext(Dispatchers.IO) { activeStore.write(session) } }
                 if (persisted.isSuccess) cord.kasane.music.diagnostics.DiagLog.i("SessionStore", "session persisted to the Secret Service")
                 else cord.kasane.music.diagnostics.DiagLog.e("SessionStore",
                     "session could NOT be persisted — it will be lost on restart", persisted.exceptionOrNull())
             }
-            if (ticket != generation.get()) { withContext(Dispatchers.IO) { store?.clear() }; return }
+            if (ticket != generation.get()) return
             currentSession = session
             identity = verified
             mutableState.value = AccountState.SignedIn(verified)

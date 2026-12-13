@@ -277,7 +277,13 @@ class DesktopApp(
                 }
             }
         }
-        scope.launch { account.restore() }
+        scope.launch {
+            settings.prefs.map { it.offlineOnly }.distinctUntilChanged().collect { offline ->
+                if (!offline && account.session() == null &&
+                    (account.state.value is cord.kasane.music.auth.AccountState.Guest ||
+                        account.state.value is cord.kasane.music.auth.AccountState.Unavailable)) account.restore()
+            }
+        }
         Runtime.getRuntime().addShutdownHook(shutdownHook)
     }
 

@@ -23,6 +23,7 @@ data class PersistedPlaybackState(
     /** Whether playback was running when saved; platforms decide if a restart resumes or pauses. */
     val wasPlaying: Boolean = false,
     val savedAtMs: Long = 0,
+    val autoAddedIds: Set<String> = emptySet(),
 ) {
     companion object {
         /** Bump when the layout changes; [parse] must migrate every older schema it accepts. */

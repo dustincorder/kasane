@@ -610,7 +610,7 @@ fun TrackRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (showMoodTag) {
-                        val mood = remember(track.id) { actions.trackMood(track.id) }
+                        val mood = remember(track.id, actions) { actions.trackMood(track.id) }
                         TrackMoodTag(mood, compact = true, singleLabelWhenCompact = true)
                     }
                 }
@@ -706,6 +706,32 @@ fun TrackByline(
 ) {
     val cleanArtist = artist.trim()
     val cleanAlbum = album?.trim().orEmpty()
+    if (links != null && links.artists.isNotEmpty()) {
+        val line = androidx.compose.ui.text.buildAnnotatedString {
+            val names = if (links.artists.size > 1) links.artists.joinToString(", ") { it.title } else cleanArtist
+            var cursor = 0
+            for (item in links.artists) {
+                val start = names.indexOf(item.title, cursor, ignoreCase = true)
+                if (start < 0) continue
+                append(names.substring(cursor, start))
+                pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(item.id) { onOpen(item) })
+                cursor = start + item.title.length
+                append(names.substring(start, cursor))
+                pop()
+            }
+            append(names.substring(cursor))
+            if (cleanAlbum.isNotBlank()) {
+                append(" · ")
+                val albumLink = links.album
+                if (albumLink != null) pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(albumLink.id) { onOpen(albumLink) })
+                append(cleanAlbum)
+                if (albumLink != null) pop()
+            }
+        }
+        Text(line, modifier, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
     when {
         cleanArtist.isBlank() && cleanAlbum.isBlank() -> Unit
         cleanAlbum.isBlank() -> Box(modifier) { BylineSegment(cleanArtist, links?.artist, style, onOpen) }

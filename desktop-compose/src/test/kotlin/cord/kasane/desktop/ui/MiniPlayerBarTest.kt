@@ -57,9 +57,10 @@ class MiniPlayerBarTest {
             }
             val loader = DesktopArtworkLoader(app.http)
 
-            for (w in listOf(420, 480, 920, 1120, 1366)) {
+            for (w in listOf(420, 480, 920, 1120, 1366, 1500, 1720, 1920)) {
                 val nav = Nav()
-                val scene = ImageComposeScene(w, 768, Density(1f)) {
+                val scale = when (w) { 1720 -> 1.25f; 1920 -> 1.5f; else -> 1f }
+                val scene = ImageComposeScene(w, 768, Density(scale)) {
                     KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
                         KasaneWindow(app, nav)
                     }

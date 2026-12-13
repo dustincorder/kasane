@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Desktop: defer account restoration until online, preserve automatic queue markers and split linked artist names.
+- Nightly: Automix and Smart Mix remain unreliable. Transitions can be abrupt and mood changes may leave the queue unchanged.
+
 - Reuse Android playback analysis and preserve full results on skips. Correct the analysis clock
   for 48 kHz audio and pass PCM through unchanged when echo and gain processing are idle.
 - Reuse FFT coefficients on Android and Linux without reducing spectral resolution or MusiCNN coverage.

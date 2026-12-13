@@ -18,11 +18,11 @@ object TrackLinksJsonParser {
         rows.forEach { (track, row) ->
             // Names come from the linked runs themselves; a link without a real name is never created.
             val runs = CatalogJsonParser.linkedRuns(row)
-            val artist = runs.firstOrNull { it.second.startsWith("UC") }
+            val artists = runs.filter { it.second.startsWith("UC") }.distinctBy { it.second }
+                .map { CatalogItem(it.second, CatalogKind.ARTIST, it.first) }
             val album = runs.firstOrNull { it.second.startsWith("MPRE") }
-            if (artist != null || album != null) result[track.id] = TrackLinks(
-                artist?.let { CatalogItem(it.second, CatalogKind.ARTIST, it.first) },
-                album?.let { CatalogItem(it.second, CatalogKind.ALBUM, it.first) })
+            if (artists.isNotEmpty() || album != null) result[track.id] = TrackLinks(
+                artists.firstOrNull(), album?.let { CatalogItem(it.second, CatalogKind.ALBUM, it.first) }, artists)
         }
         return result
     }

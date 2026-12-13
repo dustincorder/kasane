@@ -1,5 +1,7 @@
 # Kasane — v0.2.0-alpha
 
+> **Nightly warning:** Automix and Smart Mix are unreliable. Transitions may cut tracks short, and mood changes may not refresh the queue. Disable both for predictable playback.
+
 <p align="center"><img src="assets/logo.svg" alt="Kasane" width="128" height="128"></p>
 
 Kasane is a YouTube Music client for Android and Linux. Both clients are Kotlin Multiplatform

@@ -37,6 +37,24 @@ class AutomixToolsTest {
         TransitionPoints(outro, intro, fade, true, "test")
 
     // ---- tool selection ----
+    @Test fun uncertainCuesBlendInsteadOfCuttingOrDucking() {
+        val hot = listOf(VocalSection(0f, 200f, .8f))
+        for (pair in listOf(analysis() to analysis(145f, grid = false),
+            analysis(vocal = hot, grid = false) to analysis(vocal = hot),
+            analysis() to analysis(145f).copy(beatSections = listOf(BeatSection(0f, 200f, 145f, 0f, .5f))))) {
+            assertEquals(AutomixTools.TransitionTool.CROSSFADE,
+                AutomixTools.planExecution(pair.first, pair.second, points()).tool)
+        }
+    }
+
+    @Test fun echoDoesNotLeaveAPowerHole() {
+        val tool = AutomixTools.TransitionTool.ECHO_OUT
+        for (i in 0..160) {
+            val a = AutomixTools.gainOut(tool, i / 20.0, 8.0)
+            val b = AutomixTools.gainIn(tool, i / 20.0, 8.0)
+            assertEquals(1.0, a*a + b*b, .001)
+        }
+    }
 
     @Test fun `compatible pair picks crossfade`() {
         val p = AutomixTools.planExecution(analysis(120f), analysis(121f), points())

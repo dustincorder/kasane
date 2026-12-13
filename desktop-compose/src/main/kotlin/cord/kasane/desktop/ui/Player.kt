@@ -250,10 +250,10 @@ fun PlayerBar(
                 val barWidth = maxWidth
                 val track = state.current
                 val miniMode = barWidth < 560.dp
-                val showShuffleRepeat = barWidth >= 820.dp
+                val showShuffleRepeat = barWidth >= 680.dp
                 val showVolume = barWidth >= 860.dp
-                val showAutomixChip = barWidth >= 1260.dp
-                val showWorkAndDeviceChips = barWidth >= 1480.dp
+                val showAutomixChip = barWidth >= 860.dp
+                val showWorkAndDeviceChips = showAutomixChip
                 // Desktop hit targets are 32–36 dp per design-system.md; overriding M3's 48 dp mobile
                 // floor inside PlayerBar prevents hidden 48 dp boxes from pushing Expand/Volume off-screen.
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
@@ -353,19 +353,7 @@ fun PlayerBar(
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        val artistLink = links?.artist
-                                        val artistHover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                        val artistHovered by artistHover.collectIsHoveredAsState()
-                                        Text(
-                                            track.artist,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                textDecoration = if (artistHovered && artistLink != null) androidx.compose.ui.text.style.TextDecoration.Underline else null,
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = if (artistHovered && artistLink != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = if (artistLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).hoverable(artistHover).pointerHoverIcon(PointerIcon.Hand).clickable { actions.open(artistLink) } else Modifier,
-                                        )
+                                        TrackByline(track.artist, null, links, MaterialTheme.typography.bodySmall, actions::open)
                                     }
                                 }
                                 }
@@ -391,16 +379,20 @@ fun PlayerBar(
                         }
 
                         Column(
-                            modifier = if (symmetricSides) Modifier.width(332.dp) else Modifier,
+                            modifier = if (showAutomixChip) Modifier.width(332.dp) else Modifier,
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                         ) {
                             if (showAutomixChip || showWorkAndDeviceChips) Row(
-                                Modifier.heightIn(max = 32.dp).horizontalScroll(rememberScrollState()),
+                                Modifier.fillMaxWidth().heightIn(max = 32.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                if (deviceLabel != null && showWorkAndDeviceChips) {
+                                if (showAutomixChip) automixChip()
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                if (showWorkAndDeviceChips) workChip()
+                                }
+                                if (deviceLabel != null && barWidth >= 1480.dp) {
                                     Surface(
                                         color = MaterialTheme.colorScheme.primaryContainer,
                                         shape = MaterialTheme.shapes.small,
@@ -412,12 +404,10 @@ fun PlayerBar(
                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 140.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.widthIn(max = 72.dp).padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
-                                if (showWorkAndDeviceChips) workChip()
-                                if (showAutomixChip) automixChip()
                             }
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
@@ -1074,7 +1064,7 @@ private fun NowPlayingControlDeck(
 ) {
     val colors = MaterialTheme.colorScheme
     val links = actions.linksFor(track.id)
-    val currentMood = remember(track.id) { actions.trackMood(track.id) }
+    val currentMood = remember(track.id, actions) { actions.trackMood(track.id) }
 
     var npPreMute by remember { mutableFloatStateOf(0.8f) }
     var npVolDrag by remember { mutableStateOf<Float?>(null) }
