@@ -64,7 +64,12 @@ android {
         unitTests.isIncludeAndroidResources = true
         // Robolectric installs Conscrypt process-wide; on JDK 17+ its TLS server
         // handshake reflects into java.net, which the Connect socket tests use.
-        unitTests.all { it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED") }
+        unitTests.all { test ->
+            test.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED")
+            System.getenv("KASANE_ROBOLECTRIC_DIR")?.let { dir ->
+                test.systemProperty("robolectric.dependency.dir", dir)
+            }
+        }
         managedDevices {
             localDevices {
                 create("kasaneApi35") {
