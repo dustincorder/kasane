@@ -78,7 +78,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           dependency-graph: disabled
-      - run: ./gradlew :shared:jvmTest :desktop:test :app:testDebugUnitTest
+      - name: Install Desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg mpv libsecret-1-0 dbus-daemon gnome-keyring
+      - name: Verify clients with a temporary Secret Service
+        run: |
+          dbus-run-session -- bash -eu <<'SCRIPT'
+          export XDG_DATA_HOME="$(mktemp -d "$RUNNER_TEMP/keyring.XXXXXX")"
+          head -c 32 /dev/urandom | base64 | gnome-keyring-daemon --unlock --components=secrets
+          ./gradlew --no-daemon :shared:jvmTest :desktop:test :app:testDebugUnitTest
+          SCRIPT
 
   android:
     needs: [prepare, verify]
