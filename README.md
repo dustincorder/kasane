@@ -36,6 +36,18 @@ Android releases use a compressed universal APK. For local single-ABI builds see
 | Android (`cord.kasane.music`) | Kotlin, Jetpack Compose, Media3/ExoPlayer, Room | Active development |
 | Linux (`cord.kasane.desktop`) | Compose Desktop (KMP), bundled JVM runtime, mpv audio engine | Active development, target Linux client |
 
+## Move offline music from OpenTune (Android)
+
+Create a local `.backup` in OpenTune under Settings → Backup and restore.
+In Kasane, open Library → Local files → Archive and select the backup on the device.
+Keep the original app and backup until you have checked playback and playlist order.
+Do not share backups: they may contain private settings.
+
+Kasane imports complete downloads and the playable part of each playlist, not account
+settings, cloud likes or history. A database-only backup has no playable audio.
+Other clients need the same Media3 archive layout or a ZIP of ordinary audio files.
+See [format limits](docs/kasane-export-format.md#opentune-offline-backups).
+
 ## Features
 
 - YouTube Music catalog: Home shelves, five-type search, artist/album/playlist pages.

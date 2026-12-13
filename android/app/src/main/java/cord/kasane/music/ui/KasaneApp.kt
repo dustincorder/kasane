@@ -926,6 +926,8 @@ private fun KasaneContent(app: KasaneApplication) {
                         localContent = {
                             cord.kasane.music.locallibrary.LocalLibraryScreen(
                                 tracks = localTracks,
+                                playlists = app.localLibrary.playlists.collectAsState().value,
+                                onPlayList = { routePlayList(it, false) },
                                 currentTrackId = playbackState.currentTrack?.id,
                                 isPlaying = playbackState.isPlaying,
                                 isLoading = playbackState.isLoading,

@@ -23,6 +23,8 @@ import cord.kasane.ui.theme.bodySmallMuted
 @Composable
 fun LocalLibraryScreen(
     tracks: List<Track>,
+    playlists: List<LocalLibraryManager.LocalList>,
+    onPlayList: (List<Track>) -> Unit,
     currentTrackId: String?,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -42,8 +44,11 @@ fun LocalLibraryScreen(
         ) {
             OutlinedButton(onClick = onImportFiles, shape = MaterialTheme.shapes.small) { Text("Files") }
             OutlinedButton(onClick = onImportFolder, shape = MaterialTheme.shapes.small) { Text("Folder") }
-            OutlinedButton(onClick = onImportZip, shape = MaterialTheme.shapes.small) { Text("Zip archive") }
+            OutlinedButton(onClick = onImportZip, enabled = importState !is ImportUiState.Running,
+                shape = MaterialTheme.shapes.small) { Text("Archive") }
         }
+        Text("ZIP audio or OpenTune .backup with downloads",
+            style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(horizontal = 20.dp))
         when (val s = importState) {
             is ImportUiState.Running -> Text(
                 "Importing…",
@@ -53,6 +58,7 @@ fun LocalLibraryScreen(
             is ImportUiState.Done -> Text(
                 buildString {
                     append("Imported ${s.result.imported}")
+                    s.result.note?.let { append(" · $it") }
                     if (s.result.skippedUnsupported > 0) append(" · ${s.result.skippedUnsupported} unsupported skipped")
                     if (s.result.skippedUndecodable > 0) append(" · ${s.result.skippedUndecodable} unreadable skipped")
                 },
@@ -74,7 +80,14 @@ fun LocalLibraryScreen(
                 }
             }
         } else {
+            val byId = remember(tracks) { tracks.associateBy { it.id } }
             LazyColumn(Modifier.fillMaxSize()) {
+                items(playlists) { playlist ->
+                    val queue = remember(byId, playlist) { playlist.ids.mapNotNull(byId::get) }
+                    if (queue.isNotEmpty()) TextButton(onClick = { onPlayList(queue) }) {
+                        Text("Play ${playlist.name} (${queue.size})")
+                    }
+                }
                 items(tracks, key = { it.id }) { track ->
                     TrackRow(
                         track = track,

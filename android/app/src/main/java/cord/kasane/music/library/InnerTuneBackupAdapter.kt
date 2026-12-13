@@ -43,16 +43,16 @@ object InnerTuneBackupAdapter {
         } finally { dbFile.delete() }
     }
 
-    internal fun readDatabase(file: File): ImportBundle {
+    internal fun readDatabase(file: File, catalog: MutableMap<String, ImportedTrack>? = null): ImportBundle {
         val db = try { SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) }
         catch (e: Exception) { throw ImportFormatException("song.db could not be opened as a SQLite database.") }
-        db.use { return convert(it) }
+        db.use { return convert(it, catalog) }
     }
 
     private fun columns(db: SQLiteDatabase, table: String): Set<String> =
         db.rawQuery("PRAGMA table_info(`$table`)", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("name"))) } }
 
-    private fun convert(db: SQLiteDatabase): ImportBundle {
+    private fun convert(db: SQLiteDatabase, catalog: MutableMap<String, ImportedTrack>?): ImportBundle {
         val warnings = mutableListOf<String>()
         val songCols = columns(db, "song")
         if ("id" !in songCols || "title" !in songCols) throw ImportFormatException("song.db has no usable song table (needs id and title columns).")
@@ -74,6 +74,7 @@ object InnerTuneBackupAdapter {
                     if (c.isNull(3)) null else c.getString(3), duration, VideoIds.extract(id)), !c.isNull(4) && c.getInt(4) != 0)
             }
         }
+        if (catalog != null) songs.mapValuesTo(catalog) { it.value.track }
         val playlists = mutableListOf<ImportedPlaylist>()
         if (columns(db, "playlist").containsAll(setOf("id", "name")) && columns(db, "playlist_song_map").containsAll(setOf("playlistId", "songId"))) {
             val order = if ("position" in columns(db, "playlist_song_map")) "position, rowid" else "rowid"

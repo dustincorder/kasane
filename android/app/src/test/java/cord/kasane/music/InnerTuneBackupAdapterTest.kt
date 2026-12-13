@@ -22,6 +22,41 @@ class InnerTuneBackupAdapterTest {
     private val id1 = "dQw4w9WgXcQ"
     private val id2 = "9bZkp7q19f0"
 
+    @Test fun openTuneReassemblesOnlyCompleteDownloadsInPlaylistOrder() {
+        val song = File(folder.root, "song.db")
+        java.util.zip.ZipInputStream(backup().inputStream()).use {
+            it.nextEntry
+            it.nextEntry
+            song.writeBytes(it.readBytes())
+        }
+        val cache = File(folder.root, "exoplayer_internal.db")
+        SQLiteDatabase.openOrCreateDatabase(cache, null).use {
+            it.execSQL("CREATE TABLE ExoPlayerCacheIndexabc (id INTEGER PRIMARY KEY, key TEXT, metadata BLOB)")
+            it.execSQL("INSERT INTO ExoPlayerCacheIndexabc VALUES (7,'$id1',NULL),(8,'$id2',NULL)")
+            it.execSQL("CREATE TABLE ExoPlayerDownloads (id TEXT, state INTEGER, content_length INTEGER)")
+            it.execSQL("INSERT INTO ExoPlayerDownloads VALUES ('$id1',3,6),('$id2',3,6)")
+        }
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            fun add(name: String, data: ByteArray) {
+                zip.putNextEntry(ZipEntry(name)); zip.write(data); zip.closeEntry()
+            }
+            add("settings.xml", byteArrayOf(1))
+            add("song.db", song.readBytes())
+            add("exoplayer_internal.db", cache.readBytes())
+            add("download/abc.uid", byteArrayOf())
+            add("download/0/7.3.42.v3.exo", "def".toByteArray())
+            add("download/2/7.0.43.v3.exo", "abc".toByteArray())
+            add("download/1/8.0.44.v3.exo", "abc".toByteArray())
+        }
+        val dir = folder.newFolder()
+        val result = cord.kasane.music.library.OpenTuneBackup.read(bytes.toByteArray().inputStream(), dir)
+        assertEquals(listOf(id1), result.audio.keys.toList())
+        assertEquals("abcdef", result.audio.getValue(id1).readText())
+        assertEquals(listOf(id1, id2), result.library.playlists.single().tracks.map { it.videoId })
+        assertFalse(File(dir, "settings.xml").exists())
+    }
+
     /** Schema copied from InnerTune's Room entities; `likedDate` mimics a fork's extra column. */
     private fun backup(extraSongColumn: Boolean = true, withArtists: Boolean = true): ByteArray {
         val file = File(folder.root, "song.db")

@@ -1,3 +1,15 @@
+## OpenTune offline backups
+
+Source checked: [OpenTune 0c7402b](https://codeberg.org/Arturo254/OpenTune/src/commit/0c7402b).
+The Android archive picker recognizes `.backup` files with `song.db`, `exoplayer_internal.db`,
+the download cache UID and `download/` Media3 v3 spans. Only completed downloads with
+contiguous spans from offset zero and a matching positive byte count are considered.
+Android must also recognize the media and report a positive duration. Available playlist
+entries retain their order. Reimport skips known local IDs and identical playlist snapshots.
+Settings are not extracted. No network lookup or automatic redownload is performed by the importer.
+Allow free space for the unpacked downloads. Limits: 100,000 entries, 32 GiB expanded,
+512 MiB per entry or track. Other forks and older OpenTune layouts are not verified.
+
 # Kasane export format (`kasane-library`, version 1)
 
 Plain, versioned JSON. It carries no account data, cookies, stream URLs or audio.

@@ -1,5 +1,9 @@
 # Nightly playback
 
+OpenTune migration is Android-only. Missing or incomplete downloads are omitted from
+imported playlists. A metadata-only backup cannot restore offline audio. A real-device
+round trip with an OpenTune backup has not yet been verified.
+
 > The Rust/Tauri client was retired after the Kotlin migration. References to that client, its CI and the previous freeze decision are historical. Both active clients use Kotlin and the shared verifier. See [current build instructions](DEVELOPMENT.md).
 
 Automix and Smart Mix can produce abrupt transitions or cut tracks short. Changing the

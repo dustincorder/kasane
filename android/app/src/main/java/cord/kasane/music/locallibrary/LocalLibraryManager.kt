@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import cord.kasane.music.library.OpenTuneBackup
 import cord.kasane.music.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,13 +33,19 @@ import java.io.File
 class LocalLibraryManager(context: Context) {
 
     @Serializable
-    private data class Index(val tracks: List<Track> = emptyList())
+    private data class Index(val tracks: List<Track> = emptyList(), val playlists: List<LocalList> = emptyList())
+
+    @Serializable
+    data class LocalList(val name: String, val ids: List<String>)
 
     private val rootDir = File(context.filesDir, "local_music")
+    private val cacheDir = context.cacheDir
     private val artDir = File(context.filesDir, "local_music_art")
     private val indexFile = File(context.filesDir, "local_music_index.json")
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
+    private val _playlists = MutableStateFlow<List<LocalList>>(emptyList())
+    val playlists = _playlists.asStateFlow()
     private val _tracks = MutableStateFlow(loadIndex())
     val tracks: StateFlow<List<Track>> = _tracks.asStateFlow()
 
@@ -46,16 +53,17 @@ class LocalLibraryManager(context: Context) {
         val imported: Int,
         val skippedUnsupported: Int,
         val skippedUndecodable: Int,
+        val note: String? = null,
     )
 
     private fun loadIndex(): List<Track> = runCatching {
-        json.decodeFromString<Index>(indexFile.readText()).tracks
+        json.decodeFromString<Index>(indexFile.readText()).also { _playlists.value = it.playlists }.tracks
             .filter { it.streamUri != null && File(it.streamUri).exists() }
     }.getOrDefault(emptyList())
 
     private fun persist() {
         val tmp = File(indexFile.parentFile, indexFile.name + ".tmp")
-        tmp.writeText(json.encodeToString(Index(_tracks.value)))
+        tmp.writeText(json.encodeToString(Index(_tracks.value, _playlists.value)))
         tmp.renameTo(indexFile)
     }
 
@@ -167,9 +175,48 @@ class LocalLibraryManager(context: Context) {
         ImportResult(imported, unsupported, undecodable)
     }
 
+    private fun importBackup(resolver: ContentResolver, uri: Uri): ImportResult {
+        val dir = java.nio.file.Files.createTempDirectory(cacheDir.toPath(), "backup-").toFile()
+        try {
+            val backup = resolver.openInputStream(uri)?.use { OpenTuneBackup.read(it, dir) }
+                ?: return ImportResult(0, 0, 1)
+            val lists = backup.library.playlists
+            val known = _tracks.value.mapTo(mutableSetOf()) { it.id }
+            val added = mutableListOf<Track>()
+            var failed = 0
+            for ((id, file) in backup.audio) {
+                val localId = "local:opentune-$id"
+                if (localId in known) continue
+                val track = readTags(file)
+                if (track == null || track.durationSeconds <= 0) { failed++; continue }
+                val target = moveIn(file, "opentune-$id.audio")
+                if (target == null) { failed++; continue }
+                val info = backup.catalog[id]
+                added += track.copy(id = localId, streamUri = target.absolutePath,
+                    title = info?.title?.ifBlank { null } ?: id,
+                    artist = info?.artist?.ifBlank { null } ?: track.artist, album = info?.album ?: track.album)
+                known += localId
+            }
+            val imported = lists.mapNotNull { list ->
+                val ids = list.tracks.mapNotNull { it.videoId?.let { key -> "local:opentune-$key" } }.filter { it in known }
+                if (ids.isEmpty()) null else LocalList(list.name, ids)
+            }
+            _playlists.value = (_playlists.value + imported).distinct()
+            if (added.isEmpty()) persist() else merge(added)
+            return ImportResult(added.size, backup.skipped, failed,
+                if (backup.audio.isEmpty()) "No complete downloads in this backup."
+                else "${imported.size} playlists with available audio out of ${lists.size}.")
+        } catch (e: Exception) {
+            return ImportResult(0, 0, 1, "Cannot read backup. Check the format and free storage.")
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     /** Import a zip archive picked via SAF: copy to scratch, extract audio into the managed dir. */
     suspend fun importZip(resolver: ContentResolver, uri: Uri): ImportResult = withContext(Dispatchers.IO) {
         val name = displayName(resolver, uri)
+        if (name.endsWith(".backup", ignoreCase = true)) return@withContext importBackup(resolver, uri)
         if (!name.lowercase().endsWith(".zip")) return@withContext ImportResult(0, 1, 0)  // not an archive — honest skip
         val scratch = File(rootDir.parentFile, "import-scratch.zip")
         val ok = runCatching {
