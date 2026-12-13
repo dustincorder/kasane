@@ -1,5 +1,9 @@
 # Kasane — v0.2.0-alpha
 
+GitHub Actions publishes Nightly prereleases only. For a manual stable release,
+move the relevant changes under `## X.Y.Z` in `CHANGELOG.md`, then run
+`awk -v version=X.Y.Z -f scripts/release-notes.awk CHANGELOG.md` and paste the output into GitHub Releases.
+
 > **Nightly warning:** Automix and Smart Mix are unreliable. Transitions may cut tracks short, and mood changes may not refresh the queue. Disable both for predictable playback.
 
 <p align="center"><img src="assets/logo.svg" alt="Kasane" width="128" height="128"></p>

@@ -64,7 +64,7 @@ base64 -w0 kasane-nightly.keystore > nightly.b64   # без переносов �
 
 ## Проверка без прогона
 
-- Без любых секретов: `workflow_dispatch` с `channel=nightly` соберёт `-ci`-APK с пометкой.
+- Without signing secrets, `workflow_dispatch` builds a marked Nightly CI APK.
 - С `KASANE_NIGHTLY_*`: nightly-APK подписывается постоянным ключом — в notes релиза
   строка «signed with the dedicated nightly key».
-- С `KASANE_KEYSTORE_*`: stable-релиз публикуется; nightly без своего ключа берёт release-подпись.
+- `KASANE_KEYSTORE_*` remains a fallback signing key for Nightly only. Stable releases are manual.

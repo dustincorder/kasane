@@ -1,6 +1,6 @@
-name: release
+name: Nightly
 
-# Only manual runs and version tags — never on branch pushes or PRs.
+# Stable tags and releases are managed outside Actions.
 on:
   workflow_dispatch:
     inputs:
@@ -9,14 +9,9 @@ on:
         type: choice
         options: [all, android, linux, windows]
         default: all
-      channel:
-        description: "Release channel"
-        type: choice
-        options: [nightly, stable]
-        default: nightly
   push:
     tags:
-      - "v*"
+      - "v*-nightly"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -45,30 +40,13 @@ jobs:
           if [ "$VERSION" != "$DVER" ]; then
             echo "version drift: android=$VERSION desktop=$DVER" >&2; exit 1
           fi
-          if [ "${{ github.event_name }}" = "push" ]; then
-            TAG="${{ github.ref_name }}"
-            case "$TAG" in
-              *-nightly) CHANNEL=nightly ;;
-              *)         CHANNEL=stable ;;
-            esac
-          else
-            CHANNEL="${{ inputs.channel }}"
-            if [ "$GITHUB_REF" = refs/heads/exp/compose-desktop ]; then
-              CHANNEL=nightly
-            fi
-            if [ "$CHANNEL" = nightly ]; then
-              TAG="nightly-${GITHUB_RUN_NUMBER}"
-            else
-              TAG="v${VERSION}-rc.${GITHUB_RUN_NUMBER}"
-            fi
+          CHANNEL=nightly
+          TAG="nightly-${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [[ "$GITHUB_REF_NAME" == v*-nightly ]] || exit 1
+            TAG="$GITHUB_REF_NAME"
           fi
-          # Prerelease: every tag with a suffix and every manual run.
-          # Only clean vX.Y.Z tags produce a normal release.
           PRERELEASE=true
-          case "$TAG" in
-            v[0-9]*.[0-9]*.[0-9]*)
-              case "$TAG" in *-*) ;; *) [ "${{ github.event_name }}" = "push" ] && PRERELEASE=false ;; esac ;;
-          esac
           echo "channel=$CHANNEL"    >> "$GITHUB_OUTPUT"
           echo "version=$VERSION"    >> "$GITHUB_OUTPUT"
           echo "tag=$TAG"            >> "$GITHUB_OUTPUT"
@@ -397,13 +375,13 @@ jobs:
         run: |
           set -eu
           TAG="${{ needs.prepare.outputs.tag }}"
-          PRE=""; [ "${{ needs.prepare.outputs.prerelease }}" = "true" ] && PRE="--prerelease"
           if gh release view "$TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true || exit 1
             echo "release $TAG exists - uploading new assets only (no clobber)"
           else
             gh release create "$TAG" --target "${{ github.sha }}" \
               --title "${{ needs.prepare.outputs.title }}" \
-              --notes-file notes.md $PRE
+              --notes-file notes.md --prerelease --latest=false
           fi
           # Upload assets that do not exist yet; never overwrite.
           for f in dist/*; do
