@@ -1,5 +1,7 @@
 # Roadmap
 
+> The Rust/Tauri client was retired after the Kotlin migration. References to that client, its CI and the previous freeze decision are historical. Both active clients use Kotlin and the shared verifier. See [current build instructions](DEVELOPMENT.md).
+
 Редакция 2026-11-23, заменяет план от 16.11 (доступен в git; его продуктовые цели перенесены в
 `PRODUCT_SPEC.md` §3 как неподтверждённые). Этапы упорядочены по зависимостям. D1 и D2 приняты
 владельцем: целевые клиенты — Android и Compose desktop на KMP; Tauri/Rust заморожен.

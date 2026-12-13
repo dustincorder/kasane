@@ -3,6 +3,7 @@ package cord.kasane.music.connect
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -69,10 +70,17 @@ internal class OpRunner(private val scope: CoroutineScope) {
 
     private suspend fun runLoop() {
         for (item in channel) {
-            queued.remove(item)
-            if (item.superseded.get()) { fireDropped(item); continue }
-            val child = scope.launch { runCatching { item.block() } }
-            synchronized(lock) { running = item; runningJob = child }
+            // Dispatch must see either a queued item or a cancellable job before the block starts.
+            val child = synchronized(lock) {
+                queued.remove(item)
+                if (closed || item.superseded.get()) null else {
+                    running = item
+                    scope.launch(start = CoroutineStart.LAZY) { runCatching { item.block() } }
+                        .also { runningJob = it }
+                }
+            }
+            if (child == null) { fireDropped(item); continue }
+            child.start()
             child.join()
             synchronized(lock) {
                 running = null

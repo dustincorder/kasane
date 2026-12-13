@@ -1,5 +1,7 @@
 # Матрица функциональности
 
+> The Rust/Tauri client was retired after the Kotlin migration. References to that client, its CI and the previous freeze decision are historical. Both active clients use Kotlin and the shared verifier. See [current build instructions](DEVELOPMENT.md).
+
 Desktop: automatic queue markers survive new playback snapshots; older snapshots lack
 ownership information. Smart Mix mood changes and Automix transition quality remain unverified.
 

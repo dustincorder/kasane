@@ -9,7 +9,6 @@ human contributors as well.
 - JDK 17+ (the desktop build uses a JDK 21 toolchain) and the Android SDK 35 (`android/local.properties` with `sdk.dir`).
 - Node 20+ (builds the embedded verifier bundle).
 - `mpv` 0.38+ in `PATH` to run the Linux client; WebKitGTK for sign-in on Linux.
-- Rust stable only if you touch the frozen legacy client or the Connect protocol.
 
 ```sh
 npm ci
@@ -36,7 +35,6 @@ Run a single Gradle build at a time; builds are memory-heavy.
 | `android/app/` | Android client (Media3, Room, MediaSession) |
 | `desktop-compose/` | Linux client (Compose Desktop, mpv, MPRIS) |
 | `verifier/` | JavaScript stream-verification bundle |
-| `crates/`, `src-tauri/`, `src/` | Frozen legacy Rust/Tauri client (no new features) |
 | `docs/` | Architecture, specs, protocol, research |
 
 Put logic in `shared/` and platform integration in the clients. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -62,7 +60,7 @@ cd android
 - Do not run instrumented Android tests, `adb uninstall` or `pm clear` on a device that holds data you care about.
 - For playback, audio and UI changes, describe how you exercised the real app, not just the unit tests.
 
-`scripts/verify.sh` runs every suite including the legacy Rust and Svelte checks.
+`scripts/verify.sh` runs the verifier build and Kotlin checks.
 
 ## Pull requests
 

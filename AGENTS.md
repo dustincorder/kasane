@@ -18,7 +18,6 @@ The Gradle project lives in `android/` and includes modules from sibling directo
 | `:app` | `android/app/` | Android client: Media3 playback service, MediaSession, Room, Keystore, WebView sign-in, NSD, download manager. |
 | `:desktop` | `desktop-compose/` | Linux client: Compose Desktop, mpv audio engine over IPC, Secret Service, WebKitGTK sign-in helper, MPRIS, mDNS. |
 | `verifier/` | `verifier/` | JavaScript bundle (BotGuard / PoToken / player-script decipher) embedded in both clients. |
-| `crates/`, `src-tauri/`, `src/` | | Legacy Rust/Tauri/Svelte desktop client. **Frozen**: do not add features or refactor. Reading it for Connect protocol parity is fine. |
 
 Rules of placement:
 
@@ -85,7 +84,7 @@ Normative documents: `docs/UX_GUIDELINES.md`, `docs/SCREEN_SPEC.md`, `docs/desig
 
 ### Kasane Connect
 - The protocol is normative in `docs/connect/protocol.md` with `docs/connect/test-vectors.json`. A protocol change must keep the
-  Kotlin and Rust implementations and the vectors consistent.
+  Kotlin implementation and the vectors consistent.
 
 ### Music Intelligence (analysis, mood, recommendations, Automix)
 - Prove correctness of existing algorithms before adding models or dependencies. No random selection presented as intelligence.
@@ -105,11 +104,11 @@ cd android
 ./gradlew :shared:jvmTest :desktop:test :app:testDebugUnitTest :app:assembleDebug
 ./gradlew :desktop:run               # run the desktop client (needs mpv)
 ./gradlew :desktop:run --args="--smoke"   # headless playback smoke (network + mpv)
-cd .. && scripts/verify.sh           # all suites, including the frozen Rust/Svelte parts
+cd .. && scripts/verify.sh           # verifier and Kotlin suites
 ```
 
 Changing `shared/` or `shared-ui/` requires building and testing both clients. Changing the Connect protocol also requires
-the Rust tests (`cargo test --workspace`).
+the Connect protocol and vector tests.
 
 ## 7. Evidence of working
 
@@ -136,7 +135,6 @@ Rules:
 - Do not hide errors, weaken or delete tests to make a build pass, or remove existing functionality to satisfy a check.
 - Never invent results, measurements or test output. If you could not verify something, say that.
 - Keep changes scoped: no drive-by refactors, reformatting or renames. A working component is not rewritten without a defect or requirement.
-- No `unwrap()`/`expect()` on runtime paths in Rust.
 
 ## 9. Security and privacy
 

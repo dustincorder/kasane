@@ -2,8 +2,7 @@
 
 ## Releases
 
-Run **Actions → Nightly** from `main` to build prereleases. Only `v*-nightly` tags
-trigger the workflow automatically. Branch pushes and ordinary version tags do not.
+Run **Actions → Nightly** from `main` to build prereleases. Pushes to `main` and `v*-nightly` tags start Nightly automatically. Ordinary version tags do not.
 See [Android signing](GITHUB_SECRETS.md) before changing keys.
 
 For a manual release, move the relevant changes from `## Unreleased` in `CHANGELOG.md`
@@ -11,13 +10,10 @@ to a heading such as `## 0.2.1`. Run `awk -v version=0.2.1 -f scripts/release-no
 from the repository root. Review the output and paste it into GitHub Releases with the
 matching manually built artifacts. The command does not create tags or publish anything.
 
-Команды проверены 2026-11-23 на Linux: JDK 21 (toolchain 17), Gradle 8.9 (wrapper), Rust 1.99,
-Node 26, mpv в `PATH`.
 
 ## Окружение
 
 - JDK 17+ и Android SDK 35 (`android/local.properties` с `sdk.dir`).
-- Rust stable; системные пакеты Tauri для Linux (WebKitGTK 4.1, librsvg, ALSA, OpenSSL).
 - Node 20+; `npm ci` в корне.
 - `mpv` 0.38+ — только для запуска Compose desktop.
 - Лимиты ресурсов сборки (`android/gradle.properties`, 2026-12-04 — машина владельца лагала
@@ -35,8 +31,7 @@ Node 26, mpv в `PATH`.
 
 ```sh
 scripts/verify.sh            # всё
-scripts/verify.sh rust       # cargo test --workspace; cargo clippy --workspace --all-targets -- -D warnings
-scripts/verify.sh web        # npm run build:verifier; npm run check
+scripts/verify.sh web        # npm run build:verifier
 scripts/verify.sh kotlin     # cd android && ./gradlew :shared:jvmTest :desktop:test :app:testDebugUnitTest :app:assembleDebug
 ```
 
@@ -47,20 +42,15 @@ scripts/verify.sh kotlin     # cd android && ./gradlew :shared:jvmTest :desktop:
 | `shared/`, `shared-ui/` | `kotlin` целиком (затронуты оба Kotlin-клиента) |
 | `android/app` | `:app:testDebugUnitTest :app:assembleDebug` |
 | `desktop-compose/` | `:desktop:test`, желательно `:desktop:run --args="--smoke"` (нужна сеть и mpv) |
-| `crates/`, `src-tauri/` | `rust` |
-| `src/` | `web` |
-| `verifier/` | `web` + `kotlin` + `rust` (бандл встроен во все клиенты) |
-| Протокол Connect | `kotlin` + `rust` + interop (ниже) |
+| `verifier/` | `web` + `kotlin` (бандл встроен во все клиенты) |
+| Протокол Connect | `kotlin` + interop (ниже) |
 
-Результат аудита 2026-11-23: Rust — 45 тестов, clippy без предупреждений; `svelte-check` — 0 ошибок;
-`:shared:jvmTest` — 86; `:desktop:test` — 5; `:app:testDebugUnitTest` — 256, из них 11 пропущено
-(opt-in); `:app:assembleDebug` и `:poc-webview:compileKotlin` — успешно. У `:ui` тестов нет.
 
 ## Opt-in проверки (ходят в сеть или требуют подготовки; по умолчанию пропускаются)
 
 | Переменная | Что включает |
 |---|---|
-| `KASANE_RUST_CLI=target/release/kasane-connect-cli` | `ConnectInteropTest`: Kotlin↔Rust по реальному TLS. Сначала `cargo build --release -p kasane-connect` |
+| `KASANE_RUST_CLI=/path/to/kasane-connect-cli` | `ConnectInteropTest`: Kotlin↔Rust по реальному TLS. Optional external compatibility binary |
 | `KASANE_LIVE_PROBES=1` | живые гостевые запросы каталога и воспроизведения |
 | `KASANE_GUEST_PLAYBACK_LIVE=1`, `KASANE_GUEST_PLAYBACK_FULL_LIVE=1` | чтение реальных аудио-байтов |
 | `KASANE_ARTWORK_LIVE=1`, `KASANE_LIVE_FIXTURE_DIR=<dir>` | обложки; захват фикстур |
@@ -108,10 +98,6 @@ OTA (`S/ota/`): `UpdateChecker` ходит в GitHub Releases `dustincorder/kasa
 pre-release со своим `install.sh` (каталог `~/.local/opt/kasane-nightly`, desktop-запись
 `cord.kasane.desktop.nightly.desktop`) и публиковать checksum (`digest` идёт автоматически).
 
-Tauri/Rust-клиент заморожен (решение D1): сборка только для справки и Connect-interop, не
-релизный путь — `npx tauri dev`, `npx tauri build --no-bundle` → `target/release/kasane`.
-`cargo build --release -p kasane` даёт бинарник без `custom-protocol`: он ищет dev-сервер и
-показывает «Connection refused». Release APK подписывается ключами из `~/.glazegram/`.
 
 ## Запрещено
 
@@ -124,16 +110,10 @@ Tauri/Rust-клиент заморожен (решение D1): сборка т�
 
 Упорядочены по отношению пользы к стоимости.
 
-1. **CI на push/PR** с тем же набором, что `scripts/verify.sh`, включая Gradle. Сейчас CI ручной и
-   без Kotlin (KI-5).
-2. **Kotlin↔Rust interop в CI:** собрать `kasane-connect-cli` и запускать `ConnectInteropTest` с
-   `KASANE_RUST_CLI` (KI-11).
 3. **Контрактный тест плеера:** один набор сценариев (новый контекст, play next, удаление текущего,
    shuffle, repeat, конец очереди, радио) против `DesktopPlayer` и против Android-пути на фейковом
    движке. Ловит расхождения KI-8, KI-10 и требует общего интерфейса `PlayerController`.
 4. **Тесты миграций Room:** включить `exportSchema`, добавить `MigrationTestHelper` 1→7 (KI-12).
-5. **Общие фикстуры InnerTube для Kotlin и Rust:** прогонять `shared/src/jvmTest/resources/captured/*`
-   через Rust-парсеры, пока Rust существует.
 6. **Проверка матрицы:** скрипт, который падает, если путь из `FEATURE_MATRIX.md` не существует.
 7. **Снимки экранов:** `--render` Compose desktop и Robolectric-снимки Android с попиксельным
    сравнением для общих компонентов `:ui`.

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BINARY="${1:-$REPO_ROOT/target/release/kasane}"
+BINARY="${1:-$HOME/.local/opt/kasane-compose/bin/kasane-compose}"
 BINARY="$(readlink -f "$BINARY")"
 
 APPS_DIR="$HOME/.local/share/applications"
@@ -12,7 +12,7 @@ ICON_ROOT="$HOME/.local/share/icons/hicolor"
 
 mkdir -p "$APPS_DIR"
 for size in 32 64 128 256 512; do
-    src="$REPO_ROOT/src-tauri/icons/${size}x${size}.png"
+    src="$REPO_ROOT/assets/desktop-icons/${size}x${size}.png"
     dest_dir="$ICON_ROOT/${size}x${size}/apps"
     mkdir -p "$dest_dir"
     cp "$src" "$dest_dir/cord.kasane.desktop.png"

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Build Nightly on pushes to `main`. Retire the Rust/Tauri and Svelte client; keep the shared JavaScript verifier.
+- Register Connect loads before starting them so a newer load can cancel the previous one.
+
 - GitHub Actions now publishes Nightly prereleases only. Linux and Windows packaging
   use the Desktop module's Gradle output directory. Regular releases remain manual.
 

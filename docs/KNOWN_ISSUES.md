@@ -1,5 +1,7 @@
 # Nightly playback
 
+> The Rust/Tauri client was retired after the Kotlin migration. References to that client, its CI and the previous freeze decision are historical. Both active clients use Kotlin and the shared verifier. See [current build instructions](DEVELOPMENT.md).
+
 Automix and Smart Mix can produce abrupt transitions or cut tracks short. Changing the
 Smart Mix mood may leave upcoming tracks unchanged. Disable both modes for predictable playback.
 

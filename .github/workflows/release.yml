@@ -10,6 +10,7 @@ on:
         options: [all, android, linux, windows]
         default: all
   push:
+    branches: [main]
     tags:
       - "v*-nightly"
 
@@ -42,7 +43,7 @@ jobs:
           fi
           CHANNEL=nightly
           TAG="nightly-${GITHUB_RUN_NUMBER}"
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = tag ]; then
             [[ "$GITHUB_REF_NAME" == v*-nightly ]] || exit 1
             TAG="$GITHUB_REF_NAME"
           fi

@@ -14,7 +14,7 @@ Connect logic. This is an early alpha: interfaces and provider behavior are stil
 
 ## Choose a build
 
-GitHub Actions publishes only Nightly prereleases. Stable releases are published manually.
+Each push to `main` starts a Nightly build. Successful builds publish prereleases only. Stable releases are published manually.
 Nightly uses separate app data on Android and Linux, so it can coexist with the regular client.
 
 - **Android:** choose the universal Nightly APK. Updates require the same signing key.
@@ -35,7 +35,6 @@ Android releases use a compressed universal APK. For local single-ABI builds see
 |---|---|---|
 | Android (`cord.kasane.music`) | Kotlin, Jetpack Compose, Media3/ExoPlayer, Room | Active development |
 | Linux (`cord.kasane.desktop`) | Compose Desktop (KMP), bundled JVM runtime, mpv audio engine | Active development, target Linux client |
-| Tauri/Rust desktop (`crates/`, `src-tauri/`, `src/`) | Rust + Tauri 2 + Svelte 5 | **Frozen** — kept in-tree, not developed, not deleted |
 
 ## Features
 
@@ -103,13 +102,6 @@ cd android
 
 Headless verification modes: `:desktop:run --args="--smoke"` (playback), `--connect-smoke`
 (two-instance Connect loopback), `--render DIR` (screenshots).
-
-### Legacy Rust/Tauri client (frozen)
-
-`crates/`, `src-tauri/` and the Svelte `src/` are the pre-KMP desktop client. Per project
-decision D1 (`docs/ROADMAP.md`) the code is kept for reference and Connect protocol parity but
-receives no feature work. It still builds (`cargo test --workspace`, `npm run check`,
-`npx tauri build --no-bundle`) but is not a supported install path.
 
 ## Known limitations
 
