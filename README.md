@@ -1,16 +1,26 @@
-# Kasane — v0.2.0-alpha
-
-GitHub Actions publishes Nightly prereleases only. For a manual stable release,
-move the relevant changes under `## X.Y.Z` in `CHANGELOG.md`, then run
-`awk -v version=X.Y.Z -f scripts/release-notes.awk CHANGELOG.md` and paste the output into GitHub Releases.
-
-> **Nightly warning:** Automix and Smart Mix are unreliable. Transitions may cut tracks short, and mood changes may not refresh the queue. Disable both for predictable playback.
+# Kasane
 
 <p align="center"><img src="assets/logo.svg" alt="Kasane" width="128" height="128"></p>
 
 Kasane is a YouTube Music client for Android and Linux. Both clients are Kotlin Multiplatform
 (Jetpack Compose / Compose Desktop) and share catalog, playback, library, offline, lyrics and
 Connect logic. This is an early alpha: interfaces and provider behavior are still evolving.
+
+[Downloads](https://github.com/dustincorder/kasane/releases) · [Changelog](CHANGELOG.md) · [Known issues](docs/KNOWN_ISSUES.md)
+
+> [!WARNING]
+> Automix and Smart Mix are unreliable in Nightly. Transitions may cut tracks short,
+> and mood changes may not refresh the queue. Disable both for predictable playback.
+
+## Choose a build
+
+GitHub Actions publishes only Nightly prereleases. Stable releases are published manually.
+Nightly uses separate app data on Android and Linux, so it can coexist with the regular client.
+
+- **Android:** choose the universal Nightly APK. Updates require the same signing key.
+  Avoid `-ci` APKs if you need in-place updates. Do not uninstall to resolve a signature mismatch.
+- **Linux x86-64:** choose the Nightly `.tar.gz` and follow the instructions below.
+- **Windows x86-64:** the portable ZIP is experimental. See [Windows limitations](docs/windows-support.md).
 
 ## Clients
 
@@ -47,22 +57,25 @@ Android releases use a compressed universal APK. For local single-ABI builds see
 
 ## Install Linux
 
-The alpha ships as a self-contained tarball (bundled JVM runtime; `mpv` is the only external
-runtime dependency):
+The archive includes a JVM. Set `version` to the version in the downloaded filename:
 
 ```bash
-tar -xzf kasane-desktop-linux-x86_64-0.2.0-alpha.tar.gz
-cd kasane-desktop-0.2.0-alpha
-./install.sh        # installs to ~/.local/opt/kasane-compose + desktop entry, no sudo
+version=0.2.1-alpha
+tar -xzf "kasane-desktop-linux-x86_64-${version}-nightly.tar.gz"
+cd "kasane-desktop-${version}"
+./install.sh        # installs to ~/.local/opt/kasane-nightly without sudo
 ```
 
-`install.sh` is idempotent and never touches user data under `~/.local/share/cord.kasane.compose/`.
-To run without installing: `./kasane` from the unpacked directory.
+To run without installing, use `./kasane-nightly-run` from the unpacked directory.
+For a regular release, omit `-nightly` from the archive name and use `./kasane`.
 
 Requirements: `mpv` 0.38+ in `PATH` (audio engine, spawned via IPC — not linked), WebKitGTK
 (for the sign-in helper and stream verification), a working X11/Wayland desktop.
 
 ## Build from source
+
+From the repository root, run `npm ci && npm run build:verifier` before building either client.
+See [development and release instructions](docs/DEVELOPMENT.md).
 
 ### Android
 

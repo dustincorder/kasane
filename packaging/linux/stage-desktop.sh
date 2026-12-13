@@ -3,14 +3,14 @@
 #
 # Usage:
 #   packaging/linux/stage-desktop.sh \
-#       --appdir android/desktop-compose/build/compose/binaries/main/app/kasane-compose \
+#       --appdir desktop-compose/build/compose/binaries/main/app/kasane-compose \
 #       --package kasane-compose \
 #       --version 0.2.1-alpha \
 #       --out build/release-stage
 #
 # Produces <out>/kasane-desktop-<version>/ containing:
 #   <package>/       the AppDir (renamed to the package name)
-#   <package>-run    portable launcher ("kasane" for stable, "kasane-nightly" for nightly)
+#   <package>-run    portable launcher ("kasane" for stable, "kasane-nightly-run" for nightly)
 #   install.sh       user-scope installer (no sudo, XDG-safe, idempotent)
 set -euo pipefail
 

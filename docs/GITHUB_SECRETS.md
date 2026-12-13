@@ -8,7 +8,7 @@ Workflow `.github/workflows/release.yml` подписывает APK в CI, ма�
 
 | Secret | Назначение | Обязательность |
 |---|---|---|
-| `KASANE_KEYSTORE_BASE64` | release-keystore, base64 | **обязателен для stable** — без него android-джоб падает и stable-релиз не публикуется |
+| `KASANE_KEYSTORE_BASE64` | release-keystore, base64 | Optional fallback for Nightly when no dedicated key is configured |
 | `KASANE_KEYSTORE_PASSWORD` | storePassword | вместе с keystore |
 | `KASANE_KEY_ALIAS` | keyAlias | вместе с keystore |
 | `KASANE_KEY_PASSWORD` | keyPassword | вместе с keystore |
@@ -56,9 +56,8 @@ base64 -w0 kasane-nightly.keystore > nightly.b64   # без переносов �
 - `KASANE_NIGHTLY_KEY_ALIAS` ← `kasane-nightly`
 - `KASANE_NIGHTLY_KEY_PASSWORD` ← keyPassword
 
-Аналогично для stable: `base64 -w0 release.keystore`, четыре секрета `KASANE_KEYSTORE_*`.
-**Stable keystore — это тот же ключ, что в `~/.glazegram/release.keystore` локально** —
-иначе CI-stable не совместится по подписи с локальными сборками и установленными копиями.
+Switching signing keys breaks in-place Android updates. Keep the existing signing
+identity for each package. Stable releases are built and published outside Actions.
 
 Храните `.keystore` и пароли вне репозитория; `nightly.b64` после загрузки удалить.
 

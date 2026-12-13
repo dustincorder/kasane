@@ -1,5 +1,16 @@
 # Разработка и проверка
 
+## Releases
+
+Run **Actions → Nightly** from `main` to build prereleases. Only `v*-nightly` tags
+trigger the workflow automatically. Branch pushes and ordinary version tags do not.
+See [Android signing](GITHUB_SECRETS.md) before changing keys.
+
+For a manual release, move the relevant changes from `## Unreleased` in `CHANGELOG.md`
+to a heading such as `## 0.2.1`. Run `awk -v version=0.2.1 -f scripts/release-notes.awk CHANGELOG.md`
+from the repository root. Review the output and paste it into GitHub Releases with the
+matching manually built artifacts. The command does not create tags or publish anything.
+
 Команды проверены 2026-11-23 на Linux: JDK 21 (toolchain 17), Gradle 8.9 (wrapper), Rust 1.99,
 Node 26, mpv в `PATH`.
 

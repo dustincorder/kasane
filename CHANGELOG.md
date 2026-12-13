@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- GitHub Actions now publishes Nightly prereleases only. Linux and Windows packaging
+  use the Desktop module's Gradle output directory. Regular releases remain manual.
+
 - Desktop: defer account restoration until online, preserve automatic queue markers and split linked artist names.
 - Nightly: Automix and Smart Mix remain unreliable. Transitions can be abrupt and mood changes may leave the queue unchanged.
 

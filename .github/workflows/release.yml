@@ -245,7 +245,7 @@ jobs:
             PKG=kasane-compose
           fi
           bash packaging/linux/stage-desktop.sh \
-            --appdir "android/desktop-compose/build/compose/binaries/main/app/$PKG" \
+            --appdir "desktop-compose/build/compose/binaries/main/app/$PKG" \
             --package "$PKG" --version "$V" --out dist-stage
           NAME="kasane-desktop-linux-x86_64-${V}"
           [ "$PKG" = kasane-nightly ] && NAME="${NAME}-nightly"
@@ -302,7 +302,7 @@ jobs:
         run: |
           $pkg = if ("${{ needs.prepare.outputs.channel }}" -eq "nightly") { "kasane-nightly" } else { "kasane-compose" }
           $v = "${{ needs.prepare.outputs.version }}"
-          $appDir = "android/desktop-compose/build/compose/binaries/main/app/$pkg"
+          $appDir = "desktop-compose/build/compose/binaries/main/app/$pkg"
           if (!(Test-Path $appDir)) { throw "expected AppDir at $appDir" }
           $suffix = if ($pkg -eq "kasane-nightly") { "-nightly" } else { "" }
           New-Item -ItemType Directory -Force dist | Out-Null
