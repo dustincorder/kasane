@@ -63,7 +63,11 @@ cp docs/THIRD_PARTY_LICENSES.md "$STAGE/THIRD_PARTY_LICENSES.md"
 cat > "$STAGE/$RUN_NAME" <<EOF
 #!/bin/sh
 # Kasane desktop launcher (portable run from the unpacked directory)
-HERE="\$(CDPATH= cd -- "\$(dirname -- "\$0")" && pwd)"
+SELF="\$0"
+if command -v readlink >/dev/null 2>&1; then
+    SELF="\$(readlink -f -- "\$0" 2>/dev/null || printf '%s' "\$0")"
+fi
+HERE="\$(CDPATH= cd -- "\$(dirname -- "\$SELF")" && pwd)"
 exec "\$HERE/$PACKAGE/bin/$PACKAGE-java" "\$@"
 EOF
 chmod +x "$STAGE/$RUN_NAME"

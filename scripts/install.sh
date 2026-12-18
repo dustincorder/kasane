@@ -157,8 +157,9 @@ STAGE_DIR="$TMP_DIR/extract"
 mkdir -p "$STAGE_DIR"
 tar -xzf "$TMP_DIR/$ASSET_NAME" -C "$STAGE_DIR"
 
-# Find the extracted launcher binary (`Kasane` or `Kasane Nightly` or `bin/Kasane*`).
-LAUNCHER=$(find "$STAGE_DIR" -maxdepth 4 -type f \( -name "Kasane" -o -name "Kasane Nightly" -o -name "kasane*" \) -perm -u+x | head -n 1 || true)
+# Prefer the direct `bin/*-java` launcher; fall back to `*-run` / `kasane` / `Kasane*`.
+LAUNCHER=$(find "$STAGE_DIR" -maxdepth 4 -type f -path '*/bin/*-java' -perm -u+x | head -n 1 || true)
+[ -n "$LAUNCHER" ] || LAUNCHER=$(find "$STAGE_DIR" -maxdepth 4 -type f \( -name "Kasane" -o -name "Kasane Nightly" -o -name "kasane" -o -name "kasane-*-run" \) -perm -u+x | head -n 1 || true)
 [ -n "$LAUNCHER" ] || { echo "Could not locate launcher inside archive." >&2; exit 1; }
 
 TOP_DIR=$(find "$STAGE_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1 || true)
@@ -169,7 +170,12 @@ rm -rf "$INSTALL_DIR"
 mv "$SRC_DIR" "$INSTALL_DIR"
 
 REL_LAUNCHER="${LAUNCHER#"$SRC_DIR"/}"
-ln -sf "$INSTALL_DIR/$REL_LAUNCHER" "$BIN_DIR/$BIN_NAME"
+rm -f "$BIN_DIR/$BIN_NAME"
+cat > "$BIN_DIR/$BIN_NAME" <<EOF
+#!/bin/sh
+exec "$INSTALL_DIR/$REL_LAUNCHER" "\$@"
+EOF
+chmod +x "$BIN_DIR/$BIN_NAME"
 
 ICON_PATH=$(find "$INSTALL_DIR" -maxdepth 4 -type f \( -name "*.png" -o -name "*.svg" \) | head -n 1 || true)
 cat > "$APPS_DIR/$DESKTOP_ID" <<EOF

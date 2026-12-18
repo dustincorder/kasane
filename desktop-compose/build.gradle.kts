@@ -119,7 +119,11 @@ tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDi
         script.writeText(
             """
             |#!/bin/sh
-            |APP_ROOT="${'$'}(CDPATH= cd -- "${'$'}(dirname -- "${'$'}0")/.." && pwd)"
+            |SELF="${'$'}0"
+            |if command -v readlink >/dev/null 2>&1; then
+            |    SELF="${'$'}(readlink -f -- "${'$'}0" 2>/dev/null || printf '%s' "${'$'}0")"
+            |fi
+            |APP_ROOT="${'$'}(CDPATH= cd -- "${'$'}(dirname -- "${'$'}SELF")/.." && pwd)"
             |exec "${'$'}APP_ROOT/lib/runtime/bin/java" \
             |    -Dcompose.application.resources.dir="${'$'}APP_ROOT/lib/app/resources" \
             |    -Dcompose.application.configure.swing.globals=true \
