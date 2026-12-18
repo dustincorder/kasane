@@ -144,7 +144,9 @@ class Nav {
 fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
     val app = remember { existingApp ?: DesktopApp() }
     val nav = remember { Nav() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { app.updates.checkOnStart() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!app.settings.prefs.value.offlineOnly) app.updates.checkOnStart()
+    }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         app.mpris.onQuit = { app.close(); exitApplication() }
         app.mpris.start()

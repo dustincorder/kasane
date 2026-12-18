@@ -19,6 +19,8 @@ object BuildInfo {
 
     val channel: String = props.getProperty("channel", "stable")
     val version: String = props.getProperty("version", "dev")
+    val nightlyBuildNumber: Int = props.getProperty("nightlyBuildNumber", "0").toIntOrNull() ?: 0
+    val buildTag: String = props.getProperty("buildTag", "")
     val isNightly: Boolean = channel == "nightly"
     val updateChannel: UpdateChannel = if (isNightly) UpdateChannel.NIGHTLY else UpdateChannel.STABLE
 
@@ -39,9 +41,10 @@ object BuildInfo {
     /** Window/taskbar icon resource for this channel (classpath entry under resources/). */
     val windowIconResource: String = if (isNightly) "kasane-nightly.png" else "kasane.png"
 
-    /** Update asset matchers for this platform/channel (Linux x86_64 tarball);
-     *  stable never takes a `nightly`-named asset. */
-    val assetMatchers: List<String> =
-        if (isNightly) listOf("linux", "x86_64", ".tar.gz")
-        else listOf("linux", "x86_64", ".tar.gz", "-nightly")
+    /** Update asset matchers for this OS/channel; stable never takes a `nightly`-named asset. */
+    val assetMatchers: List<String> = run {
+        val isWindows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
+        val base = if (isWindows) listOf("windows", "x86_64", ".zip") else listOf("linux", "x86_64", ".tar.gz")
+        base + if (isNightly) "nightly" else "-nightly"
+    }
 }

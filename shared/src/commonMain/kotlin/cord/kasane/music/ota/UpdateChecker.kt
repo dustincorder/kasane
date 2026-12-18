@@ -11,9 +11,7 @@ import kotlinx.serialization.json.longOrNull
 /**
  * Update checks against GitHub Releases (default repo: dustincorder/kasane).
  * The channel comes from the build variant: [UpdateChannel.STABLE] follows regular
- * releases, [UpdateChannel.NIGHTLY] follows pre-releases. Automatic checks are
- * rate-limited through a persisted timestamp owned by the caller; manual checks
- * from settings always reach the API.
+ * releases, [UpdateChannel.NIGHTLY] follows pre-releases (including `nightly-<N>` tags).
  */
 class UpdateChecker(
     private val http: UpdateHttpTransport,
@@ -26,6 +24,7 @@ class UpdateChecker(
     private val autoIntervalMs: Long = 24 * 3_600_000L,
     private val readLastCheckMs: () -> Long = { 0 },
     private val writeLastCheckMs: (Long) -> Unit = {},
+    private val currentNightlyBuild: Int = 0,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -41,18 +40,44 @@ class UpdateChecker(
         fetch(assetMatchers)
 
     private suspend fun fetch(assetMatchers: List<String>): UpdateOutcome {
-        val body = http.get(releasesUrl(), mapOf(
+        val headers = mapOf(
             "Accept" to "application/vnd.github+json",
             "User-Agent" to "kasane-update-checker",
-        )) ?: return UpdateOutcome.Failed("Could not reach the update server.")
+        )
+        if (channel == UpdateChannel.STABLE) {
+            val latestBody = http.get(latestReleaseUrl(), headers)
+            val latestSingle = latestBody?.let(::parseSingleRelease)?.takeIf { !it.prerelease }
+            if (latestSingle != null) {
+                writeLastCheckMs(nowMs())
+                return if (latestSingle.version > current)
+                    UpdateOutcome.Available(latestSingle, selectAsset(latestSingle, assetMatchers))
+                else UpdateOutcome.UpToDate(latestSingle)
+            }
+        }
+        val body = http.get(releasesUrl(), headers)
+            ?: return UpdateOutcome.Failed("Could not reach the update server.")
         writeLastCheckMs(nowMs())
         val releases = parseReleases(body)
             ?: return UpdateOutcome.Failed("The update server returned an unreadable response.")
         val wantPrerelease = channel == UpdateChannel.NIGHTLY
         val latest = releases.filter { it.prerelease == wantPrerelease }
-            .maxWithOrNull(compareBy { it.version })
+            .maxWithOrNull(
+                if (wantPrerelease) compareBy<ReleaseInfo>(
+                    { it.version },
+                    { it.nightlyBuildNumber ?: 0 },
+                    { it.publishedAt.orEmpty() },
+                ) else compareBy { it.version }
+            )
             ?: return UpdateOutcome.UpToDate(null)
-        return if (latest.version > current)
+        val isNewer = if (wantPrerelease) {
+            latest.version > current ||
+                (latest.version == current &&
+                    latest.nightlyBuildNumber != null &&
+                    latest.nightlyBuildNumber > currentNightlyBuild)
+        } else {
+            latest.version > current
+        }
+        return if (isNewer)
             UpdateOutcome.Available(latest, selectAsset(latest, assetMatchers))
         else UpdateOutcome.UpToDate(latest)
     }
@@ -86,26 +111,46 @@ class UpdateChecker(
         return null
     }
 
+    private fun latestReleaseUrl() = "https://api.github.com/repos/$repo/releases/latest"
     private fun releasesUrl() = "https://api.github.com/repos/$repo/releases?per_page=30"
+
+    fun parseSingleRelease(body: String): ReleaseInfo? = runCatching {
+        (json.parseToJsonElement(body) as? JsonObject)?.let(::parseReleaseObject)
+    }.getOrNull()
 
     /** Newest-first list from `GET /repos/{repo}/releases`; drafts are skipped. */
     fun parseReleases(body: String): List<ReleaseInfo>? = runCatching {
         (json.parseToJsonElement(body) as? JsonArray)?.mapNotNull { el ->
-            val o = el as? JsonObject ?: return@mapNotNull null
-            if (o["draft"]?.jsonPrimitive?.booleanOrNull == true) return@mapNotNull null
-            val tag = o["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            val version = SemVersion.parse(tag) ?: return@mapNotNull null
-            ReleaseInfo(
-                tag = tag,
-                version = version,
-                name = o["name"]?.jsonPrimitive?.contentOrNull ?: tag,
-                changelog = o["body"]?.jsonPrimitive?.contentOrNull ?: "",
-                htmlUrl = o["html_url"]?.jsonPrimitive?.contentOrNull ?: "",
-                prerelease = o["prerelease"]?.jsonPrimitive?.booleanOrNull == true,
-                assets = (o["assets"] as? JsonArray)?.mapNotNull(::parseAsset) ?: emptyList(),
-            )
+            (el as? JsonObject)?.let(::parseReleaseObject)
         }
     }.getOrNull()
+
+    private fun parseReleaseObject(o: JsonObject): ReleaseInfo? {
+        if (o["draft"]?.jsonPrimitive?.booleanOrNull == true) return null
+        val tag = o["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
+        val name = o["name"]?.jsonPrimitive?.contentOrNull ?: tag
+        val nightlyMatch = NIGHTLY_TAG.matchEntire(tag.trim())
+        val nightlyBuild = nightlyMatch?.groupValues?.get(1)?.toIntOrNull()
+        val version = SemVersion.parse(tag) ?: if (nightlyBuild != null) {
+            extractVersionFromName(name) ?: SemVersion(intArrayOf(0, 0, 0), listOf("nightly", nightlyBuild.toString()))
+        } else {
+            return null
+        }
+        return ReleaseInfo(
+            tag = tag,
+            version = version,
+            name = name,
+            changelog = o["body"]?.jsonPrimitive?.contentOrNull ?: "",
+            htmlUrl = o["html_url"]?.jsonPrimitive?.contentOrNull ?: "",
+            prerelease = o["prerelease"]?.jsonPrimitive?.booleanOrNull == true,
+            assets = (o["assets"] as? JsonArray)?.mapNotNull(::parseAsset) ?: emptyList(),
+            nightlyBuildNumber = nightlyBuild,
+            publishedAt = o["published_at"]?.jsonPrimitive?.contentOrNull,
+        )
+    }
+
+    private fun extractVersionFromName(name: String): SemVersion? =
+        VERSION_IN_TEXT.find(name)?.value?.let(SemVersion::parse)
 
     private fun parseAsset(el: kotlinx.serialization.json.JsonElement): ReleaseAsset? {
         val o = el as? JsonObject ?: return null
@@ -116,5 +161,9 @@ class UpdateChecker(
         return ReleaseAsset(name, url, o["size"]?.jsonPrimitive?.longOrNull ?: -1L, digest)
     }
 
-    private companion object { val SHA256_HEX = Regex("[0-9a-fA-F]{64}") }
+    private companion object {
+        val SHA256_HEX = Regex("[0-9a-fA-F]{64}")
+        val NIGHTLY_TAG = Regex("^nightly-(\\d+)$", RegexOption.IGNORE_CASE)
+        val VERSION_IN_TEXT = Regex("\\d+\\.\\d+(?:\\.\\d+)?(?:-[A-Za-z0-9.]+)?")
+    }
 }

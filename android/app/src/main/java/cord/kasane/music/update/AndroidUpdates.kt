@@ -164,6 +164,7 @@ class AndroidUpdates(
                 nowMs = { System.currentTimeMillis() },
                 readLastCheckMs = readLastCheckMs,
                 writeLastCheckMs = writeLastCheckMs,
+                currentNightlyBuild = BuildConfig.NIGHTLY_BUILD_NUMBER,
             )
             val app = context.applicationContext
             return AndroidUpdates(

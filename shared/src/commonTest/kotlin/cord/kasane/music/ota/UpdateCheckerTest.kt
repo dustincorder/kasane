@@ -104,6 +104,7 @@ class UpdateCheckerTest {
     @Test fun autoCheckIsRateLimitedUntilTheWindowPasses() = runBlocking<Unit> {
         val body = releasesJson(release("v9.9.9", prerelease = false))
         val r = Rig(UpdateChannel.STABLE, body = body)
+        r.extra["https://api.github.com/repos/dustincorder/kasane/releases/latest"] = release("v9.9.9", prerelease = false)
         assertIs<UpdateOutcome.Available>(r.checker.checkIfDue())
         assertEquals(1, r.calls)
         assertIs<UpdateOutcome.Skipped>(r.checker.checkIfDue(), "second auto check inside 24 h")
@@ -164,5 +165,53 @@ class UpdateCheckerTest {
         val rel = r.checker.parseReleases(body)!!.single()
         val picked = r.checker.selectAsset(rel, listOf("linux", "x86_64", ".tar.gz", "-nightly"))
         assertEquals("kasane-desktop-linux-x86_64-0.3.0.tar.gz", picked?.name)
+    }
+
+    @Test fun nightlyChannelDetectsNewerBuildNumberOnSameBaseVersion() = runBlocking<Unit> {
+        val body = releasesJson(
+            """{"tag_name":"nightly-10","name":"Kasane 0.2.1-alpha (nightly-10)","body":"changes","draft":false,"prerelease":true,"html_url":"https://example.test/r/nightly-10","published_at":"2026-12-18T12:00:00Z","assets":[]}""",
+            """{"tag_name":"nightly-9","name":"Kasane 0.2.1-alpha (nightly-9)","body":"old","draft":false,"prerelease":true,"html_url":"https://example.test/r/nightly-9","published_at":"2026-12-17T12:00:00Z","assets":[]}""",
+        )
+        val from9 = UpdateChecker(
+            http = { _, _ -> body },
+            channel = UpdateChannel.NIGHTLY,
+            current = SemVersion.parse("0.2.1-alpha")!!,
+            nowMs = { 1_000_000L },
+            currentNightlyBuild = 9,
+        ).checkNow()
+        val avail = assertIs<UpdateOutcome.Available>(from9)
+        assertEquals("nightly-10", avail.release.tag)
+        assertEquals(10, avail.release.nightlyBuildNumber)
+
+        val from0 = UpdateChecker(
+            http = { _, _ -> body },
+            channel = UpdateChannel.NIGHTLY,
+            current = SemVersion.parse("0.2.1-alpha")!!,
+            nowMs = { 1_000_000L },
+            currentNightlyBuild = 0,
+        ).checkNow()
+        assertIs<UpdateOutcome.Available>(from0)
+
+        val at10 = UpdateChecker(
+            http = { _, _ -> body },
+            channel = UpdateChannel.NIGHTLY,
+            current = SemVersion.parse("0.2.1-alpha")!!,
+            nowMs = { 1_000_000L },
+            currentNightlyBuild = 10,
+        ).checkNow()
+        assertIs<UpdateOutcome.UpToDate>(at10)
+    }
+
+    @Test fun stableChannelQueriesLatestEndpointDirectlyWhenManyPrereleasesExist() = runBlocking<Unit> {
+        val prereleasesOnly = releasesJson(*(1..30).map {
+            release("nightly-$it", prerelease = true)
+        }.toTypedArray())
+        val r = Rig(UpdateChannel.STABLE, current = "0.2.0", body = prereleasesOnly)
+        r.extra["https://api.github.com/repos/dustincorder/kasane/releases/latest"] =
+            release("v0.2.1", prerelease = false, body = "stable")
+        val out = r.checker.checkNow()
+        val avail = assertIs<UpdateOutcome.Available>(out)
+        assertEquals("v0.2.1", avail.release.tag)
+        assertEquals(1, r.calls)
     }
 }

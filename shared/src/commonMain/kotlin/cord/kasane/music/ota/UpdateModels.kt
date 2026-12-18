@@ -35,6 +35,8 @@ data class ReleaseInfo(
     val htmlUrl: String,
     val prerelease: Boolean,
     val assets: List<ReleaseAsset>,
+    val nightlyBuildNumber: Int? = null,
+    val publishedAt: String? = null,
 )
 
 sealed interface UpdateOutcome {

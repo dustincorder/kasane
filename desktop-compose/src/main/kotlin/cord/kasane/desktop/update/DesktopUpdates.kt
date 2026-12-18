@@ -49,14 +49,20 @@ class DesktopUpdates(
         nowMs = { System.currentTimeMillis() },
         readLastCheckMs = { settings.prefs.value.lastUpdateCheckMs },
         writeLastCheckMs = { ms -> settings.update { it.copy(lastUpdateCheckMs = ms) } },
+        currentNightlyBuild = BuildInfo.nightlyBuildNumber,
     )
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
-    /** Called once from the UI path (not smoke/verifier runs): honors the daily rate limit. */
+    /** Called once from the UI path (not smoke/verifier runs): honors the daily rate limit and stays silent unless an update is available. */
     fun checkOnStart() {
-        scope.launch { fold(checker.checkIfDue(BuildInfo.assetMatchers)) }
+        scope.launch {
+            when (val outcome = checker.checkIfDue(BuildInfo.assetMatchers)) {
+                is UpdateOutcome.Available -> _state.value = State.Available(outcome.release, outcome.asset)
+                else -> Unit
+            }
+        }
     }
 
     /** Settings "Check for updates" — always queries GitHub. */

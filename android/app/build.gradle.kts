@@ -36,6 +36,11 @@ android {
             ?: System.getenv("KASANE_SENTRY_DSN").orEmpty()
         buildConfigField("String", "SENTRY_DSN",
             "\"${sentryDsn.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        val nightlyRun = providers.gradleProperty("kasaneNightlyRun").orNull?.toIntOrNull() ?: 0
+        val buildTag = providers.gradleProperty("kasaneBuildTag").orNull.orEmpty()
+        buildConfigField("int", "NIGHTLY_BUILD_NUMBER", "$nightlyRun")
+        buildConfigField("String", "BUILD_TAG",
+            "\"${buildTag.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         testInstrumentationRunner = if (providers.gradleProperty("kasaneCacheProbe").orNull == "true")
             "cord.kasane.music.CatalogCacheInstrumentation"
         else if (providers.gradleProperty("kasanePlaylistProbe").orNull == "true")

@@ -52,7 +52,7 @@ jobs:
           echo "version=$VERSION"    >> "$GITHUB_OUTPUT"
           echo "tag=$TAG"            >> "$GITHUB_OUTPUT"
           echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
-          echo "title=Kasane $VERSION ($CHANNEL)" >> "$GITHUB_OUTPUT"
+          echo "title=Kasane $VERSION ($TAG)" >> "$GITHUB_OUTPUT"
 
   # Unit tests gate everything publishable.
   verify:
@@ -203,9 +203,9 @@ jobs:
 
       - run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-            ./gradlew :app:assembleNightlyRelease
+            ./gradlew -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
           else
-            ./gradlew :app:assembleRelease
+            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
           fi
 
       - name: Collect APK
@@ -262,9 +262,9 @@ jobs:
 
       - run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-            ./gradlew -PkasaneChannel=nightly :desktop:createDistributable
+            ./gradlew -PkasaneChannel=nightly -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
           else
-            ./gradlew :desktop:createDistributable
+            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
           fi
 
       - name: Stage and pack tar.gz
@@ -323,9 +323,9 @@ jobs:
 
       - run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-            ./gradlew -PkasaneChannel=nightly :desktop:createDistributable
+            ./gradlew -PkasaneChannel=nightly -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
           else
-            ./gradlew :desktop:createDistributable
+            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
           fi
         shell: bash
 
@@ -370,6 +370,8 @@ jobs:
       !contains(needs.*.result, 'failure')
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -383,16 +385,99 @@ jobs:
           cat SHA256SUMS
 
       - name: Notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
+          set -eu
+          TAG="${{ needs.prepare.outputs.tag }}"
+          CHANNEL="${{ needs.prepare.outputs.channel }}"
+          VERSION="${{ needs.prepare.outputs.version }}"
+          REPO="${{ github.repository }}"
+
+          if [ "$CHANNEL" = nightly ]; then
+            PREV_TAG=$(gh release list --limit 30 --json tagName,isPrerelease,isDraft \
+              --jq "[.[] | select(.isDraft == false and .isPrerelease == true and .tagName != \"$TAG\")][0].tagName // empty" || true)
+          else
+            PREV_TAG=$(gh release list --limit 30 --json tagName,isPrerelease,isDraft \
+              --jq "[.[] | select(.isDraft == false and .isPrerelease == false and .tagName != \"$TAG\")][0].tagName // empty" || true)
+          fi
+
+          if [ -n "$PREV_TAG" ] && ! git rev-parse -q --verify "refs/tags/$PREV_TAG" >/dev/null 2>&1; then
+            git fetch --no-tags origin "refs/tags/$PREV_TAG:refs/tags/$PREV_TAG" >/dev/null 2>&1 || PREV_TAG=""
+          fi
+
+          if [ -n "$PREV_TAG" ]; then
+            RANGE_ARGS=("${PREV_TAG}..HEAD")
+          else
+            RANGE_ARGS=(-n 20 HEAD)
+          fi
+
+          UNRELEASED_NOTES=$(awk '
+            /^## / {
+              if (in_unreleased) exit
+              in_unreleased = ($0 == "## Unreleased")
+              next
+            }
+            in_unreleased {
+              if ($0 ~ /[^[:space:]]/) has_content = 1
+              if (has_content) print
+            }
+          ' CHANGELOG.md || true)
+
           {
-            echo "# Kasane ${{ needs.prepare.outputs.version }} — ${{ needs.prepare.outputs.channel }}"
-            echo
-            if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-              echo "> [!WARNING]"
-              echo "> Automix and Smart Mix are unreliable. Transitions can sound abrupt or skip the end of a track. Smart Mix may not refresh upcoming tracks after a mood change. Disable both for predictable playback."
+            if [ -n "$UNRELEASED_NOTES" ]; then
+              echo "## Changelog"
+              echo
+              echo "$UNRELEASED_NOTES"
               echo
             fi
-            echo "Automated build of commit \`${{ github.sha }}\`."
+
+            echo "## What's Changed"
+            echo
+
+            COMMIT_COUNT=$(git rev-list --count --no-merges "${RANGE_ARGS[@]}" 2>/dev/null || echo 0)
+            if [ "$COMMIT_COUNT" -eq 0 ] && [ -n "$PREV_TAG" ]; then
+              echo "* Rebuild of \`${{ github.sha }}\` (no new commits since \`${PREV_TAG}\`)."
+              echo
+            else
+              FEAT_RE='^(feat(\(.*\))?:|Add |Support |Import |Implement )'
+              FIX_RE='^(fix(\(.*\))?:|Fix |Resolve |Reject |Prevent |Correct |Repair )'
+              FEATURES=$(git log "${RANGE_ARGS[@]}" --no-merges -i -E --grep="$FEAT_RE" --pretty=format:'* %s ([`%h`](https://github.com/'"$REPO"'/commit/%H))' || true)
+              FIXES=$(git log "${RANGE_ARGS[@]}" --no-merges -i -E --grep="$FIX_RE" --pretty=format:'* %s ([`%h`](https://github.com/'"$REPO"'/commit/%H))' || true)
+              OTHER=$(git log "${RANGE_ARGS[@]}" --no-merges -i -E --invert-grep --grep="$FEAT_RE" --grep="$FIX_RE" --pretty=format:'* %s ([`%h`](https://github.com/'"$REPO"'/commit/%H))' || true)
+
+              if [ -n "$FEATURES" ]; then
+                echo "### Features"
+                echo "$FEATURES"
+                echo
+              fi
+              if [ -n "$FIXES" ]; then
+                echo "### Bug Fixes"
+                echo "$FIXES"
+                echo
+              fi
+              if [ -n "$OTHER" ]; then
+                echo "### Other Changes"
+                echo "$OTHER"
+                echo
+              fi
+
+              echo "## Commits"
+              echo
+              git log "${RANGE_ARGS[@]}" --no-merges --pretty=format:'* [`%h`](https://github.com/'"$REPO"'/commit/%H) %s (%an)'
+              echo
+              echo
+            fi
+
+            if [ -n "$PREV_TAG" ]; then
+              echo "**Full Changelog**: https://github.com/$REPO/compare/${PREV_TAG}...${TAG}"
+              echo
+            fi
+
+            echo "---"
+            echo
+            echo "**Build:** \`Kasane $VERSION ($CHANNEL)\` from \`${{ github.sha }}\`"
             echo
             case "${{ needs.android.outputs.signed }}" in
               ci)

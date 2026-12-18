@@ -873,7 +873,10 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
             "Installed ${state.release.tag} — restart ${cord.kasane.desktop.BuildInfo.appName} to run it."
         is cord.kasane.desktop.update.DesktopUpdates.State.Failed -> state.message
         is cord.kasane.desktop.update.DesktopUpdates.State.Checking -> "Checking for updates…"
-        is cord.kasane.desktop.update.DesktopUpdates.State.Idle -> "Check for updates"
+        is cord.kasane.desktop.update.DesktopUpdates.State.Idle -> {
+            val b = cord.kasane.desktop.BuildInfo.nightlyBuildNumber
+            if (b > 0) "Build #$b · Check for updates" else "Check for updates"
+        }
     }
     ListItem(
         headlineContent = { Text("Updates", style = MaterialTheme.typography.titleSmall) },

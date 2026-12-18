@@ -32,9 +32,13 @@ fun UpdateSection(updates: AndroidUpdates) {
     Column {
         ListItem(
             headlineContent = { Text("Version", style = MaterialTheme.typography.titleSmall) },
-            supportingContent = { Text(
-                "${cord.kasane.music.BuildConfig.VERSION_NAME} · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
-                style = MaterialTheme.typography.bodySmallMuted) },
+            supportingContent = {
+                val buildBadge = if (cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER > 0)
+                    " #${cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER}" else ""
+                Text(
+                    "${cord.kasane.music.BuildConfig.VERSION_NAME}$buildBadge · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
+                    style = MaterialTheme.typography.bodySmallMuted)
+            },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         ListItem(
             headlineContent = { Text("Check for updates", style = MaterialTheme.typography.titleSmall) },
