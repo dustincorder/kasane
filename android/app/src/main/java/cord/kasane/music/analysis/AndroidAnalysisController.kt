@@ -149,7 +149,7 @@ class AndroidAnalysisController(
         expectedDurationSec: Double = 0.0,
         displayTitle: String? = null, displayArtist: String? = null,
         resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source?) {
-        if (cache.has(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
+        if (orchestrator.complete(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
         submitJob(AnalysisJob(trackId, priority, expectedDurationSec, displayTitle, displayArtist) { sink, cancelled ->
             val stop = { cancelled() || !allowed() }
             if (stop()) false else runCatching {
@@ -187,10 +187,17 @@ class AndroidAnalysisController(
      *  no cache copying, no network ever. Same never-reanalyze guard. */
     fun analyzeLocalFile(trackId: String, file: java.io.File) {
         if (orchestrator.complete(trackId) || !file.exists()) return
-        submitJob(AnalysisJob(trackId, AnalysisPriority.BACKGROUND) { sink, isCancelled ->
-            OfflineDecode.decode(file, AnalysisTap.TARGET_RATE, sink, isCancelled)
-                .also { ok -> android.util.Log.i("KasaneAnalysis", "decode local=$trackId ok=$ok") }
-        })
+        submitJob(AnalysisJob(
+            trackId,
+            AnalysisPriority.BACKGROUND,
+            decode = { sink, isCancelled ->
+                OfflineDecode.decode(file, AnalysisTap.TARGET_RATE, sink, isCancelled)
+                    .also { ok -> android.util.Log.i("KasaneAnalysis", "decode local=$trackId ok=$ok") }
+            },
+            decodeExcerpts = { _, dur, isCancelled ->
+                OfflineDecode.decodeExcerpts(file, dur, AnalysisTap.TARGET_RATE, isCancelled)
+            },
+        ))
     }
 
     /** Queue-proximate analysis, the KI-93 fix: whatever is about to play or be mixed into
@@ -201,7 +208,7 @@ class AndroidAnalysisController(
         allowed: () -> Boolean, expectedDurationSec: Double = 0.0,
         displayTitle: String? = null, displayArtist: String? = null,
         resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source?) {
-        if (cache.has(trackId)) return
+        if (orchestrator.complete(trackId)) return
         val row = dao.get(trackId)
         if (row != null && row.cacheKey.isNotEmpty() && row.contentLength > 0) {
             android.util.Log.i("KasaneAnalysis", "analyzeAhead $trackId — cached decode at PLAYBACK priority")
@@ -215,7 +222,7 @@ class AndroidAnalysisController(
     /** A track entering the playback queue outranks the library scan. */
     fun prioritize(trackId: String, cacheKey: String, contentLength: Long, expectedDurationSec: Double = 0.0,
         displayTitle: String? = null, displayArtist: String? = null) {
-        if (cache.has(trackId) || cacheKey.isEmpty() || contentLength <= 0) return
+        if (orchestrator.complete(trackId) || cacheKey.isEmpty() || contentLength <= 0) return
         submitJob(AnalysisJob(trackId, AnalysisPriority.PLAYBACK, expectedDurationSec, displayTitle, displayArtist) { sink, isCancelled ->
             val startedAt = android.os.SystemClock.elapsedRealtime()
             decodeCached(cacheKey, contentLength, sink, isCancelled)

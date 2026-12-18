@@ -314,6 +314,35 @@ class AudioAnalysisEngineTest {
         assertTrue(withinTempo(r.bpm!!.toDouble(), 128.0))
     }
 
+    @Test fun `fft magnitudesInto matches allocating magnitudes`() {
+        val n = 1024
+        val re = FloatArray(n) { sin(it * 0.11).toFloat() }
+        val im = FloatArray(n) { sin(it * 0.07).toFloat() }
+        val reCopy = re.copyOf()
+        val imCopy = im.copyOf()
+        val expected = Fft.magnitudes(re, im)
+        val actual = FloatArray(n / 2 + 1)
+        Fft.magnitudesInto(reCopy, imCopy, actual)
+        for (i in expected.indices) assertEquals(expected[i], actual[i], 1e-6f)
+    }
+
+    @Test fun `streaming analyzer never labels mid-song high energy as outro`() {
+        val seconds = 90f
+        val pcm = clickTrain(120.0, seconds)
+        val a = StreamingAnalyzer(SR)
+        var pos = 0
+        while (pos < pcm.size) {
+            val len = min(4096, pcm.size - pos)
+            a.feed(pcm, pos, len)
+            pos += len
+        }
+        val r = a.result()
+        val earlyOutros = r.structure.filter {
+            it.label == Segment.LBL_OUTRO && it.startSec < r.durationSec * 0.72f
+        }
+        assertTrue("mid-song segments must not be labelled OUTRO: $earlyOutros", earlyOutros.isEmpty())
+    }
+
     private fun createTempDir(): File {
         val d = File(System.getProperty("java.io.tmpdir"), "kasane-test-${System.nanoTime()}")
         d.mkdirs()

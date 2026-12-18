@@ -58,4 +58,12 @@ class MusicnnTest {
             expected.forEachIndexed { i, value -> assertEquals(value, actual[i]!!, .001f) }
         }
     }
+
+    @Test fun melPatchProducesFiniteNonZeroSpectrogram() {
+        val pcm = FloatArray(48000) { sin(it * 0.17).toFloat() }
+        val mel = Musicnn.melPatch(pcm, 0, 0)
+        assertEquals(187 * 96, mel.size)
+        assertTrue(mel.all { it.isFinite() })
+        assertTrue(mel.any { it > 0f }, "mel patch should contain non-zero energy")
+    }
 }

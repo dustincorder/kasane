@@ -20,12 +20,17 @@ class NeuralLibrary(
     private val cache = File(root, "results")
     private val results = ConcurrentHashMap<String, NeuralFeatures>()
     private val keys get() = results.keys
+    private val keyMemo = ConcurrentHashMap<String, String>()
     private val lock = Mutex()
     @Volatile private var active: Musicnn? = null
+    private var idleReleaseJob: Job? = null
     override val state = MutableStateFlow(PackState())
     private val version = store.pack.version + ":mono22050-structure-v2"
-    private fun key(id: String) = "v2-" + MessageDigest.getInstance("SHA-256")
-        .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+    private fun key(id: String): String = keyMemo.getOrPut(id) {
+        if (keyMemo.size > 8192) keyMemo.clear()
+        "v2-" + MessageDigest.getInstance("SHA-256")
+            .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+    }
 
     init {
         command(initializing = true) {
@@ -49,7 +54,9 @@ class NeuralLibrary(
             if (it.busy && !initializing) return
             it.copy(busy = true, enabled = false, error = null)
         }
+        idleReleaseJob?.cancel()
         active?.close()
+        active = null
         scope.launch(Dispatchers.IO) {
             try {
                 lock.withLock { action() }
@@ -82,6 +89,7 @@ class NeuralLibrary(
         store.setEnabled(false)
         store.delete()
         keys.clear()
+        keyMemo.clear()
         check(cache.deleteRecursively() && !store.isInstalled())
     }
 
@@ -92,9 +100,9 @@ class NeuralLibrary(
     // Called on the platform's minimum-priority analysis worker, never the audio thread.
     override suspend fun process(id: String, pcm: FloatArray) = lock.withLock {
         if (!needs(id)) return@withLock
+        idleReleaseJob?.cancel()
         val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
-        val analyzer = Musicnn(store, dispatcher)
-        active = analyzer
+        val analyzer = active ?: Musicnn(store, dispatcher).also { active = it }
         try {
             if (!needs(id)) return@withLock
             val result = analyzer.analyzeExcerpts(resample(pcm))
@@ -112,15 +120,19 @@ class NeuralLibrary(
                 if (oldest != null && oldest.delete()) keys.remove(oldest.nameWithoutExtension)
             }
             state.update { it.copy(count = keys.size, error = null) }
+            idleReleaseJob = scope.launch(Dispatchers.IO) {
+                delay(20_000)
+                active?.releaseSessions()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            analyzer.releaseSessions()
             if (state.value.enabled) state.update { it.copy(error = "Local analysis failed. Verify the pack or check storage.") }
         } catch (e: LinkageError) {
-            state.update { it.copy(enabled = false, error = "Runtime unavailable on this device.") }
-        } finally {
             analyzer.close()
             active = null
+            state.update { it.copy(enabled = false, error = "Runtime unavailable on this device.") }
         }
     }
 

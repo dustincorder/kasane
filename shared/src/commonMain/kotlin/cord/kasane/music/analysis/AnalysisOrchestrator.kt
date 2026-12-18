@@ -30,6 +30,8 @@ data class AnalysisJob(
      *  controllers surface it so a dialog can name the track currently being analyzed. */
     val displayTitle: String? = null,
     val displayArtist: String? = null,
+    /** Optional seek-only fast path for neural excerpt extraction when DSP is already cached. */
+    val decodeExcerpts: ((trackId: String, durationSec: Float, isCancelled: () -> Boolean) -> FloatArray?)? = null,
     /** Stream-decode hook: feed mono float blocks into [sink], return false to abort early.
      *  Runs on the single worker — never block on network outside this hook. */
     val decode: (sink: (FloatArray) -> Unit, isCancelled: () -> Boolean) -> Boolean,
@@ -151,6 +153,31 @@ class AnalysisOrchestrator(
                 runningTrackId = null
                 runningJob = null
                 onReused(job.trackId)
+                continue
+            }
+            val fastExcerpts = if (cached != null && cached.durationSec >= 15f && job.decodeExcerpts != null) {
+                runCatching {
+                    job.decodeExcerpts.invoke(job.trackId, cached.durationSec) {
+                        job.trackId in cancelled || job.trackId in preempted || neural?.state?.value?.enabled != true
+                    }
+                }.getOrNull()
+            } else null
+            if (fastExcerpts != null && cached != null) {
+                runningTrackId = null
+                runningJob = null
+                val wasPreempted = lock.withLock { (job.trackId in preempted).also { if (it) preempted -= job.trackId } }
+                val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
+                if (wasPreempted && job.trackId !in cancelled && !complete(job.trackId)) {
+                    lock.withLock {
+                        if (queue.none { it.second.trackId == job.trackId }) {
+                            queue += (seq++ to job)
+                            queue.sortWith(compareBy({ it.second.priority }, { it.first }))
+                        }
+                    }
+                    continue
+                }
+                onReused(job.trackId)
+                if (!wasCancelled && !wasPreempted) neural?.process(job.trackId, fastExcerpts)
                 continue
             }
             val analyzer = if (reuse) null else StreamingAnalyzer(sampleRate)

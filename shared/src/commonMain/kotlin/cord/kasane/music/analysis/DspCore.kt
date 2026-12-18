@@ -15,7 +15,10 @@ object Fft {
     private val dsp = Twiddles(2048)
     private val mel = Twiddles(512)
 
-    fun magnitudes(re: FloatArray, im: FloatArray): FloatArray {
+    fun magnitudes(re: FloatArray, im: FloatArray): FloatArray =
+        FloatArray(re.size / 2).also { magnitudesInto(re, im, it) }
+
+    fun magnitudesInto(re: FloatArray, im: FloatArray, out: FloatArray) {
         val n = re.size
         val table = when (n) {
             2048 -> dsp
@@ -45,7 +48,8 @@ object Fft {
             }
             len = len shl 1
         }
-        return FloatArray(n / 2) { sqrt(re[it] * re[it] + im[it] * im[it]) }
+        val half = n / 2
+        for (i in 0 until half) out[i] = sqrt(re[i] * re[i] + im[i] * im[i])
     }
 }
 
@@ -69,7 +73,9 @@ class StreamingAnalyzer(
     private val re = FloatArray(fftSize)
     private val im = FloatArray(fftSize)
     private val hann = FloatArray(fftSize) { (0.5f - 0.5f * cos(2.0 * PI * it / fftSize)).toFloat() }
+    private var magBuf = FloatArray(fftSize / 2)
     private var prevMag: FloatArray? = null
+    private var prevMagBuf = FloatArray(fftSize / 2)
     private var prevVoiceBandE: Double? = null
 
     // accumulators
@@ -127,7 +133,8 @@ class StreamingAnalyzer(
             re[k] = ring[(ringPos + k) % fftSize] * hann[k]
             im[k] = 0f
         }
-        val mag = Fft.magnitudes(re, im)
+        Fft.magnitudesInto(re, im, magBuf)
+        val mag = magBuf
         frames++
         var e = 0.0; var cen = 0.0; var magSum = 0.0; var flux = 0.0
         val binHz = sampleRate.toDouble() / fftSize
@@ -176,7 +183,9 @@ class StreamingAnalyzer(
         prevVoiceBandE = bandE
         voiceBandRatio += ratio
         voiceBandStability += stab
-        prevMag = mag
+        prevMag = magBuf
+        magBuf = prevMagBuf
+        prevMagBuf = prevMag!!
         if (magSum > 0) centroidSum += cen / magSum
         if (magSum > 0) fluxNormSum += flux / magSum
         energySum += e
@@ -209,12 +218,13 @@ class StreamingAnalyzer(
     fun result(): TrackAnalysis {
         val durSec = samples.toDouble() / sampleRate
         val meanCentroidHz = if (frames > 0) (centroidSum / frames) * (sampleRate.toDouble() / fftSize) else 0.0
-        // BPM + grid from onset autocorrelation
+        // BPM + grid from onset autocorrelation (computed once and reused across metrics)
         val bpmGrid = beatGrid()
         val key = detectKey()
         val lufs = loudness()
-        val energy = energyMetrics(meanCentroidHz)
+        val energy = energyMetrics(bpmGrid != null)
         val sections = beatSections(durSec)
+        val moodPair = mood(meanCentroidHz, lufs.second, key)
         return TrackAnalysis(
             version = TrackAnalysis.ALGO_VERSION,
             durationSec = durSec.toFloat(),
@@ -228,8 +238,8 @@ class StreamingAnalyzer(
             energyDb = energy.first.toFloat(),
             spectralCentroidHz = meanCentroidHz.toFloat(),
             danceability = energy.second.toFloat(),
-            valence = mood(meanCentroidHz, lufs.second).first.toFloat(),
-            arousal = mood(meanCentroidHz, lufs.second).second.toFloat(),
+            valence = moodPair.first.toFloat(),
+            arousal = moodPair.second.toFloat(),
             moodConfidence = 0.3f, // spectral-proxy mood is a rough estimate — documented low confidence
             structure = structure(durSec),
             peakDb = (20.0 * log10(max(peakAbs, 1e-9f))).toFloat(),
@@ -576,9 +586,9 @@ class StreamingAnalyzer(
      *  Danceability: confident beat grid × mean onset flux normalized per frame — the ratio is
      *  scale-free by construction; 0.15 mean normalized flux empirically separates steady
      *  rhythmic material from arrhythmic texture (reference-set calibration, documented residual). */
-    private fun energyMetrics(centroidHz: Double): Pair<Double, Double> {
+    private fun energyMetrics(hasBeatGrid: Boolean): Pair<Double, Double> {
         val db = if (samples > 0) 10.0 * log10((totalSumSq / samples) + 1e-12) else -100.0
-        val bpmConf = if (beatGrid() != null) 1.0 else 0.0
+        val bpmConf = if (hasBeatGrid) 1.0 else 0.0
         val fluxNorm = if (frames > 0) fluxNormSum / frames else 0.0
         // reference-measured fluxNorm span on real music: 0.15 sparse/ambient … 0.30 dense percussion
         // Calibrated on 40 real tracks (fluxNorm 0.146..0.383, median 0.32): the old span 0.10..0.30 clipped 57% of a 475-track
@@ -594,8 +604,7 @@ class StreamingAnalyzer(
      *  Valence is brightness + major-mode — honest residual: in a compressed pop corpus it cannot
      *  tell sad-but-bright from happy (Mitski's Nobody measures euphoric — documented, weighted
      *  low downstream). */
-    private fun mood(centroidHz: Double, lra: Double): Pair<Double, Double> {
-        val key = detectKey()
+    private fun mood(centroidHz: Double, lra: Double, key: Triple<Int, Boolean, Double>? = detectKey()): Pair<Double, Double> {
         val brightness = (centroidHz / 3500.0).coerceIn(0.0, 1.0)
         val meanDb = if (samples > 0) 10.0 * log10((totalSumSq / samples) + 1e-12) else -100.0
         val energyNorm = ((meanDb + 35.0) / 30.0).coerceIn(0.0, 1.0)
@@ -632,12 +641,13 @@ class StreamingAnalyzer(
         smoothed.forEachIndexed { idx, e ->
             val k = kindOf(e)
             if (k != curKind) {
-                if (curKind >= 0) out += Segment((segStart).toFloat(), (idx * secPerFrame).toFloat(), curKind,
-                    label(idx * secPerFrame, durSec, curKind))
-                curKind = k; segStart = idx * secPerFrame
+                val endSec = idx * secPerFrame
+                if (curKind >= 0) out += Segment(segStart.toFloat(), endSec.toFloat(), curKind,
+                    label(segStart, endSec, durSec, curKind))
+                curKind = k; segStart = endSec
             }
         }
-        if (curKind >= 0) out += Segment(segStart.toFloat(), durSec.toFloat(), curKind, label(durSec, durSec, curKind))
+        if (curKind >= 0) out += Segment(segStart.toFloat(), durSec.toFloat(), curKind, label(segStart, durSec, durSec, curKind))
         // merge tiny segments (<1.5s) into neighbours — structure, not waveform
         val merged = mutableListOf<Segment>()
         for (s in out) {
@@ -649,10 +659,11 @@ class StreamingAnalyzer(
         return merged.ifEmpty { out.takeLast(1) }
     }
 
-    private fun label(endSec: Double, durSec: Double, kind: Int): Int = when {
+    private fun label(startSec: Double, endSec: Double, durSec: Double, kind: Int): Int = when {
         kind == Segment.SILENCE -> Segment.LBL_SILENCE
         endSec < durSec * 0.15 -> Segment.LBL_INTRO
-        endSec > durSec * 0.85 -> Segment.LBL_OUTRO
+        startSec >= durSec * 0.72 && endSec >= durSec * 0.90 &&
+            (kind != Segment.HIGH || startSec >= durSec * 0.85) -> Segment.LBL_OUTRO
         else -> Segment.LBL_BODY
     }
 }

@@ -14,6 +14,7 @@ class AnalysisTap(
     private val capture: (String) -> Boolean = { false },
     private val cachedAnalysis: (String) -> TrackAnalysis? = { null },
     private val onClip: (String, FloatArray) -> Unit = { _, _ -> },
+    private val executor: java.util.concurrent.ExecutorService? = null,
 ) : TeeAudioProcessor.AudioBufferSink {
     companion object { const val TARGET_RATE = 22050 }
 
@@ -27,10 +28,10 @@ class AnalysisTap(
     private var blockPos = 0
     private var sourceRate = 0
     @Volatile private var clip: Clip? = null
+    private val pendingTasks = java.util.concurrent.atomic.AtomicInteger(0)
 
     private class Clip(val expectedSec: Double, val cached: TrackAnalysis?) {
         val samples = cord.kasane.music.neural.MusicExcerpts(TARGET_RATE)
-        var phase = 0
     }
 
     private fun cached(id: String, expected: Double) = cachedAnalysis(id)?.takeIf {
@@ -58,24 +59,43 @@ class AnalysisTap(
         analyzer = null
         clip = null
         if (a == null && captured == null) return
-        // A queue-ahead decode can finish during playback. Keep its full result.
-        val result = captured?.cached ?: cached(id, expectedDuration) ?: run {
-            if (a == null) return
-            flushBlock(a)
-            if (a.framesAnalyzed() == 0L) return
-            val measured = a.result()
-            if (expectedDuration > 0 && measured.durationSec < expectedDuration * .92) return
-            onDone(id, measured)
-            measured
+        val resultTask = {
+            // A queue-ahead decode can finish during playback. Keep its full result.
+            val result = captured?.cached ?: cached(id, expectedDuration) ?: run {
+                if (a == null) return@run null
+                if (a.framesAnalyzed() == 0L) return@run null
+                val measured = a.result()
+                if (expectedDuration > 0 && measured.durationSec < expectedDuration * .92) return@run null
+                onDone(id, measured)
+                measured
+            }
+            if (result != null && captured != null && captured.samples.durationSec >= captured.expectedSec * .8) {
+                captured.samples.select(result)?.let { onClip(id, it) }
+            }
         }
-        if (captured != null && captured.samples.durationSec >= captured.expectedSec * .8) {
-            captured.samples.select(result)?.let { onClip(id, it) }
+        if (a != null) flushBlock(a)
+        val exec = executor
+        if (exec != null && !exec.isShutdown) {
+            exec.execute { runCatching { resultTask() } }
+        } else {
+            resultTask()
         }
     }
 
     private fun flushBlock(a: StreamingAnalyzer) {
         if (blockPos > 0) {
-            a.feed(block, 0, blockPos)
+            val exec = executor
+            if (exec != null && !exec.isShutdown) {
+                if (pendingTasks.get() < 64) {
+                    val copy = block.copyOf(blockPos)
+                    pendingTasks.incrementAndGet()
+                    exec.execute {
+                        try { a.feed(copy, 0, copy.size) } finally { pendingTasks.decrementAndGet() }
+                    }
+                }
+            } else {
+                a.feed(block, 0, blockPos)
+            }
             blockPos = 0
         }
     }
@@ -100,17 +120,14 @@ class AnalysisTap(
                 mono += if (bytesPerSample == 2) buffer.short / 32768f else buffer.float
             }
             mono /= channelCount
-            // Use a fractional step: 48 kHz is not an integer multiple of the worker rate.
-            if (current != null && sourceRate >= TARGET_RATE) {
-                current.phase += TARGET_RATE
-                if (current.phase >= sourceRate) {
-                    current.phase -= sourceRate
-                    current.samples.push(mono)
+            resampler.push(mono) { sample ->
+                if (current != null && sourceRate >= TARGET_RATE) {
+                    current.samples.push(sample)
                 }
-            }
-            if (a != null) resampler.push(mono) { sample ->
-                block[blockPos++] = sample
-                if (blockPos == 1024) flushBlock(a)
+                if (a != null) {
+                    block[blockPos++] = sample
+                    if (blockPos == 1024) flushBlock(a)
+                }
             }
         }
     }

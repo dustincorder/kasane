@@ -160,11 +160,14 @@ class PlaybackService : MediaSessionService() {
             if (epoch == silenceEpoch) app.introSilenceMs.value = introMs ?: 0
         }
         // AnalysisTap: online tracks are analyzed from the playback PCM itself — never re-downloaded.
+        val tapExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "kasane-tap").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }
+        }
         val analysisTap = cord.kasane.music.analysis.AnalysisTap(onDone = { id, analysis ->
             app.analysisController.onAnalysis(id, analysis)
             app.profileManager.onAnalysisReady(id, analysis)
         }, capture = app.neural::needs, cachedAnalysis = app.analysisController::analysis,
-            onClip = app.analysisController::submitPlaybackClip)
+            onClip = app.analysisController::submitPlaybackClip, executor = tapExecutor)
         // ListeningRecorder: same player hooks as history, but events feed the listener profile
         // (documented dedup decision — history schema can't grow without destructive migration).
         val recorder = cord.kasane.music.profile.ListeningRecorder(emit = { app.profileManager.record(it) })

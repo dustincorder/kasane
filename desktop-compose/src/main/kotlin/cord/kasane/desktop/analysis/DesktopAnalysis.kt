@@ -109,7 +109,7 @@ class DesktopAnalysis(
         displayTitle: String? = null,
         displayArtist: String? = null,
     ) {
-        if (cache.has(trackId)) return
+        if (orchestrator.complete(trackId)) return
         val bridge = streamCache ?: return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
         orchestrator.submit(AnalysisJob(trackId, priority, displayTitle = displayTitle, displayArtist = displayArtist) { sink, isCancelled ->
@@ -132,9 +132,14 @@ class DesktopAnalysis(
         if (!file.isFile || file.length() <= 0) return
         if (orchestrator.complete(trackId)) return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
-        orchestrator.submit(AnalysisJob(trackId, priority, displayTitle = displayTitle, displayArtist = displayArtist) { sink, isCancelled ->
-            decodeStream(file, sink, isCancelled)
-        })
+        orchestrator.submit(AnalysisJob(
+            trackId,
+            priority,
+            displayTitle = displayTitle,
+            displayArtist = displayArtist,
+            decode = { sink, isCancelled -> decodeStream(file, sink, isCancelled) },
+            decodeExcerpts = { _, dur, isCancelled -> decodeExcerpts(file, dur, isCancelled) },
+        ))
     }
 
     internal fun settleJob(trackId: String, ok: Boolean) {
@@ -153,7 +158,7 @@ class DesktopAnalysis(
         displayArtist: String? = null,
         resolve: suspend () -> cord.kasane.music.analysis.AnalysisDownload.Source,
     ) {
-        if (cache.has(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
+        if (orchestrator.complete(trackId) || !allowed() || !lookAheadIds.add(trackId)) return
         if (inFlight.add(trackId)) workEvents?.jobSubmitted()
         orchestrator.submit(AnalysisJob(trackId, AnalysisPriority.FOREGROUND, displayTitle = displayTitle, displayArtist = displayArtist) { sink, cancelled ->
             val stop = { cancelled() || !allowed() }
@@ -195,6 +200,55 @@ class DesktopAnalysis(
                         File(entry, "status").readText().trim().equals("Discharging", true)
                 }.getOrDefault(false)
             }
+        }
+
+        fun decodeExcerpts(
+            file: File,
+            durationSec: Float,
+            isCancelled: () -> Boolean,
+            ffmpeg: String = "ffmpeg",
+        ): FloatArray? {
+            if (durationSec < 15f) return null
+            val windowSamples = DECODE_RATE * 3
+            val out = FloatArray(windowSamples * 3)
+            val targets = floatArrayOf(0.25f, 0.50f, 0.75f)
+            val byteBuf = ByteArray(4096 * 4)
+            val bb = ByteBuffer.wrap(byteBuf).order(ByteOrder.LITTLE_ENDIAN)
+            for ((slot, frac) in targets.withIndex()) {
+                if (isCancelled()) return null
+                val startSec = (durationSec * frac).coerceAtLeast(0f)
+                val process = try {
+                    ProcessBuilder("nice", "-n", "19", ffmpeg, "-v", "error",
+                        "-ss", "%.2f".format(java.util.Locale.US, startSec),
+                        "-t", "3.2", "-i", file.absolutePath,
+                        "-vn", "-ac", "1", "-ar", DECODE_RATE.toString(), "-f", "f32le", "pipe:1")
+                        .redirectErrorStream(false).start()
+                } catch (_: Exception) { return null }
+                var collected = 0
+                val base = slot * windowSamples
+                try {
+                    val input = process.inputStream
+                    while (collected < windowSamples) {
+                        if (isCancelled()) { process.destroyForcibly(); return null }
+                        val filled = readFully(input, byteBuf)
+                        if (filled <= 0) break
+                        val count = filled / 4
+                        bb.clear()
+                        for (i in 0 until count) {
+                            val s = bb.getFloat()
+                            if (collected < windowSamples) {
+                                out[base + collected] = s
+                                collected++
+                            }
+                        }
+                        if (filled < byteBuf.size) break
+                    }
+                } finally {
+                    process.destroy()
+                }
+                if (collected < windowSamples) return null
+            }
+            return out
         }
 
         /**
