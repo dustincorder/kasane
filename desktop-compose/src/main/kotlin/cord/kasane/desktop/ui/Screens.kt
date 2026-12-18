@@ -376,22 +376,12 @@ private fun OfflineHome(
     val tasteProfile by app.intelligence.profile.collectAsState()
     val tasteMood by app.intelligence.sessionMood.collectAsState()
     val imported by app.localLibrary.tracks.collectAsState()
-    val sections by produceState<List<DesktopHomeSection>>(emptyList(), history, saved, offlineRecords, likeStates,
-        pack.enabled, pack.count, tasteProfile, tasteMood, imported) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-        // Signals merge in one place: plays/skips/recency from history, the day a track was
-        // saved from its offline record, likes from the mirrored YouTube Music state.
-        val addedAt = offlineRecords.filter { it.pinned && it.state == "saved" }.associate { it.videoId to it.updatedAt }
-        val played = app.library.signals()
-        val signals = played.mapValues { (id, s) ->
-            s.copy(addedAt = addedAt[id] ?: 0L,
-                liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
-        } + addedAt.filterKeys { it !in played }.mapValues { (id, at) ->
-            cord.kasane.music.recommend.TrackSignal(id, addedAt = at,
-                liked = likeStates[id] == cord.kasane.music.provider.CloudLikeState.LIKED)
-        }
-        HomeComposer.build(emptyList(), saved = (saved + imported).distinctBy { it.id }, offlineOnly = true, signals = signals, now = System.currentTimeMillis(),
-            taste = app.intelligence.taste())
+    val offlineTracks = remember(saved, imported) { (saved + imported).distinctBy { it.id } }
+    var filterQuery by remember { mutableStateOf("") }
+    val q = filterQuery.trim()
+    val filteredTracks = remember(offlineTracks, q) {
+        if (q.isEmpty()) offlineTracks else offlineTracks.filter {
+            it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.contains(q, true) == true
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -456,89 +446,114 @@ private fun OfflineHome(
                         }
                     }
                 }
-                if (saved.isNotEmpty()) {
+                if (offlineTracks.isNotEmpty()) {
                     item(key = "offline-playlist-header") {
                         val coverSize = when {
                             short -> 52.dp
                             compact -> 76.dp
                             else -> 112.dp
                         }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = if (short) 8.dp else 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Artwork(saved.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }, coverSize, MaterialTheme.shapes.medium)
-                            Spacer(Modifier.width(if (compact) 12.dp else 18.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    "Saved for offline",
-                                    style = if (short || compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val totalSeconds = saved.sumOf { it.durationSeconds }.toLong()
-                                val hours = totalSeconds / 3600
-                                val minutes = (totalSeconds % 3600) / 60
-                                val durationLabel = if (hours > 0) "$hours hr $minutes min" else "$minutes min"
-                                Text(
-                                    "${saved.size} tracks • $durationLabel",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                                if (!short) {
-                                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val playTarget = if (filteredTracks.isNotEmpty()) filteredTracks else offlineTracks
+                        Column(Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = if (short) 8.dp else 12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Artwork(offlineTracks.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }, coverSize, MaterialTheme.shapes.medium)
+                                Spacer(Modifier.width(if (compact) 12.dp else 18.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "Offline music",
+                                        style = if (short || compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val totalSeconds = offlineTracks.sumOf { it.durationSeconds }.toLong()
+                                    val hours = totalSeconds / 3600
+                                    val minutes = (totalSeconds % 3600) / 60
+                                    val durationLabel = if (hours > 0) "$hours hr $minutes min" else "$minutes min"
+                                    Text(
+                                        "${offlineTracks.size} tracks • $durationLabel",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                    if (!short) {
+                                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = { actions.playList(playTarget) },
+                                                shape = MaterialTheme.shapes.small,
+                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                                modifier = Modifier.height(36.dp),
+                                            ) {
+                                                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Play", maxLines = 1, softWrap = false)
+                                            }
+                                            FilledTonalIconButton(
+                                                onClick = { actions.playList(playTarget, shuffle = true) },
+                                                shape = MaterialTheme.shapes.small,
+                                                modifier = Modifier.size(36.dp),
+                                            ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                                        }
+                                    }
+                                }
+                                if (short) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Button(
-                                            onClick = { actions.playList(saved) },
+                                            onClick = { actions.playList(playTarget) },
                                             shape = MaterialTheme.shapes.small,
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(36.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(34.dp),
                                         ) {
-                                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
-                                            Spacer(Modifier.width(6.dp))
+                                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
                                             Text("Play", maxLines = 1, softWrap = false)
                                         }
                                         FilledTonalIconButton(
-                                            onClick = { actions.playList(saved, shuffle = true) },
+                                            onClick = { actions.playList(playTarget, shuffle = true) },
                                             shape = MaterialTheme.shapes.small,
-                                            modifier = Modifier.size(36.dp),
-                                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                                            modifier = Modifier.size(34.dp),
+                                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(16.dp)) }
                                     }
                                 }
                             }
-                            if (short) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Button(
-                                        onClick = { actions.playList(saved) },
-                                        shape = MaterialTheme.shapes.small,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        modifier = Modifier.height(34.dp),
-                                    ) {
-                                        Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Play", maxLines = 1, softWrap = false)
-                                    }
-                                    FilledTonalIconButton(
-                                        onClick = { actions.playList(saved, shuffle = true) },
-                                        shape = MaterialTheme.shapes.small,
-                                        modifier = Modifier.size(34.dp),
-                                    ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(16.dp)) }
-                                }
+                            if (!short) {
+                                OutlinedTextField(
+                                    value = filterQuery,
+                                    onValueChange = { filterQuery = it },
+                                    singleLine = true,
+                                    placeholder = { Text("Filter offline music") },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                    trailingIcon = if (filterQuery.isNotEmpty()) {
+                                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Filled.Close, "Clear filter") } }
+                                    } else null,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                )
                             }
                         }
                     }
-                    itemsIndexed(saved, key = { _, t -> "offline-row:" + t.id }) { index, track ->
-                        Box(Modifier.padding(horizontal = if (compact) 4.dp else 12.dp)) {
-                            TrackRow(track, actions, index = index, current = currentId == track.id, onPlay = { actions.playList(saved, index) })
+                    if (filteredTracks.isEmpty()) {
+                        item(key = "offline-filter-empty") {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("No matching songs", style = MaterialTheme.typography.titleMedium)
+                                TextButton(onClick = { filterQuery = "" }) { Text("Clear filter") }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(filteredTracks, key = { _, t -> "offline-row:" + t.id }) { index, track ->
+                            Box(Modifier.padding(horizontal = if (compact) 4.dp else 12.dp)) {
+                                TrackRow(track, actions, index = index, current = currentId == track.id, onPlay = { actions.playList(filteredTracks, index) })
+                            }
                         }
                     }
-                }
-                sections.filter { it.key != "saved" }.forEach { section ->
-                    item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
-                }
-                if (sections.isEmpty()) {
+                } else {
                     item {
                         KasaneEmptyState(
                             icon = Icons.Outlined.CloudOff,
@@ -998,7 +1013,7 @@ fun LibraryScreen(
     val current by app.player.state.collectAsState()
     val accountState by app.account.state.collectAsState()
     val signedIn = accountState is AccountState.SignedIn
-    val selected = if (!signedIn && tab > 1) 0 else tab
+    val selected = if (!signedIn && tab > 2) 0 else tab
 
     // Liked songs is a pinned system playlist inside Playlists — not a standalone tab.
     val localCount by app.localLibrary.tracks.collectAsState()
@@ -1058,6 +1073,7 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
     val tracks by app.localLibrary.tracks.collectAsState()
     var summary by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var filterQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun report(kind: String, r: cord.kasane.desktop.locallibrary.DesktopLocalLibrary.ImportResult) {
         summary = buildString {
@@ -1121,10 +1137,29 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
                 Text("No local music yet — import files, a folder or a zip archive.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                items(tracks.size, key = { tracks[it].id }) { i ->
-                    val t = tracks[i]
-                    TrackRow(t, actions, current = currentId == t.id, onPlay = { actions.play(t) })
+            else -> {
+                val q = filterQuery.trim()
+                val shown = remember(tracks, q) {
+                    if (q.isEmpty()) tracks else tracks.filter {
+                        it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.contains(q, true) == true
+                    }
+                }
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    singleLine = true,
+                    placeholder = { Text("Search local files") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    trailingIcon = if (filterQuery.isNotEmpty()) {
+                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Filled.Close, "Clear search") } }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    items(shown.size, key = { shown[it].id }) { i ->
+                        val t = shown[i]
+                        TrackRow(t, actions, current = currentId == t.id, onPlay = { actions.playList(shown, i) })
+                    }
                 }
             }
         }

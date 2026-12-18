@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.CloudOff
@@ -23,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +88,7 @@ fun HomeScreen(
 ) {
     val ptrState = rememberPullToRefreshState()
     val listState = rememberLazyListState()
+    var offlineFilter by rememberSaveable { mutableStateOf("") }
     val nearBottom by remember {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -148,7 +152,85 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             }
             sections.forEach { section ->
-                item(key = section.key, contentType = section::class.simpleName) {
+                if (section is HomeSection.OfflinePlaylist) {
+                    val q = offlineFilter.trim()
+                    val filtered = if (q.isEmpty()) section.tracks else section.tracks.filter {
+                        it.title.contains(q, ignoreCase = true) ||
+                            it.artist.contains(q, ignoreCase = true) ||
+                            it.album.orEmpty().contains(q, ignoreCase = true)
+                    }
+                    item(key = "offline-playlist-header") {
+                        val coverUri = section.tracks.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }
+                        val totalSec = section.tracks.sumOf { it.durationSeconds }.toLong()
+                        val hrs = totalSec / 3600
+                        val mins = (totalSec % 3600) / 60
+                        val durText = if (totalSec > 0) (if (hrs > 0) " · $hrs hr $mins min" else " · $mins min") else ""
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                if (coverUri != null) {
+                                    TrackArtwork(coverUri, Modifier.size(112.dp), shape = MaterialTheme.shapes.large, minPixels = 360)
+                                } else {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        shape = MaterialTheme.shapes.large,
+                                        modifier = Modifier.size(112.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Outlined.CloudOff, null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Offline music", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "${section.tracks.size} ${if (section.tracks.size == 1) "song" else "songs"}$durText",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    val playTarget = if (filtered.isNotEmpty()) filtered else section.tracks
+                                    cord.kasane.ui.components.KasaneConnectedCollectionActions(
+                                        onPlay = { actions.playList(playTarget, 0) },
+                                        onShuffle = { actions.playList(playTarget.shuffled(), 0) },
+                                        radioLabel = null,
+                                        radioIcon = null,
+                                        onRadio = null,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = offlineFilter,
+                                onValueChange = { offlineFilter = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Filter offline music") },
+                                leadingIcon = { Icon(Icons.Default.Search, null) },
+                                trailingIcon = if (offlineFilter.isNotEmpty()) {
+                                    { IconButton(onClick = { offlineFilter = "" }) { Icon(Icons.Default.Close, "Clear filter") } }
+                                } else null,
+                            )
+                        }
+                    }
+                    if (filtered.isEmpty()) {
+                        item(key = "offline-filter-empty") {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("No matching songs", style = MaterialTheme.typography.titleMedium)
+                                TextButton(onClick = { offlineFilter = "" }) { Text("Clear filter") }
+                            }
+                        }
+                    } else {
+                        itemsIndexed(filtered, key = { _, t -> "offline:${t.id}" }) { index, track ->
+                            TrackRow(track, isPlaying = track.id == currentTrackId, onClick = { actions.playList(filtered, index) })
+                        }
+                    }
+                } else item(key = section.key, contentType = section::class.simpleName) {
                     when (section) {
                         is HomeSection.Grid -> CoverGrid(section, currentTrackId, actions)
                         is HomeSection.SongRows -> SongRows(section, currentTrackId, actions)
@@ -176,6 +258,7 @@ fun HomeScreen(
                         is HomeSection.Videos -> Shelf(section.title, more = section.more, onMore = { actions.openShelf(section.title, it) }) {
                             items(section.items, key = { it.id }) { WideCard(it.artwork, it.title, it.subtitle) { actions.open(it) } }
                         }
+                        is HomeSection.OfflinePlaylist -> Unit
                     }
                 }
             }

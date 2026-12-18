@@ -42,24 +42,8 @@ internal object HomeComposer {
 
     private fun offline(saved: List<Track>, signals: Map<String, cord.kasane.music.recommend.TrackSignal>, now: Long,
         taste: cord.kasane.music.recommend.MusicTaste?): List<DesktopHomeSection> {
-        val out = mutableListOf<DesktopHomeSection>()
-        val clock = if (now > 0) now else 1L
-        val engine = cord.kasane.music.recommend.RecommendationEngine
-        // Independent lenses on the same collection overlap by nature; no cross-section dedup.
-        val rotation = engine.heavyRotation(saved, signals, clock, 12)
-        if (rotation.size >= 3) out += DesktopHomeSection.OfflineShelf("heavy-rotation", "Heavy rotation", rotation)
-        val playedRecent = engine.recentlyPlayed(saved, signals, 12)
-        if (playedRecent.size >= 3) out += DesktopHomeSection.OfflineShelf("offline-recent", "Recently played", playedRecent)
-        saved.distinctBy { it.id }.take(12).takeIf { it.isNotEmpty() }?.let { out += DesktopHomeSection.SavedOffline("Saved for offline", it) }
-        val added = engine.recentlyAdded(saved, signals, 12)
-        if (added.size >= 3) out += DesktopHomeSection.OfflineShelf("recently-added", "Recently added", added)
-        val mix = engine.personalMix(saved, signals, clock, 25, taste)
-        if (mix.size >= 4) out += DesktopHomeSection.OfflineShelf("your-mix", "Your offline mix", mix)
-        rotation.firstOrNull()?.let { seed ->
-            val radioTracks = engine.localRadio(seed, saved, signals, clock, 25, taste)
-            if (radioTracks.size >= 4) out += DesktopHomeSection.OfflineShelf("local-radio", "Local radio — ${seed.artist}", radioTracks)
-        }
-        return out
+        val unique = saved.distinctBy { it.id }
+        return if (unique.isEmpty()) emptyList() else listOf(DesktopHomeSection.SavedOffline("Offline music", unique))
     }
 
     /** Presentation only: song-led shelves are rows, everything else cards. Items and their order never change. */

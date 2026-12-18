@@ -81,22 +81,18 @@ class HomeComposerTest {
         assertEquals(listOf("Full"), build(listOf(CatalogShelf("Empty", emptyList()), CatalogShelf("Full", listOf("a").map(::song)))).map { it.title })
     }
 
-    @Test fun offlineOnlyIgnoresTheServiceAndUsesLocalMusic() {
+    @Test fun offlineOnlyIgnoresTheServiceAndBuildsPlaylist() {
         val remote = listOf(CatalogShelf("Listen again", listOf("a", "b", "c").map(::song)))
-        val saved = listOf(Track("s", "Saved", "A"))
+        val saved = listOf(Track("s", "Saved", "A"), Track("s", "Saved", "A"), Track("l", "Local", "B"))
         val sections = build(remote, listOf(play("h", 1), play("i", 2), play("j", 3)), saved, offlineOnly = true)
-        assertTrue(sections.first() is HomeSection.SavedOffline)
+        val playlist = sections.single() as HomeSection.OfflinePlaylist
+        assertEquals(listOf("s", "l"), playlist.tracks.map { it.id })
         assertTrue(sections.none { it.key.startsWith("remote:") })
     }
 
-    @Test fun offlineRecommenderShelvesComeFromSavedMusicAndSignals() {
-        val saved = (1..10).map { Track("s$it", "Song $it", "Artist ${it % 3}", durationSeconds = 200.0) }
-        val signals = saved.associate { it.id to cord.kasane.music.recommend.TrackSignal(it.id, plays = 12 - it.id.drop(1).toInt(), lastPlayedAt = 1_000L * it.id.drop(1).toInt()) }
-        val sections = build(emptyList(), saved = saved, offlineOnly = true, signals = signals)
-        val titles = sections.map { it.title }
-        assertTrue("$titles", "Heavy rotation" in titles && "Your offline mix" in titles)
-        val offlineIds = saved.map { it.id }.toSet()
-        sections.filterIsInstance<HomeSection.SongRows>().flatMap { it.tracks }.forEach { assertTrue("${it.id} is not local music", it.id in offlineIds) }
+    @Test fun offlineOnlyWithNothingSavedReturnsEmpty() {
+        val sections = build(listOf(CatalogShelf("Listen again", listOf("a").map(::song))), saved = emptyList(), offlineOnly = true)
+        assertTrue(sections.isEmpty())
     }
 }
 

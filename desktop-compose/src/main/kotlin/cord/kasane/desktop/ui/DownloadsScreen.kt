@@ -25,19 +25,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,10 +88,18 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
     val records by app.offline.records.collectAsState()
     val progress by app.offline.progress.collectAsState()
     val usage by app.offline.usage.collectAsState()
-    val saved = records.filter { it.pinned && it.state == "saved" }
-    val busy = records.filter { it.state == "downloading" || it.state == "queued" }
-    val failed = records.filter { it.state == "failed" }
-    val cached = records.filter { !it.pinned && it.state == "cached" }
+    var filterQuery by remember { mutableStateOf("") }
+    val q = filterQuery.trim()
+    fun matches(row: OfflineRecord): Boolean {
+        if (q.isEmpty()) return true
+        val t = row.track
+        return (t != null && (t.title.contains(q, true) || t.artist.contains(q, true) || t.album?.contains(q, true) == true)) ||
+            row.videoId.contains(q, true)
+    }
+    val saved = records.filter { it.pinned && it.state == "saved" && matches(it) }
+    val busy = records.filter { (it.state == "downloading" || it.state == "queued") && matches(it) }
+    val failed = records.filter { it.state == "failed" && matches(it) }
+    val cached = records.filter { !it.pinned && it.state == "cached" && matches(it) }
 
     val savedTracks = saved.mapNotNull { it.track }
     val recordById = saved.associateBy { it.track?.id }
@@ -97,8 +110,8 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
             app.metadata.stored(id)?.genres?.takeIf { it.isNotEmpty() }?.let { id to it }
         }.toMap()
     }
-    val artistGroups = remember(records) { SavedLibrary.artists(savedTracks) }
-    val albumGroups = remember(records) { SavedLibrary.albums(savedTracks) }
+    val artistGroups = remember(saved) { SavedLibrary.artists(savedTracks) }
+    val albumGroups = remember(saved) { SavedLibrary.albums(savedTracks) }
     val genreGroups = SavedLibrary.genres(savedTracks, genresById)
 
     var stack by remember { mutableStateOf(listOf<SavedBrowse>(SavedBrowse.Songs)) }
@@ -159,6 +172,11 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                                     Spacer(Modifier.width(6.dp))
                                     Text("Play saved", maxLines = 1, softWrap = false)
                                 }
+                                OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = MaterialTheme.shapes.small) {
+                                    Icon(Icons.Filled.Shuffle, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Shuffle", maxLines = 1, softWrap = false)
+                                }
                             }
                             if (busy.isNotEmpty()) {
                                 OutlinedButton(onClick = { app.offline.cancelAll() }, shape = MaterialTheme.shapes.small) {
@@ -181,7 +199,20 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         )
                     }
-                    if (saved.isNotEmpty() && stack.size == 1) {
+                    if (records.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = filterQuery,
+                            onValueChange = { filterQuery = it },
+                            singleLine = true,
+                            placeholder = { Text("Search saved music") },
+                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                            trailingIcon = if (filterQuery.isNotEmpty()) {
+                                { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                            } else null,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if ((saved.isNotEmpty() || q.isNotEmpty()) && stack.size == 1) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),

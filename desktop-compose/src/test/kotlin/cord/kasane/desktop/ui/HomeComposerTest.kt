@@ -75,30 +75,10 @@ class HomeComposerTest {
         assertIs<DesktopHomeSection.SavedOffline>(HomeComposer.build(emptyList(), saved = listOf(track("s1")), offlineOnly = true).single())
     }
 
-    @Test fun offlineHomeBuildsRecommenderSectionsFromSignals() {
-        val now = 1_000_000_000_000L
-        val saved = (1..8).map { track("s$it") }
-        val signals = (1..6).map { sig("s$it", plays = 10 - it, last = now - it * 86_400_000L, added = now - it * 86_400_000L) }.toMap() +
-            sig("s7", added = now - 86_400_000L) + sig("s8", added = now - 2 * 86_400_000L)
-        val keys = HomeComposer.build(emptyList(), saved = saved, offlineOnly = true, signals = signals, now = now).map { it.key }
-        listOf("heavy-rotation", "offline-recent", "saved", "recently-added", "your-mix", "local-radio").forEach { assertTrue(it in keys, "$it expected, got $keys") }
-        assertTrue(keys.indexOf("heavy-rotation") < keys.indexOf("saved") && keys.indexOf("saved") < keys.indexOf("your-mix"))
-    }
-
-    @Test fun offlineHomeStaysQuietWithoutSignals() {
-        assertEquals(listOf("saved"), HomeComposer.build(emptyList(), saved = (1..5).map { track("s$it") }, offlineOnly = true, now = 1L).map { it.key })
-    }
-
-    @Test fun offlineShelvesOnlyContainLocalMusicWithoutRepeats() {
-        val now = 1_000_000_000_000L
-        val saved = (1..8).map { track("s$it") }
-        val signals = (1..6).map { sig("s$it", plays = 9 - it, last = now - 86_400_000L, added = now - 86_400_000L) }.toMap()
-        val local = saved.map { it.id }.toSet()
-        HomeComposer.build(emptyList(), saved = saved, offlineOnly = true, signals = signals, now = now)
-            .filterIsInstance<DesktopHomeSection.OfflineShelf>().forEach { shelf ->
-                val ids = shelf.tracks.map { it.id }
-                assertEquals(ids.size, ids.distinct().size, "${shelf.key} repeats tracks: $ids")
-                assertTrue(ids.all { it in local }, "${shelf.key} contains non-local tracks")
-            }
+    @Test fun offlineHomeDeduplicatesTracksAndReturnsEmptyWhenNone() {
+        val dup = listOf(track("s1"), track("s1"), track("s2"))
+        val single = assertIs<DesktopHomeSection.SavedOffline>(HomeComposer.build(emptyList(), saved = dup, offlineOnly = true).single())
+        assertEquals(listOf("s1", "s2"), single.tracks.map { it.id })
+        assertTrue(HomeComposer.build(emptyList(), saved = emptyList(), offlineOnly = true).isEmpty())
     }
 }

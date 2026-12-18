@@ -5,9 +5,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,7 @@ fun LocalLibraryScreen(
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
     val busy = importState is ImportUiState.Running
     fun toggle(id: String) {
         selected = if (id in selected) selected - id else selected + id
@@ -115,15 +119,34 @@ fun LocalLibraryScreen(
                 }
             }
         } else {
+            val q = filterQuery.trim()
+            val shown = remember(tracks, q, selecting) {
+                if (q.isEmpty() || selecting) tracks else tracks.filter {
+                    it.title.contains(q, true) || it.artist.contains(q, true) || it.album.orEmpty().contains(q, true)
+                }
+            }
+            if (!selecting) {
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    placeholder = { Text("Search local files") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = if (filterQuery.isNotEmpty()) {
+                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Default.Close, "Clear search") } }
+                    } else null,
+                )
+            }
             val byId = remember(tracks) { tracks.associateBy { it.id } }
             LazyColumn(Modifier.fillMaxSize()) {
-                if (!selecting) items(playlists) { playlist ->
+                if (!selecting && q.isEmpty()) items(playlists) { playlist ->
                     val queue = remember(byId, playlist) { playlist.ids.mapNotNull(byId::get) }
                     if (queue.isNotEmpty()) TextButton(onClick = { onPlayList(queue) }) {
                         Text("Play ${playlist.name} (${queue.size})")
                     }
                 }
-                items(tracks, key = { it.id }) { track ->
+                items(shown, key = { it.id }) { track ->
                     if (selecting) ListItem(
                         headlineContent = { Text(track.title) },
                         supportingContent = { Text(track.artist) },

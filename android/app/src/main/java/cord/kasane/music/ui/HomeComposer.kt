@@ -30,6 +30,11 @@ sealed interface HomeSection {
     data class Videos(override val key: String, override val title: String, val items: List<CatalogItem>, val more: String? = null) : HomeSection
     /** Offline only: music saved on this device. */
     data class SavedOffline(override val title: String, val tracks: List<Track>) : HomeSection { override val key = "saved" }
+    /** Offline only: unified playlist of saved and local tracks. */
+    data class OfflinePlaylist(val tracks: List<Track>) : HomeSection {
+        override val key = "offline-playlist"
+        override val title = "Offline music"
+    }
 }
 
 /**
@@ -38,8 +43,7 @@ sealed interface HomeSection {
  * - **Online:** exactly the shelves YouTube Music returned, in its order, with its items. Kasane adds, hides, reorders,
  *   truncates or relabels nothing; it only chooses how each shelf is drawn. Personalisation (Listen again, mixes,
  *   history-based picks) is YouTube Music's. A shelf the service did not send does not exist.
- * - **Offline Only:** no network. Kasane's own recommender (heavy rotation, personal mix, local radio) over saved and
- *   imported music, from the local listening signals.
+ * - **Offline Only:** no network. A unified playlist view over saved and imported local music.
  */
 internal object HomeComposer {
     fun build(
@@ -51,44 +55,12 @@ internal object HomeComposer {
         now: Long = 0L,
         taste: cord.kasane.music.recommend.MusicTaste? = null,
     ): List<HomeSection> =
-        if (offlineOnly) offline(history, saved, signals, now, taste)
+        if (offlineOnly) offline(saved)
         else remote.mapIndexedNotNull { index, shelf -> classify(index, shelf) }
 
-    private fun offline(
-        history: List<HistoryEntity>,
-        saved: List<Track>,
-        signals: Map<String, cord.kasane.music.recommend.TrackSignal>,
-        now: Long,
-        taste: cord.kasane.music.recommend.MusicTaste?,
-    ): List<HomeSection> {
-        val out = mutableListOf<HomeSection>()
-        val engine = cord.kasane.music.recommend.RecommendationEngine
-        val savedSection = saved.distinctBy { it.id }.take(12).takeIf { it.isNotEmpty() }?.let { HomeSection.SavedOffline("Saved for offline", it) }
-        // Lenses overlap by design (rotation IS mostly recent plays) — no cross-section dedup here.
-        if (signals.isNotEmpty()) {
-            val rotation = engine.heavyRotation(saved, signals, now, 12)
-            if (rotation.size >= 3) out += HomeSection.SongRows("heavy-rotation", "Heavy rotation", rotation)
-            val playedRecent = engine.recentlyPlayed(saved, signals, 12)
-            if (playedRecent.size >= 3) out += HomeSection.SongRows("offline-recent", "Recently played", playedRecent)
-        }
-        savedSection?.let { out += it }
-        if (signals.isNotEmpty()) {
-            val added = engine.recentlyAdded(saved, signals, 12)
-            if (added.size >= 3) out += HomeSection.SongRows("recently-added", "Recently added", added)
-            val mix = engine.personalMix(saved, signals, now, 25, taste)
-            if (mix.size >= 4) out += HomeSection.SongRows("your-mix", "Your offline mix", mix)
-            val seed = engine.heavyRotation(saved, signals, now, 1).firstOrNull()
-            if (seed != null) {
-                val radioTracks = engine.localRadio(seed, saved, signals, now, 25, taste)
-                if (radioTracks.size >= 4) out += HomeSection.SongRows("local-radio", "Local radio — ${seed.artist}", radioTracks)
-            }
-        } else {
-            val savedIds = saved.map { it.id }.toSet()
-            val recent = history.sortedByDescending { it.playedAt }.filter { it.trackId in savedIds }
-                .map { Track(it.trackId, it.title, it.artist, it.album, thumbnailUri = it.thumbnailUri) }.distinctBy { it.id }.take(12)
-            if (recent.size >= 3) out += HomeSection.RecentTracks("Recently played", recent)
-        }
-        return out
+    private fun offline(saved: List<Track>): List<HomeSection> {
+        val unique = saved.distinctBy { it.id }
+        return if (unique.isEmpty()) emptyList() else listOf(HomeSection.OfflinePlaylist(unique))
     }
 
     /** Presentation only: which layout draws the shelf. Items and their order are never changed. */

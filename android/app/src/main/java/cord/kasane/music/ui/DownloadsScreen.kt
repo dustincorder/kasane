@@ -8,10 +8,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,12 +35,14 @@ fun DownloadsScreen(app: KasaneApplication, onBack: () -> Unit, onPlay: (tracks:
     val progress by app.offline.progress.collectAsState()
     val usage by app.offline.usage.collectAsState()
     val offlineOnly by app.settings.offlineOnly.collectAsState()
+    val wifiOnly by app.settings.wifiOnlyDownloads.collectAsState()
     val tracks by produceState<Map<String, Track>>(emptyMap(), records.map { it.videoId }) {
         value = records.mapNotNull { r -> app.database.trackDao().getTrackById(r.videoId)?.let { r.videoId to it } }.toMap()
     }
     LaunchedEffect(records.size) { app.offline.refreshUsage() }
     DownloadsContent(records, tracks, progress, usage, offlineOnly, onBack, onPlay,
-        onCancelAll = app.offline::cancelAll, onRetry = app.offline::retry, onRemove = app.offline::remove)
+        onCancelAll = app.offline::cancelAll, onRetry = app.offline::retry, onRemove = app.offline::remove,
+        wifiOnly = wifiOnly, onAllowMobileData = { app.settings.setWifiOnlyDownloads(false) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,10 +58,25 @@ fun DownloadsContent(
     onCancelAll: () -> Unit,
     onRetry: (String) -> Unit,
     onRemove: (String) -> Unit,
+    wifiOnly: Boolean = false,
+    onAllowMobileData: (() -> Unit)? = null,
 ) {
     val active = records.count { it.audioState == AudioState.QUEUED || it.audioState == AudioState.DOWNLOADING }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
+    val q = filterQuery.trim()
+    val filteredRecords = remember(records, tracks, q) {
+        if (q.isEmpty()) records else records.filter { r ->
+            val t = tracks[r.videoId]
+            (t != null && (t.title.contains(q, true) || t.artist.contains(q, true) || t.album.orEmpty().contains(q, true))) ||
+                r.videoId.contains(q, true)
+        }
+    }
     // Only complete saves are playable; the queue keeps this screen's order.
-    val savedTracks = records.filter { it.audioState == AudioState.SAVED }.mapNotNull { tracks[it.videoId] }
+    val savedTracks = filteredRecords.filter { it.audioState == AudioState.SAVED }.mapNotNull { tracks[it.videoId] }
+    val waitingForWifi = wifiOnly && records.any {
+        it.audioState == AudioState.QUEUED &&
+            (it.failure?.contains("unmetered", true) == true || it.failure?.contains("Wi-Fi", true) == true)
+    }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Saved music") },
@@ -67,6 +88,50 @@ fun DownloadsContent(
             "${usage.savedCount} saved · ${OfflinePolicy.formatBytes(usage.savedBytes)} on this device" +
                 if (offlineOnly) " · Offline Only is on" else "",
             style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        if (waitingForWifi && onAllowMobileData != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Downloads are waiting for Wi-Fi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onAllowMobileData) { Text("Use mobile data") }
+                }
+            }
+        }
+        if (records.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Search saved music") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = if (filterQuery.isNotEmpty()) {
+                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Default.Close, "Clear search") } }
+                    } else null,
+                )
+                if (savedTracks.isNotEmpty()) {
+                    FilledTonalIconButton(onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.PlayArrow, "Play saved")
+                    }
+                    FilledTonalIconButton(onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Shuffle, "Shuffle saved")
+                    }
+                }
+            }
+        }
         if (records.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 KasaneEmptyState(
@@ -75,8 +140,15 @@ fun DownloadsContent(
                     subtitle = "Open a song's menu and choose Save offline, or save a playlist. Saved music plays without a connection and is never removed automatically.",
                 )
             }
+        } else if (filteredRecords.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("No matching songs", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { filterQuery = "" }) { Text("Clear search") }
+                }
+            }
         } else LazyColumn(Modifier.fillMaxSize()) {
-            items(records, key = { it.videoId }) { record ->
+            items(filteredRecords, key = { it.videoId }) { record ->
                 DownloadRow(record, tracks[record.videoId], progress[record.videoId],
                     onPlay = {
                         val index = savedTracks.indexOfFirst { it.id == record.videoId }
