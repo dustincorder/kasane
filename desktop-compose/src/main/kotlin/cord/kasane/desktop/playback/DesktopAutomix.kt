@@ -102,8 +102,8 @@ class DesktopAutomix(
 
     /** One pool by connectivity: YouTube Music radio while online, the local library offline (never both). */
     private suspend fun pool(anchor: Track, settings: AutomixSettings, exclude: Set<String>): List<Pair<Track, MixTrack>> {
-        if (offline.networkUsable && !settings.onlineCandidates) return emptyList()
-        val remote = cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUsable) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
+        val remote = settings.onlineCandidates &&
+            cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUsable) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE
         if (remote) {
             val fromRadio = runCatching { radio.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
                 .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }

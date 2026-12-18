@@ -69,7 +69,7 @@ data class ListenerProfile(
         ListenEventType.SKIP -> if (e.skipEarly) -0.8 else -0.1
     }
 
-    fun record(e: ListeningEvent): ListenerProfile {
+    fun record(e: ListeningEvent, dayPart: DayPart? = null): ListenerProfile {
         val signal = signalOf(e)
         val now = e.timestampMs
         val tStat = (tracks[e.trackId] ?: DecayingStat()).bump(signal, now, halfLifeMs,
@@ -86,11 +86,10 @@ data class ListenerProfile(
             artists + (e.artist to aStat)
         } else artists
 
-        // time-of-day shape — same signal filed under the part of day it happened in.
-        // NOTE: UTC arithmetic — platform adapters pass timestamps; local-time conversion
-        // is the adapter's job when constructing events (documented limitation).
-        val hourMs = ((now % 86_400_000L) + 86_400_000L) % 86_400_000L
-        val part = DayPart.of((hourMs / 3_600_000L).toInt()).name
+        val part = (dayPart ?: run {
+            val hourMs = ((now % 86_400_000L) + 86_400_000L) % 86_400_000L
+            DayPart.of((hourMs / 3_600_000L).toInt())
+        }).name
         val dayMap = dayPartAffinity[part] ?: emptyMap()
         val key = "track:${e.trackId}"
         val dpStat = (dayMap[key] ?: DecayingStat()).bump(signal, now, halfLifeMs)

@@ -101,4 +101,28 @@ class SmartMixQueueTest {
         val b = SmartMixQueue.chain(MixTrack("cur"), pool, smart, 4, dayEpoch = 20_000).map { it.track.id }
         assertEquals(a, b)
     }
+
+    @Test fun signatureReflectsFullMoodVectorAndChainPrefersArtistDiversity() {
+        val m1 = cord.kasane.music.profile.MoodVector.of(
+            cord.kasane.music.profile.Mood.ENERGETIC to 0.7f,
+            cord.kasane.music.profile.Mood.EUPHORIC to 0.3f,
+            confidence = 0.8f,
+        )
+        val m2 = cord.kasane.music.profile.MoodVector.of(
+            cord.kasane.music.profile.Mood.ENERGETIC to 0.55f,
+            cord.kasane.music.profile.Mood.AGGRESSIVE to 0.45f,
+            confidence = 0.8f,
+        )
+        assertFalse(SmartMixQueue.signature(smart, m1, false) == SmartMixQueue.signature(smart, m2, false))
+
+        val pool = listOf(
+            MixTrack("s1", artist = "SameArtist"),
+            MixTrack("s2", artist = "SameArtist"),
+            MixTrack("d1", artist = "OtherArtist"),
+            MixTrack("d2", artist = "ThirdArtist"),
+        )
+        val picks = SmartMixQueue.chain(MixTrack("cur", artist = "SameArtist"), pool, smart, count = 2)
+        assertEquals(2, picks.size)
+        assertTrue(picks.none { it.track.artist == "SameArtist" }, "should prefer distinct artists: $picks")
+    }
 }

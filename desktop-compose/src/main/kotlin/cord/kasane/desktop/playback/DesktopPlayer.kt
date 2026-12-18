@@ -219,25 +219,27 @@ class DesktopPlayer(
         val measured = settings.mode != MixMode.CROSSFADE
         val outA = if (measured) analysisOfPair(track.id) else null
         val inA = if (measured) analysisOfPair(next.id) else null
-        // An outro is a region, not permission to discard the rest of a long ending.
-        // Use the actual deck duration and retain beat snapping near the audible tail.
-        val tail = s.durationSec - baseFade - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC
-        val geoPoints = if (!measured) null else cord.kasane.music.automix.AutomixEngine.transitionPoints(
-            outA, inA, baseFade, s.durationSec)
-        val exit = geoPoints?.outroStartSec?.takeIf { it in (tail - .75)..tail }
-            ?: outA?.takeIf { measured }?.beatSectionAt(tail.toFloat())
-                ?.snapCandidates((tail - .75).toFloat(), .75f)?.maxOfOrNull { it.first.toDouble() }
-            ?: tail.coerceAtLeast(0.0)
-        val pointsObj = cord.kasane.music.automix.TransitionPoints(
-            outroStartSec = exit,
-            introStartSec = geoPoints?.introStartSec ?: 0.0,
-            fadeSec = geoPoints?.fadeSec ?: baseFade,
-            structureBased = geoPoints?.structureBased == true,
-            reason = geoPoints?.reason ?: "time-based").let { mix.safePoints(it, track, next, s.durationSec) } ?: return
+        val needReplan = mixPlan == null || mixPlanFor != (track.id to next.id) || plannedOut !== outA || plannedIn !== inA
+        val pointsObj = if (!needReplan && mixSafeGeometry != null) {
+            mixSafeGeometry!!
+        } else {
+            val rawPoints = if (!measured) {
+                cord.kasane.music.automix.TransitionPoints(
+                    outroStartSec = (s.durationSec - baseFade - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0),
+                    introStartSec = 0.0,
+                    fadeSec = baseFade,
+                    structureBased = false,
+                    reason = "crossfade mode — uniform time geometry",
+                )
+            } else {
+                cord.kasane.music.automix.AutomixEngine.transitionPoints(outA, inA, baseFade, s.durationSec)
+            }
+            mix.safePoints(rawPoints, track, next, s.durationSec) ?: return
+        }
         if (mixSafeGeometry != null && mixSafeGeometry != pointsObj && mixOverlapStartedFor == null) cancelMix()
         mixSafeGeometry = pointsObj
         if (mixOverlapStartedFor != null) return
-        if (mixPlan == null || plannedOut !== outA || plannedIn !== inA) {
+        if (needReplan) {
             plannedOut = outA
             plannedIn = inA
             mixPlan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pointsObj)
@@ -257,18 +259,12 @@ class DesktopPlayer(
             _state.update { it.copy(queueTransitionInfo = it.queueTransitionInfo + (next.id to info)) }
         }
         val plan = mixPlan!!
-        val fadeSec = if (plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT)
-            0.3.coerceAtMost(baseFade) else baseFade
+        val fadeSec = plan.effectiveFadeSec.takeIf { it > 0.0 } ?: baseFade
         if (s.durationSec < fadeSec + 6.0 && plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) return // too short to mix meaningfully — plain cut
         val points = pointsObj
-        val outroStart = if (plan.tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT) {
-            // A quarter-second cut at the start of a six-second blend would skip the tail.
-            val end = points.outroStartSec + points.fadeSec - fadeSec
-            outA?.beatSectionAt(end.toFloat())?.snapCandidates((end - .75).toFloat(), .75f)
-                ?.maxOfOrNull { it.first.toDouble() } ?: end
-        } else points.outroStartSec.takeIf { it > 0.25 }
+        val outroStart = points.outroStartSec.takeIf { it > 0.25 }
             ?: (s.durationSec - fadeSec - cord.kasane.music.automix.AutomixEngine.EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0)
-        val introStart = points?.introStartSec ?: 0.0
+        val introStart = points.introStartSec
         if (mixPrimingFor != next.id && mixPreparedFor != next.id && s.positionSec >= (outroStart - PREP_LEAD_SEC).coerceAtLeast(0.0))
             primeOverlap(track, next, introStart)
         if (mixPreparedFor == next.id && mixOverlapStartedFor != next.id && s.positionSec >= outroStart) {
@@ -281,8 +277,9 @@ class DesktopPlayer(
             // DSP execution of the shared plan — mpv audio filters and gain offsets on the decks.
             if (plan.incomingSpeed != 1.0f) ov.applyTempoSync(plan.incomingSpeed.toDouble())
             if (plan.incomingGain != 1.0f) ov.applyIncomingGain(20.0 * kotlin.math.log10(plan.incomingGain.toDouble()))
+            ov.applyTransitionEq(plan.tool, plan.vocalDucking)
             plan.echo?.let { ov.applyEchoOut(it.delayMs, it.feedback.toDouble()) }
-            ov.beginOverlap(remainingFade, plan.tool)
+            ov.beginOverlap(remainingFade, plan.tool, plan.handoffFraction)
             val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(analysisOfPair(track.id), analysisOfPair(next.id), mix.scorePair(track, next, settings)) ?: -1
             _state.update { it.copy(transitionTool = plan.tool.name, transitionMatchPct = pct) }
             lastMixEvent = "overlap ${track.id}->${next.id} tool=${plan.tool} fade=${"%.2f".format(fadeSec)}s outro=${"%.1f".format(outroStart)}s structure=${points?.structureBased == true} match=$pct% why=[${plan.reason}] gap=${"%.3f".format(plan.tempoGapRel)} vocal=${"%.2f".format(plan.vocalConflict)}"
@@ -363,7 +360,7 @@ class DesktopPlayer(
         smartPickJob = scope.launch {
             val recent = synchronized(recentListens) { recentListens.toList() }
             val userIds = slots.filter { !it.system }.map { it.id }.toSet()
-            val exclude = st.queue.take(st.index + 1).map { it.id }.toSet() + userIds
+            val exclude = setOf(current.id) + userIds
             val picks = runCatching { mix.rankTail(current, settings, recent, exclude, SmartMixQueue.LOOKAHEAD,
                 queuedSystem = upcoming.filter { it.id in systemIds }) }.getOrDefault(emptyList())
             if (!isActive || trigger != SmartMixQueue.trigger(current.id, mix.signature(mixSettings))) return@launch
@@ -398,7 +395,7 @@ class DesktopPlayer(
         val mix = automix ?: return
         if (smartPickJob?.isActive == true) return
         smartPickJob = scope.launch {
-            val exclude = _state.value.queue.map { it.id }.toSet()
+            val exclude = setOf(current.id)
             val recent = synchronized(recentListens) { recentListens.toList() }
             val picked = runCatching { mix.pickNext(current, settings, recent, exclude) }.getOrNull()
             if (picked == null) { lastMixEvent = "smartpick:none"; return@launch }

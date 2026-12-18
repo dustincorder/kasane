@@ -57,7 +57,9 @@ enum class SmartMixVibe {
     HIGH_ENERGY,
     CHILL,
     INSTRUMENTAL,
-    NIGHT_DRIVE;
+    NIGHT_DRIVE,
+    ENERGY_ARC,
+    WORKOUT;
 
     /** Target [MoodVector] representing this vibe's emotional direction, or null for [AUTO]. */
     fun targetMoodVector(): MoodVector? = when (this) {
@@ -84,6 +86,18 @@ enum class SmartMixVibe {
             Mood.ATMOSPHERIC to 0.45f,
             Mood.MELANCHOLIC to 0.30f,
             Mood.ENERGETIC to 0.25f,
+            confidence = 0.85f,
+        )
+        ENERGY_ARC -> MoodVector.of(
+            Mood.EUPHORIC to 0.40f,
+            Mood.ENERGETIC to 0.35f,
+            Mood.ATMOSPHERIC to 0.25f,
+            confidence = 0.80f,
+        )
+        WORKOUT -> MoodVector.of(
+            Mood.ENERGETIC to 0.65f,
+            Mood.AGGRESSIVE to 0.20f,
+            Mood.EUPHORIC to 0.15f,
             confidence = 0.85f,
         )
     }
@@ -237,13 +251,29 @@ object AutomixEngine {
      * half-life; same-artist picks decay with a 90-minute half-life and stack mildly.
      * The engine never hard-excludes — a tiny library should still mix.
      */
+    private val featuredSuffix = Regex("\\s+(?:feat\\.?|ft\\.?|featuring|with|x)\\s+.*|\\s*[,&;].*")
+    private val versionSuffix = Regex("\\s*[\\(\\[].*?[\\)\\]]")
+
+    fun normalizeArtist(artist: String?): String {
+        val cleaned = artist?.trim()?.lowercase()?.replace(featuredSuffix, "")?.trim().orEmpty()
+        return if (cleaned in setOf("<unknown>", "unknown artist", "various artists")) "" else cleaned
+    }
+
+    fun recordingKey(title: String?, artist: String?): String? {
+        val a = normalizeArtist(artist).takeIf { it.isNotEmpty() } ?: return null
+        val t = title?.lowercase()?.replace(versionSuffix, "")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return "$a\u0000$t"
+    }
+
     fun diversityFactor(id: String, artist: String, recent: List<Triple<String, String, Long>>): Double {
+        val normArtist = normalizeArtist(artist)
         var factor = 1.0
         for ((rid, rartist, ageMs) in recent) {
             if (rid == id)
                 // exact repeat: 0.05 when just played, recovering with a 6-hour half-life
                 factor *= 1.0 - 0.95 * 0.5.pow(ageMs / (6.0 * 3600_000.0))
-            if (artist.isNotBlank() && rartist.equals(artist, ignoreCase = true) && rid != id)
+            val normRecent = normalizeArtist(rartist)
+            if (normArtist.isNotEmpty() && normRecent == normArtist && rid != id)
                 // same artist, different track: milder penalty, 90-minute half-life
                 factor *= 1.0 - 0.4 * 0.5.pow(ageMs / (90.0 * 60_000.0))
         }
@@ -307,6 +337,17 @@ object AutomixEngine {
                 else if (analysis.spectralCentroidHz > 3200f) 0.74 else 0.92
                 val modeFit = if (analysis.keyTonic >= 0 && analysis.keyMinor) 1.04 else 0.94
                 (bFit * darkFit * modeFit).coerceIn(0.30, 1.10)
+            }
+            SmartMixVibe.ENERGY_ARC -> if (energy in 0.15..0.98) 1.02 else 0.75
+            SmartMixVibe.WORKOUT -> {
+                val eFit = (0.35 + 0.75 * energy).coerceIn(0.35, 1.10)
+                val bFit = when {
+                    bpm == null -> 0.82
+                    bpm in 122.0..152.0 || (bpm in 62.0..76.0 && energy >= 0.60) -> 1.08
+                    bpm in 110.0..165.0 -> 0.82
+                    else -> 0.48
+                }
+                (eFit * bFit).coerceIn(0.28, 1.10)
             }
         }
     }
@@ -423,15 +464,17 @@ object AutomixEngine {
         }
 
         val explanation = buildString {
-            if (acoustic != null) append(", acoustic=%.2f".format(acoustic))
-            if (ca?.bpm != null && na?.bpm != null)
-                append("%.0f→%.0f BPM".format(ca.bpm, na.bpm))
+            if (acoustic != null) append("acoustic=${(acoustic * 100).toInt() / 100.0}")
+            if (ca?.bpm != null && na?.bpm != null) {
+                if (isNotEmpty()) append(", ")
+                append("${kotlin.math.round(ca.bpm).toInt()}→${kotlin.math.round(na.bpm).toInt()} BPM")
+            }
             if (ca != null && na != null && ca.keyTonic >= 0 && na.keyTonic >= 0)
                 append(", ${ca.keyName}→${na.keyName}")
             if (settings.vibe != SmartMixVibe.AUTO) append(", vibe=${settings.vibe.name}")
-            if (effTargetMood != null) append(", mood target aff=%.2f".format(targetAff))
-            if (quality != null) append(", mix quality %.2f".format(quality.score))
-            if (na == null) append("not analyzed — neutral score")
+            if (effTargetMood != null) append(", mood target aff=${(targetAff * 100).toInt() / 100.0}")
+            if (quality != null) append(", mix quality ${(quality.score * 100).toInt() / 100.0}")
+            if (na == null) append(", not analyzed — neutral score")
             if (diversity < 0.9) append(", recently played")
         }
         return ScoredCandidate(candidate, score.coerceIn(0.0, 1.0), bpmScore, keyScore, energyScore,
@@ -466,12 +509,11 @@ object AutomixEngine {
             .filter { it.id != current.id }
             .filter { settings.onlineCandidates || !it.online }
             .toList()
-        // Analyzed-only when the pool has any measured candidate: a neutral 0.5 guess winning over
-        // measured evidence was the live "picks feel random" failure. When nothing is analyzed the
-        // pool is unchanged — an empty queue-end is worse than an honest neutral continuation.
+        // Only restrict to analyzed candidates when we have a meaningful analyzed pool (>= 5 or >= half);
+        // a single analyzed track in a 25-track radio batch must never wipe out all other candidates.
         val measured = eligible.filter { it.analysis != null }
-        val scored = (if (measured.isNotEmpty()) measured else eligible)
-            .map { score(current, it, settings, recent, targetMood, targetManual) }
+        val poolForScoring = if (measured.size >= 5 || measured.size * 2 >= eligible.size) measured else eligible
+        val scored = poolForScoring.map { score(current, it, settings, recent, targetMood, targetManual) }
         if (scored.isEmpty()) return null
         if (dayEpoch == 0L) return scored.maxByOrNull { it.score }
         fun jitter(id: String): Double {
@@ -479,18 +521,9 @@ object AutomixEngine {
             val u = ((h xor (h ushr 33)) and 0xFFFF).toDouble() / 0xFFFF
             return (u - 0.5) * 0.06
         }
-        // Rotation must be RELATIVE to the score scale, not absolute. Scores are multiplicative
-        // (diversity × vibe fit × join quality), so a looped/small pool legitimately compresses
-        // them toward zero — live-caught: repeated exact-plays stack the repeat penalty and every
-        // candidate lands at ~0.001. An additive ±0.03 jitter then dwarfs the actual scoring and
-        // the 0.045 window swallows the whole pool — the "random" pick (score=0.00 anomaly).
-        // Scaling both with the magnitude preserves the anti-rut intent at every scale.
-        // No floor on the scale: a floored window would re-introduce the absolute behavior at
-        // ultra-compressed scales. When everything ties at exactly zero every pick is equally
-        // bad anyway — full-pool rotation is then the honest outcome, not a defect.
         val base = scored.maxOf { it.score }
-        val jitterScale = base * 0.06   // ±3% of the pool's best — same intent as ±0.03 at 0.5
-        val windowScale = base * 0.09   // rotation pool within 9% of best — same as 0.045 at 0.5
+        val jitterScale = base * 0.06
+        val windowScale = base * 0.09
         val jittered = scored.map {
             it to (it.score + jitter(it.track.id) * (jitterScale / 0.06)).coerceIn(0.0, 1.0)
         }
@@ -498,7 +531,8 @@ object AutomixEngine {
         val pool = jittered.filter { it.second >= best - windowScale }
         if (pool.size == 1) return pool.first().first
         val seed = (current.id.hashCode().toLong() * 31 + dayEpoch * 17)
-        val idx = Math.floorMod((seed xor (seed ushr 33)).toInt(), pool.size)
+        val rawIdx = ((seed xor (seed ushr 33)) % pool.size).toInt()
+        val idx = if (rawIdx < 0) rawIdx + pool.size else rawIdx
         return pool.sortedBy { it.first.track.id }[idx].first
     }
 
@@ -527,7 +561,7 @@ object AutomixEngine {
         }
         val outro = outgoing?.structure?.firstOrNull {
             it.label == Segment.LBL_OUTRO && it.endSec - it.startSec >= fadeSec * 0.5 &&
-                (durationForGuards <= 0.0 || it.startSec >= durationForGuards * 0.5) }
+                (durationForGuards <= 0.0 || it.startSec >= durationForGuards * 0.70) }
         // Honest fallback is the tail of the track — never the start: an unanalyzed outgoing
         // fading in its first seconds is a skip disguised as a mix (live-caught: a 151s song
         // faded at 0.0 because its poisoned analysis covered a 38s partial decode). The player
@@ -605,7 +639,11 @@ object AutomixEngine {
 
         if (durationSec > fadeSec * 2) {
             val latestStart = durationSec - fadeSec - EOF_SAFETY_MARGIN_SEC
-            if (finalOut > latestStart) finalOut = latestStart.coerceAtLeast(durationSec * 0.4)
+            if (finalOut > latestStart) {
+                val resnapped = outgoing?.let { snap(it, latestStart) }
+                finalOut = if (resnapped != null && resnapped.second && resnapped.first <= latestStart) resnapped.first
+                    else latestStart.coerceAtLeast(durationSec * 0.4)
+            }
         }
         val structureBased = outro != null || intro != null
         val reason = buildString {
@@ -656,8 +694,8 @@ object AutomixEngine {
             val iv = to.vocalRisk(inPos, inPos + win)
             if (ov != null && iv != null) vocalMeasured++
             // equal-power gains of the plain blend at this moment
-            val gOut = kotlin.math.cos(t * Math.PI / 2)
-            val gIn = kotlin.math.sin(t * Math.PI / 2)
+            val gOut = kotlin.math.cos(t * kotlin.math.PI / 2)
+            val gIn = kotlin.math.sin(t * kotlin.math.PI / 2)
             conflict += (ov?.toDouble() ?: 0.3) * (iv?.toDouble() ?: 0.3) * minOf(gOut, gIn)
         }
         val vocalSafety = (1.0 - 2.0 * conflict / samples).coerceIn(0.0, 1.0)

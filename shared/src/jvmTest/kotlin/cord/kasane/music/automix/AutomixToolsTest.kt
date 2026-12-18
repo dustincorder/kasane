@@ -56,10 +56,18 @@ class AutomixToolsTest {
         }
     }
 
-    @Test fun `compatible pair picks crossfade`() {
+    @Test fun `compatible pair picks bass swap and chill pair picks crossfade`() {
         val p = AutomixTools.planExecution(analysis(120f), analysis(121f), points())
-        assertEquals(AutomixTools.TransitionTool.CROSSFADE, p.tool)
+        assertEquals(AutomixTools.TransitionTool.BASS_SWAP, p.tool)
         assertNull(p.echo)
+
+        val chill = AutomixTools.planExecution(
+            analysis(120f).copy(energyDb = -28f),
+            analysis(121f).copy(energyDb = -28f),
+            points(),
+        )
+        assertEquals(AutomixTools.TransitionTool.CROSSFADE, chill.tool)
+        assertNull(chill.echo)
     }
 
     @Test fun `wide tempo gap picks beat cut`() {
@@ -71,7 +79,7 @@ class AutomixToolsTest {
     @Test fun `octave-equivalent tempo gap does NOT trigger beat cut`() {
         // 120 vs 240 — grooves lock 1:2 without stretch; folded gap ≈ 0
         val p = AutomixTools.planExecution(analysis(120f), analysis(240f), points())
-        assertEquals(AutomixTools.TransitionTool.CROSSFADE, p.tool)
+        assertEquals(AutomixTools.TransitionTool.BASS_SWAP, p.tool)
     }
 
     @Test fun `voice-on-voice overlap picks echo out`() {
@@ -209,5 +217,39 @@ class AutomixToolsTest {
         val sp = AutomixEngine.transitionPoints(a, null, 6.0, outgoingDurationHintSec = 200.0)
         assertTrue("structural fade end ${sp.outroStartSec + sp.fadeSec} must respect the EOF margin",
             sp.outroStartSec + sp.fadeSec <= 200.0 - AutomixEngine.EOF_SAFETY_MARGIN_SEC + 1e-9)
+    }
+
+    @Test fun `sona toolkit selects filter sweep, vinyl brake, vocal handoff, and avoids tool repeats`() {
+        val riser = AutomixTools.planExecution(
+            analysis(124f).copy(energyDb = -18f),
+            analysis(124f).copy(energyDb = -12f),
+            points(),
+        )
+        assertEquals(AutomixTools.TransitionTool.FILTER_SWEEP, riser.tool)
+
+        val brake = AutomixTools.planExecution(
+            analysis(128f).copy(energyDb = -8f),
+            analysis(92f).copy(energyDb = -26f),
+            points(),
+        )
+        assertEquals(AutomixTools.TransitionTool.VINYL_BRAKE, brake.tool)
+
+        val outVocal = listOf(VocalSection(175f, 182f, 0.8f))
+        val inInst = listOf(VocalSection(0f, 20f, 0.05f))
+        val handoff = AutomixTools.planExecution(
+            analysis(120f, vocal = outVocal),
+            analysis(120f, vocal = inInst),
+            points(outro = 180.0, fade = 8.0),
+        )
+        assertEquals(AutomixTools.TransitionTool.VOCAL_HANDOFF, handoff.tool)
+        assertTrue(handoff.handoffFraction in 0.20f..0.70f)
+
+        val varied = AutomixTools.planExecution(
+            analysis(120f),
+            analysis(121f),
+            points(),
+            previousTool = AutomixTools.TransitionTool.BASS_SWAP,
+        )
+        assertEquals(AutomixTools.TransitionTool.FILTER_SWEEP, varied.tool)
     }
 }

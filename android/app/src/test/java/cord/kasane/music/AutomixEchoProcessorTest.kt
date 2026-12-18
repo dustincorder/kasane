@@ -93,4 +93,26 @@ class AutomixEchoProcessorTest {
         }
         assertTrue("tail decays below audibility: $maxLate", maxLate < 300)
     }
+
+    @Test fun `bass swap and vocal ducking process audio cleanly and queueEndOfStream drains finite tail`() {
+        val p = AutomixEchoProcessor()
+        p.applyDelay(200)
+        p.reset(); p.configure(format())
+        p.updateOutgoing(
+            progress = 0.7f,
+            tool = cord.kasane.music.automix.AutomixTools.TransitionTool.BASS_SWAP,
+            vocalDucking = true,
+        )
+        p.echoMix = 0.4f; p.echoFeedback = 0.3f
+        p.queueInput(pcm(4410, 2) { f, _ -> (kotlin.math.sin(f * 0.05) * 12000).toInt().toShort() })
+        val first = drain(p)
+        assertTrue("processed audio should be non-empty", first.isNotEmpty())
+
+        p.queueEndOfStream()
+        var iterations = 0
+        while (!p.isEnded && iterations++ < 200) {
+            drain(p)
+        }
+        assertTrue("echo tail must finish cleanly on EOS", p.isEnded)
+    }
 }

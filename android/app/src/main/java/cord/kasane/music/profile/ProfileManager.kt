@@ -35,7 +35,8 @@ class ProfileManager(
     private val _profile = MutableStateFlow(profileStore.load())
     val profile: StateFlow<ListenerProfile> = _profile
 
-    private val moods = moodStore.load()
+    private val moodCacheVersion = cord.kasane.music.analysis.TrackAnalysis.ALGO_VERSION * 100 + TrackMoodClassifier.MOOD_ALGO_VERSION
+    private val moods = moodStore.load(moodCacheVersion)
 
     private val _sessionMood = MutableStateFlow(sessionMoodStore.load())
     val sessionMood: StateFlow<SessionMood> = _sessionMood
@@ -54,7 +55,8 @@ class ProfileManager(
     fun record(event: ListeningEvent) {
         android.util.Log.i("KasaneProfile", "event=${event.type} pos=${event.positionMs / 1000}s dur=${event.durationMs / 1000}s src=${event.source}")
         mutate {
-        _profile.value = _profile.value.record(event)
+        val localPart = DayPart.of(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+        _profile.value = _profile.value.record(event, localPart)
         when (event.type) {
             ListenEventType.COMPLETION, ListenEventType.REPLAY -> {
                 val ratio = if (event.type == ListenEventType.REPLAY) 1f else event.completionRatio.coerceAtLeast(0.5f)
@@ -63,8 +65,8 @@ class ProfileManager(
                 recomputeSessionMood()
             }
             ListenEventType.SKIP -> if (!event.skipEarly && event.completionRatio > 0.5f) {
-                // late skips still heard most of the track — weak evidence, counts half
-                recentEvidence.addLast(Triple(event.trackId, event.completionRatio * 0.5f, event.timestampMs))
+                // late skips still heard most of the track — weak evidence
+                recentEvidence.addLast(Triple(event.trackId, 0.45f, event.timestampMs))
                 while (recentEvidence.size > maxEvidence) recentEvidence.removeFirst()
                 recomputeSessionMood()
             }
@@ -84,7 +86,7 @@ class ProfileManager(
         val vector = TrackMoodClassifier.classify(analysis)
         mutate {
             moods[trackId] = vector
-            moodStore.save(moods)
+            moodStore.save(moodCacheVersion, moods)
         }
         return vector
     }
@@ -93,7 +95,7 @@ class ProfileManager(
     fun onAnalysisReady(trackId: String, analysis: cord.kasane.music.analysis.TrackAnalysis) = mutate {
         if (!moods.containsKey(trackId)) {
             moods[trackId] = TrackMoodClassifier.classify(analysis)
-            moodStore.save(moods)
+            moodStore.save(moodCacheVersion, moods)
         }
     }
 

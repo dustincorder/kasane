@@ -31,17 +31,20 @@ class MoodStore(private val file: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
-    private data class Moods(val entries: Map<String, MoodVector> = emptyMap())
+    private data class Moods(val version: Int = 0, val entries: Map<String, MoodVector> = emptyMap())
 
-    fun load(): MutableMap<String, MoodVector> = runCatching {
-        json.decodeFromString<Moods>(file.readText()).entries.toMutableMap()
-    }.getOrDefault(mutableMapOf())
+    fun load(expectedVersion: Int): java.util.concurrent.ConcurrentHashMap<String, MoodVector> {
+        val loaded = runCatching { json.decodeFromString<Moods>(file.readText()) }.getOrNull()
+        val map = java.util.concurrent.ConcurrentHashMap<String, MoodVector>()
+        if (loaded != null && loaded.version == expectedVersion) map.putAll(loaded.entries)
+        return map
+    }
 
-    fun save(entries: Map<String, MoodVector>) {
+    fun save(version: Int, entries: Map<String, MoodVector>) {
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(Moods.serializer(), Moods(entries)))
+            tmp.writeText(json.encodeToString(Moods.serializer(), Moods(version, entries.toMap())))
             if (!tmp.renameTo(file)) file.writeText(tmp.readText())
         }
     }

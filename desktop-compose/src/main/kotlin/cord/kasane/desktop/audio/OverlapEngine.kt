@@ -42,12 +42,15 @@ class OverlapEngine(
          *  alongside the ramp factor. Reset on every load: normalization is per-transition. */
         @Volatile var gainLinear: Double = 1.0
         var speed: Double = 1.0
+        @Volatile var targetGainLinear: Double = 1.0
+        @Volatile var echoActive: Boolean = false
     }
 
     @Volatile private var active = Instance(instanceFactory(audioOutput))
     @Volatile private var standby: Instance? = null
     private var rampJob: Job? = null
     private var tempoReleaseJob: Job? = null
+    private var gainReleaseJob: Job? = null
     @Volatile private var paused = true
     private var rampOutgoing: Instance? = null
     private var rampIncoming: Instance? = null
@@ -101,7 +104,7 @@ class OverlapEngine(
     }
 
     private fun applyVolume(inst: Instance) {
-        inst.engine.setVolume(userVolumePercent * inst.fadeFactor * inst.gainLinear)
+        inst.engine.setVolume((userVolumePercent * inst.fadeFactor * inst.gainLinear).coerceIn(0.0, 130.0))
     }
 
     /** Observability for verification: the DSP commands actually sent, per transition. */
@@ -116,8 +119,36 @@ class OverlapEngine(
      * documented limit of the mpv path: within it, this is the faithful execution.
      */
     fun applyEchoOut(delayMs: Int, feedback: Double) {
+        active.echoActive = true
         active.engine.command("af", "add", "@kasane-echo:lavfi=[aecho=0.8:0.7:$delayMs:$feedback]")
         lastDspLog = "echo-out aecho=${delayMs}ms/${"%.2f".format(feedback)} on outgoing"
+    }
+
+    fun applyTransitionEq(tool: cord.kasane.music.automix.AutomixTools.TransitionTool, vocalDucking: Boolean) {
+        val outFilters = buildList {
+            when (tool) {
+                cord.kasane.music.automix.AutomixTools.TransitionTool.BASS_SWAP -> {
+                    add("lowshelf=f=240:g=-12")
+                    add("lowpass=f=3200")
+                }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.FILTER_SWEEP -> {
+                    add("highpass=f=320")
+                    add("lowshelf=f=240:g=-10")
+                }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.VINYL_BRAKE -> {
+                    add("lowpass=f=1200")
+                }
+                else -> Unit
+            }
+            if (vocalDucking) add("equalizer=f=1800:t=q:w=0.85:g=-8")
+        }
+        if (outFilters.isNotEmpty()) {
+            active.engine.command("af", "add", "@kasane-mix-eq:lavfi=[${outFilters.joinToString(",")}]")
+        }
+        if (tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BASS_SWAP ||
+            tool == cord.kasane.music.automix.AutomixTools.TransitionTool.FILTER_SWEEP) {
+            standby?.engine?.command("af", "add", "@kasane-mix-eq:lavfi=[lowshelf=f=240:g=-10]")
+        }
     }
 
     /**
@@ -134,11 +165,10 @@ class OverlapEngine(
         lastDspLog += " | tempo-sync speed=${"%.3f".format(ratio)} on incoming"
     }
 
-    /** Loudness normalization for the transition: linear gain on the incoming deck. */
+    /** Loudness normalization for the transition: ramped smoothly over the fade on the incoming deck. */
     fun applyIncomingGain(gainDb: Double) {
         standby?.let {
-            it.gainLinear = Math.pow(10.0, gainDb / 20.0)
-            applyVolume(it)
+            it.targetGainLinear = Math.pow(10.0, gainDb / 20.0).coerceIn(0.5, 2.0)
             lastDspLog += " | loudness ${"%+.1f".format(gainDb)}dB on incoming"
         }
     }
@@ -180,13 +210,18 @@ class OverlapEngine(
         // Clean cancellation of anything mid-flight (manual skip, new context, error reload).
         rampJob?.cancel()
         tempoReleaseJob?.cancel()
+        gainReleaseJob?.cancel()
         standby?.engine?.stop()
         standby?.engine?.close()
         standby = null
         rampOutgoing = null; rampIncoming = null; transitionProgress = null
         active.fadeFactor = 1.0
         active.gainLinear = 1.0
+        active.targetGainLinear = 1.0
+        active.echoActive = false
         active.engine.setProperty("speed", 1.0)
+        active.engine.command("af", "remove", "@kasane-echo")
+        active.engine.command("af", "remove", "@kasane-mix-eq")
         paused = !play
         active.identity = null
         active.engine.load(url, userAgent, startSec, play)
@@ -232,6 +267,8 @@ class OverlapEngine(
         inst.identity = identity
         inst.fadeFactor = 0.0
         inst.gainLinear = 1.0
+        inst.targetGainLinear = 1.0
+        inst.echoActive = false
         inst.speed = 1.0
         inst.engine.setProperty("speed", 1.0) // the previous tenant's tempo-sync never leaks
         inst.engine.load(url, userAgent, startSec, play = false)
@@ -241,34 +278,51 @@ class OverlapEngine(
 
     /** Run audio envelopes against captured decks, then promote the tagged incoming run. */
     @Synchronized
-    fun beginOverlap(fadeSec: Double, tool: cord.kasane.music.automix.AutomixTools.TransitionTool = cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE) {
+    fun beginOverlap(
+        fadeSec: Double,
+        tool: cord.kasane.music.automix.AutomixTools.TransitionTool = cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE,
+        handoffFraction: Float = 0.5f,
+    ) {
         val sb = standby ?: return
         rampJob?.cancel()
-        // Capture BOTH instances by reference: the player's EOF advance flips `active` mid-ramp
-        // (flip-in-place) — writing through the live pointer would fade the INCOMING track out.
         val out = active
         val inc = sb
         rampOutgoing = out; rampIncoming = inc; transitionProgress = 0f
         rampJob = scope.launch {
             inc.engine.setPaused(false)
-            val steps = (fadeSec * 20).toInt().coerceAtLeast(1) // 50ms automation grid
+            val safeFade = fadeSec.coerceAtLeast(0.1)
             val log = StringBuilder("ramp:")
-            repeat(steps) { i ->
-                while (paused || inc.engine.status.value.buffering || inc.engine.status.value.idle) delay(50)
-                val elapsed = (i + 1).toDouble() / steps * fadeSec
-                synchronized(this@OverlapEngine) {
-                    if (!isActive || rampIncoming !== inc) return@launch
-                    // Gain envelopes come from shared AutomixTools — per-tool shapes (beat-cut
-                    // sliver, echo-out early duck), never a hand-rolled curve here.
-                    out.fadeFactor = cord.kasane.music.automix.AutomixTools.gainOut(tool, elapsed, fadeSec)
-                    inc.fadeFactor = cord.kasane.music.automix.AutomixTools.gainIn(tool, elapsed, fadeSec)
-                    applyVolume(out)
-                    applyVolume(inc)
-                    transitionProgress = ((i + 1).toFloat() / steps).coerceIn(0f, 1f)
-                    if (i % (steps / 4).coerceAtLeast(1) == 0)
-                        log.append("${"%.2f".format(out.fadeFactor)}/${"%.2f".format(inc.fadeFactor)} ")
+            var elapsed = 0.0
+            var lastWallNs = System.nanoTime()
+            var lastPos = inc.engine.status.value.positionSec
+            var stepCount = 0
+            while (isActive && elapsed < safeFade) {
+                while (paused || inc.engine.status.value.buffering || inc.engine.status.value.idle) {
+                    delay(50)
+                    lastWallNs = System.nanoTime()
+                    lastPos = inc.engine.status.value.positionSec
                 }
                 delay(50)
+                val nowNs = System.nanoTime()
+                val wallDelta = ((nowNs - lastWallNs) / 1_000_000_000.0).coerceIn(0.0, 0.25)
+                lastWallNs = nowNs
+                val curPos = inc.engine.status.value.positionSec
+                val posDelta = (curPos - lastPos).let { d -> if (d > 0.0 && d < 0.5) d / inc.speed else wallDelta }
+                lastPos = curPos
+                elapsed = (elapsed + posDelta).coerceAtMost(safeFade)
+                val progress = (elapsed / safeFade).coerceIn(0.0, 1.0)
+                synchronized(this@OverlapEngine) {
+                    if (!isActive || rampIncoming !== inc) return@launch
+                    out.fadeFactor = cord.kasane.music.automix.AutomixTools.gainOut(tool, elapsed, safeFade, handoffFraction)
+                    inc.fadeFactor = cord.kasane.music.automix.AutomixTools.gainIn(tool, elapsed, safeFade, handoffFraction)
+                    inc.gainLinear = 1.0 + (inc.targetGainLinear - 1.0) * progress
+                    applyVolume(out)
+                    applyVolume(inc)
+                    transitionProgress = progress.toFloat()
+                    if (stepCount % 5 == 0)
+                        log.append("${"%.2f".format(out.fadeFactor)}/${"%.2f".format(inc.fadeFactor)} ")
+                    stepCount++
+                }
             }
             log.append("end=0.00/1.00")
             if (standby === inc && active === out && inc.identity != null) finishPrepared(inc)
@@ -283,8 +337,6 @@ class OverlapEngine(
 
     /** Promote by the prepared run token, never by a freshly resolved signed URL. */
     private fun promote(incoming: Instance, play: Boolean) {
-        // EOF can promote between any two envelope writes. Retire both ramp references
-        // before publishing the new active deck, including for an in-place URL flip.
         rampJob?.cancel()
         rampOutgoing = null
         rampIncoming = null
@@ -292,13 +344,32 @@ class OverlapEngine(
         val outgoing = active
         active = incoming; standby = null
         active.fadeFactor = 1.0
+        active.engine.command("af", "remove", "@kasane-mix-eq")
         paused = !play
         applyVolume(active)
         _status.value = active.engine.status.value.copy(volume = userVolumePercent)
         rebind(active)
         active.engine.setPaused(!play)
-        outgoing.engine.stop()
-        outgoing.engine.close()
+        val releaseDelay = if (outgoing.echoActive) 1200L else 0L
+        scope.launch(Dispatchers.IO) {
+            if (releaseDelay > 0L) delay(releaseDelay)
+            runCatching { outgoing.engine.stop(); outgoing.engine.close() }
+        }
+        if (kotlin.math.abs(active.gainLinear - 1.0) > 0.01) {
+            gainReleaseJob?.cancel()
+            val startGain = active.gainLinear
+            gainReleaseJob = scope.launch {
+                repeat(16) { step ->
+                    while (paused) delay(50)
+                    delay(180)
+                    if (active !== incoming) return@launch
+                    incoming.gainLinear = startGain + (1.0 - startGain) * (step + 1) / 16.0
+                    applyVolume(incoming)
+                }
+                incoming.gainLinear = 1.0
+                incoming.targetGainLinear = 1.0
+            }
+        }
         if (incoming.speed != 1.0) {
             tempoReleaseJob?.cancel()
             val speed = incoming.speed
@@ -336,6 +407,7 @@ class OverlapEngine(
     fun cancelOverlap(): String? {
         rampJob?.cancel()
         tempoReleaseJob?.cancel()
+        gainReleaseJob?.cancel()
         standby?.engine?.stop()
         standby?.engine?.close()
         standby = null
@@ -343,8 +415,11 @@ class OverlapEngine(
         rampOutgoing = null; rampIncoming = null; transitionProgress = null
         active.fadeFactor = 1.0
         active.gainLinear = 1.0
+        active.targetGainLinear = 1.0
+        active.echoActive = false
         active.engine.setProperty("speed", 1.0)
         active.engine.command("af", "remove", "@kasane-echo")
+        active.engine.command("af", "remove", "@kasane-mix-eq")
         applyVolume(active)
         return active.identity
     }

@@ -107,6 +107,8 @@ val SmartMixVibe.displayTitle: String
         SmartMixVibe.CHILL -> "Chill"
         SmartMixVibe.INSTRUMENTAL -> "Instrumental"
         SmartMixVibe.NIGHT_DRIVE -> "Night drive"
+        SmartMixVibe.ENERGY_ARC -> "Energy arc"
+        SmartMixVibe.WORKOUT -> "Workout"
     }
 
 val SmartMixVibe.plainDescription: String
@@ -116,14 +118,20 @@ val SmartMixVibe.plainDescription: String
         SmartMixVibe.CHILL -> "Laid-back, warm, unhurried grooves."
         SmartMixVibe.INSTRUMENTAL -> "Prefers low-vocal beats and textures for focus."
         SmartMixVibe.NIGHT_DRIVE -> "Steady mid-tempo pulse with dark, atmospheric character."
+        SmartMixVibe.ENERGY_ARC -> "Builds from warm openers to a peak and lands smoothly."
+        SmartMixVibe.WORKOUT -> "Driving 125–150 BPM momentum with sustained energy."
     }
 
 /** Human-language transition tool label — never leaks raw enum names into UI. */
 val AutomixTools.TransitionTool.displayLabel: String
     get() = when (this) {
+        AutomixTools.TransitionTool.BASS_SWAP -> "Bass swap"
         AutomixTools.TransitionTool.CROSSFADE -> "Smooth blend"
+        AutomixTools.TransitionTool.VOCAL_HANDOFF -> "Vocal handoff"
         AutomixTools.TransitionTool.BEAT_CUT -> "Beat cut"
         AutomixTools.TransitionTool.ECHO_OUT -> "Echo fade"
+        AutomixTools.TransitionTool.FILTER_SWEEP -> "Filter sweep"
+        AutomixTools.TransitionTool.VINYL_BRAKE -> "Vinyl brake"
     }
 
 /** Compact one-line summary for Settings rows and player status pills. */
@@ -579,10 +587,18 @@ fun buildTransitionExplanation(info: AutomixTools.QueueTransitionInfo): Transiti
     }
 
     val howLine = when (info.tool) {
+        AutomixTools.TransitionTool.BASS_SWAP ->
+            "Blends over $fade s while swapping the sub-bass cleanly on beat so kick drums never clash."
         AutomixTools.TransitionTool.BEAT_CUT ->
             "Switches crisply on the beat instead of overlapping incompatible tempos."
         AutomixTools.TransitionTool.ECHO_OUT ->
             "Fades the outgoing vocal out with a rhythmic echo over $fade s so both voices don't clash."
+        AutomixTools.TransitionTool.VOCAL_HANDOFF ->
+            "Holds the outgoing vocal until it pauses while the next track's instrumental intro leads in."
+        AutomixTools.TransitionTool.FILTER_SWEEP ->
+            "Shapes the overlap with a smooth resonant filter sweep over $fade s to bridge the energy shift."
+        AutomixTools.TransitionTool.VINYL_BRAKE ->
+            "Slows the outgoing track like a turntable power-down before dropping the next beat cleanly."
         AutomixTools.TransitionTool.CROSSFADE ->
             "Smooth $fade s blend between natural outro and intro points with matched loudness."
         null ->

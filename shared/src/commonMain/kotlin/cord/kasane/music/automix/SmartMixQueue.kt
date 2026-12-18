@@ -28,14 +28,16 @@ object SmartMixQueue {
     /** A queue entry as the planner sees it: [system] is true for radio-filled and Smart Mix-picked tracks. */
     data class Slot(val id: String, val system: Boolean)
 
-    /** What changes the mixing situation: the settings and the session mood (including a manual pick). */
-    fun signature(settings: AutomixSettings, mood: MoodVector?, manualMood: Boolean): String =
-        "$settings|${mood?.dominant}|${mood?.confidence?.let { (it * 10).toInt() }}|$manualMood"
+    /** What changes the mixing situation: the settings and the full quantized session mood vector. */
+    fun signature(settings: AutomixSettings, mood: MoodVector?, manualMood: Boolean): String {
+        val weightsKey = mood?.weights?.joinToString(",") { ((it * 100f).toInt()).toString() } ?: "none"
+        return "$settings|$weightsKey|${mood?.confidence?.let { (it * 10).toInt() }}|$manualMood"
+    }
 
     /** The head is rebuilt when this changes: a new current track or a new signature. */
     fun trigger(currentId: String, signature: String): String = "$currentId|$signature"
 
-    /** Greedy look-ahead chain: each pick is scored against the previous one, never repeating a candidate. */
+    /** Greedy look-ahead chain: each pick is scored against the previous one, tracking artist/track diversity across picks. */
     fun chain(
         start: MixTrack, candidates: List<MixTrack>, settings: AutomixSettings, count: Int,
         recent: List<Triple<String, String, Long>> = emptyList(),
@@ -44,9 +46,12 @@ object SmartMixQueue {
         val picks = mutableListOf<ScoredCandidate>()
         var from = start
         var pool = candidates.filter { it.id != start.id }.distinctBy { it.id }
+        val chainRecent = recent.toMutableList()
+        if (start.artist.isNotBlank()) chainRecent += Triple(start.id, start.artist, 0L)
         repeat(count) {
-            val next = AutomixEngine.pickNext(from, pool, settings, recent, targetMood, targetManual, dayEpoch) ?: return picks
+            val next = AutomixEngine.pickNext(from, pool, settings, chainRecent, targetMood, targetManual, dayEpoch) ?: return picks
             picks += next
+            chainRecent += Triple(next.track.id, next.track.artist, 0L)
             from = next.track
             pool = pool.filter { it.id != next.track.id }
         }

@@ -71,8 +71,8 @@ class AndroidAutomix(
      */
     private suspend fun pool(anchor: Track, settings: AutomixSettings, exclude: Set<String>): List<Pair<Track, MixTrack>> {
         val networkUp = offline.networkUp() && !offline.offlineOnly
-        if (networkUp && !settings.onlineCandidates) return emptyList()
-        val remote = cord.kasane.music.automix.SmartMixQueue.pool(networkUp) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
+        val remote = settings.onlineCandidates &&
+            cord.kasane.music.automix.SmartMixQueue.pool(networkUp) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE
         if (remote) {
             val fromRadio = runCatching { ytProvider.catalog.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
                 .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }

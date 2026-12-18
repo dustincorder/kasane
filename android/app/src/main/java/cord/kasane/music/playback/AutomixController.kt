@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,10 +51,15 @@ class AutomixController(
     private var standby: ExoPlayer? = null
     private var rampJob: Job? = null
     private var handoffJob: Job? = null
+    private var tempoReleaseJob: Job? = null
+    private var gainReleaseJob: Job? = null
+    private var echoDecayJob: Job? = null
+    private var moodObserverJob: Job? = null
     private var watcherJob: Job? = null
     private var internalSeekDepth = 0
     val isInternalHandoff: Boolean get() = internalSeekDepth > 0
     private var handoffStandby: ExoPlayer? = null
+    private var handoffStartedFor: String? = null
 
     /** Boundary state — keyed by the outgoing media id + window pairing so every boundary
      *  primes/fades exactly once even when the watcher ticks hundreds of times over it. */
@@ -105,90 +112,28 @@ class AutomixController(
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val outgoing = overlapOutgoing ?: return
+            if (handoffStartedFor == outgoing || handoffJob?.isActive == true) return
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || internalSeekDepth > 0) {
-                // The natural EOF advance during an overlap — the handoff moment.
                 val sb = standby
                 if (sb != null) {
-                    // Clamp inside the incoming item: an overlap that consumed the whole
-                    // (short) incoming track must not seek past EOF — that ends the queue
-                    // outright instead of letting the tail finish and the chain continue.
                     val raw = AutomixTiming.handoffPositionMs(sb.currentPosition)
                     val incomingDur = player.duration
                     val target = if (incomingDur > 400) raw.coerceAtMost(incomingDur - 200) else raw
-                    android.util.Log.i("KasaneAutomix", "handoff outgoing=$outgoing seek=${target}ms standbyPos=${sb.currentPosition} dur=${incomingDur}ms")
-                    // The ramp belongs to the outgoing pair — once the EOF transition fires it
-                    // must die first: otherwise it keeps ticking after the restore and writes
-                    // the main volume back down toward zero on the INCOMING track (live-caught:
-                    // "ramp complete out=0,00" lines landing after the handoff).
+                    android.util.Log.i("KasaneAutomix", "handoff eof outgoing=$outgoing seek=${target}ms standbyPos=${sb.currentPosition} dur=${incomingDur}ms")
                     rampJob?.cancel()
-                    internalSeekDepth++
-                    try { player.seekTo(target) } finally { internalSeekDepth-- }
-                    // Tempo-release: the overlap ran with the incoming deck stretched onto the
-                    // outgoing groove; snapping back to 1.0 mid-track is an audible pitch-corrected
-                    // jump, so the main player inherits the ratio and glides back over ~5s.
-                    val syncedSpeed = activePlan?.takeIf { it.tempoSynced }?.incomingSpeed ?: 1f
-                    if (syncedSpeed != 1f) {
-                        player.setPlaybackSpeed(syncedSpeed)
-                        scope.launch {
-                            val steps = 20
-                            for (i in 1..steps) {
-                                delay(250)
-                                if (!player.isPlaying) break
-                                player.setPlaybackSpeed((syncedSpeed + (1f - syncedSpeed) * i / steps))
-                            }
-                            player.setPlaybackSpeed(1f)
-                        }
-                    }
-                    // Continuity handoff: the incoming deck is ALREADY audible on the standby at
-                    // lastInFraction of the user volume — a fade completed healthy means 1.0, a
-                    // mid-fade EOF means a partial level. The main player inherits exactly that
-                    // level (never a dip to zero, which punches a hole; never an instant jump to
-                    // full, which slams the loudness) and glides to full over a short settle.
-                    val inFr = lastInFraction.coerceIn(0f, 1f)
-                    // Keep the already audible copy alone until the main decoder advances.
-                    player.volume = 0f
-                    val released = sb
-                    standby = null
-                    handoffStandby = released
-                    mainDsp.gainTarget = activePlan?.incomingGain ?: 1f
-                    handoffJob = scope.launch {
-                        // Standby stays audible until the main player is truly rendering the
-                        // incoming item — a resolution/buffer stall never becomes a gap.
-                        var waited = 0L
-                        val initialPosition = player.currentPosition
-                        while (isActive && waited < 8000) {
-                            released.playWhenReady = player.playWhenReady
-                            val st = player.playbackState
-                            // READY alone does not establish progress after the handoff seek.
-                            if ((st == Player.STATE_READY && player.currentPosition > initialPosition + 40) ||
-                                st == Player.STATE_ENDED || st == Player.STATE_IDLE) break
-                            delay(50); waited += 50
-                        }
-                        // Main is rendering: the standby copy bows out over the same short window
-                        // the main volume glides to full — two aligned copies never sum harshly
-                        // because their levels move in opposite directions.
-                        val startIn = inFr
-                        val steps = 8
-                        for (i in 1..steps) {
-                            val f = i / steps.toFloat()
-                            player.volume = userVolumeAtFade * f
-                            released.volume = userVolumeAtFade * inFr * (1f - f)
-                            delay(50)
-                        }
-                        player.volume = userVolumeAtFade
-                        runCatching { released.stop(); released.release() }
-                        handoffStandby = null
-                        android.util.Log.i("KasaneAutomix", "handoff complete volume restored=${userVolumeAtFade} waited=${waited}ms inFrom=%.2f".format(startIn))
-                    }
+                    performHandoff(outgoing, sb, -1, target, seekToIndex = false)
                 } else {
                     player.volume = userVolumeAtFade
+                    activePlan?.let { lastPlan = it }
+                    activePlan = null
+                    clearOverlap()
                 }
-                activePlan?.let { lastPlan = it }
-                activePlan = null
-                clearOverlap()
             } else {
                 // Manual skip/seek/track change mid-overlap: clean cancel, honest restart.
+                tempoReleaseJob?.cancel()
+                gainReleaseJob?.cancel()
                 if (player.playbackParameters.speed != 1f) player.setPlaybackSpeed(1f)
+                mainDsp.gainTarget = 1f
                 cancelOverlap("manual transition reason=$reason")
             }
         }
@@ -209,8 +154,114 @@ class AutomixController(
         }
     }
 
+    private fun performHandoff(
+        outgoing: String,
+        sb: ExoPlayer,
+        incomingIndex: Int,
+        targetPosMs: Long,
+        seekToIndex: Boolean,
+    ) {
+        handoffStartedFor = outgoing
+        val planSnapshot = activePlan
+        val inFr = lastInFraction.coerceIn(0f, 1f)
+        player.volume = 0f
+        internalSeekDepth++
+        try {
+            if (seekToIndex && incomingIndex in 0 until player.mediaItemCount) {
+                player.seekTo(incomingIndex, targetPosMs.coerceAtLeast(0L))
+            } else {
+                player.seekTo(targetPosMs.coerceAtLeast(0L))
+            }
+        } finally {
+            internalSeekDepth--
+        }
+
+        val syncedSpeed = planSnapshot?.takeIf { it.tempoSynced }?.incomingSpeed ?: 1f
+        tempoReleaseJob?.cancel()
+        if (syncedSpeed != 1f) {
+            player.setPlaybackSpeed(syncedSpeed)
+            tempoReleaseJob = scope.launch {
+                val steps = 20
+                for (i in 1..steps) {
+                    delay(250)
+                    if (!player.isPlaying) break
+                    player.setPlaybackSpeed(syncedSpeed + (1f - syncedSpeed) * i / steps)
+                }
+                player.setPlaybackSpeed(1f)
+            }
+        }
+
+        val inGain = planSnapshot?.incomingGain ?: 1f
+        mainDsp.releaseTransition()
+        standbyDsp?.releaseTransition()
+        mainDsp.gainTarget = inGain
+        gainReleaseJob?.cancel()
+        if (kotlin.math.abs(inGain - 1f) > 0.01f) {
+            gainReleaseJob = scope.launch {
+                delay(400)
+                val steps = 16
+                for (i in 1..steps) {
+                    delay(180)
+                    mainDsp.gainTarget = inGain + (1f - inGain) * i / steps
+                }
+                mainDsp.gainTarget = 1f
+            }
+        }
+
+        val released = sb
+        standby = null
+        handoffStandby = released
+        handoffJob = scope.launch {
+            var waited = 0L
+            val initialPosition = player.currentPosition
+            while (isActive && waited < 2500) {
+                released.playWhenReady = player.playWhenReady
+                val st = player.playbackState
+                if ((st == Player.STATE_READY && player.currentPosition > initialPosition + 20) ||
+                    st == Player.STATE_ENDED || st == Player.STATE_IDLE) break
+                delay(30); waited += 30
+            }
+            // Crisp 60 ms equal-power cutover minimizes comb-filtering between decks.
+            val steps = 3
+            for (i in 1..steps) {
+                val f = i / steps.toFloat()
+                player.volume = userVolumeAtFade * f
+                released.volume = userVolumeAtFade * inFr * (1f - f)
+                delay(20)
+            }
+            player.volume = userVolumeAtFade
+            runCatching { released.stop(); released.release() }
+            handoffStandby = null
+            handoffStartedFor = null
+            android.util.Log.i("KasaneAutomix", "handoff complete volume=${userVolumeAtFade} waited=${waited}ms inFrom=%.2f".format(inFr))
+        }
+        planSnapshot?.let { lastPlan = it }
+        activePlan = null
+        clearOverlap()
+    }
+
     fun start() {
         player.addListener(listener)
+        moodObserverJob = scope.launch {
+            combine(
+                app.profileManager.sessionMood,
+                app.settings.automixMode,
+                app.settings.automixVibe,
+                app.settings.automixAggression,
+                app.settings.automixMoodStrictness,
+            ) { _, _, _, _, _ -> Unit }
+                .drop(1)
+                .collect {
+                    smartSignature = null
+                    smartBackoffUntil = 0L
+                    if (fadeStartedFor == null && standby != null) {
+                        cancelOverlap("mood or automix settings changed")
+                    }
+                    if (settings().mode == MixMode.SMART_MIX && !player.shuffleModeEnabled) {
+                        player.currentMediaItem?.let { maintainSmartTail(it) }
+                    }
+                }
+        }
         watcherJob = scope.launch {
             while (isActive) {
                 delay(250)
@@ -223,6 +274,7 @@ class AutomixController(
 
     fun stop() {
         watcherJob?.cancel()
+        moodObserverJob?.cancel()
         cancelOverlap("service stop")
         player.removeListener(listener)
     }
@@ -232,15 +284,18 @@ class AutomixController(
         if (overlapOutgoing != null || standby != null)
             android.util.Log.i("KasaneAutomix", "overlap cancelled: $why")
         rampJob?.cancel(); handoffJob?.cancel()
+        tempoReleaseJob?.cancel(); gainReleaseJob?.cancel(); echoDecayJob?.cancel()
         standby?.let { runCatching { it.stop(); it.release() } }
         standby = null
         handoffStandby?.let { runCatching { it.stop(); it.release() } }
         handoffStandby = null
+        handoffStartedFor = null
         if (wasMixing) player.volume = userVolumeAtFade
         handoffJob = null
         standbyDsp?.gainTarget = 1f
-        mainDsp.echoMix = 0f
-        mainDsp.inputEngaged = false
+        standbyDsp?.releaseTransition()
+        mainDsp.gainTarget = 1f
+        mainDsp.releaseTransition()
         activePlan?.let { lastPlan = it }
         activePlan = null
         if (overlapOutgoing != null) player.volume = userVolumeAtFade
@@ -376,8 +431,12 @@ class AutomixController(
             return
         }
 
+        val rawEffectiveFade = if (mode == MixMode.CROSSFADE) fadeSec else run {
+            val (outA, inA) = automix.honestAnalyses(outgoingTrack.id, incomingTrack.id, durationMs / 1000.0)
+            cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, points).effectiveFadeSec.takeIf { it > 0.0 } ?: fadeSec
+        }
         val schedule = AutomixTiming.schedule(
-            points.outroStartSec, points.introStartSec, fadeSec, durationMs / 1000.0)
+            points.outroStartSec, points.introStartSec, rawEffectiveFade, durationMs / 1000.0)
         if (schedule == null) {
             if (unexplainedFor != boundaryKey) {
                 unexplainedFor = boundaryKey
@@ -479,10 +538,9 @@ class AutomixController(
                     "gridOut=${num(gridOut)} gridIn=${num(gridIn)} bpmOut=${num(bpmOut)} bpmIn=${num(bpmIn)} " +
                     "vocalSectionsOut=${outA?.vocalSections?.size ?: 0} vocalSectionsIn=${inA?.vocalSections?.size ?: 0} " +
                     "structure=${points.structureBased} → ${plan.tool}")
-                android.util.Log.i("KasaneAutomix", "toolStats session: crossfade=${toolCounts[cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE] ?: 0} " +
-                    "beat_cut=${toolCounts[cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT] ?: 0} " +
-                    "echo_out=${toolCounts[cord.kasane.music.automix.AutomixTools.TransitionTool.ECHO_OUT] ?: 0} " +
-                    "transitions=$explainedCount unanalyzedOut=$unanalyzedOutCount unanalyzedIn=$unanalyzedInCount")
+                android.util.Log.i("KasaneAutomix", "toolStats session: " +
+                    toolCounts.entries.joinToString(" ") { "${it.key.name.lowercase()}=${it.value}" } +
+                    " transitions=$explainedCount unanalyzedOut=$unanalyzedOutCount unanalyzedIn=$unanalyzedInCount")
             }
             primeStandby(incoming, schedule.introStartSec, plan)
             AutomixLiveBadgeBus.transition = cord.kasane.music.automix.LiveTransition(outgoingTrack, incomingTrack, 0f)
@@ -558,11 +616,15 @@ class AutomixController(
                     elapsed += (position - previousPosition).coerceAtLeast(0) / 1000.0 / plan.incomingSpeed
                 previousPosition = position
                 val t = (elapsed / schedule.fadeSec).coerceIn(0.0, 1.0)
-                val outF = cord.kasane.music.automix.AutomixTools.gainOut(plan.tool, elapsed, schedule.fadeSec)
-                val inF = cord.kasane.music.automix.AutomixTools.gainIn(plan.tool, elapsed, schedule.fadeSec)
+                val outF = cord.kasane.music.automix.AutomixTools.gainOut(plan.tool, elapsed, schedule.fadeSec, plan.handoffFraction)
+                val inF = cord.kasane.music.automix.AutomixTools.gainIn(plan.tool, elapsed, schedule.fadeSec, plan.handoffFraction)
+                mainDsp.updateOutgoing(t.toFloat(), plan.tool, plan.vocalDucking)
+                standbyDsp?.updateIncoming(t.toFloat(), plan.tool, plan.vocalDucking)
                 val old = player.currentMediaItem?.let(PlaybackService::mediaItemToTrack)
-                val next = player.getMediaItemAt(incomingIndex).let(PlaybackService::mediaItemToTrack)
-                if (old != null) AutomixLiveBadgeBus.transition = cord.kasane.music.automix.LiveTransition(old, next, t.toFloat())
+                val next = if (incomingIndex in 0 until player.mediaItemCount) {
+                    player.getMediaItemAt(incomingIndex).let(PlaybackService::mediaItemToTrack)
+                } else null
+                if (old != null && next != null) AutomixLiveBadgeBus.transition = cord.kasane.music.automix.LiveTransition(old, next, t.toFloat())
                 player.volume = (userVolumeAtFade * outF).toFloat()
                 sb.volume = (userVolumeAtFade * inF).toFloat()
                 lastInFraction = inF.toFloat()
@@ -573,19 +635,17 @@ class AutomixController(
                     android.util.Log.i("KasaneAutomix", lastRampLog)
                     val echoPlan = plan.echo
                     if (echoPlan != null) {
-                        // close the input — the tail keeps ringing through feedback alone,
-                        // then decays below audibility inside ~8 beats (feedback^8 < -50dB)
                         mainDsp.inputEngaged = false
-                        scope.launch {
+                        echoDecayJob?.cancel()
+                        echoDecayJob = scope.launch {
                             delay((echoPlan.delayMs * 8).toLong().coerceAtMost(6000))
                             if (mainDsp.echoMix == echoPlan.mix) mainDsp.echoMix = 0f
                         }
                     }
-                    if (player.currentMediaItem?.mediaId == overlapOutgoing &&
+                    val outId = overlapOutgoing
+                    if (outId != null && player.currentMediaItem?.mediaId == outId &&
                         incomingIndex in 0 until player.mediaItemCount) {
-                        internalSeekDepth++
-                        try { player.seekTo(incomingIndex, sb.currentPosition.coerceAtLeast(0)) }
-                        finally { internalSeekDepth-- }
+                        performHandoff(outId, sb, incomingIndex, sb.currentPosition + 70L, seekToIndex = true)
                     }
                     break
                 }
@@ -627,12 +687,18 @@ class AutomixController(
         val upcomingIds = upcoming.map { it.mediaId }
         smartJob = scope.launch {
             val now = System.currentTimeMillis()
+            val artistById = buildMap {
+                for (qIdx in 0 until player.mediaItemCount) {
+                    val m = player.getMediaItemAt(qIdx)
+                    m.mediaMetadata.artist?.toString()?.takeIf { it.isNotBlank() }?.let { put(m.mediaId, it) }
+                }
+            }
             val recent = mutableListOf<Triple<String, String, Long>>()
             app.profileManager.profile.value.recentPlays.forEach { (id, stamps) ->
-                stamps.lastOrNull()?.let { ts -> recent += Triple(id, "", now - ts) }
+                stamps.lastOrNull()?.let { ts -> recent += Triple(id, artistById[id].orEmpty(), now - ts) }
             }
             val userIds = slots.filter { !it.system }.map { it.id }.toSet()
-            val exclude = (0..index).map { player.getMediaItemAt(it).mediaId }.toSet() + userIds
+            val exclude = setOf(current.mediaId) + userIds
             val queuedSystem = upcoming.filter { isSystemItem(it) }.map(PlaybackService::mediaItemToTrack)
             val picks = runCatching { automix.rankTail(currentTrack, cfg, recent, exclude, SmartMixQueue.LOOKAHEAD, queuedSystem) }.getOrDefault(emptyList())
             if (picks.isEmpty()) {

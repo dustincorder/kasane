@@ -86,19 +86,21 @@ class DesktopIntelligence(
 
     private var saveJob: Job? = null
 
+    private val moodCacheVersion = TrackAnalysis.ALGO_VERSION * 100 + TrackMoodClassifier.MOOD_ALGO_VERSION
+
     /** The player reports raw facts here. Never called on the audio path — cheap aggregations only. */
     fun recordEvent(raw: ListeningEvent) {
         val event = translate(raw)
         synchronized(lock) {
-            state = state.copy(profile = state.profile.record(event))
+            state = state.copy(profile = state.profile.record(event, DayPart.of(hourOfDay())))
             _profile.value = state.profile
             eventLog.addLast(event)
             while (eventLog.size > 64) eventLog.removeFirst()
-        }
-        if (event.type == ListenEventType.COMPLETION || event.type == ListenEventType.REPLAY) {
-            recentCompleted += Triple(event.trackId, event.completionRatio.coerceAtLeast(0.5f), event.timestampMs)
-            while (recentCompleted.size > 12) recentCompleted.removeAt(0)
-            refreshAutoMood()
+            if (event.type == ListenEventType.COMPLETION || event.type == ListenEventType.REPLAY) {
+                recentCompleted += Triple(event.trackId, event.completionRatio.coerceAtLeast(0.5f), event.timestampMs)
+                while (recentCompleted.size > 12) recentCompleted.removeAt(0)
+                refreshAutoMood()
+            }
         }
         schedulePersist()
     }
@@ -122,12 +124,12 @@ class DesktopIntelligence(
     fun moodFor(trackId: String): MoodVector? {
         enhanced(trackId)?.let { return it }
         synchronized(lock) {
-            state.moods[trackId]?.takeIf { it.algoVersion == TrackAnalysis.ALGO_VERSION }?.let { return it.vector }
+            state.moods[trackId]?.takeIf { it.algoVersion == moodCacheVersion }?.let { return it.vector }
         }
         val analysis = analysisCache.get(trackId) ?: return null
         val vector = TrackMoodClassifier.classify(analysis)
         synchronized(lock) {
-            state = state.copy(moods = state.moods + (trackId to MoodEntry(vector, TrackAnalysis.ALGO_VERSION)))
+            state = state.copy(moods = state.moods + (trackId to MoodEntry(vector, moodCacheVersion)))
         }
         schedulePersist()
         return vector
@@ -173,7 +175,7 @@ class DesktopIntelligence(
     /** Lock-free memo read + lazy classify without persist recursion (persist happens at event level). */
     private fun moodForNoPersist(trackId: String): MoodVector? {
         enhanced(trackId)?.let { return it }
-        state.moods[trackId]?.takeIf { it.algoVersion == TrackAnalysis.ALGO_VERSION }?.let { return it.vector }
+        state.moods[trackId]?.takeIf { it.algoVersion == moodCacheVersion }?.let { return it.vector }
         val analysis = analysisCache.get(trackId) ?: return null
         return TrackMoodClassifier.classify(analysis)
     }

@@ -5,6 +5,7 @@ import cord.kasane.music.neural.NeuralFeatures
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.pow
 
 /** The 7 spec categories. Order is stable — serialization stores weights as a list. */
 @Serializable
@@ -70,25 +71,29 @@ data class MoodVector(
  *    the weakest category, kept low-confidence until embeddings exist
  */
 object TrackMoodClassifier {
+    const val MOOD_ALGO_VERSION = 2
 
     fun classify(a: TrackAnalysis): MoodVector = classify(a, null)
 
     fun classify(a: TrackAnalysis, neural: NeuralFeatures?): MoodVector {
         val bpm = a.bpm?.toDouble()
-        // normalized feature helpers, all 0..1
-        val energy = ((a.energyDb + 60f) / 45f).coerceIn(0f, 1f)  // -60..-15 dBFS span
+        // normalized feature helpers, all 0..1 — calibrated to mastered-music -35..-5 dBFS span
+        val energy = ((a.energyDb + 35f) / 30f).coerceIn(0f, 1f)
         // NB: newline-leading dots bind to the literal, not the division — keep one expression
         val tempoNorm = (((bpm?.toFloat() ?: 100f) - 60f) / 140f).coerceIn(0f, 1f) // 60..200 BPM span
-        // DEAM uses a 1..9 scale. Keep the DSP proxy dominant even with valid scores.
-        fun blend(dsp: Float, deam: Float?): Float {
+        // DEAM uses a 1..9 scale. Blend meaningfully when valid neural scores exist.
+        fun blend(dsp: Float, deam: Float?, weight: Float = 0.45f): Float {
             val base = dsp.coerceIn(0f, 1f)
-            return if (deam != null && deam in 1f..9f) .65f * base + .35f * ((deam - 1f) / 8f) else base
+            return if (deam != null && deam in 1f..9f) (1f - weight) * base + weight * ((deam - 1f) / 8f) else base
         }
         val arousal = blend(a.arousal, neural?.arousal)
         val valence = blend(a.valence, neural?.valence)
         val dance = a.danceability.coerceIn(0f, 1f)
-        val minor = if (a.keyTonic >= 0 && a.keyMinor) 1f else 0f
-        val major = if (a.keyTonic >= 0 && !a.keyMinor) 1f else 0f
+        val keyRel = (a.keyConfidence / 0.5f).coerceIn(0f, 1f)
+        val minor = if (a.keyTonic >= 0 && a.keyMinor) keyRel else 0f
+        val major = if (a.keyTonic >= 0 && !a.keyMinor) keyRel else 0f
+        val vocal = if (a.durationSec > 1f) a.vocalRisk(0f, a.durationSec) else null
+        val instrumental = 1f - (vocal ?: 0.5f)
 
         fun gauss(x: Float, center: Float, width: Float) =
             exp(-((x - center) * (x - center)) / (2 * width * width))
@@ -97,46 +102,44 @@ object TrackMoodClassifier {
         val darkness = 1f - brightness
         val lraNorm = (a.loudnessRange / 15f).coerceIn(0f, 1f)
 
+        val atmosphericBase = 0.35f * darkness + 0.22f * lraNorm + 0.18f * (1f - arousal) + 0.15f * (1f - dance) + 0.10f * (1f - tempoNorm)
+        val atmospheric = if (vocal != null) 0.90f * atmosphericBase + 0.10f * instrumental else atmosphericBase
+        val focusedBase = 0.28f * gauss(tempoNorm, 0.45f, 0.22f) + 0.22f * gauss(energy, 0.5f, 0.25f) + 0.20f * gauss(abs(valence - 0.5f), 0f, 0.3f) + 0.15f * (1f - dance) + 0.15f * instrumental
+
         val raw = mutableMapOf(
-            // energetic: fast + loud + danceable + bright (reference-calibrated 2026-12-05)
             Mood.ENERGETIC to (0.30f * tempoNorm + 0.30f * arousal + 0.25f * dance + 0.15f * brightness),
-            // relaxed: slow + calm + sparse
             Mood.RELAXED to (0.25f * (1f - tempoNorm) + 0.35f * (1f - arousal) + 0.20f * (1f - dance) + 0.20f * lraNorm),
-            // melancholic: minor + low valence + calm + dark — minor mode is the strongest
-            // honest signal we have (Summertime Sadness/Nobody reference cluster)
             Mood.MELANCHOLIC to (0.30f * minor + 0.30f * (1f - valence) + 0.20f * (1f - arousal) + 0.20f * darkness),
-            // euphoric: major + high valence + bright + aroused
             Mood.EUPHORIC to (0.30f * major + 0.30f * valence + 0.20f * arousal + 0.20f * brightness),
-            // aggressive: loud + aroused + bright-harsh + low valence; the brightness term is
-            // measured — harsh reference tracks (femtanyl, Crystal Castles) are spectrally
-            // bright, not dark. Capped: still the weakest proxy without a distortion measure
             Mood.AGGRESSIVE to (0.30f * arousal + 0.25f * energy + 0.20f * brightness + 0.25f * (1f - valence)) * 0.85f,
-            // atmospheric: dark + dynamic + calm + sparse rhythm — the reference cluster
-            // (blurred moon, Deep Swim) separates on darkness and loudness range, not energy
-            Mood.ATMOSPHERIC to (0.35f * darkness + 0.20f * lraNorm + 0.20f * (1f - arousal) + 0.15f * (1f - dance) + 0.10f * (1f - tempoNorm)),
-            // focused: mid-tempo gaussian + mid energy + valence near neutral
-            Mood.FOCUSED to (0.35f * gauss(tempoNorm, 0.45f, 0.2f) + 0.30f * gauss(energy, 0.5f, 0.2f) + 0.35f * gauss(abs(valence - 0.5f), 0f, 0.3f)) * 0.8f,
+            Mood.ATMOSPHERIC to atmospheric,
+            Mood.FOCUSED to focusedBase * 0.80f,
         )
 
-        fun hint(mood: Mood, value: Float?) {
-            if (value != null && value in 0f..1f) raw[mood] = .85f * raw.getValue(mood) + .15f * value
+        fun hint(mood: Mood, value: Float?, w: Float = 0.20f) {
+            if (value != null && value in 0f..1f) raw[mood] = (1f - w) * raw.getValue(mood) + w * value
         }
-        hint(Mood.EUPHORIC, neural?.happy)
-        hint(Mood.AGGRESSIVE, neural?.aggressive)
+        hint(Mood.EUPHORIC, neural?.happy, 0.22f)
+        hint(Mood.AGGRESSIVE, neural?.aggressive, 0.15f)
         // Saturated heads are positive evidence only, never a veto.
-        hint(Mood.RELAXED, neural?.relaxed?.takeIf { it > .65f })
-        hint(Mood.MELANCHOLIC, neural?.sad?.takeIf { it > .65f })
+        hint(Mood.RELAXED, neural?.relaxed?.takeIf { it > .65f }, 0.22f)
+        hint(Mood.MELANCHOLIC, neural?.sad?.takeIf { it > .65f }, 0.22f)
 
         // confidence: feature presence drives it — no BPM/null key lowers certainty
         var confidence = 0.55f
         if (bpm != null) confidence += 0.15f
         if (a.keyTonic >= 0) confidence += 0.1f * a.keyConfidence
         if (a.durationSec >= 60f) confidence += 0.1f
-        confidence *= (1f - a.moodConfidence * 0.3f) // inherits the upstream feature uncertainty
-        confidence = confidence.coerceIn(0f, 0.85f)  // heuristics never claim certainty
+        if (neural?.valence?.takeIf { it in 1f..9f } != null || neural?.arousal?.takeIf { it in 1f..9f } != null) confidence += 0.05f
+        confidence *= (0.70f + 0.30f * a.moodConfidence.coerceIn(0f, 1f))
+        confidence = confidence.coerceIn(0f, 0.85f) // heuristics never claim certainty
 
-        val total = raw.values.sum()
-        val weights = Mood.entries.map { (raw[it]!! / total) }
+        // Temperature-scaled softmax sharpens mood separation so cosine affinity discriminates.
+        val maxRaw = raw.values.max()
+        val temp = 0.16f
+        val expScores = Mood.entries.map { exp((raw.getValue(it) - maxRaw) / temp) }
+        val total = expScores.sum().coerceAtLeast(1e-6f)
+        val weights = expScores.map { it / total }
         return MoodVector(weights, confidence)
     }
 }
@@ -196,15 +199,15 @@ object SessionMoodInference {
         part: DayPart,
         priorWeight: Float = 0.25f,
     ): MoodVector {
-        val evidence = recent.filter { it.first != null && it.second > 0.5f }
+        val evidence = recent.filter { it.first != null && it.second >= 0.45f }
         if (evidence.isEmpty()) return dayPartPrior(part)
 
         val acc = MutableList(Mood.entries.size) { 0.0 }
         var weightSum = 0.0
         evidence.forEachIndexed { idx, (mood, completion, ageMs) ->
             // recency: half-life 30 minutes within a session
-            val recencyW = Math.pow(0.5, ageMs / (30.0 * 60_000.0))
-            val w = recencyW * completion.toDouble().coerceIn(0.5, 1.0)
+            val recencyW = 0.5.pow(ageMs / (30.0 * 60_000.0))
+            val w = recencyW * completion.toDouble().coerceIn(0.45, 1.0)
             mood!!.weights.forEachIndexed { i, v -> acc[i] += v * w }
             weightSum += w
         }

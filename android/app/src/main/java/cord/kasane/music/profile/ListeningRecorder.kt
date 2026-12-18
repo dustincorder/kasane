@@ -32,11 +32,8 @@ class ListeningRecorder(
         return sessionId
     }
 
-    /** Local-time-shifted timestamp per the shared daypart contract. */
-    private fun localTs(): Long {
-        val now = nowMs()
-        return now + java.util.TimeZone.getDefault().getOffset(now)
-    }
+    /** True UTC epoch ms — local DayPart is computed by ProfileManager at record time. */
+    private fun localTs(): Long = nowMs()
 
     /** Duration arrives after the transition (player resets) — the READY state backfills it. */
     fun updateDuration(durationMs: Long) {
