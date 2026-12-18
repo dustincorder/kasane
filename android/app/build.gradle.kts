@@ -12,7 +12,16 @@ android {
     packaging.jniLibs.useLegacyPackaging = true
 
     // Release automation and the updater expect the default, unsuffixed universal APK.
-    if (providers.gradleProperty("kasaneAbiSplits").orNull == "true") {
+    // Pass `-PkasaneAbi=arm64-v8a` for a lean single-ABI APK, or `-PkasaneAbiSplits=true` for all splits.
+    val singleAbi = providers.gradleProperty("kasaneAbi").orNull?.trim()?.takeIf { it.isNotEmpty() }
+    if (singleAbi != null) {
+        splits.abi {
+            isEnable = true
+            reset()
+            include(singleAbi)
+            isUniversalApk = false
+        }
+    } else if (providers.gradleProperty("kasaneAbiSplits").orNull == "true") {
         splits.abi {
             isEnable = true
             reset()
@@ -136,7 +145,9 @@ android {
             buildConfigField("String", "UPDATE_CHANNEL", "\"nightly\"")
         }
         getByName("release") {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "UPDATE_CHANNEL", "\"stable\"")
         }
@@ -178,7 +189,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.animation:animation")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.material3:material3:1.5.0")
 
     // Seed-based Material 3 palettes for the fallback and custom accents (HCT, same algorithm as Material You)

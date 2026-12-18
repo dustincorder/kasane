@@ -204,8 +204,10 @@ jobs:
       - run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
             ./gradlew -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
+            ./gradlew -PkasaneAbi=arm64-v8a -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
           else
             ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
+            ./gradlew -PkasaneAbi=arm64-v8a -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
           fi
 
       - name: Collect APK
@@ -215,15 +217,22 @@ jobs:
           V="${{ needs.prepare.outputs.version }}"
           CH="${{ needs.prepare.outputs.channel }}"
           if [ "$CH" = nightly ]; then
-            SRC="android/app/build/outputs/apk/nightlyRelease/app-nightlyRelease.apk"
+            DIR="android/app/build/outputs/apk/nightlyRelease"
+            SRC="$DIR/app-nightlyRelease.apk"
+            ARM="$DIR/app-arm64-v8a-nightlyRelease.apk"
           else
-            SRC="android/app/build/outputs/apk/release/app-release.apk"
+            DIR="android/app/build/outputs/apk/release"
+            SRC="$DIR/app-release.apk"
+            ARM="$DIR/app-arm64-v8a-release.apk"
           fi
           [ -f "$SRC" ] || { echo "expected APK at $SRC" >&2; exit 1; }
           SUFFIX=""; [ "$CH" = nightly ] && SUFFIX="-nightly"
           [ "${{ steps.sign.outputs.signed }}" = ci ] && SUFFIX="$SUFFIX-ci"
           mkdir -p dist
           cp "$SRC" "dist/kasane-android-${V}${SUFFIX}.apk"
+          if [ -f "$ARM" ]; then
+            cp "$ARM" "dist/kasane-android-arm64-${V}${SUFFIX}.apk"
+          fi
           ls -la dist/
 
       - uses: actions/upload-artifact@v4
@@ -262,9 +271,9 @@ jobs:
 
       - run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-            ./gradlew -PkasaneChannel=nightly -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
+            ./gradlew -PkasaneChannel=nightly -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createReleaseDistributable
           else
-            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
+            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createReleaseDistributable
           fi
 
       - name: Stage and pack tar.gz
@@ -278,7 +287,7 @@ jobs:
             PKG=kasane-compose
           fi
           bash packaging/linux/stage-desktop.sh \
-            --appdir "desktop-compose/build/compose/binaries/main/app/$PKG" \
+            --appdir "desktop-compose/build/compose/binaries/main-release/app/$PKG" \
             --package "$PKG" --version "$V" --out dist-stage
           NAME="kasane-desktop-linux-x86_64-${V}"
           [ "$PKG" = kasane-nightly ] && NAME="${NAME}-nightly"
@@ -323,9 +332,9 @@ jobs:
 
       - run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-            ./gradlew -PkasaneChannel=nightly -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
+            ./gradlew -PkasaneChannel=nightly -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createReleaseDistributable
           else
-            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createDistributable
+            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :desktop:createReleaseDistributable
           fi
         shell: bash
 
@@ -334,7 +343,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-jpackage-logs
-          path: desktop-compose/build/compose/logs/createDistributableImpl/jpackage-*.txt
+          path: desktop-compose/build/compose/logs/createReleaseDistributableImpl/jpackage-*.txt
           retention-days: 3
 
       - name: Pack portable ZIP
@@ -343,7 +352,7 @@ jobs:
         run: |
           $pkg = if ("${{ needs.prepare.outputs.channel }}" -eq "nightly") { "kasane-nightly" } else { "kasane-compose" }
           $v = "${{ needs.prepare.outputs.version }}"
-          $appDir = "desktop-compose/build/compose/binaries/main/app/$pkg"
+          $appDir = "desktop-compose/build/compose/binaries/main-release/app/$pkg"
           if (!(Test-Path "$appDir/$pkg.exe")) { throw "Missing Windows launcher in $appDir" }
           $suffix = if ($pkg -eq "kasane-nightly") { "-nightly" } else { "" }
           New-Item -ItemType Directory -Force dist | Out-Null

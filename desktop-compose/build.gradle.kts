@@ -17,7 +17,6 @@ dependencies {
     implementation(project(":ui"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
-    implementation(compose.materialIconsExtended)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
     implementation("com.materialkolor:material-kolor:2.1.1")
@@ -94,6 +93,11 @@ compose.desktop {
                     else rootDir.resolve("../assets/logo.png"))
             }
         }
+        buildTypes.release.proguard {
+            isEnabled.set(true)
+            obfuscate.set(false)
+            configurationFiles.from(project.file("proguard-rules.pro"))
+        }
     }
 }
 
@@ -101,10 +105,11 @@ compose.desktop {
 // startup and the main process does the same at exit, dumping core on every launch (KDE shows a
 // crash notification per spawned helper). Ship the JDK's own `java` binary inside the runtime so
 // helpers and launch scripts can run the JVM directly and skip the buggy launcher entirely.
-tasks.matching { it.name == "createDistributable" }.configureEach {
+tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDistributable" }.configureEach {
     doLast {
         if (System.getProperty("os.name") != "Linux") return@doLast
-        val appDir = layout.buildDirectory.dir("compose/binaries/main/app/$kasanePackage").get().asFile
+        val variantDir = if (name == "createReleaseDistributable") "main-release" else "main"
+        val appDir = layout.buildDirectory.dir("compose/binaries/$variantDir/app/$kasanePackage").get().asFile
         val javaBin = File(appDir, "lib/runtime/bin/java")
         javaBin.parentFile.mkdirs()
         File(packagingJdk, "bin/java").copyTo(javaBin, overwrite = true)

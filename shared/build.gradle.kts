@@ -17,10 +17,19 @@ android {
 
 val ort by configurations.creating { isTransitive = false }
 dependencies { add(ort.name, "com.microsoft.onnxruntime:onnxruntime:1.20.0") }
-val linuxOrt by tasks.registering(Jar::class) {
-    archiveFileName.set("onnxruntime-linux-1.20.0.jar")
+val hostOsName = System.getProperty("os.name").lowercase()
+val hostOsArch = System.getProperty("os.arch").lowercase()
+val ortNativePattern = when {
+    hostOsName.contains("win") -> "ai/onnxruntime/native/win-x64/**"
+    hostOsName.contains("mac") -> if (hostOsArch.contains("aarch64") || hostOsArch.contains("arm64"))
+        "ai/onnxruntime/native/osx-arm64/**" else "ai/onnxruntime/native/osx-x64/**"
+    hostOsArch.contains("aarch64") || hostOsArch.contains("arm64") -> "ai/onnxruntime/native/linux-aarch64/**"
+    else -> "ai/onnxruntime/native/linux-x64/**"
+}
+val desktopOrt by tasks.registering(Jar::class) {
+    archiveFileName.set("onnxruntime-desktop-1.20.0.jar")
     from(provider { zipTree(ort.singleFile) }) {
-        include("ai/onnxruntime/**/*.class", "ai/onnxruntime/native/linux-*/**", "META-INF/*LICENSE*", "META-INF/*NOTICE*")
+        include("ai/onnxruntime/**/*.class", ortNativePattern, "META-INF/*LICENSE*", "META-INF/*NOTICE*")
     }
 }
 
@@ -41,7 +50,7 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies { implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }
-        jvmMain.dependencies { implementation(files(linuxOrt)) }
+        jvmMain.dependencies { implementation(files(desktopOrt)) }
         commonMain.dependencies {
             api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
