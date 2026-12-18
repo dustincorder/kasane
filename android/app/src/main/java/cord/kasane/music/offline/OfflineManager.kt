@@ -3,6 +3,7 @@ package cord.kasane.music.offline
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -85,6 +86,11 @@ class OfflineManager(
     private val mutableUsage = MutableStateFlow(StorageUsage())
     @Volatile private var activeId: String? = null
     @Volatile private var activeJob: Job? = null
+    private val activeAbort = java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null)
+    private val abortReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    private val cancelledIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var currentNetwork: Network? = null
+    @Volatile private var cachedHasNetwork: Boolean? = null
     /** Videos whose last failure was connectivity-related; retried automatically when a network appears. */
     private val transientFailures = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** The transient set also lives on disk so a process restart does not lose the auto-resume promise. */
@@ -136,12 +142,67 @@ class OfflineManager(
                 }
             }
         }
-        scope.launch { combine(settings.offlineOnly, settings.wifiOnlyDownloads) { a, b -> a to b }.drop(1).collect { trigger.trySend(Unit) } }
+        scope.launch {
+            combine(settings.offlineOnly, settings.wifiOnlyDownloads) { a, b -> a to b }.drop(1).collect {
+                val blocked = OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), hasNetwork()) != null
+                if (blocked && activeJob?.isActive == true) {
+                    abortReason.set("requeue")
+                    activeAbort.get()?.invoke()
+                    activeJob?.cancel()
+                } else if (!blocked) {
+                    scope.launch(Dispatchers.IO) { resumeTransientFailures() }
+                }
+                trigger.trySend(Unit)
+            }
+        }
         scope.launch { settings.cacheLimitMb.drop(1).collect { withContext(Dispatchers.IO) { stores.evictor.trim(stores.temp) }; refreshUsage() } }
         runCatching {
-            app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            val cm = app.getSystemService(ConnectivityManager::class.java)
+            currentNetwork = cm.activeNetwork
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    val switched = currentNetwork != null && currentNetwork != network
+                    currentNetwork = network
+                    cachedHasNetwork = true
+                    if (switched) {
+                        http.connectionPool.evictAll()
+                        if (activeJob?.isActive == true) {
+                            abortReason.set("requeue")
+                            activeAbort.get()?.invoke()
+                            activeJob?.cancel()
+                        }
+                    }
                     scope.launch(Dispatchers.IO) { resumeTransientFailures() }
+                    trigger.trySend(Unit)
+                }
+
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    currentNetwork = network
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                        cachedHasNetwork = true
+                    }
+                    val metered = isMetered()
+                    val blocked = OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, metered, hasNetwork()) != null
+                    if (blocked && activeJob?.isActive == true) {
+                        abortReason.set("requeue")
+                        activeAbort.get()?.invoke()
+                        activeJob?.cancel()
+                    } else if (!blocked) {
+                        scope.launch(Dispatchers.IO) { resumeTransientFailures() }
+                    }
+                    trigger.trySend(Unit)
+                }
+
+                override fun onLost(network: Network) {
+                    if (currentNetwork == network) {
+                        currentNetwork = null
+                        cachedHasNetwork = false
+                        if (activeJob?.isActive == true) {
+                            abortReason.set("requeue")
+                            activeAbort.get()?.invoke()
+                            activeJob?.cancel()
+                        }
+                    }
                     trigger.trySend(Unit)
                 }
             })
@@ -181,6 +242,7 @@ class OfflineManager(
         val now = System.currentTimeMillis()
         for (track in tracks.distinctBy { it.id }) {
             if (!OfflinePolicy.canRequestSave(track)) { rejected++; continue }
+            cancelledIds.remove(track.id)
             val existing = dao.get(track.id)
             if (existing?.pinned == true && existing.audioState != AudioState.FAILED) { already++; continue }
             trackDao.insertTrack(track)
@@ -193,25 +255,50 @@ class OfflineManager(
     }
 
     fun retry(videoId: String) { scope.launch(Dispatchers.IO) {
+        cancelledIds.remove(videoId)
         dao.get(videoId)?.let { dao.upsert(it.copy(state = AudioState.QUEUED.key, failure = null, updatedAt = System.currentTimeMillis())) }
         trigger.trySend(Unit)
     } }
 
     /** Cancel an active or queued download, or remove saved audio. Partial and complete bytes are deleted. */
-    fun remove(videoId: String) { scope.launch(Dispatchers.IO) {
-        if (activeId == videoId) activeJob?.cancelAndJoin()
-        transientFailures -= videoId; persistTransient()
-        val row = dao.get(videoId)
-        if (row != null && row.cacheKey.isNotEmpty()) runCatching { stores.saved.removeResource(row.cacheKey) }
-        deleteArtworkFiles(videoId)
-        dao.delete(videoId)
+    fun remove(videoId: String) {
+        cancelledIds.add(videoId)
         mutableProgress.value = mutableProgress.value - videoId
-        refreshUsage()
-    } }
+        scope.launch(Dispatchers.IO) {
+            if (transientFailures.remove(videoId)) persistTransient()
+            val row = dao.get(videoId)
+            dao.delete(videoId)
+            if (activeId == videoId) {
+                abortReason.set("cancel")
+                activeAbort.get()?.invoke()
+                activeJob?.cancelAndJoin()
+            }
+            if (row != null && row.cacheKey.isNotEmpty()) runCatching { stores.saved.removeResource(row.cacheKey) }
+            deleteArtworkFiles(videoId)
+            refreshUsage()
+        }
+    }
 
     fun cancelAll() { scope.launch(Dispatchers.IO) {
+        val activeRows = dao.observePinnedSnapshot().filter {
+            it.audioState in setOf(AudioState.QUEUED, AudioState.DOWNLOADING)
+        }
+        if (activeRows.isEmpty() && activeJob?.isActive != true) return@launch
+        activeRows.forEach { r ->
+            cancelledIds.add(r.videoId)
+            mutableProgress.value = mutableProgress.value - r.videoId
+            transientFailures.remove(r.videoId)
+            dao.delete(r.videoId)
+        }
+        persistTransient()
+        abortReason.set("cancel")
+        activeAbort.get()?.invoke()
         activeJob?.cancelAndJoin()
-        dao.observePinnedSnapshot().filter { it.audioState in setOf(AudioState.QUEUED, AudioState.DOWNLOADING) }.forEach { remove(it.videoId) }
+        activeRows.forEach { r ->
+            if (r.cacheKey.isNotEmpty()) runCatching { stores.saved.removeResource(r.cacheKey) }
+            deleteArtworkFiles(r.videoId)
+        }
+        refreshUsage()
     } }
 
     /** Deletes only the temporary cache. Saved music is a separate store and is never touched here. */
@@ -242,22 +329,39 @@ class OfflineManager(
         // Transient markers survived the restart only as ids; re-arm them when the network is already up.
         if (hasNetwork()) resumeTransientFailures()
         while (scope.isActive) {
+            if (transientFailures.isNotEmpty() && hasNetwork() &&
+                OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), true) == null) {
+                resumeTransientFailures()
+            }
             val next = dao.nextQueued()
             if (next == null) { trigger.receive(); continue }
+            if (next.videoId in cancelledIds) {
+                dao.delete(next.videoId)
+                continue
+            }
             val block = OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), hasNetwork())
             if (block != null) {
                 if (next.failure != block) dao.upsert(next.copy(failure = block))
-                // The network callback only fires when the *default* network changes; a blip that
-                // revokes access without dropping Wi-Fi leaves none, so always re-check on a timer.
                 withTimeoutOrNull(DownloadPlan.BLOCK_RECHECK_MS) { trigger.receive() }
-                if (hasNetwork()) resumeTransientFailures()
                 continue
             }
+            abortReason.set(null)
             activeId = next.videoId
-            val job = scope.launch(Dispatchers.IO) { download(next) }
+            val started = next.copy(state = AudioState.DOWNLOADING.key, failure = null, updatedAt = System.currentTimeMillis())
+            if (next.videoId !in cancelledIds) dao.upsert(started)
+            val job = scope.launch(Dispatchers.IO) { download(started) }
             activeJob = job
             job.join()
-            activeId = null; activeJob = null
+            val reason = abortReason.getAndSet(null)
+            activeId = null; activeJob = null; activeAbort.set(null)
+            if (reason == "requeue" && next.videoId !in cancelledIds) {
+                dao.get(next.videoId)?.let { cur ->
+                    if (cur.pinned && cur.audioState == AudioState.DOWNLOADING) {
+                        val b = OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), hasNetwork())
+                        dao.upsert(cur.copy(state = AudioState.QUEUED.key, failure = b, updatedAt = System.currentTimeMillis()))
+                    }
+                }
+            }
             refreshUsage()
         }
     }
@@ -272,22 +376,28 @@ class OfflineManager(
 
     /** Re-queue pinned rows that stopped on a connectivity error; permanent failures stay failed. */
     internal suspend fun resumeTransientFailures() {
+        if (transientFailures.isEmpty()) return
+        var resumed = 0
         transientFailures.forEach { id ->
             dao.get(id)?.let {
-                if (it.pinned && it.audioState == AudioState.FAILED)
+                if (it.pinned && it.audioState == AudioState.FAILED) {
                     dao.upsert(it.copy(state = AudioState.QUEUED.key, failure = null, updatedAt = System.currentTimeMillis()))
+                    resumed++
+                }
             }
         }
         transientFailures.clear()
         persistTransient()
-        trigger.trySend(Unit)
+        if (resumed > 0) trigger.trySend(Unit)
     }
 
     private suspend fun download(start: AudioFileRecord) {
         val id = start.videoId
         var row = start
         for (attempt in 1..DownloadPlan.MAX_ATTEMPTS) {
+            if (id in cancelledIds) return
             val stream = try { resolve(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { playbackFailure(e) }
+            if (id in cancelledIds || abortReason.get() == "requeue") return
             when (val eligible = StreamEligibility.eligibility(stream)) {
                 is StreamEligibility.Eligibility.NotSavable -> {
                     if (!StreamEligibility.transient(stream) || attempt == DownloadPlan.MAX_ATTEMPTS)
@@ -300,6 +410,7 @@ class OfflineManager(
             android.util.Log.i("KasanePlayback", "videoId=$id event=save_stream client=${(stream as ProgressiveStream).clientProfile} itag=${audio.itag} mime=${audio.mimeType} bytes=${audio.contentLength}")
             val key = OfflinePolicy.cacheKey(id, audio.itag)
             if (row.cacheKey.isNotEmpty() && row.cacheKey != key) runCatching { stores.saved.removeResource(row.cacheKey) }
+            if (id in cancelledIds) return
             row = row.copy(cacheKey = key, itag = audio.itag, mimeType = audio.mimeType, contentLength = audio.contentLength,
                 state = AudioState.DOWNLOADING.key, failure = null, updatedAt = System.currentTimeMillis())
             dao.upsert(row)
@@ -308,12 +419,15 @@ class OfflineManager(
             val writeStart = System.currentTimeMillis()
             val error = try {
                 write(audio, key) { done ->
-                    mutableProgress.value = mutableProgress.value + (id to DownloadProgress(done, audio.contentLength))
-                    val now = System.currentTimeMillis()
-                    if (now - lastWrite > 1000) { lastWrite = now; scope.launch(Dispatchers.IO) { dao.updateProgress(id, done) } }
+                    if (id !in cancelledIds) {
+                        mutableProgress.value = mutableProgress.value + (id to DownloadProgress(done, audio.contentLength))
+                        val now = System.currentTimeMillis()
+                        if (now - lastWrite > 1000) { lastWrite = now; scope.launch(Dispatchers.IO) { if (id !in cancelledIds) dao.updateProgress(id, done) } }
+                    }
                 }
                 null
             } catch (e: CancellationException) { throw e } catch (e: Throwable) { e }
+            if (id in cancelledIds || abortReason.get() == "requeue") return
             if (error == null) {
                 val stored = stores.saved.getCachedBytes(key, 0, audio.contentLength)
                 val declared = ContentMetadata.getContentLength(stores.saved.getContentMetadata(key))
@@ -325,10 +439,11 @@ class OfflineManager(
                     saveArtwork(id)
                     transientFailures -= id
                     persistTransient()
+                    if (id in cancelledIds) return
                     dao.upsert(row.copy(state = AudioState.SAVED.key, complete = true, bytesDone = audio.contentLength,
                         failure = null, updatedAt = System.currentTimeMillis()))
                     mutableProgress.value = mutableProgress.value - id
-                    onTrackSaved(id)
+                    scope.launch(Dispatchers.IO) { runCatching { onTrackSaved(id) } }
                     return
                 }
                 return fail(row, "The download ended before the whole file was received. Try again.")
@@ -359,11 +474,18 @@ class OfflineManager(
             val source = stores.saveFactory(network).createDataSource()
             val spec = DataSpec.Builder().setUri(audio.url).setKey(key).build()
             val writer = CacheWriter(source, spec, null) { _, cached, _ -> onProgress(cached) }
-            cont.invokeOnCancellation { writer.cancel() }
-            Thread({
+            val thread = Thread({
                 try { writer.cache(); if (cont.isActive) cont.resume(Unit) }
                 catch (e: Throwable) { if (cont.isActive) cont.resumeWithException(e) }
-            }, "kasane-save").start()
+            }, "kasane-save")
+            val abort = {
+                writer.cancel()
+                runCatching { source.close() }
+                thread.interrupt()
+            }
+            activeAbort.set(abort)
+            cont.invokeOnCancellation { abort() }
+            thread.start()
             return@suspendCancellableCoroutine
         }
         parallelWrite(audio, key, parts, onProgress, cont)
@@ -387,39 +509,60 @@ class OfflineManager(
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
         val fetched = java.util.concurrent.atomic.AtomicLong(0)
         val commitLock = Any()
-        cont.invokeOnCancellation { cancelled.set(true) }
+        val activeSources = java.util.concurrent.CopyOnWriteArrayList<DataSource>()
+        val activeThreads = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        val abort = {
+            if (cancelled.compareAndSet(false, true)) {
+                activeSources.forEach { runCatching { it.close() } }
+                activeThreads.forEach { it.interrupt() }
+            }
+        }
+        activeAbort.set(abort)
+        cont.invokeOnCancellation { abort() }
         parts.forEach { (position, length) ->
-            Thread({
+            val t = Thread({
                 try {
-                    if (stores.saved.getCachedBytes(key, position, length) < length) {
-                        val got = fetchRange(audio, key, position, length, scratch, cancelled) { fetched.addAndGet(it); onProgress(fetched.get()) }
-                        if (got == length) commitRange(key, position, length, scratch, commitLock)
+                    if (!cancelled.get() && stores.saved.getCachedBytes(key, position, length) < length) {
+                        val got = fetchRange(audio, key, position, length, scratch, cancelled, activeSources) {
+                            if (!cancelled.get()) onProgress(fetched.addAndGet(it))
+                        }
+                        if (!cancelled.get() && got == length) commitRange(key, position, length, scratch, commitLock)
                         else if (!cancelled.get()) throw IOException("Short read: $got of $length bytes at $position")
                     }
-                } catch (e: Throwable) { if (failure.compareAndSet(null, e)) cancelled.set(true) }
+                } catch (e: Throwable) { if (failure.compareAndSet(null, e)) abort() }
                 finally { remaining.countDown() }
-            }, "kasane-save").start()
+            }, "kasane-save")
+            activeThreads.add(t)
+            t.start()
         }
         Thread({
-            try { remaining.await() } catch (_: InterruptedException) { cancelled.set(true) }
+            try { remaining.await() } catch (_: InterruptedException) { abort() }
             scratch.delete()
             if (cont.isActive) failure.get()?.let { cont.resumeWithException(it) } ?: cont.resume(Unit)
         }, "kasane-save-join").start()
     }
 
     private fun fetchRange(audio: ResolvedAudioStream, key: String, position: Long, length: Long,
-        scratch: File, cancelled: java.util.concurrent.atomic.AtomicBoolean, report: (Long) -> Unit): Long {
+        scratch: File, cancelled: java.util.concurrent.atomic.AtomicBoolean,
+        activeSources: java.util.concurrent.CopyOnWriteArrayList<DataSource>, report: (Long) -> Unit): Long {
+        if (cancelled.get()) return 0L
         val source = stores.tempReadFactory(network).createDataSource()
-        source.open(DataSpec.Builder().setUri(audio.url).setKey(key).setPosition(position).setLength(length).build())
+        activeSources.add(source)
         val out = RandomAccessFile(scratch, "rw").apply { seek(position) }
         val buffer = ByteArray(64 * 1024)
         var got = 0L
         try {
-            var read = source.read(buffer, 0, buffer.size)
-            while (read != androidx.media3.common.C.RESULT_END_OF_INPUT && !cancelled.get()) {
-                out.write(buffer, 0, read); got += read; report(read.toLong()); read = source.read(buffer, 0, buffer.size)
+            source.open(DataSpec.Builder().setUri(audio.url).setKey(key).setPosition(position).setLength(length).build())
+            while (!cancelled.get()) {
+                val read = source.read(buffer, 0, buffer.size)
+                if (read == androidx.media3.common.C.RESULT_END_OF_INPUT || cancelled.get()) break
+                out.write(buffer, 0, read); got += read; report(read.toLong())
             }
-        } finally { runCatching { source.close() }; out.close() }
+        } finally {
+            activeSources.remove(source)
+            runCatching { source.close() }
+            runCatching { out.close() }
+        }
         return got
     }
 
@@ -453,7 +596,7 @@ class OfflineManager(
         val track = trackDao.getTrackById(videoId) ?: return
         val dir = File(app.filesDir, "offline-artwork").apply { mkdirs() }
         try {
-            val file = cord.kasane.music.provider.ArtworkDownload.save(http, url, dir, videoId + "-hq") { bytes ->
+            val file = cord.kasane.music.provider.ArtworkDownload.saveCancellable(http, url, dir, videoId + "-hq") { bytes ->
                 val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                 options.outWidth > 0 && options.outHeight > 0
@@ -471,11 +614,11 @@ class OfflineManager(
         app.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
     }.getOrDefault(true)
 
-    private fun isMetered(): Boolean = runCatching { app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
+    private fun isMetered(): Boolean =
+        runCatching { app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
 
     /** No network means the worker waits instead of burning attempts on requests that cannot reach anywhere. */
-    private fun hasNetwork(): Boolean =
-        runCatching { app.getSystemService(ConnectivityManager::class.java).activeNetwork != null }.getOrDefault(true)
+    private fun hasNetwork(): Boolean = if (!networkUp()) false else cachedHasNetwork ?: true
 
     private suspend fun AudioFileDao.observePinnedSnapshot(): List<AudioFileRecord> = observePinned().first()
 

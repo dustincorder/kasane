@@ -83,12 +83,22 @@ fun StorageContent(
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     SettingsSection("Offline") {
         SettingsSwitchRow("Offline Only", "Play only saved and cached music", offlineOnly, onChange = onOfflineOnly)
-        SettingsSwitchRow("Download on Wi-Fi only", "Wait for an unmetered connection", wifiOnly, onChange = onWifiOnly)
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Download network", style = MaterialTheme.typography.titleSmall)
+            Text(
+                if (wifiOnly) "Downloads wait for Wi-Fi" else "Downloads can use mobile data and Wi-Fi",
+                style = MaterialTheme.typography.bodySmallMuted,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(wifiOnly, { onWifiOnly(true) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Wi-Fi only") }
+                SegmentedButton(!wifiOnly, { onWifiOnly(false) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Wi-Fi & mobile") }
+            }
+        }
         TextButton(onClick = { help = !help }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(if (help) "Hide details" else "How offline music works") }
         AnimatedVisibility(help) {
             Text("Saved music is what you chose to keep. It stays until you remove it, and only tracks YouTube delivers as a plain audio file can be saved. " +
                 "The temporary cache holds songs you streamed and removes the least recently played first when it is full; clearing it never touches saved music. " +
-                "Saved music always lives in Kasane's private internal storage. Local files are not supported on Android yet.",
+                "Saved music always lives in Kasane's private internal storage. You can also import your own audio files from Library → Local files.",
                 style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
     }

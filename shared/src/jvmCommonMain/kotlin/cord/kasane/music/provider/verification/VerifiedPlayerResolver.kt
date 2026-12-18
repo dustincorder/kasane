@@ -3,6 +3,8 @@ package cord.kasane.music.provider.verification
 import cord.kasane.music.provider.ClientProfile
 import cord.kasane.music.provider.ResolvedAudioStream
 import cord.kasane.music.provider.StreamResponse
+import cord.kasane.music.provider.awaitResponse
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -155,25 +157,28 @@ class VerifiedPlayerResolver(
         integrityExpiresAt = now() + ttlSeconds * 1000 - INTEGRITY_MARGIN_MS
     }
 
-    private fun waa(method: String, body: JSONArray): Any = post("$youtubeBase/api/jnn/v1/$method", body,
+    private suspend fun waa(method: String, body: JSONArray): Any = post("$youtubeBase/api/jnn/v1/$method", body,
         mapOf("User-Agent" to runtime.userAgent, "X-Goog-Api-Key" to WAA_API_KEY, "X-User-Agent" to "grpc-web-javascript/0.1"), "BotGuard $method",
         "application/json+protobuf")
 
-    private fun post(url: String, body: Any, headers: Map<String, String>, what: String, type: String = "application/json"): Any {
+    private suspend fun post(url: String, body: Any, headers: Map<String, String>, what: String, type: String = "application/json"): Any {
         val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
             .post(body.toString().toRequestBody(type.toMediaType())).build()
         val text = try {
-            client.newCall(request).execute().use { response ->
+            client.newCall(request).awaitResponse().use { response ->
                 if (!response.isSuccessful) throw VerificationException("$what returned HTTP ${response.code}")
                 response.body?.string() ?: throw VerificationException("empty $what response")
             }
         } catch (e: VerificationException) { throw e
-        } catch (e: java.io.IOException) { throw VerificationException("could not reach YouTube ($what)") }
+        } catch (e: java.io.IOException) {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            throw VerificationException("could not reach YouTube ($what)")
+        }
         return org.json.JSONTokener(text).nextValue()
     }
 
-    private fun get(url: String, limit: Long): String = try {
-        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+    private suspend fun get(url: String, limit: Long): String = try {
+        client.newCall(Request.Builder().url(url).build()).awaitResponse().use { response ->
             if (!response.isSuccessful) throw VerificationException("YouTube player download returned HTTP ${response.code}")
             val source = response.body?.source() ?: throw VerificationException("empty YouTube player")
             source.request(limit + 1)
@@ -181,7 +186,10 @@ class VerifiedPlayerResolver(
             source.readUtf8()
         }
     } catch (e: VerificationException) { throw e
-    } catch (e: java.io.IOException) { throw VerificationException("could not download the YouTube player") }
+    } catch (e: java.io.IOException) {
+        kotlin.coroutines.coroutineContext.ensureActive()
+        throw VerificationException("could not download the YouTube player")
+    }
 
     private val ACCOUNT_STATUSES = setOf("LOGIN_REQUIRED", "AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED")
 

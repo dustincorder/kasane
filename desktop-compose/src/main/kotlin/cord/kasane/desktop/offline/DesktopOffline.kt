@@ -3,6 +3,7 @@ package cord.kasane.desktop.offline
 import cord.kasane.desktop.DesktopSettings
 import cord.kasane.music.model.Track
 import cord.kasane.music.provider.ResolvedAudioStream
+import cord.kasane.music.provider.awaitResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -118,6 +120,7 @@ class DesktopOffline(
     private val trigger = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var activeId: String? = null
     @Volatile private var activeJob: Job? = null
+    private val cancelledIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Flips false when a download dies on a bare IOException; a success flips it back and re-arms transient rows. */
     @Volatile private var networkUp = true
 
@@ -207,8 +210,10 @@ class DesktopOffline(
 
     suspend fun save(tracks: List<Track>): SaveSummary = withContext(Dispatchers.IO) {
         var queued = 0; var already = 0; var rejected = 0
+        networkUp = true
         for (track in tracks.distinctBy { it.id }) {
             if (!canSave(track)) { rejected++; continue }
+            cancelledIds.remove(track.id)
             val existing = record(track.id)
             if (existing?.pinned == true && existing.state != "failed") { already++; continue }
             upsert((existing ?: OfflineRecord(track.id)).copy(
@@ -223,6 +228,8 @@ class DesktopOffline(
     }
 
     fun retry(videoId: String) {
+        cancelledIds.remove(videoId)
+        networkUp = true
         record(videoId)?.let { upsert(it.copy(state = "queued", failure = null, updatedAt = now())) }
         transient.remove(videoId); persist()
         trigger.trySend(Unit)
@@ -230,21 +237,38 @@ class DesktopOffline(
 
     /** Cancel a queued/active download or remove saved bytes. Both stores are cleaned. */
     fun remove(videoId: String) { scope.launch(Dispatchers.IO) {
-        if (activeId == videoId) activeJob?.cancelAndJoin()
+        cancelledIds.add(videoId)
+        val row = record(videoId)
         transient.remove(videoId)
         pendingTracks.remove(videoId)
-        record(videoId)?.let { row -> if (row.cacheKey.isNotEmpty()) { File(savedDir, row.cacheKey).delete(); File(tempDir, row.cacheKey).delete() } }
-        File(savedDir, "$videoId.part").delete(); File(tempDir, "$videoId.part").delete()
-        mutate { it.copy(records = it.records.filterNot { r -> r.videoId == videoId }) }
         _progress.value = _progress.value - videoId
+        mutate { it.copy(records = it.records.filterNot { r -> r.videoId == videoId }) }
+        if (activeId == videoId) activeJob?.cancelAndJoin()
+        deleteFilesFor(videoId, row?.cacheKey)
         refreshUsage()
     } }
 
     fun cancelAll() { scope.launch(Dispatchers.IO) {
+        val activeRows = synchronized(indexLock) { index.records }.filter { it.state == "queued" || it.state == "downloading" }
+        if (activeRows.isEmpty() && activeJob?.isActive != true) return@launch
+        val ids = activeRows.map { it.videoId }.toSet()
+        cancelledIds.addAll(ids)
+        transient.removeAll(ids)
+        ids.forEach { pendingTracks.remove(it) }
+        _progress.value = _progress.value - ids
+        mutate { it.copy(records = it.records.filterNot { r -> r.videoId in ids }) }
         activeJob?.cancelAndJoin()
-        synchronized(indexLock) { index.records }.filter { it.state == "queued" || it.state == "downloading" }
-            .forEach { remove(it.videoId) }
+        activeRows.forEach { deleteFilesFor(it.videoId, it.cacheKey) }
+        refreshUsage()
     } }
+
+    private fun deleteFilesFor(videoId: String, cacheKey: String?) {
+        if (!cacheKey.isNullOrEmpty()) {
+            File(savedDir, cacheKey).delete(); File(tempDir, cacheKey).delete()
+            File(savedDir, "$cacheKey.part").delete(); File(tempDir, "$cacheKey.part").delete()
+        }
+        File(savedDir, "$videoId.part").delete(); File(tempDir, "$videoId.part").delete()
+    }
 
     /** Deletes only the temporary cache; saved music is a separate store and is never touched here. */
     fun clearTemporaryCache() { scope.launch(Dispatchers.IO) {
@@ -316,13 +340,21 @@ class DesktopOffline(
         refreshUsage()
         if (transient.isNotEmpty()) resumeTransient()
         while (scope.isActive) {
+            if (!offlineOnly && networkUp && transient.isNotEmpty()) resumeTransient()
             val next = nextQueued()
             if (next == null) { trigger.receive(); continue }
+            if (next.videoId in cancelledIds) {
+                mutate { idx -> idx.copy(records = idx.records.filterNot { it.videoId == next.videoId }) }
+                continue
+            }
             val block = blockReason()
             if (block != null) {
                 if (next.failure != block) upsert(next.copy(failure = block))
                 kotlinx.coroutines.withTimeoutOrNull(BLOCK_RECHECK_MS) { trigger.receive() }
-                if (networkUp) resumeTransient()
+                if (!offlineOnly && !networkUp) {
+                    networkUp = true
+                    resumeTransient()
+                }
                 continue
             }
             activeId = next.videoId
@@ -351,23 +383,32 @@ class DesktopOffline(
     }
 
     private suspend fun resumeTransient() {
-        transient.forEach { id ->
-            record(id)?.let { if (it.pinned && it.state == "failed") upsert(it.copy(state = "queued", failure = null, updatedAt = now())) }
+        if (transient.isEmpty()) return
+        var resumed = 0
+        transient.toList().forEach { id ->
+            record(id)?.let {
+                if (it.pinned && it.state == "failed") {
+                    upsert(it.copy(state = "queued", failure = null, updatedAt = now()))
+                    resumed++
+                }
+            }
         }
         transient.clear(); persist()
-        trigger.trySend(Unit)
+        if (resumed > 0) trigger.trySend(Unit)
     }
 
     private suspend fun download(start: OfflineRecord) {
         val id = start.videoId
         var row = start
         for (attempt in 1..MAX_ATTEMPTS) {
+            if (id in cancelledIds) return
             val stream = try { resolveForSave(id) } catch (e: CancellationException) { throw e } catch (e: IOException) {
                 networkUp = false
                 if (attempt == MAX_ATTEMPTS) return fail(row,
                     "The network connection failed. The download will resume when the connection is back.", markTransient = true)
                 delay(1500L * attempt); continue
             }
+            if (id in cancelledIds) return
             networkUp = true
             if (stream == null) {
                 if (attempt == MAX_ATTEMPTS) return fail(row, "This track is delivered as a streaming-only format and cannot be saved offline.")
@@ -378,26 +419,31 @@ class DesktopOffline(
             val key = cacheKey(id, stream.itag)
             val dir = storeDir(row.pinned)
             if (row.cacheKey.isNotEmpty() && row.cacheKey != key) { File(dir, row.cacheKey).delete(); File(dir, "${row.cacheKey}.part").delete() }
+            if (id in cancelledIds) return
             row = row.copy(cacheKey = key, itag = stream.itag, mimeType = stream.mimeType, contentLength = stream.contentLength,
                 state = "downloading", failure = null, updatedAt = now())
             upsert(row)
             val part = File(dir, "$key.part")
             _progress.value = _progress.value + (id to DownloadProgress(row.committed(), stream.contentLength))
             val error = try {
-                writeRanges(stream, part, row) { done -> _progress.value = _progress.value + (id to DownloadProgress(done, stream.contentLength)) }
+                writeRanges(stream, part, row) { done ->
+                    if (id !in cancelledIds) _progress.value = _progress.value + (id to DownloadProgress(done, stream.contentLength))
+                }
                 null
             } catch (e: CancellationException) { throw e } catch (e: Throwable) { e }
+            if (id in cancelledIds) return
             if (error == null) {
                 if (record(id) == null) return
                 val file = File(dir, key)
                 if ((part.isFile && part.renameTo(file) || file.isFile) && file.length() >= stream.contentLength) {
                     if (row.pinned) saveArtwork(id)
+                    if (id in cancelledIds) return
                     val current = record(id) ?: return
                     transient.remove(id); persist()
                     upsert(current.copy(state = if (row.pinned) "saved" else "cached", ranges = emptyList(),
                         bytesDone = stream.contentLength, failure = null, updatedAt = now()))
                     _progress.value = _progress.value - id
-                    if (row.pinned) row.track?.let { runCatching { onSaved(it) } }
+                    if (row.pinned) row.track?.let { tr -> scope.launch(Dispatchers.IO) { runCatching { onSaved(tr) } } }
                     return
                 }
                 return fail(row, "The download ended before the whole file was received. Try again.")
@@ -442,8 +488,9 @@ class DesktopOffline(
                 try {
                 val buffer = ByteArray(64 * 1024)
                 var offset = 0L
-                http.newCall(Request.Builder().url(stream.url).header("Range", "bytes=$position-${position + length - 1}")
-                    .apply { stream.headers.forEach { (k, v) -> header(k, v) } }.build()).execute().use { response ->
+                val call = http.newCall(Request.Builder().url(stream.url).header("Range", "bytes=$position-${position + length - 1}")
+                    .apply { stream.headers.forEach { (k, v) -> header(k, v) } }.build())
+                call.awaitResponse().use { response ->
                     if (response.code == 403 || response.code == 410) throw AudioHttpException(response.code)
                     if (!response.isSuccessful) throw IOException("Audio server returned ${response.code}.")
                     if (response.code != 206 && (position != 0L || length != stream.contentLength))
@@ -453,6 +500,7 @@ class DesktopOffline(
                         throw IOException("Unexpected audio byte range.")
                     val body = response.body?.byteStream() ?: throw IOException("Empty audio response.")
                     while (offset < length) {
+                        coroutineContext.ensureActive()
                         val n = body.read(buffer, 0, minOf(buffer.size.toLong(), length - offset).toInt())
                         if (n < 0) break
                         val bytes = java.nio.ByteBuffer.wrap(buffer, 0, n)
@@ -476,7 +524,7 @@ class DesktopOffline(
     /** High-resolution cover is validated and published under a content-addressed URI. */
     suspend fun saveArtworkFrom(videoId: String, url: String) {
         try {
-            val file = cord.kasane.music.provider.ArtworkDownload.save(http, url, artDir, videoId) { bytes ->
+            val file = cord.kasane.music.provider.ArtworkDownload.saveCancellable(http, url, artDir, videoId) { bytes ->
                 runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).use { it.width > 0 && it.height > 0 } }.getOrDefault(false)
             } ?: return
             record(videoId)?.let { row ->

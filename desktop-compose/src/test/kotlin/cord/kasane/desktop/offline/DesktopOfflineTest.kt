@@ -219,4 +219,35 @@ class DesktopOfflineTest {
         assertTrue(!DesktopOffline.canSave(track("abcdefghijk").copy(isLocal = true)))
         assertTrue(!DesktopOffline.canSave(track("abcdefghijk").copy(sourceProvider = "local")))
     }
+
+    @Test fun removeCancelsInFlightDownloadAndDeletesPartFiles() = runBlocking<Unit> {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val (server, r) = rig()
+        server.use {
+            val offline = DesktopOffline(
+                r.root,
+                OkHttpClient(),
+                r.scope,
+                r.settings,
+                resolveForSave = { _ ->
+                    started.countDown()
+                    gate.await()
+                    ResolvedAudioStream(server.url, 140, "audio/mp4", Long.MAX_VALUE, server.bytes.size.toLong())
+                },
+            )
+            val t = track("abcdefghijk")
+            offline.save(listOf(t))
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            offline.remove(t.id)
+            withTimeout(2_000) { while (offline.record(t.id) != null) delay(10) }
+            assertNull(offline.progress.value[t.id])
+            gate.countDown()
+            delay(150)
+            assertNull(offline.record(t.id))
+            val parts = r.root.walkTopDown().filter { it.isFile && it.name.endsWith(".part") }.toList()
+            assertTrue(parts.isEmpty(), "part files must be cleaned up: $parts")
+        }
+        r.done()
+    }
 }

@@ -275,4 +275,43 @@ class OfflineManagerTest {
         assertNotNull(awaitRow { it?.audioState == AudioState.SAVED })
         assertNotNull(second.local(videoId))
     }
+
+    @Test fun removeCancelsInFlightDownloadImmediatelyWithoutResurrection() = runBlocking {
+        val latch = CountDownLatch(1)
+        upstream = DataSource.Factory { LatchedDataSource(latch, audio) }
+        val manager = manager()
+        manager.save(listOf(track))
+        assertNotNull(awaitRow { it?.audioState == AudioState.DOWNLOADING })
+
+        manager.remove(videoId)
+        assertTrue("row must be deleted promptly while download is blocked", awaitDeleted(timeout = 2_000))
+        assertNull("progress must be cleared on remove()", manager.progress.value[videoId])
+
+        latch.countDown()
+        delay(200)
+        assertNull("cancelled download must never resurrect", db.audioDao().get(videoId))
+        assertNull(manager.local(videoId))
+    }
+
+    @Test fun switchingWifiOnlyOffOnMeteredNetworkUnblocksQueuedDownload() = runBlocking {
+        val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val shadow = shadowOf(connectivity)
+        val mobileInfo = ShadowNetworkInfo.newInstance(
+            NetworkInfo.DetailedState.CONNECTED,
+            ConnectivityManager.TYPE_MOBILE, 0, true, true,
+        )
+        shadow.addNetwork(ShadowNetwork.newInstance(ConnectivityManager.TYPE_MOBILE), mobileInfo)
+        shadow.setActiveNetworkInfo(mobileInfo)
+        shadow.setDefaultNetworkActive(true)
+
+        settings.setWifiOnlyDownloads(true)
+        val manager = manager()
+        manager.save(listOf(track))
+        val held = awaitRow { it?.audioState == AudioState.QUEUED && it.failure != null }
+        assertNotNull("mobile network should hold download while wifiOnly=true", held)
+
+        settings.setWifiOnlyDownloads(false)
+        assertNotNull(awaitRow { it?.audioState == AudioState.SAVED })
+        assertNotNull(manager.local(videoId))
+    }
 }
