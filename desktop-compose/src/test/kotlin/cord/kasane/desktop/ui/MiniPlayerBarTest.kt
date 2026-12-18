@@ -48,7 +48,7 @@ class MiniPlayerBarTest {
         )
 
         DesktopApp(audioOutput = "null", root = root, autoStartConnect = false).use { app ->
-            app.settings.update { it.copy(onboardingDone = true, volume = 0.55f, theme = ThemeMode.DARK) }
+            app.settings.update { it.copy(onboardingDone = true, offlineOnly = true, volume = 0.55f, theme = ThemeMode.DARK) }
             app.settings.setAutomixSettings(
                 AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 8.0, onlineCandidates = false, vibe = SmartMixVibe.NIGHT_DRIVE)
             )

@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -89,6 +91,7 @@ class OfflineManager(
     private val activeAbort = java.util.concurrent.atomic.AtomicReference<(() -> Unit)?>(null)
     private val abortReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
     private val cancelledIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val stateMutex = Mutex()
     @Volatile private var currentNetwork: Network? = null
     @Volatile private var cachedHasNetwork: Boolean? = null
     /** Videos whose last failure was connectivity-related; retried automatically when a network appears. */
@@ -265,9 +268,14 @@ class OfflineManager(
         cancelledIds.add(videoId)
         mutableProgress.value = mutableProgress.value - videoId
         scope.launch(Dispatchers.IO) {
-            if (transientFailures.remove(videoId)) persistTransient()
-            val row = dao.get(videoId)
-            dao.delete(videoId)
+            val row = stateMutex.withLock {
+                cancelledIds.add(videoId)
+                mutableProgress.value = mutableProgress.value - videoId
+                if (transientFailures.remove(videoId)) persistTransient()
+                val existing = dao.get(videoId)
+                dao.delete(videoId)
+                existing
+            }
             if (activeId == videoId) {
                 abortReason.set("cancel")
                 activeAbort.get()?.invoke()
@@ -280,17 +288,20 @@ class OfflineManager(
     }
 
     fun cancelAll() { scope.launch(Dispatchers.IO) {
-        val activeRows = dao.observePinnedSnapshot().filter {
-            it.audioState in setOf(AudioState.QUEUED, AudioState.DOWNLOADING)
+        val activeRows = stateMutex.withLock {
+            val rows = dao.observePinnedSnapshot().filter {
+                it.audioState in setOf(AudioState.QUEUED, AudioState.DOWNLOADING)
+            }
+            rows.forEach { r ->
+                cancelledIds.add(r.videoId)
+                mutableProgress.value = mutableProgress.value - r.videoId
+                transientFailures.remove(r.videoId)
+                dao.delete(r.videoId)
+            }
+            if (rows.isNotEmpty()) persistTransient()
+            rows
         }
         if (activeRows.isEmpty() && activeJob?.isActive != true) return@launch
-        activeRows.forEach { r ->
-            cancelledIds.add(r.videoId)
-            mutableProgress.value = mutableProgress.value - r.videoId
-            transientFailures.remove(r.videoId)
-            dao.delete(r.videoId)
-        }
-        persistTransient()
         abortReason.set("cancel")
         activeAbort.get()?.invoke()
         activeJob?.cancelAndJoin()
@@ -348,17 +359,24 @@ class OfflineManager(
             abortReason.set(null)
             activeId = next.videoId
             val started = next.copy(state = AudioState.DOWNLOADING.key, failure = null, updatedAt = System.currentTimeMillis())
-            if (next.videoId !in cancelledIds) dao.upsert(started)
+            if (!upsertIfActive(started)) {
+                dao.delete(next.videoId)
+                continue
+            }
             val job = scope.launch(Dispatchers.IO) { download(started) }
             activeJob = job
             job.join()
             val reason = abortReason.getAndSet(null)
             activeId = null; activeJob = null; activeAbort.set(null)
-            if (reason == "requeue" && next.videoId !in cancelledIds) {
-                dao.get(next.videoId)?.let { cur ->
-                    if (cur.pinned && cur.audioState == AudioState.DOWNLOADING) {
-                        val b = OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), hasNetwork())
-                        dao.upsert(cur.copy(state = AudioState.QUEUED.key, failure = b, updatedAt = System.currentTimeMillis()))
+            if (reason == "requeue") {
+                stateMutex.withLock {
+                    if (next.videoId !in cancelledIds) {
+                        dao.get(next.videoId)?.let { cur ->
+                            if (cur.pinned && cur.audioState == AudioState.DOWNLOADING) {
+                                val b = OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), hasNetwork())
+                                dao.upsert(cur.copy(state = AudioState.QUEUED.key, failure = b, updatedAt = System.currentTimeMillis()))
+                            }
+                        }
                     }
                 }
             }
@@ -413,8 +431,8 @@ class OfflineManager(
             if (id in cancelledIds) return
             row = row.copy(cacheKey = key, itag = audio.itag, mimeType = audio.mimeType, contentLength = audio.contentLength,
                 state = AudioState.DOWNLOADING.key, failure = null, updatedAt = System.currentTimeMillis())
-            dao.upsert(row)
-            mutableProgress.value = mutableProgress.value + (id to DownloadProgress(stores.saved.getCachedBytes(key, 0, audio.contentLength), audio.contentLength))
+            val initialProgress = DownloadProgress(stores.saved.getCachedBytes(key, 0, audio.contentLength), audio.contentLength)
+            if (!upsertIfActive(row, initialProgress)) return
             var lastWrite = 0L
             val writeStart = System.currentTimeMillis()
             val error = try {
@@ -422,7 +440,14 @@ class OfflineManager(
                     if (id !in cancelledIds) {
                         mutableProgress.value = mutableProgress.value + (id to DownloadProgress(done, audio.contentLength))
                         val now = System.currentTimeMillis()
-                        if (now - lastWrite > 1000) { lastWrite = now; scope.launch(Dispatchers.IO) { if (id !in cancelledIds) dao.updateProgress(id, done) } }
+                        if (now - lastWrite > 1000) {
+                            lastWrite = now
+                            scope.launch(Dispatchers.IO) {
+                                stateMutex.withLock {
+                                    if (id !in cancelledIds) dao.updateProgress(id, done)
+                                }
+                            }
+                        }
                     }
                 }
                 null
@@ -439,11 +464,16 @@ class OfflineManager(
                     saveArtwork(id)
                     transientFailures -= id
                     persistTransient()
-                    if (id in cancelledIds) return
-                    dao.upsert(row.copy(state = AudioState.SAVED.key, complete = true, bytesDone = audio.contentLength,
-                        failure = null, updatedAt = System.currentTimeMillis()))
-                    mutableProgress.value = mutableProgress.value - id
-                    scope.launch(Dispatchers.IO) { runCatching { onTrackSaved(id) } }
+                    val savedRow = row.copy(state = AudioState.SAVED.key, complete = true, bytesDone = audio.contentLength,
+                        failure = null, updatedAt = System.currentTimeMillis())
+                    val persisted = stateMutex.withLock {
+                        if (id in cancelledIds) false else {
+                            dao.upsert(savedRow)
+                            mutableProgress.value = mutableProgress.value - id
+                            true
+                        }
+                    }
+                    if (persisted) scope.launch(Dispatchers.IO) { runCatching { onTrackSaved(id) } }
                     return
                 }
                 return fail(row, "The download ended before the whole file was received. Try again.")
@@ -460,12 +490,24 @@ class OfflineManager(
         }
     }
 
+    private suspend fun upsertIfActive(record: AudioFileRecord, progress: DownloadProgress? = null): Boolean =
+        stateMutex.withLock {
+            if (record.videoId in cancelledIds) false else {
+                dao.upsert(record)
+                if (progress != null) mutableProgress.value = mutableProgress.value + (record.videoId to progress)
+                true
+            }
+        }
+
     private suspend fun fail(row: AudioFileRecord, reason: String, transient: Boolean = false) {
         android.util.Log.w("KasanePlayback", "videoId=${row.videoId} event=save_failed transient=$transient reason=${reason.take(120)}")
-        if (transient) transientFailures += row.videoId else transientFailures -= row.videoId
-        persistTransient()
-        dao.upsert(row.copy(state = AudioState.FAILED.key, failure = reason, updatedAt = System.currentTimeMillis()))
-        mutableProgress.value = mutableProgress.value - row.videoId
+        stateMutex.withLock {
+            if (row.videoId in cancelledIds) return
+            if (transient) transientFailures += row.videoId else transientFailures -= row.videoId
+            persistTransient()
+            dao.upsert(row.copy(state = AudioState.FAILED.key, failure = reason, updatedAt = System.currentTimeMillis()))
+            mutableProgress.value = mutableProgress.value - row.videoId
+        }
     }
 
     private suspend fun write(audio: ResolvedAudioStream, key: String, onProgress: (Long) -> Unit) = suspendCancellableCoroutine<Unit> { cont ->
