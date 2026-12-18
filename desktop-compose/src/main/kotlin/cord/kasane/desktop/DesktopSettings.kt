@@ -72,6 +72,8 @@ data class Preferences(
     val scrobbleCustomToken: String = "",
     /** Master reporting switch — pausing keeps the credentials, so resuming is one tap. */
     val scrobbleEnabled: Boolean = true,
+    /** Per-app HTTP / SOCKS5 proxy configuration (credentials stay in this local file). */
+    val proxy: cord.kasane.music.network.ProxyConfig = cord.kasane.music.network.ProxyConfig(),
 )
 
 /** The range the scale slider and Ctrl +/- allow. Values outside it — a hand-edited or corrupt
@@ -83,6 +85,7 @@ const val MAX_UI_SCALE = 2.5f
 fun Preferences.sanitized(): Preferences = copy(
     equalizer = equalizer.sanitized(),
     uiScale = if (uiScale.isFinite()) uiScale.coerceIn(MIN_UI_SCALE, MAX_UI_SCALE) else 1f,
+    proxy = proxy.sanitized(),
 )
 
 class DesktopSettings(private val file: File) {
@@ -110,6 +113,10 @@ class DesktopSettings(private val file: File) {
             listenBrainzToken = config.listenBrainzToken, scrobbleCustomUrl = config.customUrl,
             scrobbleCustomType = config.customType, scrobbleCustomToken = config.customToken,
             scrobbleEnabled = config.enabled)
+    }
+
+    fun setProxy(config: cord.kasane.music.network.ProxyConfig) = update {
+        it.copy(proxy = config.sanitized())
     }
 
     fun setAutomixSettings(cfg: cord.kasane.music.automix.AutomixSettings) = update {

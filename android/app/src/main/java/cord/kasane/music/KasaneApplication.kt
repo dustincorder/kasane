@@ -3,7 +3,9 @@ package cord.kasane.music
 import android.app.Application
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import cord.kasane.music.network.applyDynamicProxy
 import androidx.room.Room
 import cord.kasane.music.data.KasaneDatabase
 import cord.kasane.music.data.CatalogCache
@@ -114,6 +116,7 @@ class KasaneApplication : Application() {
             DATABASE_NAME
         ).addMigrations(KasaneDatabase.MIGRATION_1_2, KasaneDatabase.MIGRATION_2_3, KasaneDatabase.MIGRATION_3_4, KasaneDatabase.MIGRATION_4_5, KasaneDatabase.MIGRATION_5_6, KasaneDatabase.MIGRATION_6_7, KasaneDatabase.MIGRATION_7_8, KasaneDatabase.MIGRATION_8_9, KasaneDatabase.MIGRATION_9_10, KasaneDatabase.MIGRATION_10_11, KasaneDatabase.MIGRATION_11_12).build()
 
+        cord.kasane.music.network.installSocksAuthenticator { settings.proxyConfig.value }
         httpClient = okhttp3.OkHttpClient.Builder()
             .apply {
                 if (BuildConfig.UPDATE_CHANNEL == "nightly")
@@ -121,8 +124,19 @@ class KasaneApplication : Application() {
             }
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .applyDynamicProxy { settings.proxyConfig.value }
             .addInterceptor(cord.kasane.music.offline.OfflineGateInterceptor { settings.offlineOnly.value })
             .build()
+        applicationScope.launch {
+            settings.proxyConfig.drop(1).collect {
+                httpClient.connectionPool.evictAll()
+            }
+        }
+        coil.Coil.setImageLoader(
+            coil.ImageLoader.Builder(this)
+                .okHttpClient(httpClient)
+                .build()
+        )
         musicSegments = cord.kasane.music.playback.MusicSegments(filesDir, httpClient, applicationScope,
             allowed = { !settings.offlineOnly.value && settings.skipNonMusic.value })
         diagnostics = cord.kasane.music.diagnostics.AndroidDiagnostics(this, settings, httpClient, applicationScope)
@@ -161,7 +175,7 @@ class KasaneApplication : Application() {
             stores = audioStores,
             settings = settings,
             resolve = ytProvider.hlsResolver::resolveForSave,
-            network = androidx.media3.datasource.DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(15000),
+            network = cord.kasane.music.playback.OkHttpMediaDataSource.Factory(httpClient),
             http = httpClient,
             scope = applicationScope,
             recoverArtworkUrl = { id -> ytProvider.catalog.radioPage(id).tracks.firstOrNull { it.id == id }?.thumbnailUri },

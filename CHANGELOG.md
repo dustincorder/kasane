@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Network & Proxy (Android & Desktop):
+  - Added configurable per-app HTTP / SOCKS5 proxy support (`Settings -> General -> Network & proxy`)
+    with routing scopes (`All`, `YouTube only`, `API only`), custom bypass domains (automatic
+    localhost/LAN bypass), local-core presets (Xray, Mihomo, sing-box), URI paste, and live
+    connection probing.
+  - Routed Android Media3 streams/downloads (`OkHttpMediaDataSource`) and Coil artwork through the
+    shared `OkHttpClient`.
+- Installers: added one-line desktop installers for Linux (`scripts/install.sh`, POSIX `sh`) and
+  Windows (`scripts/install.ps1`, PowerShell) with `SHA256SUMS` verification.
+- Downloads & Tests: fixed an `OfflineManager` cancellation resurrection race with mutex-guarded
+  state transitions, and made `MiniPlayerBarTest` offline-deterministic.
+
 - Offline Home (Android & Desktop): replaced local recommendation shelves with a unified
   playlist view of saved and imported tracks (header, Play/Shuffle, inline filter).
 - Saved & Local Library (Android & Desktop): added inline search/filter and Shuffle controls;

@@ -103,6 +103,24 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     /** Scrobbling target + credentials (device-local prefs; secrets never logged or exported). */
     val scrobbleConfig: StateFlow<cord.kasane.music.scrobble.ScrobbleConfig> = scrobble.asStateFlow()
 
+    private val proxy = MutableStateFlow(readProxyConfig())
+    /** Per-app HTTP / SOCKS5 proxy (device-local prefs; credentials never exported or logged). */
+    val proxyConfig: StateFlow<cord.kasane.music.network.ProxyConfig> = proxy.asStateFlow()
+
+    private fun readProxyConfig(): cord.kasane.music.network.ProxyConfig = runCatching {
+        val raw = prefs.getString(PROXY_CONFIG, null) ?: return@runCatching cord.kasane.music.network.ProxyConfig()
+        kotlinx.serialization.json.Json.decodeFromString<cord.kasane.music.network.ProxyConfig>(raw).sanitized()
+    }.getOrDefault(cord.kasane.music.network.ProxyConfig())
+
+    fun setProxyConfig(config: cord.kasane.music.network.ProxyConfig) {
+        val safe = config.sanitized()
+        prefs.edit().putString(
+            PROXY_CONFIG,
+            kotlinx.serialization.json.Json.encodeToString(cord.kasane.music.network.ProxyConfig.serializer(), safe),
+        ).apply()
+        proxy.value = safe
+    }
+
     private fun readScrobbleConfig() = cord.kasane.music.scrobble.ScrobbleConfig(
         service = cord.kasane.music.scrobble.ScrobbleService.fromKey(prefs.getString(SCROBBLE_SERVICE, null)),
         lastfmApiKey = prefs.getString(LASTFM_API_KEY, null).orEmpty(),
@@ -273,5 +291,6 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val LASTFM_API_SECRET = "lastfmApiSecret"
         private const val LASTFM_SESSION_KEY = "lastfmSessionKey"
         private const val LISTENBRAINZ_TOKEN = "listenBrainzToken"
+        private const val PROXY_CONFIG = "proxyConfig"
     }
 }

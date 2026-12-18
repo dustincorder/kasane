@@ -223,6 +223,14 @@ fun SettingsScreen(
                     )
                 }
             }
+            SectionRule()
+            SettingsSection("Network & proxy") {
+                cord.kasane.ui.screens.ProxySection(
+                    config = prefs.proxy,
+                    onSave = app.settings::setProxy,
+                    onTest = { cfg -> cord.kasane.music.network.testProxyConnection(app.http, cfg).summary },
+                )
+            }
         }
 
         SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }, showBack = !wide) {

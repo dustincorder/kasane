@@ -16,6 +16,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
 import java.io.File
@@ -37,10 +38,17 @@ class DesktopApp(
     val scope = scope
     /** Offline Only gate: every OkHttp request is refused while the setting is on (Android parity). */
     val settings = DesktopSettings(File(root, "settings.json"))
-    val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
-        }.build()
+    init {
+        cord.kasane.music.network.installSocksAuthenticator { settings.prefs.value.proxy }
+    }
+    val http: OkHttpClient = with(cord.kasane.music.network.DynamicProxySelector { settings.prefs.value.proxy }) {
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+            .proxySelector(this)
+            .proxyAuthenticator(cord.kasane.music.network.dynamicProxyAuthenticator { settings.prefs.value.proxy })
+            .addInterceptor { chain ->
+                if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
+            }.build()
+    }
     /** One client identity for everything that carries the account's cookies: catalog, player, watch pings. */
     private val clientProfile = cord.kasane.music.provider.deviceClientProfile(
         cord.kasane.music.provider.ClientProfile.DESKTOP_LINUX.userAgent, platform = "DESKTOP", osName = "X11")
@@ -136,6 +144,11 @@ class DesktopApp(
             override fun streamFile(videoId: String) = offline.streamFile(videoId)
         }
         backgroundWork.start()
+        scope.launch {
+            settings.prefs.map { it.proxy }.distinctUntilChanged().drop(1).collect {
+                http.connectionPool.evictAll()
+            }
+        }
         // Analyze the local library in the background — the versioned cache makes repeat passes
         // nearly free. Covers pinned saves and replayable stream-cache entries alike; the
         // periodic pass picks up tracks whose cache completed after the previous scan.

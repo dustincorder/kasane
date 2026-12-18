@@ -152,8 +152,7 @@ class PlaybackService : MediaSessionService() {
         val app = application as KasaneApplication
         // Media3 resolves the next item on its loader thread, including hardware/session skips.
         // The timeline retains stable media IDs; expiring CDN URLs never become the queue identity.
-        val network = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(15000).setReadTimeoutMs(15000)
+        val network = OkHttpMediaDataSource.Factory(app.httpClient)
         val factory = buildMediaSourceFactory(app, network)
         // SilenceTap sees decoded PCM: a music video's muted intro becomes a lyrics offset.
         val silenceTap = SilenceTap { epoch, introMs ->
@@ -365,8 +364,7 @@ class PlaybackService : MediaSessionService() {
                 }
             } })
         automixController = AutomixController(app, player, scope, androidAutomix, automixDsp) {
-            val sbNetwork = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setConnectTimeoutMs(15000).setReadTimeoutMs(15000)
+            val sbNetwork = OkHttpMediaDataSource.Factory(app.httpClient)
             var sbPlayer: ExoPlayer? = null
             val sbFactory = buildMediaSourceFactory(app, sbNetwork) {
                 sbPlayer?.let { (it.currentMediaItem?.mediaId to it.currentPosition) } ?: (null to 0L)
@@ -442,7 +440,7 @@ class PlaybackService : MediaSessionService() {
      * read the wrong clock.
      */
     private fun buildMediaSourceFactory(app: KasaneApplication,
-        network: androidx.media3.datasource.DefaultHttpDataSource.Factory,
+        network: androidx.media3.datasource.DataSource.Factory,
         positionOf: () -> Pair<String?, Long> = {
             if (::player.isInitialized) (player.currentMediaItem?.mediaId to player.currentPosition) else (null to 0L)
         }): androidx.media3.exoplayer.source.MediaSource.Factory =

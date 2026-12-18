@@ -108,6 +108,15 @@ fun SettingsScreen(
                     modifier = Modifier.clickable(onClickLabel = "Open devices", onClick = onOpenConnect),
                 )
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsSection("Network & proxy") {
+                val proxyCfg by app.settings.proxyConfig.collectAsState()
+                cord.kasane.ui.screens.ProxySection(
+                    config = proxyCfg,
+                    onSave = app.settings::setProxyConfig,
+                    onTest = { cfg -> cord.kasane.music.network.testProxyConnection(app.httpClient, cfg).summary },
+                )
+            }
         }
         SettingsDestination.APPEARANCE -> SettingsSubScreen("Appearance", { destination = null }) {
             val mode by app.settings.themeMode.collectAsState()
