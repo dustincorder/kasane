@@ -19,8 +19,34 @@ Nightly uses separate app data on Android and Linux, so it can coexist with the 
 
 - **Android:** choose the universal Nightly APK. Updates require the same signing key.
   Avoid `-ci` APKs if you need in-place updates. Do not uninstall to resolve a signature mismatch.
-- **Linux x86-64:** choose the Nightly `.tar.gz` and follow the instructions below.
+- **Linux x86-64:** choose the Nightly `.tar.gz` or use the one-line installer below.
 - **Windows x86-64:** the portable ZIP is experimental. See [Windows limitations](docs/windows-support.md).
+
+## Quick install (Desktop)
+
+**Linux (x86-64, works in `sh`, `bash`, `zsh`):**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dustincorder/kasane/main/scripts/install.sh | sh
+```
+
+For the Nightly pre-release channel:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/dustincorder/kasane/main/scripts/install.sh | sh -s -- --nightly
+```
+
+**Windows (PowerShell, x86-64):**
+
+```powershell
+irm https://raw.githubusercontent.com/dustincorder/kasane/main/scripts/install.ps1 | iex
+```
+
+For the Nightly pre-release channel:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/dustincorder/kasane/main/scripts/install.ps1))) -Nightly
+```
 
 ## Clients
 
