@@ -35,8 +35,8 @@ seeds), avatar → Profile. Search lives on its own nav destination — no searc
 duplicating it in the top bar.
 
 **States.** Loading: shelf placeholders. Empty: "Play something — your picks appear
-here". Error: message + Retry. Offline: offline banner + saved/cached shelves only,
-chips hidden. Guest: works fully; no sign-in wall.
+here". Error: message + Retry. Offline: offline banner + unified playlist view of saved
+and imported tracks (Play/Shuffle + inline filter), chips hidden. Guest: works fully; no sign-in wall.
 
 **Android vs Desktop.** Identical content; desktop lays shelves in a wider content pane
 (max ~1400 dp), scrolls vertically, hover reveals shelf item actions.

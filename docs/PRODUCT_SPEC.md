@@ -79,8 +79,7 @@ below fail if a local source leaks into online Home or if Smart Mix touches the 
 
 #### Offline mode (Offline Only, or no network)
 
-- Kasane's own recommendations over saved and imported music: personal mixes, heavy rotation, recently played/added, local
-  radio, listener profile, Mood Engine. No network request of any kind.
+- Unified playlist view over saved and imported music with Play/Shuffle and inline filter. No network request of any kind.
 - Contract tests: the `offline*` cases of `HomeComposerTest`.
 
 #### Automix and Smart Mix (both platforms, online and offline)

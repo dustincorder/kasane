@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- Offline Home (Android & Desktop): replaced local recommendation shelves with a unified
+  playlist view of saved and imported tracks (header, Play/Shuffle, inline filter).
+- Saved & Local Library (Android & Desktop): added inline search/filter and Shuffle controls;
+  Desktop Library now keeps the Local tab reachable when signed out.
+- Downloads (Android & Desktop):
+  - Fixed downloads hanging indefinitely when started on mobile data and switching to Wi-Fi
+    (requeues active transfer on network changes, evicts stale connection pool, and eliminates
+    retry/block spin-loops).
+  - Made download cancellation immediate (`remove` / `cancelAll` clean up rows, progress,
+    partial files, and abort active transfers without resurrecting queued items).
+  - Added a `"Download network"` segmented choice (`Wi-Fi only` / `Wi-Fi & mobile`) in Android
+    Storage settings plus a quick-switch `"Use mobile data"` banner in Downloads when held for Wi-Fi.
+- Audio analysis & MusiCNN:
+  - Cached ONNX sessions with 20s idle release, one-time model integrity verification, precomputed
+    sparse Slaney mel filterbank, dynamic patch batching, skipped unused danceability head, and
+    seek-only excerpt decoding on Android (`MediaCodec`) and Desktop (`ffmpeg`).
+  - Eliminated per-frame FFT allocations in `StreamingAnalyzer`, moved `AnalysisTap` decimation
+    to a background `MIN_PRIORITY` executor, and fixed mid-song high-energy `LBL_OUTRO` mislabelling.
+- Mood Engine, Automix & Smart Mix:
+  - Recalibrated `MoodEngine` (v2) with temperature-scaled softmax, vocal/instrumental terms,
+    corrected confidence scaling, true UTC listening timestamps, and local `DayPart` buckets.
+  - Added Sona-inspired DJ transition tools (`BASS_SWAP`, `FILTER_SWEEP`, `VINYL_BRAKE`,
+    `VOCAL_HANDOFF`, `ECHO_OUT`, `BEAT_CUT`, `CROSSFADE`), vocal ducking, even-bar fade quantization,
+    Android biquad DJ DSP (`AutomixEchoProcessor`), Desktop mpv `lavfi` sweeps, single-seek
+    crossfade handoff, and offline candidate fallback when online candidates are disabled.
+  - Smart Mix queue signatures now track full mood-weight vectors and prefer artist diversity.
+- Updater & Releases:
+  - Nightly builds now detect `nightly-<N>` GitHub pre-releases directly via `/releases` and compare
+    build numbers; Stable builds query `/releases/latest` first so pre-releases never hide them.
+  - Rewrote `.github/workflows/release.yml` release notes with `Changelog`, `What's Changed`,
+    `Commits`, and `Full Changelog` compare links.
+
 - Android Nightly: opt-in local diagnostics now include slow and failed YouTube requests,
   buffering, sign-in page timing and player sheet frame gaps.
 - Connect: subscribe before sending pairing messages so fast replies are not lost.

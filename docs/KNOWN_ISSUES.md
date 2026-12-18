@@ -6,8 +6,9 @@ round trip with an OpenTune backup has not yet been verified.
 
 > The Rust/Tauri client was retired after the Kotlin migration. References to that client, its CI and the previous freeze decision are historical. Both active clients use Kotlin and the shared verifier. See [current build instructions](DEVELOPMENT.md).
 
-Automix and Smart Mix can produce abrupt transitions or cut tracks short. Changing the
-Smart Mix mood may leave upcoming tracks unchanged. Disable both modes for predictable playback.
+Automix (DJ transitions, biquad EQ/filter/brake/vocal-ducking DSP, handoff glides) and Smart Mix
+(recalibrated Mood v2, full mood-vector signatures, artist diversity) have been updated and
+unit-tested, but live audio output and real-device behavior remain unverified on physical hardware.
 
 # Offline download integrity
 
