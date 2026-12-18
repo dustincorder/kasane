@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -6,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,18 +30,18 @@ import kotlin.test.assertTrue
 class ContextMenuViewportTest {
 
     private val twelveTrackEntries = listOf(
-        MenuEntry("Play", icon = Icons.Outlined.PlayArrow, group = 0) {},
-        MenuEntry("Play next", icon = Icons.Outlined.SkipNext, group = 0) {},
-        MenuEntry("Add to queue", icon = Icons.Outlined.PlaylistAdd, group = 0) {},
-        MenuEntry("Start radio", icon = Icons.Outlined.Radio, group = 0) {},
-        MenuEntry("Remove YouTube Music like", icon = Icons.Outlined.FavoriteBorder, group = 1) {},
-        MenuEntry("Dislike on YouTube Music", icon = Icons.Outlined.ThumbDown, group = 1) {},
-        MenuEntry("Add to playlist", icon = Icons.Outlined.PlaylistAdd, group = 1) {},
-        MenuEntry("Save offline", icon = Icons.Outlined.Download, group = 1) {},
-        MenuEntry("Go to album", icon = Icons.Outlined.Album, group = 2) {},
-        MenuEntry("Go to artist", icon = Icons.Outlined.Person, group = 2) {},
-        MenuEntry("Lyrics", icon = Icons.Outlined.Lyrics, group = 2) {},
-        MenuEntry("Share link", icon = Icons.Outlined.Share, group = 2) {},
+        MenuEntry("Play", icon = KasaneIcons.PlayOutline, group = 0) {},
+        MenuEntry("Play next", icon = KasaneIcons.SkipNext, group = 0) {},
+        MenuEntry("Add to queue", icon = KasaneIcons.PlaylistAdd, group = 0) {},
+        MenuEntry("Start radio", icon = KasaneIcons.Radio, group = 0) {},
+        MenuEntry("Remove YouTube Music like", icon = KasaneIcons.Favorite, group = 1) {},
+        MenuEntry("Dislike on YouTube Music", icon = KasaneIcons.ThumbDown, group = 1) {},
+        MenuEntry("Add to playlist", icon = KasaneIcons.PlaylistAdd, group = 1) {},
+        MenuEntry("Save offline", icon = KasaneIcons.Download, group = 1) {},
+        MenuEntry("Go to album", icon = KasaneIcons.Album, group = 2) {},
+        MenuEntry("Go to artist", icon = KasaneIcons.Person, group = 2) {},
+        MenuEntry("Lyrics", icon = KasaneIcons.Lyrics, group = 2) {},
+        MenuEntry("Share link", icon = KasaneIcons.Share, group = 2) {},
     )
 
     @Test

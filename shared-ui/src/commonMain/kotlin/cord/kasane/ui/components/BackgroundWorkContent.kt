@@ -1,4 +1,5 @@
 package cord.kasane.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,7 +55,7 @@ fun BackgroundWorkContent(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Outlined.GraphicEq,
+                        KasaneIcons.GraphicEq,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                         tint = colors.primary,
@@ -127,7 +125,7 @@ fun BackgroundWorkContent(
                         val frac = d.fraction
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Outlined.CloudDownload,
+                                KasaneIcons.CloudDownload,
                                 contentDescription = null,
                                 modifier = Modifier.size(19.dp),
                                 tint = colors.onSurfaceVariant,

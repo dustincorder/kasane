@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -15,12 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -144,7 +139,7 @@ fun HomeScreen(
                     HomeMessage("Nothing saved yet", "Save music while online, then listen here without a connection.", if (actions.goOnline != null) "Browse music" else null, actions.goOnline)
                 }
                 sections.isEmpty() -> item(key = "empty") {
-                    HomeMessage("Start listening", "Search for something you like. Home fills with your shortcuts, radios and recommendations as you listen.", "Search", actions.openSearch, Icons.Default.Search)
+                    HomeMessage("Start listening", "Search for something you like. Home fills with your shortcuts, radios and recommendations as you listen.", "Search", actions.openSearch, KasaneIcons.Search)
                 }
             }
             if (sections.isNotEmpty() && error != null) item(key = "stale") {
@@ -176,7 +171,7 @@ fun HomeScreen(
                                         modifier = Modifier.size(112.dp),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.CloudOff, null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Icon(KasaneIcons.CloudOff, null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -207,9 +202,9 @@ fun HomeScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text("Filter offline music") },
-                                leadingIcon = { Icon(Icons.Default.Search, null) },
+                                leadingIcon = { Icon(KasaneIcons.Search, null) },
                                 trailingIcon = if (offlineFilter.isNotEmpty()) {
-                                    { IconButton(onClick = { offlineFilter = "" }) { Icon(Icons.Default.Close, "Clear filter") } }
+                                    { IconButton(onClick = { offlineFilter = "" }) { Icon(KasaneIcons.Close, "Clear filter") } }
                                 } else null,
                             )
                         }
@@ -452,7 +447,7 @@ private fun Modifier.androidxClickable(source: MutableInteractionSource, label: 
 @Composable
 private fun HomeMessage(
     title: String, body: String, action: String?, onAction: (() -> Unit)?,
-    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.CloudOff,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = KasaneIcons.CloudOff,
 ) {
     cord.kasane.ui.components.KasaneEmptyState(
         icon = icon, title = title, subtitle = body, actionLabel = action, onAction = onAction,
@@ -501,7 +496,7 @@ fun HomeScreenPreview() {
                     ), loading = false, refreshing = false, error = null, offlineOnly = false, currentTrackId = "t2", actions = previewActions,
                         chips = listOf("Energize", "Focus", "Happy", "Relax", "Romance").map { CatalogChip(it, it) }, selectedChip = null)
                 }
-                NavigationBar { listOf("Home", "Search", "Library").forEachIndexed { i, l -> NavigationBarItem(i == 0, {}, { Icon(Icons.Default.Search, null) }, label = { Text(l) }) } }
+                NavigationBar { listOf("Home", "Search", "Library").forEachIndexed { i, l -> NavigationBarItem(i == 0, {}, { Icon(KasaneIcons.Search, null) }, label = { Text(l) }) } }
             }
         }
     }

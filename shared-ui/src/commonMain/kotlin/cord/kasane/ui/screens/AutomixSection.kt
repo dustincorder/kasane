@@ -1,4 +1,5 @@
 package cord.kasane.ui.screens
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -19,8 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -429,7 +428,7 @@ fun AutomixStatusPill(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
-                Icons.AutoMirrored.Outlined.CompareArrows,
+                KasaneIcons.CompareArrows,
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
                 tint = if (active) colors.primary else colors.onSurfaceVariant,
@@ -706,7 +705,7 @@ fun QueueTransitionBadges(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.CompareArrows,
+                        KasaneIcons.CompareArrows,
                         contentDescription = null,
                         modifier = Modifier.size(11.dp),
                         tint = fg,
@@ -778,7 +777,7 @@ fun QueueTransitionExplainDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.CompareArrows,
+                            KasaneIcons.CompareArrows,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = colors.primary,

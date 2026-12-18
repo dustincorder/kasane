@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -6,11 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -77,7 +73,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
         if (state !is AccountState.SignedIn) {
             Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 KasaneEmptyState(
-                    icon = Icons.Default.LibraryMusic,
+                    icon = KasaneIcons.Library,
                     title = "Sign in to see your library",
                     subtitle = "Sync your YouTube Music playlists, albums, and followed artists. Saved music and local history stay available anytime.",
                     actionLabel = "Sign in",
@@ -96,7 +92,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
             }.distinctBy { it.kind to it.id }
             if (!loading && error == null && entries.isEmpty()) {
                 KasaneEmptyState(
-                    icon = Icons.Default.LibraryMusic,
+                    icon = KasaneIcons.Library,
                     title = "No saved items yet",
                     subtitle = "Collections you save on YouTube Music appear here.",
                 )
@@ -123,7 +119,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                                     cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
                                 } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
-                                    else Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    else Icon(KasaneIcons.Library, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                     Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
@@ -132,10 +128,10 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                                 }
                                 if (menuEntries.isNotEmpty()) {
                                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(KasaneIcons.MoreVert, contentDescription = "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 } else {
-                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             CollectionContextMenu(item, menuOpen, { menuOpen = false })

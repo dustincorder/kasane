@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,10 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -119,7 +116,7 @@ fun LyricsSheet(
                 }
                 if (hasTranslations) {
                     IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Outlined.Translate, "Show translations",
+                        Icon(KasaneIcons.Translate, "Show translations",
                             modifier = Modifier.size(20.dp),
                             tint = if (showTranslations) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -162,7 +159,7 @@ fun LyricsSheet(
                 }
                 state is LyricsState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KasaneEmptyState(
-                        icon = Icons.Outlined.MusicNote,
+                        icon = KasaneIcons.MusicNote,
                         title = "No lyrics available",
                         subtitle = "Try Sources to search another lyrics provider manually.",
                         actionLabel = "Open Sources",
@@ -176,7 +173,7 @@ fun LyricsSheet(
                 }
                 state is LyricsState.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KasaneEmptyState(
-                        icon = Icons.Outlined.MusicNote,
+                        icon = KasaneIcons.MusicNote,
                         title = "Lyrics could not be loaded",
                         subtitle = "Check your connection and reopen this panel to retry.",
                         compact = true,
@@ -224,7 +221,7 @@ private fun SourcesView(
                 )
             }
             IconButton(onClick = onSearch, enabled = !loading, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.Search, "Search lyrics sources", modifier = Modifier.size(20.dp))
+                Icon(KasaneIcons.Search, "Search lyrics sources", modifier = Modifier.size(20.dp))
             }
         }
         if (loading) {

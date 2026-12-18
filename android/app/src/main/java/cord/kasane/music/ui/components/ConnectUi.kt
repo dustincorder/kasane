@@ -1,18 +1,13 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.automirrored.outlined.VolumeDown
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -37,13 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Circle
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -122,7 +110,7 @@ fun ConnectSheet(
                     modifier = Modifier.padding(vertical = 12.dp))
             }
             TextButton(onClick = { onDismiss(); onAddDevice() }) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add a device")
+                Icon(KasaneIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add a device")
             }
         }
     }
@@ -172,7 +160,7 @@ private fun CurrentDeviceCard(
             if (volume != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Outlined.VolumeDown, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -190,7 +178,7 @@ private fun CurrentDeviceCard(
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${(volume * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = 8.dp).width(44.dp))
                 }
@@ -212,7 +200,7 @@ private fun DeviceListRow(
         leadingContent = { Icon(deviceIcon(platform), null) },
         trailingContent = if (onDisconnect != null || onForget != null) { {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Device options") }
+                IconButton(onClick = { menu = true }) { Icon(KasaneIcons.MoreVert, "Device options") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     onDisconnect?.let { DropdownMenuItem(text = { Text("Disconnect") }, onClick = { menu = false; it() }) }
                     onForget?.let { DropdownMenuItem(text = { Text("Forget device") }, onClick = { menu = false; confirmForget = true }) }
@@ -240,7 +228,7 @@ fun ConnectDevicesScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Kasane Connect") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         val devices by (remote?.manager?.devices?.collectAsState() ?: remember { mutableStateOf(emptyList<ConnectDeviceView>()) })

@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import cord.kasane.ui.components.KasaneButton as Button
 
@@ -7,14 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +26,7 @@ fun AccountAvatar(avatar: String?, size: androidx.compose.ui.unit.Dp) {
     if (avatar != null) TrackArtwork(avatar, Modifier.size(size), shape = CircleShape)
     else Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(KasaneIcons.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(size * 0.58f))
         }
     }
@@ -97,7 +90,7 @@ fun ProfileScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Profile") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
@@ -108,20 +101,20 @@ fun ProfileScreen(
                     ListItem(
                         headlineContent = { Text(label, style = MaterialTheme.typography.titleSmall) },
                         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $label", onClick = open))
                 }
-            row("Downloaded music", Icons.Outlined.DownloadDone, onOpenDownloads)
-            row("History", Icons.Outlined.History, onOpenHistory)
+            row("Downloaded music", KasaneIcons.DownloadDone, onOpenDownloads)
+            row("History", KasaneIcons.History, onOpenHistory)
             ListItem(
                 headlineContent = { Text("Kasane Connect", style = MaterialTheme.typography.titleSmall) },
                 supportingContent = { Text(if (connectOn) "On" else "Off", style = MaterialTheme.typography.bodySmallMuted) },
-                leadingContent = { Icon(Icons.Outlined.Devices, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                leadingContent = { Icon(KasaneIcons.Devices, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open devices", onClick = onOpenConnect))
-            row("Settings", Icons.Outlined.Settings, onOpenSettings)
+            row("Settings", KasaneIcons.Settings, onOpenSettings)
         }
     }
 }

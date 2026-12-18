@@ -1,4 +1,5 @@
 package cord.kasane.ui.screens
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -21,11 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -166,7 +162,7 @@ fun AppearanceSection(
                                 customOpen = false
                                 onBrand()
                             },
-                            leadingIcon = { Icon(Icons.Outlined.Palette, null, Modifier.size(16.dp)) },
+                            leadingIcon = { Icon(KasaneIcons.Palette, null, Modifier.size(16.dp)) },
                         )
                     }
                     KasaneChoiceChip(
@@ -176,7 +172,7 @@ fun AppearanceSection(
                             customOpen = false
                             onAuto()
                         },
-                        leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(KasaneIcons.Sparkles, null, Modifier.size(16.dp)) },
                     )
                     KasaneChoiceChip(
                         label = "Custom",
@@ -188,7 +184,7 @@ fun AppearanceSection(
                                 onAccent(accent)
                             }
                         },
-                        leadingIcon = { Icon(Icons.Outlined.Tune, null, Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(KasaneIcons.Tune, null, Modifier.size(16.dp)) },
                     )
                 }
 
@@ -216,7 +212,7 @@ fun AppearanceSection(
                         ) {
                             if (selected) {
                                 Icon(
-                                    Icons.Default.Check,
+                                    KasaneIcons.Check,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                     tint = if (color.luminance() > 0.5f) Color.Black else Color.White,

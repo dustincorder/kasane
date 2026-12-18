@@ -9,50 +9,106 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.neural.NeuralControl
 import cord.kasane.music.neural.NeuralModelPack
+import cord.kasane.music.neural.PackState
 
 @Composable
 fun NeuralSettings(control: NeuralControl, offline: Boolean) {
-    val state by control.state.collectAsState()
-    val pack = NeuralModelPack.ESSENTIA_MUSICNN
-    var details by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val musicnnState by control.state.collectAsState()
+    val vadState by control.vadState.collectAsState()
+    var dialogPack by remember { mutableStateOf<NeuralModelPack?>(null) }
+    var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
+
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Neural audio analysis", style = MaterialTheme.typography.titleMedium)
-        Text("Use local audio analysis for mood, Smart Mix and offline suggestions. YouTube Music shelves stay unchanged.",
-            style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "Optional local ONNX models for mood, Smart Mix and vocal-aware Automix transitions. YouTube Music shelves stay unchanged.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+
+        ModelPackCard(
+            name = "MusiCNN",
+            summary = if (musicnnState.installed) "${musicnnState.count} tracks analyzed" else "3.66 MB · ${NeuralModelPack.ESSENTIA_MUSICNN.license}",
+            state = musicnnState,
+            onToggle = control::enable,
+            onView = { dialogPack = NeuralModelPack.ESSENTIA_MUSICNN },
+            onDelete = { deletingPack = NeuralModelPack.ESSENTIA_MUSICNN },
+        )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        ModelPackCard(
+            name = "FireRedVAD (vocals)",
+            summary = if (vadState.installed) "Detects singing & speech cues for Automix" else "2.21 MB · ${NeuralModelPack.FIRERED_VAD.license}",
+            state = vadState,
+            onToggle = control::enableVad,
+            onView = { dialogPack = NeuralModelPack.FIRERED_VAD },
+            onDelete = { deletingPack = NeuralModelPack.FIRERED_VAD },
+        )
+    }
+
+    val activePack = deletingPack ?: dialogPack
+    if (activePack != null) {
+        val isDelete = deletingPack != null
+        val isVad = activePack.id == NeuralModelPack.FIRERED_VAD.id
+        val activeState = if (isVad) vadState else musicnnState
+        AlertDialog(
+            onDismissRequest = { dialogPack = null; deletingPack = null },
+            title = { Text(if (isDelete) "Delete ${activePack.title}?" else activePack.title) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isDelete) {
+                        Text("Removes the downloaded weights. Music and standard audio analysis are kept.")
+                    } else {
+                        Text("${activePack.version}\n${activePack.totalBytes} bytes\n${activePack.license}\n${activePack.licenseNote}\n${activePack.licenseUrl}")
+                        if (offline) Text("Turn off Offline Only to download. Installed models work offline.")
+                        activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (isDelete) {
+                            if (isVad) control.deleteVad() else control.delete()
+                        } else {
+                            if (isVad) control.downloadVad() else control.download()
+                        }
+                        dialogPack = null
+                        deletingPack = null
+                    },
+                    enabled = !activeState.busy && (isDelete || !offline),
+                ) {
+                    Text(if (isDelete) "Delete" else "Download")
+                }
+            },
+            dismissButton = {
+                TextButton({ dialogPack = null; deletingPack = null }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ModelPackCard(
+    name: String,
+    summary: String,
+    state: PackState,
+    onToggle: (Boolean) -> Unit,
+    onView: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (state.installed) {
-            KasaneSettingsSwitch("MusiCNN", "${state.count} tracks analyzed", state.enabled, !state.busy, control::enable)
-            TextButton({ deleting = true }, enabled = !state.busy) { Text("Delete pack and results") }
+            KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
+            TextButton(onDelete, enabled = !state.busy) { Text("Delete pack") }
         } else {
-            Text("MusiCNN · 3.66 MB · ${pack.license}", style = MaterialTheme.typography.labelLarge)
-            Button({ details = true }, enabled = !state.busy) { Text("View pack") }
+            Text("$name · $summary", style = MaterialTheme.typography.labelLarge)
+            Button(onView, enabled = !state.busy) { Text("View pack") }
         }
         if (state.busy) {
             val progress = state.progress
-            if (progress == null) LinearProgressIndicator() else LinearProgressIndicator(progress = { progress })
+            if (progress == null) KasaneWavyProgressIndicator() else KasaneWavyProgressIndicator(progress = { progress })
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
-    if (details || deleting) AlertDialog(
-        onDismissRequest = { details = false; deleting = false },
-        title = { Text(if (deleting) "Delete MusiCNN?" else pack.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (deleting) Text("Removes the weights and cached results. Music and standard audio analysis are kept.")
-                else {
-                    Text("${pack.version}\n${pack.totalBytes} bytes\n${pack.license}\n${pack.licenseNote}\n${pack.licenseUrl}")
-                    if (offline) Text("Turn off Offline Only to download. Installed models work offline.")
-                    pack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = MaterialTheme.typography.bodySmall) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton({
-                if (deleting) control.delete() else control.download()
-                details = false
-                deleting = false
-            }, enabled = !state.busy && (deleting || !offline)) { Text(if (deleting) "Delete" else "Download") }
-        },
-        dismissButton = { TextButton({ details = false; deleting = false }) { Text("Cancel") } },
-    )
 }

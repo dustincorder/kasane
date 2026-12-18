@@ -1,13 +1,6 @@
 package cord.kasane.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Radio
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.SkipNext
 import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.CatalogKind
 
@@ -59,26 +52,26 @@ fun buildCollectionMenuEntries(
     return buildList {
         if (!offlineOnly) {
             onPlay?.let {
-                add(MenuEntry("Play", icon = Icons.Outlined.PlayArrow, group = COLLECTION_GROUP_PLAYBACK, action = it))
+                add(MenuEntry("Play", icon = KasaneIcons.PlayOutline, group = COLLECTION_GROUP_PLAYBACK, action = it))
             }
             onShuffle?.let {
-                add(MenuEntry("Shuffle", icon = Icons.Filled.Shuffle, group = COLLECTION_GROUP_PLAYBACK, action = it))
+                add(MenuEntry("Shuffle", icon = KasaneIcons.Shuffle, group = COLLECTION_GROUP_PLAYBACK, action = it))
             }
             onPlayNext?.let {
-                add(MenuEntry("Play next", icon = Icons.Outlined.SkipNext, group = COLLECTION_GROUP_PLAYBACK, action = it))
+                add(MenuEntry("Play next", icon = KasaneIcons.SkipNext, group = COLLECTION_GROUP_PLAYBACK, action = it))
             }
             onAddToQueue?.let {
-                add(MenuEntry("Add to queue", icon = Icons.AutoMirrored.Outlined.QueueMusic, group = COLLECTION_GROUP_PLAYBACK, action = it))
+                add(MenuEntry("Add to queue", icon = KasaneIcons.QueueMusic, group = COLLECTION_GROUP_PLAYBACK, action = it))
             }
             onStartRadio?.let {
-                add(MenuEntry("Start radio", icon = Icons.Outlined.Radio, group = COLLECTION_GROUP_PLAYBACK, action = it))
+                add(MenuEntry("Start radio", icon = KasaneIcons.Radio, group = COLLECTION_GROUP_PLAYBACK, action = it))
             }
             onSaveOffline?.let {
-                add(MenuEntry("Save offline", icon = Icons.Outlined.Download, group = COLLECTION_GROUP_OFFLINE, action = it))
+                add(MenuEntry("Save offline", icon = KasaneIcons.Download, group = COLLECTION_GROUP_OFFLINE, action = it))
             }
         }
         if (shareUrl != null && onShare != null) {
-            add(MenuEntry(shareLabel, icon = Icons.Outlined.Share, group = COLLECTION_GROUP_SHARE) { onShare(shareUrl) })
+            add(MenuEntry(shareLabel, icon = KasaneIcons.Share, group = COLLECTION_GROUP_SHARE) { onShare(shareUrl) })
         }
     }
 }

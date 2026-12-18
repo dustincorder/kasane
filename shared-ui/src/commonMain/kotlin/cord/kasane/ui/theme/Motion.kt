@@ -30,36 +30,31 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 Expressive (MD3E) physics-based motion tokens shared across Android and Desktop.
- *
- * Splits strictly into:
- * - **Spatial** springs (native expressive spatial damping) for position, size, scale, and corner-radius morphing
- *   where subtle physical elasticity makes interactions feel alive and responsive.
- * - **Effects** springs (`ζ = 1.0`, critically damped) for alpha/color transitions where overshoot
- *   would cause visual flicker.
+ * Kasane Studio motion tokens (Linear x Raycast):
+ * crisp, high-stiffness, near-critically-damped springs for instant tactile responsiveness
+ * without mushy overshoot.
  */
 object KasaneMotion {
-    val scheme: androidx.compose.material3.MotionScheme = androidx.compose.material3.MotionScheme.expressive()
     fun <T> spatialFast(): FiniteAnimationSpec<T> =
-        scheme.fastSpatialSpec()
+        spring(dampingRatio = 0.92f, stiffness = 900f)
 
     fun <T> spatialDefault(): FiniteAnimationSpec<T> =
-        scheme.defaultSpatialSpec()
+        spring(dampingRatio = 0.94f, stiffness = 650f)
 
     fun <T> spatialSlow(): FiniteAnimationSpec<T> =
-        scheme.slowSpatialSpec()
+        spring(dampingRatio = 0.96f, stiffness = 420f)
 
     fun <T> effectsFast(): FiniteAnimationSpec<T> =
-        scheme.fastEffectsSpec()
+        spring(dampingRatio = 1.0f, stiffness = 1100f)
 
     fun <T> effectsDefault(): FiniteAnimationSpec<T> =
-        scheme.defaultEffectsSpec()
+        spring(dampingRatio = 1.0f, stiffness = 700f)
 
     val offsetSpatialDefault: FiniteAnimationSpec<IntOffset> =
-        scheme.defaultSpatialSpec()
+        spring(dampingRatio = 0.94f, stiffness = 650f, visibilityThreshold = IntOffset.VisibilityThreshold)
 
     val sizeSpatialDefault: FiniteAnimationSpec<IntSize> =
-        scheme.defaultSpatialSpec()
+        spring(dampingRatio = 0.94f, stiffness = 650f, visibilityThreshold = IntSize.VisibilityThreshold)
 
     fun fadeInDefault(): EnterTransition = fadeIn(effectsDefault())
     fun fadeOutDefault(): ExitTransition = fadeOut(effectsDefault())

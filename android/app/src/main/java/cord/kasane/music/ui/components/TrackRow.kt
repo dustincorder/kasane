@@ -1,18 +1,11 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,7 +67,7 @@ fun TrackRow(
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) CircularProgressIndicator(color = colors.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Icon(Icons.Default.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(22.dp))
+                else Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -96,7 +89,7 @@ fun TrackRow(
         if (showMenuButton) Box {
             // A 20dp glyph inside the standard 48dp touch target: compact to look at, comfortable to hit.
             IconButton(onClick = { menuExpanded = true }) {
-                Icon(Icons.Default.MoreVert, "More options for ${track.title}", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Icon(KasaneIcons.MoreVert, "More options for ${track.title}", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
             TrackContextMenu(track, menuExpanded, { menuExpanded = false }, onClick,
                 onPlayNext, onAddToQueue, onToggleFavorite, isFavorite, extraMenu)

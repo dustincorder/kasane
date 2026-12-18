@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -42,29 +43,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.outlined.VolumeDown
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.OpenInFull
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -186,7 +164,7 @@ private fun TransportButtons(
         if (!compact) {
             IconButton(onClick = controls::toggleShuffle, modifier = Modifier.size(sideButtonSize)) {
                 Icon(
-                    Icons.Filled.Shuffle,
+                    KasaneIcons.Shuffle,
                     if (state.shuffle) "Shuffle on" else "Shuffle off",
                     modifier = Modifier.size(sideIconSize),
                     tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -198,7 +176,7 @@ private fun TransportButtons(
             enabled = state.current != null,
             modifier = Modifier.size(skipButtonSize),
         ) {
-            Icon(Icons.Filled.SkipPrevious, "Previous", modifier = Modifier.size(skipIconSize))
+            Icon(KasaneIcons.SkipPrevious, "Previous", modifier = Modifier.size(skipIconSize))
         }
         cord.kasane.ui.components.KasaneMorphPlayButton(
             isPlaying = state.isPlaying, isLoading = state.isLoading,
@@ -210,12 +188,12 @@ private fun TransportButtons(
             enabled = state.canNext,
             modifier = Modifier.size(skipButtonSize),
         ) {
-            Icon(Icons.Filled.SkipNext, "Next", modifier = Modifier.size(skipIconSize))
+            Icon(KasaneIcons.SkipNext, "Next", modifier = Modifier.size(skipIconSize))
         }
         if (!compact) {
             IconButton(onClick = controls::cycleRepeat, modifier = Modifier.size(sideButtonSize)) {
                 Icon(
-                    if (state.repeat == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                    if (state.repeat == RepeatMode.ONE) KasaneIcons.RepeatOne else KasaneIcons.Repeat,
                     "Repeat ${state.repeat.name.lowercase()}",
                     modifier = Modifier.size(sideIconSize),
                     tint = if (state.repeat != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -294,7 +272,7 @@ fun PlayerBar(
                             }
                             if (barWidth >= 380.dp) {
                                 IconButton(onClick = controls::previous, enabled = track != null, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Filled.SkipPrevious, "Previous", Modifier.size(20.dp))
+                                    Icon(KasaneIcons.SkipPrevious, "Previous", Modifier.size(20.dp))
                                 }
                             }
                             cord.kasane.ui.components.KasaneMorphPlayButton(
@@ -306,19 +284,19 @@ fun PlayerBar(
                                 iconSize = 20.dp,
                             )
                             IconButton(onClick = controls::next, enabled = state.canNext, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Filled.SkipNext, "Next", Modifier.size(20.dp))
+                                Icon(KasaneIcons.SkipNext, "Next", Modifier.size(20.dp))
                             }
                             if (queueOpen) {
                                 FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Close queue", modifier = Modifier.size(18.dp))
+                                    Icon(KasaneIcons.QueueMusic, "Close queue", modifier = Modifier.size(18.dp))
                                 }
                             } else {
                                 IconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, "Open queue", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.QueueMusic, "Open queue", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             IconButton(onClick = onExpand, enabled = track != null, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Outlined.OpenInFull, "Expand Now Playing", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.Expand, "Expand Now Playing", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -415,12 +393,12 @@ fun PlayerBar(
                             ) {
                                 if (lyricsOpen) {
                                     FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
-                                        Icon(Icons.Outlined.Lyrics, "Close lyrics", modifier = Modifier.size(19.dp))
+                                        Icon(KasaneIcons.Lyrics, "Close lyrics", modifier = Modifier.size(19.dp))
                                     }
                                 } else {
                                     IconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
                                         Icon(
-                                            Icons.Outlined.Lyrics,
+                                            KasaneIcons.Lyrics,
                                             "Show lyrics",
                                             modifier = Modifier.size(19.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -429,12 +407,12 @@ fun PlayerBar(
                                 }
                                 if (queueOpen) {
                                     FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
-                                        Icon(Icons.AutoMirrored.Filled.QueueMusic, "Close queue", modifier = Modifier.size(19.dp))
+                                        Icon(KasaneIcons.QueueMusic, "Close queue", modifier = Modifier.size(19.dp))
                                     }
                                 } else {
                                     IconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
                                         Icon(
-                                            Icons.AutoMirrored.Filled.QueueMusic,
+                                            KasaneIcons.QueueMusic,
                                             "Open queue",
                                             modifier = Modifier.size(19.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -475,9 +453,9 @@ fun PlayerBar(
                                         ) {
                                             Icon(
                                                 when {
-                                                    currentVol <= 0.01f -> Icons.AutoMirrored.Outlined.VolumeOff
-                                                    currentVol < 0.5f -> Icons.AutoMirrored.Outlined.VolumeDown
-                                                    else -> Icons.AutoMirrored.Outlined.VolumeUp
+                                                    currentVol <= 0.01f -> KasaneIcons.VolumeOff
+                                                    currentVol < 0.5f -> KasaneIcons.VolumeDown
+                                                    else -> KasaneIcons.VolumeUp
                                                 },
                                                 if (currentVol <= 0.01f) "Unmute" else "Mute",
                                                 modifier = Modifier.size(19.dp),
@@ -500,7 +478,7 @@ fun PlayerBar(
                                     modifier = Modifier.size(34.dp),
                                 ) {
                                     Icon(
-                                        Icons.Outlined.OpenInFull,
+                                        KasaneIcons.Expand,
                                         "Expand Now Playing",
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -541,7 +519,7 @@ private fun LikeButton(track: Track, actions: Actions) {
         modifier = Modifier.size(36.dp),
     ) {
         Icon(
-            if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
             if (liked) "Remove YouTube Music like" else "Like on YouTube Music",
             modifier = Modifier.size(20.dp),
             tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -631,10 +609,10 @@ fun QueueList(
                 val track = state.queue[queueIndex]
                 val queueOps = buildList {
                     if (!state.shuffle) {
-                        if (position > 0) add(MenuEntry("Move up", icon = Icons.Outlined.ArrowUpward, group = 0) { controls.move(queueIndex, queueIndex - 1) })
-                        if (position < sections.upNext.lastIndex) add(MenuEntry("Move down", icon = Icons.Outlined.ArrowDownward, group = 0) { controls.move(queueIndex, queueIndex + 1) })
+                        if (position > 0) add(MenuEntry("Move up", icon = KasaneIcons.ArrowUp, group = 0) { controls.move(queueIndex, queueIndex - 1) })
+                        if (position < sections.upNext.lastIndex) add(MenuEntry("Move down", icon = KasaneIcons.ArrowDown, group = 0) { controls.move(queueIndex, queueIndex + 1) })
                     }
-                    add(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline, group = 0) { controls.remove(queueIndex) })
+                    add(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle, group = 0) { controls.remove(queueIndex) })
                 }
                 Box(Modifier.padding(horizontal = 6.dp)) {
                     TrackRow(
@@ -656,7 +634,7 @@ fun QueueList(
                     ) {
                         Text("Played · ${sections.played.size}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Icon(
-                            if (showPlayed) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown,
                             if (showPlayed) "Hide played" else "Show played",
                         )
                     }
@@ -666,7 +644,7 @@ fun QueueList(
                         TrackRow(
                             state.queue[queueIndex],
                             actions,
-                            menuExtras = listOf(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline, group = 0) { controls.remove(queueIndex) }),
+                            menuExtras = listOf(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle, group = 0) { controls.remove(queueIndex) }),
                             onPlay = { controls.playIndex(queueIndex) },
                         )
                     }
@@ -685,7 +663,7 @@ fun QueuePanel(state: PlayerState, controls: PlayerControls, actions: Actions, o
         modifier = Modifier.fillMaxSize(),
         headerTrailing = {
             IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Filled.Close, "Close queue", modifier = Modifier.size(20.dp))
+                Icon(KasaneIcons.Close, "Close queue", modifier = Modifier.size(20.dp))
             }
         },
     )
@@ -794,7 +772,7 @@ fun NowPlaying(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowDown, "Minimize player")
+                            Icon(KasaneIcons.ChevronDown, "Minimize player")
                         }
                         if (npWidth >= 420.dp) {
                             Text(
@@ -837,7 +815,7 @@ fun NowPlaying(
                             if (lyricsContent != null) {
                                 NowPlayingPaneToggle(
                                     active = activePane == 1,
-                                    icon = Icons.Outlined.Lyrics,
+                                    icon = KasaneIcons.Lyrics,
                                     label = if (compactTopBar) null else "Lyrics",
                                     contentDescription = if (activePane == 1) "Hide lyrics" else "Show lyrics",
                                     onClick = onToggleLyrics,
@@ -845,7 +823,7 @@ fun NowPlaying(
                             }
                             NowPlayingPaneToggle(
                                 active = activePane == 0,
-                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                icon = KasaneIcons.QueueMusic,
                                 label = if (compactTopBar) null else "Queue · ${state.queue.size}",
                                 contentDescription = if (activePane == 0) "Hide queue" else "Show queue",
                                 onClick = onToggleQueue,
@@ -1119,7 +1097,7 @@ private fun NowPlayingControlDeck(
                     Box {
                         IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
                             Icon(
-                                Icons.Outlined.MoreVert,
+                                KasaneIcons.MoreVert,
                                 "More options for ${track.title}",
                                 modifier = Modifier.size(22.dp),
                                 tint = colors.onSurfaceVariant,
@@ -1203,9 +1181,9 @@ private fun NowPlayingControlDeck(
                 ) {
                     Icon(
                         when {
-                            npVol <= 0.01f -> Icons.AutoMirrored.Outlined.VolumeOff
-                            npVol < 0.5f -> Icons.AutoMirrored.Outlined.VolumeDown
-                            else -> Icons.AutoMirrored.Outlined.VolumeUp
+                            npVol <= 0.01f -> KasaneIcons.VolumeOff
+                            npVol < 0.5f -> KasaneIcons.VolumeDown
+                            else -> KasaneIcons.VolumeUp
                         },
                         if (npVol <= 0.01f) "Unmute" else "Mute",
                         modifier = Modifier.size(20.dp),

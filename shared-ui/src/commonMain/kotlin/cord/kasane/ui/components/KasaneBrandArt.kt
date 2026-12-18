@@ -1,4 +1,5 @@
 package cord.kasane.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -357,7 +356,7 @@ fun KasaneOnboardingScaffold(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (onBackToWelcome != null) {
                                     IconButton(onClick = onBackToWelcome, modifier = Modifier.size(36.dp)) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                        Icon(KasaneIcons.ArrowBack, contentDescription = "Back")
                                     }
                                     Spacer(Modifier.width(6.dp))
                                 }
@@ -468,7 +467,7 @@ fun KasaneOnboardingScaffold(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onBackToWelcome != null) {
                             IconButton(onClick = onBackToWelcome, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(KasaneIcons.ArrowBack, contentDescription = "Back")
                             }
                             Spacer(Modifier.width(4.dp))
                         }

@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,21 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.CompareArrows
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FindInPage
-import androidx.compose.material.icons.outlined.Hearing
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -89,13 +75,13 @@ private fun formatCachePreset(mb: Int): String =
  * setting keeps the exact control it had in the flat layout — structure only, no new visuals.
  */
 internal enum class SettingsGroup(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    GENERAL("General", Icons.Outlined.Tune),
-    APPEARANCE("Appearance", Icons.Outlined.Palette),
-    PLAYBACK("Playback & Automix", Icons.AutoMirrored.Outlined.CompareArrows),
-    STORAGE("Library & storage", Icons.Outlined.DownloadDone),
-    SCROBBLING("Scrobbling", Icons.Outlined.Hearing),
-    PRIVACY("Privacy & diagnostics", Icons.Outlined.Lock),
-    ABOUT("About", Icons.Outlined.Info),
+    GENERAL("General", KasaneIcons.Tune),
+    APPEARANCE("Appearance", KasaneIcons.Palette),
+    PLAYBACK("Playback & Automix", KasaneIcons.CompareArrows),
+    STORAGE("Library & storage", KasaneIcons.DownloadDone),
+    SCROBBLING("Scrobbling", KasaneIcons.Ear),
+    PRIVACY("Privacy & diagnostics", KasaneIcons.Lock),
+    ABOUT("About", KasaneIcons.Info),
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -182,7 +168,7 @@ fun SettingsScreen(
                     leadingContent = { AccountAvatar(account, 40.dp) },
                     trailingContent = {
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            KasaneIcons.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -209,11 +195,11 @@ fun SettingsScreen(
                             )
                         },
                         leadingContent = {
-                            Icon(Icons.Outlined.Devices, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Devices, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         trailingContent = {
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                KasaneIcons.ChevronRight,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -306,7 +292,7 @@ fun SettingsScreen(
                         )
                     },
                     leadingContent = {
-                        Icon(Icons.Outlined.DownloadDone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.DownloadDone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     trailingContent = if (onManageSaved != null) {
                         {
@@ -464,7 +450,7 @@ fun SettingsScreen(
                         )
                     },
                     leadingContent = {
-                        Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
@@ -572,7 +558,7 @@ private fun SettingsRootList(
                                 }
                             },
                             trailingContent = {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier
@@ -661,7 +647,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
                 )
             },
             leadingContent = {
-                Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error)
+                Icon(KasaneIcons.Warning, null, tint = MaterialTheme.colorScheme.error)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
@@ -697,7 +683,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
             )
         },
         leadingContent = {
-            Icon(Icons.Outlined.FileDownload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.Download, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
@@ -721,7 +707,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
                 )
             },
             leadingContent = {
-                Icon(Icons.Outlined.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
@@ -741,10 +727,10 @@ internal fun DiagnosticsSection(app: DesktopApp) {
                 )
             },
             leadingContent = {
-                Icon(Icons.Outlined.FindInPage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.FileSearch, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             trailingContent = {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clip(MaterialTheme.shapes.small).clickable { previewOpen = true },
@@ -761,7 +747,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
             )
         },
         leadingContent = {
-            Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.Delete, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {

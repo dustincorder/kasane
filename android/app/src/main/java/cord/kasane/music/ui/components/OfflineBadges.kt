@@ -1,11 +1,7 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Downloading
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -33,9 +29,9 @@ val LocalOfflineActions = staticCompositionLocalOf<OfflineActions?> { null }
 fun OfflineBadgeIcon(badge: OfflineBadge) {
     val colors = MaterialTheme.colorScheme
     when (badge) {
-        OfflineBadge.SAVED -> Icon(Icons.Default.DownloadDone, badge.label, Modifier.size(14.dp), tint = colors.primary)
-        OfflineBadge.DOWNLOADING -> Icon(Icons.Default.Downloading, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
-        OfflineBadge.FAILED -> Icon(Icons.Default.ErrorOutline, badge.label, Modifier.size(14.dp), tint = colors.error)
-        OfflineBadge.CACHED -> Icon(Icons.Default.CloudOff, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+        OfflineBadge.SAVED -> Icon(KasaneIcons.DownloadDone, badge.label, Modifier.size(14.dp), tint = colors.primary)
+        OfflineBadge.DOWNLOADING -> Icon(KasaneIcons.Downloading, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+        OfflineBadge.FAILED -> Icon(KasaneIcons.ErrorOutline, badge.label, Modifier.size(14.dp), tint = colors.error)
+        OfflineBadge.CACHED -> Icon(KasaneIcons.CloudOff, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
     }
 }

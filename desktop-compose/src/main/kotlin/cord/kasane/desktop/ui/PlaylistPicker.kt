@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -77,7 +76,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                                 }
                                 when {
                                     pending -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    option.alreadyAdded -> Icon(Icons.Filled.Check, "Already in ${option.title}",
+                                    option.alreadyAdded -> Icon(KasaneIcons.Check, "Already in ${option.title}",
                                         tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
                             }

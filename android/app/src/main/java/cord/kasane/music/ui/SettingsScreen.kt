@@ -1,24 +1,10 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FindInPage
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,12 +38,12 @@ fun SettingsSwitchRow(title: String, summary: String, checked: Boolean, enabled:
 }
 
 internal enum class SettingsDestination(val title: String, val icon: ImageVector) {
-    GENERAL("General", Icons.Outlined.Tune),
-    APPEARANCE("Appearance", Icons.Outlined.Palette),
-    PLAYBACK("Playback", Icons.Outlined.PlayCircleOutline),
-    STORAGE("Downloads & storage", Icons.Outlined.Download),
-    PRIVACY("Data & privacy", Icons.Outlined.Lock),
-    ABOUT("About", Icons.Outlined.Info),
+    GENERAL("General", KasaneIcons.Tune),
+    APPEARANCE("Appearance", KasaneIcons.Palette),
+    PLAYBACK("Playback", KasaneIcons.PlayCircle),
+    STORAGE("Downloads & storage", KasaneIcons.Download),
+    PRIVACY("Data & privacy", KasaneIcons.Lock),
+    ABOUT("About", KasaneIcons.Info),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +52,7 @@ internal fun SettingsSubScreen(title: String, onBack: () -> Unit, content: @Comp
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text(title) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
         Column(
             Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -102,8 +88,8 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text("Kasane Connect", style = MaterialTheme.typography.titleSmall) },
                     supportingContent = { Text(if (connectOn) "On" else "Off", style = MaterialTheme.typography.bodySmallMuted) },
-                    leadingContent = { Icon(Icons.Outlined.Devices, null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    leadingContent = { Icon(KasaneIcons.Devices, null) },
+                    trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Open devices", onClick = onOpenConnect),
                 )
@@ -240,7 +226,7 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text("Export local data", style = MaterialTheme.typography.titleSmall) },
                     supportingContent = { Text("Favorites, history and settings as JSON", style = MaterialTheme.typography.bodySmallMuted) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Export local data", onClick = onExportLocalData))
                 ListItem(
@@ -296,7 +282,7 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
             title = { Text("Settings") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             val summaries = mapOf(
@@ -312,7 +298,7 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
                     headlineContent = { Text(dest.title, style = MaterialTheme.typography.titleSmall) },
                     supportingContent = if (summary.isNotBlank()) ({ Text(summary, style = MaterialTheme.typography.bodySmallMuted) }) else null,
                     leadingContent = { Icon(dest.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) })
             }
@@ -337,7 +323,7 @@ private fun DiagnosticsSection(app: KasaneApplication) {
             headlineContent = { Text("Kasane closed unexpectedly last time", style = MaterialTheme.typography.titleSmall) },
             supportingContent = { Text("A crash report is saved on this device — send it or include it in an export.",
                 style = MaterialTheme.typography.bodySmallMuted) },
-            leadingContent = { Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error) },
+            leadingContent = { Icon(KasaneIcons.Warning, null, tint = MaterialTheme.colorScheme.error) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         )
     }
@@ -366,7 +352,7 @@ private fun DiagnosticsSection(app: KasaneApplication) {
         headlineContent = { Text("Export diagnostics", style = MaterialTheme.typography.titleSmall) },
         supportingContent = { Text("Logs, crash reports and settings as a zip — personal data is removed",
             style = MaterialTheme.typography.bodySmallMuted) },
-        leadingContent = { Icon(Icons.Outlined.FileDownload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingContent = { Icon(KasaneIcons.Download, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClickLabel = "Export diagnostics") {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -383,7 +369,7 @@ private fun DiagnosticsSection(app: KasaneApplication) {
             headlineContent = { Text("Send diagnostics", style = MaterialTheme.typography.titleSmall) },
             supportingContent = { Text("Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmallMuted) },
-            leadingContent = { Icon(Icons.Outlined.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            leadingContent = { Icon(KasaneIcons.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier.clickable(onClickLabel = "Send diagnostics") {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
@@ -396,8 +382,8 @@ private fun DiagnosticsSection(app: KasaneApplication) {
             headlineContent = { Text("Preview bundle contents", style = MaterialTheme.typography.titleSmall) },
             supportingContent = { Text("See exactly what an exported bundle contains — sensitive data already removed",
                 style = MaterialTheme.typography.bodySmallMuted) },
-            leadingContent = { Icon(Icons.Outlined.FindInPage, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+            leadingContent = { Icon(KasaneIcons.FileSearch, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier.clickable(onClickLabel = "Preview bundle contents") { previewOpen = true },
         )
@@ -407,7 +393,7 @@ private fun DiagnosticsSection(app: KasaneApplication) {
         headlineContent = { Text("Delete local diagnostics", style = MaterialTheme.typography.titleSmall) },
         supportingContent = { Text("Remove every log and crash report stored on this device",
             style = MaterialTheme.typography.bodySmallMuted) },
-        leadingContent = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingContent = { Icon(KasaneIcons.Delete, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClickLabel = "Delete local diagnostics") { app.diagnostics.deleteAll() },
     )
@@ -499,7 +485,7 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
         supportingContent = { Text(cord.kasane.ui.screens.automixSummary(current), style = MaterialTheme.typography.bodySmallMuted) },
         trailingContent = {
             Icon(
-                androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                KasaneIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

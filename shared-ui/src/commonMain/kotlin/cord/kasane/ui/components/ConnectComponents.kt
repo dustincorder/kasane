@@ -1,4 +1,5 @@
 package cord.kasane.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,11 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.TabletAndroid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -30,10 +26,10 @@ import cord.kasane.music.connect.DeviceState
 
 /** The icon is chosen by what the device announces about itself; an unknown device never looks like a desktop. */
 fun deviceIcon(platform: String?): ImageVector = when (platform) {
-    "android" -> Icons.Outlined.Smartphone
-    "tablet" -> Icons.Outlined.TabletAndroid
-    "linux", "windows", "macos" -> Icons.Outlined.Computer
-    else -> Icons.Outlined.Devices
+    "android" -> KasaneIcons.Smartphone
+    "tablet" -> KasaneIcons.Tablet
+    "linux", "windows", "macos" -> KasaneIcons.Computer
+    else -> KasaneIcons.Devices
 }
 
 fun deviceStateLabel(device: ConnectDeviceView): String = when (device.state) {
@@ -54,7 +50,7 @@ fun deviceStateLabel(device: ConnectDeviceView): String = when (device.state) {
 fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject: () -> Unit) {
     AlertDialog(
         onDismissRequest = onReject,
-        icon = { Icon(Icons.Outlined.Devices, null) },
+        icon = { Icon(KasaneIcons.Devices, null) },
         title = { Text(if (prompt.incoming) "Pair with ${prompt.peerName}?" else "Confirm on ${prompt.peerName}") },
         text = {
             Column {

@@ -26,7 +26,6 @@ kotlin {
             api(compose.foundation)
             api(compose.components.resources)
             api("org.jetbrains.compose.material3:material3:1.13.0")
-            api(compose.materialIconsExtended)
             api("com.materialkolor:material-kolor:2.1.1")
             api("sh.calvin.reorderable:reorderable:2.5.1")
         }

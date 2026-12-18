@@ -1,18 +1,10 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,7 +72,7 @@ fun DownloadsContent(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Saved music") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             actions = { if (active > 0) TextButton(onClick = onCancelAll) { Text("Cancel all") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -117,17 +109,17 @@ fun DownloadsContent(
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Search saved music") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    leadingIcon = { Icon(KasaneIcons.Search, null) },
                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Default.Close, "Clear search") } }
+                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
                     } else null,
                 )
                 if (savedTracks.isNotEmpty()) {
                     FilledTonalIconButton(onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.PlayArrow, "Play saved")
+                        Icon(KasaneIcons.Play, "Play saved")
                     }
                     FilledTonalIconButton(onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Default.Shuffle, "Shuffle saved")
+                        Icon(KasaneIcons.Shuffle, "Shuffle saved")
                     }
                 }
             }
@@ -135,7 +127,7 @@ fun DownloadsContent(
         if (records.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 KasaneEmptyState(
-                    icon = Icons.Outlined.DownloadDone,
+                    icon = KasaneIcons.DownloadDone,
                     title = "Nothing saved yet",
                     subtitle = "Open a song's menu and choose Save offline, or save a playlist. Saved music plays without a connection and is never removed automatically.",
                 )
@@ -194,11 +186,11 @@ fun DownloadRow(
         }
         when (state) {
             AudioState.FAILED -> {
-                IconButton(onClick = { onRetry(record.videoId) }) { Icon(Icons.Default.Refresh, "Retry download") }
-                IconButton(onClick = { onRemove(record.videoId) }) { Icon(Icons.Default.Delete, "Remove") }
+                IconButton(onClick = { onRetry(record.videoId) }) { Icon(KasaneIcons.Refresh, "Retry download") }
+                IconButton(onClick = { onRemove(record.videoId) }) { Icon(KasaneIcons.Delete, "Remove") }
             }
-            AudioState.QUEUED, AudioState.DOWNLOADING -> IconButton(onClick = { onRemove(record.videoId) }) { Icon(Icons.Default.Close, "Cancel download") }
-            else -> IconButton(onClick = { onRemove(record.videoId) }) { Icon(Icons.Default.Delete, "Remove from offline") }
+            AudioState.QUEUED, AudioState.DOWNLOADING -> IconButton(onClick = { onRemove(record.videoId) }) { Icon(KasaneIcons.Close, "Cancel download") }
+            else -> IconButton(onClick = { onRemove(record.videoId) }) { Icon(KasaneIcons.Delete, "Remove from offline") }
         }
     }
 }

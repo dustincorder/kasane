@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,24 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Radio
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -163,7 +146,7 @@ fun <T> LoadContent(load: Load<T>, retry: () -> Unit, content: @Composable (T) -
     Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cord.kasane.ui.components.KasaneLoadingIndicator() }
     is Load.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         KasaneEmptyState(
-            icon = Icons.Outlined.CloudOff,
+            icon = KasaneIcons.CloudOff,
             title = if (load.offline) "Connection unavailable" else "Couldn't load music",
             subtitle = load.message,
             actionLabel = "Retry",
@@ -278,7 +261,7 @@ fun HomeScreen(
                         )
                     }
                     IconButton(onClick = retry) {
-                        Icon(Icons.Outlined.Refresh, "Refresh recommendations", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.Refresh, "Refresh recommendations", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -312,7 +295,7 @@ fun HomeScreen(
             if (allRemoteShelves.isEmpty() && sections.isEmpty()) {
                 item {
                     KasaneEmptyState(
-                        icon = Icons.Outlined.LibraryMusic,
+                        icon = KasaneIcons.Library,
                         title = "Start listening",
                         subtitle = "Search for songs, albums, or artists — your picks, radios, and recommendations build up as you listen.",
                         actionLabel = if (onOpenSearch != null) "Search music" else null,
@@ -411,7 +394,7 @@ private fun OfflineHome(
                     )
                 }
                 IconButton(onClick = retry, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.Refresh, "Check connection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.Refresh, "Check connection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -426,7 +409,7 @@ private fun OfflineHome(
                             Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.CloudOff, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Icon(KasaneIcons.CloudOff, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (offlineOnly) "Offline Only is on — playing saved music."
@@ -488,7 +471,7 @@ private fun OfflineHome(
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                                 modifier = Modifier.height(36.dp),
                                             ) {
-                                                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                                                Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
                                                 Text("Play", maxLines = 1, softWrap = false)
                                             }
@@ -496,7 +479,7 @@ private fun OfflineHome(
                                                 onClick = { actions.playList(playTarget, shuffle = true) },
                                                 shape = MaterialTheme.shapes.small,
                                                 modifier = Modifier.size(36.dp),
-                                            ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                                            ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(18.dp)) }
                                         }
                                     }
                                 }
@@ -508,7 +491,7 @@ private fun OfflineHome(
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                             modifier = Modifier.height(34.dp),
                                         ) {
-                                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
+                                            Icon(KasaneIcons.Play, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(4.dp))
                                             Text("Play", maxLines = 1, softWrap = false)
                                         }
@@ -516,7 +499,7 @@ private fun OfflineHome(
                                             onClick = { actions.playList(playTarget, shuffle = true) },
                                             shape = MaterialTheme.shapes.small,
                                             modifier = Modifier.size(34.dp),
-                                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(16.dp)) }
+                                        ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(16.dp)) }
                                     }
                                 }
                             }
@@ -526,9 +509,9 @@ private fun OfflineHome(
                                     onValueChange = { filterQuery = it },
                                     singleLine = true,
                                     placeholder = { Text("Filter offline music") },
-                                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                    leadingIcon = { Icon(KasaneIcons.Search, null) },
                                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Filled.Close, "Clear filter") } }
+                                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear filter") } }
                                     } else null,
                                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                                 )
@@ -556,7 +539,7 @@ private fun OfflineHome(
                 } else {
                     item {
                         KasaneEmptyState(
-                            icon = Icons.Outlined.CloudOff,
+                            icon = KasaneIcons.CloudOff,
                             title = "Nothing saved on this computer yet",
                             subtitle = if (offlineOnly) "Turn off Offline Only to browse YouTube Music and save songs for later."
                             else "When you're back online, save songs from any track's menu — they'll play here without a connection.",
@@ -681,11 +664,11 @@ fun SearchScreen(
                 placeholder = {
                     Text(if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists, playlists")
                 },
-                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                leadingIcon = { Icon(KasaneIcons.Search, null) },
                 trailingIcon = {
                     if (text.isNotEmpty()) {
                         IconButton(onClick = { setText(""); submitted = "" }) {
-                            Icon(Icons.Filled.Close, "Clear search", Modifier.size(18.dp))
+                            Icon(KasaneIcons.Close, "Clear search", Modifier.size(18.dp))
                         }
                     }
                 },
@@ -723,7 +706,7 @@ fun SearchScreen(
         if (submitted.isBlank()) {
             if (prefs.offlineOnly) {
                 EmptyStateBlock(
-                    icon = Icons.Outlined.DownloadDone,
+                    icon = KasaneIcons.DownloadDone,
                     title = "Search saved music",
                     subtitle = "Offline Only searches through songs saved on this computer.",
                     actionLabel = "Browse music",
@@ -762,7 +745,7 @@ fun SearchScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            Icons.Outlined.Search,
+                                            KasaneIcons.Search,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp),
@@ -823,7 +806,7 @@ fun SearchScreen(
             val saved = remember(submitted) { app.offline.searchSaved(submitted) }
             if (saved.isEmpty()) {
                 EmptyStateBlock(
-                    icon = Icons.Outlined.Search,
+                    icon = KasaneIcons.Search,
                     title = "No saved song matches \"$submitted\"",
                     subtitle = "Turn off Offline Only to search the full YouTube Music catalog.",
                     actionLabel = "Clear search",
@@ -854,7 +837,7 @@ fun SearchScreen(
             val items = (page.shelves.flatMap { it.items } + extraItems).distinctBy { it.kind.name + it.id }
             if (items.isEmpty()) {
                 EmptyStateBlock(
-                    icon = Icons.Outlined.Search,
+                    icon = KasaneIcons.Search,
                     title = "No results for \"$submitted\"",
                     subtitle = "Check the spelling or switch the category filter above.",
                     actionLabel = "Clear search",
@@ -988,12 +971,12 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             if (entries.isNotEmpty()) {
                 Box {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Outlined.MoreVert, "More options for ${item.title}", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.MoreVert, "More options for ${item.title}", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TrackDropdownMenu(entries = entries, expanded = menuOpen, onDismiss = { menuOpen = false })
                 }
             } else {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1149,9 +1132,9 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
                     onValueChange = { filterQuery = it },
                     singleLine = true,
                     placeholder = { Text("Search local files") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    leadingIcon = { Icon(KasaneIcons.Search, null) },
                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Filled.Close, "Clear search") } }
+                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
                     } else null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
@@ -1230,7 +1213,7 @@ private fun HistoryTab(
         }
         local.isEmpty() -> if (load is Load.Failed) {
             EmptyStateBlock(
-                icon = Icons.Outlined.CloudOff,
+                icon = KasaneIcons.CloudOff,
                 title = "Couldn't load history",
                 subtitle = load.message,
                 actionLabel = "Retry",
@@ -1238,7 +1221,7 @@ private fun HistoryTab(
             )
         } else {
             EmptyStateBlock(
-                icon = Icons.Outlined.History,
+                icon = KasaneIcons.History,
                 title = "Nothing played yet",
                 subtitle = if (signedIn) "Songs, albums, and radio mixes you play appear here grouped by day."
                 else "Play something from Home or Search — or sign in to sync your YouTube Music history.",
@@ -1273,7 +1256,7 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1297,7 +1280,7 @@ private fun AccountCollectionList(
         val tracks = items.mapNotNull { it.track() }
         if (items.isEmpty()) {
             EmptyStateBlock(
-                icon = Icons.Outlined.LibraryMusic,
+                icon = KasaneIcons.Library,
                 title = "No saved items in this collection",
                 subtitle = "Items you save on YouTube Music appear here.",
                 actionLabel = if (onOpenSearch != null) "Search music" else null,
@@ -1437,14 +1420,14 @@ private fun BrowseContent(
 
     val radioSeed = firstPage.radioVideoId?.let { id -> Track(id, firstPage.title, firstPage.title) } ?: tracks.firstOrNull()
     val bulkEntries = buildList {
-        add(MenuEntry("Add all to queue", icon = Icons.AutoMirrored.Filled.QueueMusic, group = 0) {
+        add(MenuEntry("Add all to queue", icon = KasaneIcons.QueueMusic, group = 0) {
             bulk("queue") { all -> all.forEach { actions.addToQueue(it) }; "Added ${all.size} tracks to the queue." }
         })
-        add(MenuEntry("Save all offline", icon = Icons.Outlined.Download, group = 1) {
+        add(MenuEntry("Save all offline", icon = KasaneIcons.Download, group = 1) {
             bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." }
         })
         if (actions.likesEnabled) {
-            add(MenuEntry("Add all to playlist…", icon = Icons.AutoMirrored.Outlined.PlaylistAdd, group = 1) {
+            add(MenuEntry("Add all to playlist…", icon = KasaneIcons.PlaylistAdd, group = 1) {
                 scope.launch {
                     val session = app.account.session() ?: return@launch
                     bulkPlaylist = runCatching {
@@ -1464,7 +1447,7 @@ private fun BrowseContent(
                     onPlay = if (tracks.isNotEmpty()) ({ actions.playList(displayedTracks) }) else null,
                     onShuffle = if (tracks.isNotEmpty()) ({ actions.playList(displayedTracks, shuffle = true) }) else null,
                     radioLabel = if (artist) "Mix" else "Radio",
-                    radioIcon = Icons.Outlined.Radio,
+                    radioIcon = KasaneIcons.Radio,
                     onRadio = radioSeed?.let { seed -> { actions.startRadio(seed) } },
                     modifier = Modifier.fillMaxWidth(), height = 40.dp,
                 )
@@ -1481,17 +1464,17 @@ private fun BrowseContent(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.weight(1f).height(36.dp),
                         ) {
-                            Icon(Icons.Outlined.Download, null, Modifier.size(16.dp))
+                            Icon(KasaneIcons.Download, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Save offline", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Outlined.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1510,7 +1493,7 @@ private fun BrowseContent(
                         }
                         Box {
                             IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Outlined.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1530,7 +1513,7 @@ private fun BrowseContent(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
                         ) {
-                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                            Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Play", maxLines = 1, softWrap = false)
                         }
@@ -1538,7 +1521,7 @@ private fun BrowseContent(
                             onClick = { actions.playList(displayedTracks, shuffle = true) },
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.size(38.dp),
-                        ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                        ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(18.dp)) }
                     }
                     if (radioSeed != null) {
                         FilledTonalButton(
@@ -1547,7 +1530,7 @@ private fun BrowseContent(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
                         ) {
-                            Icon(Icons.Outlined.Radio, null, Modifier.size(18.dp))
+                            Icon(KasaneIcons.Radio, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
                         }
@@ -1555,12 +1538,12 @@ private fun BrowseContent(
                     Spacer(Modifier.weight(1f))
                     if (tracks.isNotEmpty()) {
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Outlined.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1579,7 +1562,7 @@ private fun BrowseContent(
                         }
                         Box {
                             IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Outlined.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1593,7 +1576,7 @@ private fun BrowseContent(
                     placeholder = { Text("Find in ${item.kind.label.removeSuffix("s").lowercase()}") },
                     trailingIcon = {
                         IconButton(onClick = { findOpen = false; findQuery = "" }) {
-                            Icon(Icons.Filled.Close, "Close find", Modifier.size(18.dp))
+                            Icon(KasaneIcons.Close, "Close find", Modifier.size(18.dp))
                         }
                     },
                     singleLine = true,
@@ -1697,7 +1680,7 @@ private fun BrowseContent(
                     if (displayedTracks.isEmpty() && findQuery.isNotBlank()) {
                         item(key = "empty-filter") {
                             KasaneEmptyState(
-                                icon = Icons.Outlined.Search,
+                                icon = KasaneIcons.Search,
                                 title = "No matching tracks",
                                 subtitle = "Nothing in this collection matches \"$findQuery\".",
                                 actionLabel = "Clear filter",
@@ -1749,7 +1732,7 @@ private fun BrowseContent(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier.height(32.dp),
                                 ) {
-                                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp))
+                                    Icon(KasaneIcons.Play, null, Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Play", maxLines = 1, softWrap = false)
                                 }
@@ -1757,7 +1740,7 @@ private fun BrowseContent(
                                     onClick = { actions.playList(displayedTracks, shuffle = true) },
                                     shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.size(32.dp),
-                                ) { Icon(Icons.Filled.Shuffle, "Shuffle", Modifier.size(16.dp)) }
+                                ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(16.dp)) }
                             }
                         }
                     } else {
@@ -1777,7 +1760,7 @@ private fun BrowseContent(
                         item(key = "empty-collection") {
                             when {
                                 findQuery.isNotBlank() -> KasaneEmptyState(
-                                    icon = Icons.Outlined.Search,
+                                    icon = KasaneIcons.Search,
                                     title = "No matching tracks",
                                     subtitle = "Nothing in this collection matches \"$findQuery\".",
                                     actionLabel = "Clear filter",
@@ -1785,7 +1768,7 @@ private fun BrowseContent(
                                     compact = true,
                                 )
                                 item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID -> KasaneEmptyState(
-                                    icon = Icons.Filled.Favorite,
+                                    icon = KasaneIcons.FavoriteFilled,
                                     title = "No liked songs yet",
                                     subtitle = "Tap the heart on any song to collect your favorites here.",
                                     actionLabel = if (onOpenSearch != null) "Search music" else null,
@@ -1793,7 +1776,7 @@ private fun BrowseContent(
                                     compact = true,
                                 )
                                 else -> KasaneEmptyState(
-                                    icon = Icons.Outlined.LibraryMusic,
+                                    icon = KasaneIcons.Library,
                                     title = "Nothing in this collection yet",
                                     subtitle = "Add songs from any track's menu to start building your playlist.",
                                     actionLabel = if (onOpenSearch != null) "Search music" else null,

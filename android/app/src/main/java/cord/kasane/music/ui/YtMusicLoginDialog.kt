@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import android.annotation.SuppressLint
 import android.os.Handler
@@ -24,8 +25,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -112,7 +111,7 @@ fun YtMusicLoginDialog(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close sign in", tint = MaterialTheme.colorScheme.onSurface) }
+                    IconButton(onClick = onDismiss) { Icon(KasaneIcons.Close, "Close sign in", tint = MaterialTheme.colorScheme.onSurface) }
                     Column(Modifier.weight(1f)) {
                         Text("Sign in to YouTube Music", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
                         Text("Google sign in stays inside this temporary secure web view.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

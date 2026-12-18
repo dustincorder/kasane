@@ -1,68 +1,84 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package cord.kasane.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cord.kasane.ui.theme.KasaneMotion
 import cord.kasane.ui.theme.expressivePress
 
-/** Native Material 3 Expressive morphing loading indicator, with an optional tonal container. */
+/** Crisp Studio loading indicator, with an optional bordered container. */
 @Composable
 fun KasaneLoadingIndicator(
     modifier: Modifier = Modifier,
-    size: Dp = 46.dp,
+    size: Dp = 40.dp,
     contained: Boolean = true,
     color: Color = MaterialTheme.colorScheme.primary,
-    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     if (contained) {
-        androidx.compose.material3.ContainedLoadingIndicator(
-            modifier = modifier.size(size), indicatorColor = color, containerColor = containerColor,
-        )
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(8.dp))
+                .background(containerColor)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(size * 0.55f),
+                color = color,
+                strokeWidth = 2.dp,
+                strokeCap = StrokeCap.Round,
+            )
+        }
     } else {
-        androidx.compose.material3.LoadingIndicator(modifier = modifier.size(size), color = color)
+        CircularProgressIndicator(
+            modifier = modifier.size(size),
+            color = color,
+            strokeWidth = 2.dp,
+            strokeCap = StrokeCap.Round,
+        )
     }
 }
 
 /**
- * Material 3 Expressive (MD3E) wavy linear progress indicator:
- * - Determinate ([progress] != null): travelling sinusoidal wave along the active portion,
- *   clean 4.dp visual gap, and calm flat track along the remaining portion.
- * - Indeterminate ([progress] == null): smooth travelling wave pulse across the bar.
+ * Sleek Studio linear progress indicator (`2.5.dp` flat track with crisp fill).
  */
 @Composable
 fun KasaneWavyProgressIndicator(
@@ -73,23 +89,26 @@ fun KasaneWavyProgressIndicator(
     wavelength: Dp = 24.dp,
 ) {
     if (progress != null) {
-        androidx.compose.material3.LinearWavyProgressIndicator(
-            progress = progress, modifier = modifier.fillMaxWidth(), color = color,
-            trackColor = trackColor, wavelength = wavelength,
+        LinearProgressIndicator(
+            progress = progress,
+            modifier = modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+            color = color,
+            trackColor = trackColor,
+            strokeCap = StrokeCap.Round,
         )
     } else {
-        androidx.compose.material3.LinearWavyProgressIndicator(
-            modifier = modifier.fillMaxWidth(), color = color, trackColor = trackColor,
+        LinearProgressIndicator(
+            modifier = modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+            color = color,
+            trackColor = trackColor,
+            strokeCap = StrokeCap.Round,
         )
     }
 }
 
 /**
- * Dominant MD3E Play / Pause transport button:
- * - Morphs via [KasaneMotion.spatialFast] between a Circle (`50%` when paused) and an
- *   anchored Squircle (`28%` when playing, `22%` while pressed).
- * - Applies tactile [expressivePress] spring compression on touch/click.
- * - Shows a compact morphing [KasaneLoadingIndicator] glyph while buffering/resolving.
+ * Raycast-inspired tactile transport Play / Pause button:
+ * crisp `10.dp` rounded tile (`8.dp` when playing/pressed) with subtle press compression.
  */
 @Composable
 fun KasaneMorphPlayButton(
@@ -98,33 +117,40 @@ fun KasaneMorphPlayButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: Dp = 56.dp,
-    iconSize: Dp = 28.dp,
+    size: Dp = 52.dp,
+    iconSize: Dp = 26.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(percent = if (isPlaying) 28 else 50)
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPlaying || pressed) 8.dp else 10.dp,
+        animationSpec = KasaneMotion.spatialFast(),
+        label = "playCorner",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
 
     FilledIconButton(
         onClick = onClick,
         enabled = enabled,
-        shapes = androidx.compose.material3.IconButtonDefaults.shapes(
-            shape = shape, pressedShape = RoundedCornerShape(percent = 22),
+        shape = shape,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
         interactionSource = interaction,
         modifier = modifier
             .size(size)
-            .expressivePress(interaction, pressedScale = 0.93f),
+            .expressivePress(interaction, pressedScale = 0.94f),
     ) {
         if (isLoading) {
             KasaneLoadingIndicator(
-                size = size * 0.58f,
+                size = size * 0.48f,
                 contained = false,
                 color = MaterialTheme.colorScheme.onPrimary,
             )
         } else {
             Icon(
-                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                imageVector = if (isPlaying) KasaneIcons.Pause else KasaneIcons.Play,
                 contentDescription = if (isPlaying) "Pause" else "Play",
                 modifier = Modifier.size(iconSize),
             )
@@ -133,20 +159,18 @@ fun KasaneMorphPlayButton(
 }
 
 /**
- * Computes the MD3E connected-button-group shape for segment [index] of [count]:
- * outer ends stay full `20.dp` pills while adjacent inner seams sit at `6.dp` and morph
- * outward to `14.dp` on press via [KasaneMotion.spatialFast].
+ * Linear-style connected action bar segment shape: `8.dp` outer corners, `4.dp` inner seams.
  */
 @Composable
 fun rememberConnectedSegmentShape(
     index: Int,
     count: Int,
     interactionSource: MutableInteractionSource,
-    outerRadius: Dp = 20.dp,
+    outerRadius: Dp = 8.dp,
 ): RoundedCornerShape {
     val pressed by interactionSource.collectIsPressedAsState()
     val innerRadius by animateDpAsState(
-        targetValue = if (pressed) 14.dp else 6.dp,
+        targetValue = if (pressed) 6.dp else 4.dp,
         animationSpec = KasaneMotion.spatialFast(),
         label = "connectedSeamRadius",
     )
@@ -182,16 +206,16 @@ fun KasaneConnectedCollectionActions(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPlay != null) {
             val idx = cursor++
             val src = remember { MutableInteractionSource() }
-            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = height / 2)
+            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             Button(
                 onClick = onPlay,
-                shapes = ButtonDefaults.shapes(shape = shape),
+                shape = shape,
                 interactionSource = src,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -202,7 +226,7 @@ fun KasaneConnectedCollectionActions(
                     .height(height)
                     .expressivePress(src, 0.96f),
             ) {
-                Icon(Icons.Filled.PlayArrow, null, Modifier.size(19.dp))
+                Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Play", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
             }
@@ -210,36 +234,38 @@ fun KasaneConnectedCollectionActions(
         if (onShuffle != null) {
             val idx = cursor++
             val src = remember { MutableInteractionSource() }
-            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = height / 2)
+            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             FilledTonalIconButton(
                 onClick = onShuffle,
                 shape = shape,
                 interactionSource = src,
                 modifier = Modifier
                     .size(height)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                     .expressivePress(src, 0.94f),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Shuffle,
+                    imageVector = KasaneIcons.Shuffle,
                     contentDescription = "Shuffle play",
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(17.dp),
                 )
             }
         }
         if (onRadio != null && radioLabel != null && radioIcon != null) {
             val idx = cursor
             val src = remember { MutableInteractionSource() }
-            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = height / 2)
+            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             FilledTonalButton(
                 onClick = onRadio,
-                shapes = ButtonDefaults.shapes(shape = shape),
+                shape = shape,
                 interactionSource = src,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 modifier = (if (onPlay == null && expandPrimary) Modifier.weight(1f) else Modifier)
                     .height(height)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                     .expressivePress(src, 0.96f),
             ) {
-                Icon(radioIcon, null, Modifier.size(18.dp))
+                Icon(radioIcon, null, Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(radioLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
             }

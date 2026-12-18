@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -31,17 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -526,10 +516,10 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                         icon = {
                                             Icon(
                                                 when (t) {
-                                                    Tab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-                                                    Tab.SEARCH -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
-                                                    Tab.LIBRARY -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
-                                                    else -> Icons.Outlined.Home
+                                                    Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
+                                                    Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
+                                                    Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
+                                                    else -> KasaneIcons.Home
                                                 },
                                                 contentDescription = t.label,
                                                 modifier = Modifier.size(22.dp),
@@ -546,7 +536,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     colors = railItemColors,
                                     icon = {
                                         Icon(
-                                            if (settingsSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                            if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
                                             contentDescription = Tab.SETTINGS.label,
                                             modifier = Modifier.size(22.dp),
                                         )
@@ -758,11 +748,11 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                         icon = {
                                             Icon(
                                                 when (t) {
-                                                    Tab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-                                                    Tab.SEARCH -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
-                                                    Tab.LIBRARY -> if (selected) Icons.Filled.LibraryMusic else Icons.Outlined.LibraryMusic
-                                                    Tab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
-                                                    Tab.PROFILE -> Icons.Outlined.AccountCircle
+                                                    Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
+                                                    Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
+                                                    Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
+                                                    Tab.SETTINGS -> if (selected) KasaneIcons.SettingsFilled else KasaneIcons.Settings
+                                                    Tab.PROFILE -> KasaneIcons.AccountCircle
                                                 },
                                                 contentDescription = t.label,
                                                 modifier = Modifier.size(20.dp),
@@ -881,7 +871,7 @@ internal fun SubScreenHeader(title: String, onBack: () -> Unit) {
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+            Icon(KasaneIcons.ArrowBack, "Back")
         }
         Spacer(Modifier.width(4.dp))
         Text(title, style = MaterialTheme.typography.titleLarge)

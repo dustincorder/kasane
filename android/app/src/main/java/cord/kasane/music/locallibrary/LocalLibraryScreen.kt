@@ -1,13 +1,10 @@
 package cord.kasane.music.locallibrary
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -109,7 +106,7 @@ fun LocalLibraryScreen(
         if (tracks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icon(KasaneIcons.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(40.dp))
                     Text("No local music yet", style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 12.dp))
@@ -132,9 +129,9 @@ fun LocalLibraryScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                     placeholder = { Text("Search local files") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    leadingIcon = { Icon(KasaneIcons.Search, null) },
                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Default.Close, "Clear search") } }
+                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
                     } else null,
                 )
             }

@@ -1,23 +1,28 @@
-# Kasane — Design System (normative, Material 3 Expressive)
+# Kasane — Kasane Studio Design System (Linear × Raycast + Lucide/Phosphor)
 
-**Material 3 Expressive (MD3E)**, dark charcoal / OLED `#000000` surfaces, dynamic Monet
-(`MaterialKolor` + `matugen` / Android Material You) accents, physics-driven spring motion,
-and shape-morphing interactive controls. Applies to both Kotlin clients: Android `:app` and
-Compose Desktop `:desktop`. Source of truth in code: `shared-ui/src/commonMain/kotlin/cord/kasane/ui/theme/`
-(`Theme.kt`, `Motion.kt`) and `ui/components/ExpressiveComponents.kt`.
+**Kasane Studio** is Kasane's cross-platform design language inspired by Linear and Raycast, built on
+crisp Obsidian Dark (`#09090B` / `#111114` / `#18181C` / `#202026`) and Porcelain Light (`#FAFAFB` /
+`#FFFFFF` / `#F4F4F6`) surfaces, `1 dp` hairline borders (`#23232A` / `#E4E4E9`), tight `4–14 dp`
+radii, tabular numerals (`tnum`), crisp high-stiffness/high-damping springs, and a custom
+Lucide/Phosphor-style `ImageVector` icon set (`KasaneIcons`).
+
+Exportable platform-agnostic design tokens for future web and Telegram Mini App clients live in
+`docs/design-tokens.json`. Kotlin Compose source of truth lives in
+`shared-ui/src/commonMain/kotlin/cord/kasane/ui/theme/` (`KasaneTokens.kt`, `Theme.kt`, `Motion.kt`),
+`shared-ui/src/commonMain/kotlin/cord/kasane/ui/icons/KasaneIcons.kt`, and
+`shared-ui/src/commonMain/kotlin/cord/kasane/ui/components/ExpressiveComponents.kt`.
 Principles behind these tokens: `docs/UX_GUIDELINES.md` §8–§9.
 
 ## Color tokens
 
-| Role | Value | Use |
-|---|---|---|
-| Background / surface | `#0F1012` | App base (neutral charcoal by default; optional Monet surface tint in Settings) |
-| Surface container low/default/high | `#151619` / `#181A1E` / `#1B1D21` | Sheets, nav bar/rail, mini-player/player bar |
-| Primary (`TetoRed` on stable / `NightlyBlue` on nightly) | `#E43258` (`stable`) · `#8AB6F9` (`nightly`) | Active track, progress, play button, selected states |
-| Primary container | `#5E1226` (`stable`) · `#1C2E47` (`nightly`) | Selected chips, navigation indicator |
-| On-surface / variant | `#D9DCE2` / `#A6ACB6` | Text, metadata |
-| Outline / variant | `#3A3E45` / `#26292E` | Dividers, borders |
-| Error | Material 3 `error` role | Error text, destructive markers |
+| Role | Dark | Light | Use |
+|---|---|---|---|
+| Background (`bg.base`) | `#09090B` | `#FAFAFB` | App base (`surfaceTint = Color.Transparent`) |
+| Surface (`surfaceContainerLow/Default/High`) | `#111114` / `#18181C` / `#202026` | `#FFFFFF` / `#F4F4F6` / `#EAEAEF` | Cards, nav rail/bar, mini-player/player bar |
+| Primary (`TetoRed` on stable / `NightlyBlue` on nightly) | `#E43258` / `#8AB6F9` | `#D82850` / `#4F8BE8` | Active track, progress, primary CTA, selected states |
+| On-surface / variant | `#F4F4F5` / `#8E8E98` | `#111114` / `#5E5E68` | Text, metadata |
+| Outline / hairline (`border`) | `#32323C` / `#23232A` | `#D4D4DC` / `#E4E4E9` | `1 dp` hairlines (`Modifier.kasaneBorder`), dividers |
+| Error | Material 3 `error` role | Material 3 `error` role | Error text, destructive markers |
 
 Rules:
 - Always use `MaterialTheme.colorScheme` roles — never raw constants — so optional

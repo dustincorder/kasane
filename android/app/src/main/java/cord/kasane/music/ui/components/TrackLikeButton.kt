@@ -1,7 +1,6 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.size
@@ -36,8 +35,8 @@ fun TrackLikeButton(track: Track, localFavorite: Boolean, onLocalToggle: () -> U
         enabled = cloud != null && track.id !in pending, onClick = { if (cloud != null) cloud.toggle(track.id) else onLocalToggle() }) {
         if (cloud != null && state == CloudLikeState.LOADING) CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
         else Icon(
-            if (unknown) Icons.Default.QuestionMark else if (cloud != null && state == CloudLikeState.DISLIKED) Icons.Default.ThumbDown
-            else if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            if (unknown) KasaneIcons.QuestionMark else if (cloud != null && state == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled
+            else if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
             contentDescription = null,
             tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )

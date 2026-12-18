@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,13 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeDown
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -66,7 +60,7 @@ fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
     val name = target?.let { id -> devices.firstOrNull { it.id == id }?.name }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.Devices, if (name != null) "Playing on $name" else "Connect to a device",
+            Icon(KasaneIcons.Devices, if (name != null) "Playing on $name" else "Connect to a device",
                 tint = if (name != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(
@@ -109,7 +103,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                 val volume = dragged ?: if (current != null) states[current.id]?.volume ?: 1f else local.volume
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.VolumeDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -117,7 +111,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                         onValueChangeFinished = { if (current != null) dragged?.let(remote::setVolume); dragged = null },
                         modifier = Modifier.weight(1f),
                     )
-                    Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(42.dp))
                 }
             }
@@ -150,7 +144,7 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
             if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onDisconnect != null || onForget != null) Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Device options") }
+            IconButton(onClick = { menu = true }) { Icon(KasaneIcons.MoreVert, "Device options") }
             DropdownMenu(menu, { menu = false }) {
                 onDisconnect?.let { DropdownMenuItem({ Text("Disconnect") }, { menu = false; it() }) }
                 onForget?.let { DropdownMenuItem({ Text("Forget device") }, { menu = false; it() }) }

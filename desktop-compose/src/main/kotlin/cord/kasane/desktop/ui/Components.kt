@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,31 +40,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.onPointerEvent
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Radio
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
@@ -208,17 +184,17 @@ fun trackMenuItems(
     val youtube = !track.isLocal && track.sourceProvider == "youtube" && track.id.matches(Regex("[A-Za-z0-9_-]{11}"))
     return buildList {
         addAll(extraTop)
-        if (includePlay) add(MenuEntry("Play", icon = Icons.Outlined.PlayArrow, group = MENU_GROUP_PLAYBACK) { actions.play(track) })
-        add(MenuEntry("Play next", icon = Icons.Outlined.SkipNext, group = MENU_GROUP_PLAYBACK) { actions.playNext(track) })
-        add(MenuEntry("Add to queue", icon = Icons.AutoMirrored.Outlined.QueueMusic, group = MENU_GROUP_PLAYBACK) { actions.addToQueue(track) })
+        if (includePlay) add(MenuEntry("Play", icon = KasaneIcons.PlayOutline, group = MENU_GROUP_PLAYBACK) { actions.play(track) })
+        add(MenuEntry("Play next", icon = KasaneIcons.SkipNext, group = MENU_GROUP_PLAYBACK) { actions.playNext(track) })
+        add(MenuEntry("Add to queue", icon = KasaneIcons.QueueMusic, group = MENU_GROUP_PLAYBACK) { actions.addToQueue(track) })
         // Radio pages come from YouTube — unreachable under Offline Only, so the entry is hidden
         // rather than dead (a detected network failure still lets the radio call fail loudly).
-        if (youtube && !actions.offlineOnly) add(MenuEntry("Start radio", icon = Icons.Outlined.Radio, group = MENU_GROUP_PLAYBACK) { actions.startRadio(track) })
+        if (youtube && !actions.offlineOnly) add(MenuEntry("Start radio", icon = KasaneIcons.Radio, group = MENU_GROUP_PLAYBACK) { actions.startRadio(track) })
         likeLabel?.let { label ->
             add(MenuEntry(
                 label = label,
                 enabled = !pending && state != CloudLikeState.LOADING,
-                icon = if (state == CloudLikeState.LIKED) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                icon = if (state == CloudLikeState.LIKED) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
                 group = MENU_GROUP_LIBRARY,
             ) { actions.toggleLike(track) })
         }
@@ -226,31 +202,31 @@ fun trackMenuItems(
             add(MenuEntry(
                 label = label,
                 enabled = !pending,
-                icon = if (state == CloudLikeState.DISLIKED) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                icon = if (state == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled else KasaneIcons.ThumbDown,
                 group = MENU_GROUP_LIBRARY,
             ) { actions.toggleDislike(track) })
         }
         if (youtube && actions.likesEnabled) {
-            add(MenuEntry("Add to playlist", icon = Icons.AutoMirrored.Outlined.PlaylistAdd, group = MENU_GROUP_LIBRARY) { actions.addToPlaylist(track) })
+            add(MenuEntry("Add to playlist", icon = KasaneIcons.PlaylistAdd, group = MENU_GROUP_LIBRARY) { actions.addToPlaylist(track) })
         }
         when (actions.offlineBadge(track)) {
             cord.kasane.desktop.offline.OfflineBadge.SAVED ->
-                add(MenuEntry("Remove from offline", icon = Icons.Outlined.DownloadDone, group = MENU_GROUP_LIBRARY) { actions.removeOffline(track) })
+                add(MenuEntry("Remove from offline", icon = KasaneIcons.DownloadDone, group = MENU_GROUP_LIBRARY) { actions.removeOffline(track) })
             cord.kasane.desktop.offline.OfflineBadge.DOWNLOADING, cord.kasane.desktop.offline.OfflineBadge.QUEUED ->
-                add(MenuEntry("Cancel download", icon = Icons.Outlined.Close, group = MENU_GROUP_LIBRARY) { actions.removeOffline(track) })
+                add(MenuEntry("Cancel download", icon = KasaneIcons.Close, group = MENU_GROUP_LIBRARY) { actions.removeOffline(track) })
             cord.kasane.desktop.offline.OfflineBadge.FAILED ->
-                add(MenuEntry("Retry saving offline", icon = Icons.Outlined.Refresh, group = MENU_GROUP_LIBRARY) { actions.retryOffline(track) })
-            else -> if (youtube) add(MenuEntry("Save offline", icon = Icons.Outlined.Download, group = MENU_GROUP_LIBRARY) { actions.saveOffline(track) })
+                add(MenuEntry("Retry saving offline", icon = KasaneIcons.Refresh, group = MENU_GROUP_LIBRARY) { actions.retryOffline(track) })
+            else -> if (youtube) add(MenuEntry("Save offline", icon = KasaneIcons.Download, group = MENU_GROUP_LIBRARY) { actions.saveOffline(track) })
         }
         links?.album?.let { album ->
-            add(MenuEntry("Go to album", icon = Icons.Outlined.Album, group = MENU_GROUP_NAVIGATE) { actions.open(album) })
+            add(MenuEntry("Go to album", icon = KasaneIcons.Album, group = MENU_GROUP_NAVIGATE) { actions.open(album) })
         }
         links?.artist?.let { artist ->
-            add(MenuEntry("Go to artist", icon = Icons.Outlined.Person, group = MENU_GROUP_NAVIGATE) { actions.open(artist) })
+            add(MenuEntry("Go to artist", icon = KasaneIcons.Person, group = MENU_GROUP_NAVIGATE) { actions.open(artist) })
         }
-        add(MenuEntry("Lyrics", icon = Icons.Outlined.Lyrics, group = MENU_GROUP_NAVIGATE) { actions.lyrics(track) })
+        add(MenuEntry("Lyrics", icon = KasaneIcons.Lyrics, group = MENU_GROUP_NAVIGATE) { actions.lyrics(track) })
         if (youtube) {
-            add(MenuEntry("Share link", icon = Icons.Outlined.Share, group = MENU_GROUP_NAVIGATE) { actions.share(track) })
+            add(MenuEntry("Share link", icon = KasaneIcons.Share, group = MENU_GROUP_NAVIGATE) { actions.share(track) })
         }
     }
 }
@@ -447,7 +423,7 @@ fun TrackDropdownMenu(
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             Icon(
-                                Icons.Filled.KeyboardArrowUp,
+                                KasaneIcons.ChevronUp,
                                 contentDescription = "More items above",
                                 modifier = Modifier.size(14.dp),
                                 tint = colors.onSurfaceVariant,
@@ -468,7 +444,7 @@ fun TrackDropdownMenu(
                             contentAlignment = Alignment.BottomCenter,
                         ) {
                             Icon(
-                                Icons.Filled.KeyboardArrowDown,
+                                KasaneIcons.ChevronDown,
                                 contentDescription = "Scroll for more items",
                                 modifier = Modifier.size(14.dp),
                                 tint = colors.onSurfaceVariant,
@@ -563,8 +539,8 @@ fun TrackRow(
             if (index != null) {
                 Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
                     when {
-                        current -> Icon(Icons.Filled.GraphicEq, "Playing", Modifier.size(18.dp), tint = colors.primary)
-                        hovered -> Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(18.dp), tint = colors.onSurface)
+                        current -> Icon(KasaneIcons.GraphicEq, "Playing", Modifier.size(18.dp), tint = colors.primary)
+                        hovered -> Icon(KasaneIcons.Play, "Play", Modifier.size(18.dp), tint = colors.onSurface)
                         else -> Text("${index + 1}", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }
@@ -580,7 +556,7 @@ fun TrackRow(
                             .background(Color.Black.copy(alpha = 0.5f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(20.dp))
+                        Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -635,7 +611,7 @@ fun TrackRow(
                     modifier = Modifier.size(34.dp),
                 ) {
                     Icon(
-                        if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
                         if (liked) "Unlike" else "Like",
                         tint = if (liked) colors.primary else colors.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
@@ -656,7 +632,7 @@ fun TrackRow(
             Box {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        Icons.Outlined.MoreVert,
+                        KasaneIcons.MoreVert,
                         "More options for ${track.title}",
                         Modifier.size(18.dp),
                         tint = colors.onSurfaceVariant,
@@ -865,7 +841,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                         onClick = { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.playItem(item) },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp),
                     ) {
-                        Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(22.dp))
+                        Icon(KasaneIcons.Play, "Play", Modifier.size(22.dp))
                     }
                 }
                 if (track != null || collectionEntries.isNotEmpty()) {
@@ -876,7 +852,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                                 onClick = { overflowOpen = true },
                                 modifier = Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
                             ) {
-                                Icon(Icons.Outlined.MoreVert, "More actions", Modifier.size(18.dp), tint = Color.White)
+                                Icon(KasaneIcons.MoreVert, "More actions", Modifier.size(18.dp), tint = Color.White)
                             }
                         }
                         TrackDropdownMenu(
@@ -968,13 +944,13 @@ fun DesktopShelfHeader(
         }
         if (showArrows) {
             CarouselStepButton(
-                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                icon = KasaneIcons.ChevronLeft,
                 contentDescription = "Previous items",
                 enabled = canBack,
                 onClick = { pageBy(-1f) },
             )
             CarouselStepButton(
-                icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                icon = KasaneIcons.ChevronRight,
                 contentDescription = "Next items",
                 enabled = canFwd,
                 onClick = { pageBy(+1f) },
@@ -1138,7 +1114,7 @@ private fun QuickPickCoverTile(
                     )
                     if (track == null) {
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            KasaneIcons.ChevronRight,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.85f),
                             modifier = Modifier.size(16.dp),
@@ -1160,7 +1136,7 @@ private fun QuickPickCoverTile(
                     onClick = { if (onPlayTrack != null) onPlayTrack() else actions.playItem(item) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
                 ) {
-                    Icon(Icons.Filled.PlayArrow, "Play", Modifier.size(20.dp))
+                    Icon(KasaneIcons.Play, "Play", Modifier.size(20.dp))
                 }
             }
             val collectionEntries = if (track == null && isCollectionMenuEligible(item)) collectionMenuItems(item, actions) else emptyList()
@@ -1172,7 +1148,7 @@ private fun QuickPickCoverTile(
                             onClick = { overflowOpen = true },
                             modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
                         ) {
-                            Icon(Icons.Outlined.MoreVert, "More actions", Modifier.size(16.dp), tint = Color.White)
+                            Icon(KasaneIcons.MoreVert, "More actions", Modifier.size(16.dp), tint = Color.White)
                         }
                     }
                     TrackDropdownMenu(

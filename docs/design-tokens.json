@@ -1,0 +1,50 @@
+{
+  "$schema": "https://kasane.music/schemas/design-tokens.v1.json",
+  "name": "Kasane Studio",
+  "lineage": ["Linear", "Raycast", "Lucide"],
+  "colors": {
+    "dark": {
+      "canvas": "#09090B",
+      "surface": "#111114",
+      "surfaceElevated": "#18181C",
+      "surfaceHover": "#202026",
+      "borderSubtle": "#23232A",
+      "borderStrong": "#32323C",
+      "textPrimary": "#F4F4F6",
+      "textSecondary": "#A1A1AA",
+      "textMuted": "#71717A"
+    },
+    "light": {
+      "canvas": "#FAFAFB",
+      "surface": "#FFFFFF",
+      "surfaceElevated": "#F4F4F6",
+      "surfaceHover": "#EAEAEF",
+      "borderSubtle": "#E4E4E9",
+      "borderStrong": "#D1D1DA",
+      "textPrimary": "#111114",
+      "textSecondary": "#52525B",
+      "textMuted": "#71717A"
+    },
+    "accents": {
+      "tetoRed": "#DF2B52",
+      "nightlyBlue": "#4F8BE8"
+    }
+  },
+  "radiiDp": {
+    "xs": 4,
+    "sm": 6,
+    "md": 8,
+    "lg": 10,
+    "xl": 14
+  },
+  "borders": {
+    "hairlineDp": 1
+  },
+  "motion": {
+    "spatialFast": { "dampingRatio": 0.92, "stiffness": 900 },
+    "spatialDefault": { "dampingRatio": 0.94, "stiffness": 650 },
+    "spatialSlow": { "dampingRatio": 0.96, "stiffness": 420 },
+    "effectsFast": { "dampingRatio": 1.0, "stiffness": 1100 },
+    "effectsDefault": { "dampingRatio": 1.0, "stiffness": 700 }
+  }
+}

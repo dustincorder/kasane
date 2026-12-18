@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,12 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -773,9 +768,9 @@ private fun KasaneContent(app: KasaneApplication) {
                 Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
                     androidx.compose.material3.ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         val navItems = listOf(
-                            Triple(0, "Home", Icons.Default.Home to Icons.Outlined.Home),
-                            Triple(1, "Search", Icons.Default.Search to Icons.Outlined.Search),
-                            Triple(2, "Library", Icons.Default.LibraryMusic to Icons.Outlined.LibraryMusic)
+                            Triple(0, "Home", KasaneIcons.Home to KasaneIcons.Home),
+                            Triple(1, "Search", KasaneIcons.Search to KasaneIcons.Search),
+                            Triple(2, "Library", KasaneIcons.Library to KasaneIcons.Library)
                         )
                         for ((tabIndex, label, icons) in navItems) {
                             val isSelected = selectedTab == tabIndex && !showSettings && !showProfile && !showDownloads
@@ -815,7 +810,7 @@ private fun KasaneContent(app: KasaneApplication) {
           Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).background(MaterialTheme.colorScheme.background)) {
             if (offlineOnly) Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CloudOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Icon(KasaneIcons.CloudOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     Text("Offline Only · playing saved and cached music", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f).padding(start = 8.dp))
                     TextButton(onClick = { app.settings.setOfflineOnly(false) }) { Text("Turn off") }
@@ -1130,7 +1125,7 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Library", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = onOpenSettings) { Icon(KasaneIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("All", "History", "Local files", "Playlists", "Albums", "Artists")) { item ->
@@ -1151,11 +1146,11 @@ fun LibraryScreen(
             )
             else -> {
                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                    LibraryCollectionRow("Saved music", plural(savedCount, "song") + " · offline", Icons.Default.DownloadDone, onOpenDownloads)
-                    LibraryCollectionRow("History", if (historyCount == 0) "Nothing played yet" else "$historyCount recently played", Icons.Default.History) {
+                    LibraryCollectionRow("Saved music", plural(savedCount, "song") + " · offline", KasaneIcons.DownloadDone, onOpenDownloads)
+                    LibraryCollectionRow("History", if (historyCount == 0) "Nothing played yet" else "$historyCount recently played", KasaneIcons.History) {
                         onFilter("History")
                     }
-                    LibraryCollectionRow("Local files", "Import OpenTune, ZIP or audio · Manage tracks", Icons.Default.Folder) {
+                    LibraryCollectionRow("Local files", "Import OpenTune, ZIP or audio · Manage tracks", KasaneIcons.Folder) {
                         onFilter("Local files")
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -1180,7 +1175,7 @@ private fun LibraryCollectionRow(title: String, subtitle: String, icon: androidx
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall)
         }
-        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

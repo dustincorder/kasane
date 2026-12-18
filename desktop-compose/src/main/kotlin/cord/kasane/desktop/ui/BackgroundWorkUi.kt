@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,11 +41,11 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
             androidx.compose.material3.Surface { Text(workSummary(state)) }
         }) {
             androidx.compose.material3.IconButton(onClick = { details = true }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.GraphicEq, workSummary(state), Modifier.size(16.dp))
+                Icon(KasaneIcons.GraphicEq, workSummary(state), Modifier.size(16.dp))
             }
         }
     } else TextButton(onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
-        Icon(Icons.Outlined.GraphicEq, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(6.dp))
         Text(
             workSummary(state),

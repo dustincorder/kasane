@@ -1,12 +1,9 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,8 +25,8 @@ fun OfflineSearchScreen(trackDao: TrackDao, currentTrackId: String?, onPlay: (Tr
     val results by remember(query) { trackDao.searchSaved(likePattern(query)) }.collectAsState(initial = emptyList())
     Column(Modifier.fillMaxSize()) {
         TextField(query, { query = it }, singleLine = true, shape = MaterialTheme.shapes.medium,
-            placeholder = { Text("Search saved music") }, leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Clear, "Clear search") } },
+            placeholder = { Text("Search saved music") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -37,13 +34,13 @@ fun OfflineSearchScreen(trackDao: TrackDao, currentTrackId: String?, onPlay: (Tr
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         if (query.isBlank()) {
             KasaneEmptyState(
-                icon = Icons.Outlined.DownloadDone,
+                icon = KasaneIcons.DownloadDone,
                 title = "Search saved music",
                 subtitle = "Offline Only searches through the music you saved on this device.",
             )
         } else if (results.isEmpty()) {
             KasaneEmptyState(
-                icon = Icons.Default.Search,
+                icon = KasaneIcons.Search,
                 title = "No saved song matches “$query”",
                 subtitle = "Try another keyword or turn off Offline Only in Settings to search online.",
                 actionLabel = "Clear search",

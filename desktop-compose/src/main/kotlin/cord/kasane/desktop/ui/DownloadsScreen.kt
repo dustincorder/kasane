@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,19 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.Label
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
@@ -141,7 +129,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.DownloadDone, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Icon(KasaneIcons.DownloadDone, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         }
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -168,12 +156,12 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                         ) {
                             if (saved.isNotEmpty()) {
                                 Button(onClick = { actions.playList(savedTracks) }, shape = MaterialTheme.shapes.small) {
-                                    Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                                    Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Play saved", maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = MaterialTheme.shapes.small) {
-                                    Icon(Icons.Filled.Shuffle, null, Modifier.size(18.dp))
+                                    Icon(KasaneIcons.Shuffle, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Shuffle", maxLines = 1, softWrap = false)
                                 }
@@ -205,9 +193,9 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             onValueChange = { filterQuery = it },
                             singleLine = true,
                             placeholder = { Text("Search saved music") },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                            leadingIcon = { Icon(KasaneIcons.Search, null) },
                             trailingIcon = if (filterQuery.isNotEmpty()) {
-                                { IconButton(onClick = { filterQuery = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                                { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
                             } else null,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -270,7 +258,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                 item { SectionLabel("Artists") }
                 itemsIndexed(artistGroups, key = { _, a -> "a:" + a.name }) { _, artist ->
                     GroupRow(
-                        icon = Icons.Outlined.Person,
+                        icon = KasaneIcons.Person,
                         artwork = artist.tracks.firstNotNullOfOrNull { it.savedArtwork(app) },
                         title = artist.name,
                         subtitle = "${artist.tracks.size} songs",
@@ -284,7 +272,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                 if (artist != null) {
                     itemsIndexed(artist.albums, key = { _, a -> "aa:" + a.artist + a.title }) { _, album ->
                         GroupRow(
-                            icon = Icons.Outlined.Album,
+                            icon = KasaneIcons.Album,
                             artwork = album.tracks.firstNotNullOfOrNull { it.savedArtwork(app) },
                             title = album.title,
                             subtitle = "${album.tracks.size} songs",
@@ -305,7 +293,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                 item { SectionLabel("Albums") }
                 itemsIndexed(albumGroups, key = { _, a -> "b:" + a.artist + a.title }) { _, album ->
                     GroupRow(
-                        icon = Icons.Outlined.Album,
+                        icon = KasaneIcons.Album,
                         artwork = album.tracks.firstNotNullOfOrNull { it.savedArtwork(app) },
                         title = album.title,
                         subtitle = "${album.artist} · ${album.tracks.size} songs",
@@ -328,7 +316,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                 item { SectionLabel("Genres") }
                 itemsIndexed(genreGroups, key = { _, g -> "g:" + g.name }) { _, genre ->
                     GroupRow(
-                        icon = Icons.Outlined.Label,
+                        icon = KasaneIcons.Label,
                         artwork = genre.tracks.firstNotNullOfOrNull { it.savedArtwork(app) },
                         title = genre.name,
                         subtitle = "${genre.tracks.size} songs",
@@ -356,7 +344,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
             if (records.isEmpty()) {
                 item {
                     KasaneEmptyState(
-                        icon = Icons.Outlined.DownloadDone,
+                        icon = KasaneIcons.DownloadDone,
                         title = "Nothing saved yet",
                         subtitle = "Choose \"Save offline\" in any song or playlist menu to listen without a connection.",
                         actionLabel = if (onOpenSearch != null) "Browse music" else null,
@@ -379,7 +367,7 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.ArrowBack, "Back", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -389,7 +377,7 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
         }
         onPlayAll?.let {
             IconButton(onClick = it, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Filled.PlayArrow, "Play all", Modifier.size(20.dp))
+                Icon(KasaneIcons.Play, "Play all", Modifier.size(20.dp))
             }
         }
     }
@@ -418,7 +406,7 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -478,14 +466,14 @@ private fun DownloadRow(
         when (row.state) {
             "failed" -> {
                 IconButton(onClick = { app.offline.retry(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Outlined.Refresh, "Retry download", Modifier.size(18.dp))
+                    Icon(KasaneIcons.Refresh, "Retry download", Modifier.size(18.dp))
                 }
                 IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Outlined.Delete, "Remove", Modifier.size(18.dp))
+                    Icon(KasaneIcons.Delete, "Remove", Modifier.size(18.dp))
                 }
             }
             else -> IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

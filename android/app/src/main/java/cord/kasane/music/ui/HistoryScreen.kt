@@ -1,13 +1,11 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -92,7 +90,7 @@ fun HistoryScreen(
         }
         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             KasaneEmptyState(
-                icon = Icons.Outlined.History,
+                icon = KasaneIcons.History,
                 title = "Nothing played yet",
                 subtitle = "Songs, albums, and radio mixes you listen to appear here grouped by day.",
             )
@@ -119,7 +117,7 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
         headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1) },
         supportingContent = if (subtitle.isNotBlank()) ({ Text(subtitle, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1) }) else null,
         leadingContent = { TrackArtwork(artwork, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp)) },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $title", onClick = onClick))
 }

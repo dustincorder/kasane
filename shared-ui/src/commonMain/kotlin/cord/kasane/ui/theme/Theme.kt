@@ -47,47 +47,52 @@ val AccentPresets: List<Pair<String, Color>> = listOf(
     "Slate" to Color(0xFF7A8A99),
 )
 
-/** Restrained shape scale: small radii for content, larger only for sheets and the player. */
+/** Kasane Studio shape scale (Linear x Raycast): tight 4..14.dp radii with 1.dp hairlines. */
 val KasaneShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(10.dp),
+    extraLarge = RoundedCornerShape(14.dp),
 )
 
-/** Extended Material 3 Expressive shape tokens beyond the 5-slot M3 [Shapes] container. */
+/** Extended Studio shape tokens beyond the 5-slot [Shapes] container. */
 object ExpressiveShapes {
-    val pill = RoundedCornerShape(percent = 50)
-    val largeIncreased = RoundedCornerShape(20.dp)
-    val heroCard = RoundedCornerShape(24.dp)
-    val connectedInner = RoundedCornerShape(6.dp)
+    val pill = RoundedCornerShape(8.dp)
+    val largeIncreased = RoundedCornerShape(10.dp)
+    val heroCard = RoundedCornerShape(12.dp)
+    val connectedInner = RoundedCornerShape(4.dp)
 }
 
-private fun style(size: Int, line: Int, weight: FontWeight, spacing: Double) = TextStyle(
-    fontFamily = FontFamily.SansSerif, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp,
+private fun style(size: Int, line: Int, weight: FontWeight, spacing: Double, tnum: Boolean = false) = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = spacing.sp,
+    fontFeatureSettings = if (tnum) "tnum" else null,
 )
 
 /**
- * Material 3 Expressive type scale: bold, tight-tracked focal headlines (`displaySmall` /
- * `headlineLarge` / `headlineMedium`) paired with crisp, legible list and label styles.
+ * Kasane Studio type scale: tight-tracked architectural headlines paired with crisp,
+ * tabular-numeric (`tnum`) metadata and label styles.
  */
 val KasaneTypography = Typography(
-    displayLarge = style(48, 54, FontWeight.Bold, -1.0),
-    displayMedium = style(40, 46, FontWeight.Bold, -0.8),
-    displaySmall = style(34, 40, FontWeight.Bold, -0.6),
-    headlineLarge = style(30, 36, FontWeight.Bold, -0.5),
-    headlineMedium = style(25, 31, FontWeight.SemiBold, -0.35),
-    headlineSmall = style(21, 27, FontWeight.SemiBold, -0.25),
-    titleLarge = style(19, 25, FontWeight.SemiBold, -0.15),
+    displayLarge = style(44, 50, FontWeight.Bold, -1.0),
+    displayMedium = style(38, 44, FontWeight.Bold, -0.8),
+    displaySmall = style(32, 38, FontWeight.Bold, -0.6),
+    headlineLarge = style(28, 34, FontWeight.Bold, -0.5),
+    headlineMedium = style(24, 30, FontWeight.SemiBold, -0.35),
+    headlineSmall = style(20, 26, FontWeight.SemiBold, -0.25),
+    titleLarge = style(18, 24, FontWeight.SemiBold, -0.15),
     titleMedium = style(15, 20, FontWeight.SemiBold, 0.0),
     titleSmall = style(14, 19, FontWeight.Medium, 0.0),
     bodyLarge = style(15, 21, FontWeight.Normal, 0.0),
     bodyMedium = style(13, 18, FontWeight.Normal, 0.1),
-    bodySmall = style(12, 16, FontWeight.Normal, 0.1),
-    labelLarge = style(13, 18, FontWeight.Medium, 0.1),
-    labelMedium = style(12, 16, FontWeight.Medium, 0.2),
-    labelSmall = style(11, 15, FontWeight.Normal, 0.2),
+    bodySmall = style(12, 16, FontWeight.Normal, 0.1, tnum = true),
+    labelLarge = style(13, 18, FontWeight.Medium, 0.1, tnum = true),
+    labelMedium = style(12, 16, FontWeight.Medium, 0.15, tnum = true),
+    labelSmall = style(11, 15, FontWeight.Normal, 0.15, tnum = true),
 )
 
 /** Secondary text: the same sizes, coloured with onSurfaceVariant. */
@@ -264,6 +269,20 @@ fun seedColorScheme(
             lerp(baseNeutral.onSurface, accent.onPrimaryContainer, 0.55f)
         }
         baseNeutral.copy(
+            background = if (amoled) Color.Black else if (dark) Color(0xFF09090B) else Color(0xFFFAFAFB),
+            surface = if (amoled) Color.Black else if (dark) Color(0xFF111114) else Color.White,
+            surfaceDim = if (amoled) Color.Black else if (dark) Color(0xFF09090B) else Color(0xFFF4F4F6),
+            surfaceContainerLowest = if (amoled) Color.Black else if (dark) Color(0xFF09090B) else Color.White,
+            surfaceContainerLow = if (amoled) Color.Black else if (dark) Color(0xFF111114) else Color(0xFFFAFAFB),
+            surfaceContainer = if (amoled) Color.Black else if (dark) Color(0xFF141418) else Color(0xFFF4F4F6),
+            surfaceContainerHigh = if (amoled) Color(0xFF0E0E12) else if (dark) Color(0xFF18181C) else Color(0xFFEEEEF2),
+            surfaceContainerHighest = if (amoled) Color(0xFF15151B) else if (dark) Color(0xFF202026) else Color(0xFFE6E6EC),
+            surfaceBright = if (dark) Color(0xFF202026) else Color.White,
+            surfaceVariant = if (dark) Color(0xFF18181C) else Color(0xFFF0F0F5),
+            onSurface = if (dark) Color(0xFFF4F4F6) else Color(0xFF111114),
+            onSurfaceVariant = if (dark) Color(0xFFA1A1AA) else Color(0xFF52525B),
+            outline = if (dark) Color(0xFF32323C) else Color(0xFFD1D1DA),
+            outlineVariant = if (dark) Color(0xFF23232A) else Color(0xFFE4E4E9),
             primary = accent.primary,
             onPrimary = accent.onPrimary,
             primaryContainer = accent.primaryContainer,
@@ -277,7 +296,7 @@ fun seedColorScheme(
             onTertiary = accent.onTertiary,
             tertiaryContainer = accent.tertiaryContainer,
             onTertiaryContainer = accent.onTertiaryContainer,
-            surfaceTint = accent.primary,
+            surfaceTint = Color.Transparent,
         )
     } else {
         accent
@@ -365,5 +384,17 @@ private fun expressiveTypography(): Typography {
 }
 
 @Composable
-fun KasaneMaterialTheme(colorScheme: ColorScheme, content: @Composable () -> Unit) =
-    androidx.compose.material3.MaterialExpressiveTheme(colorScheme = colorScheme, motionScheme = KasaneMotion.scheme, typography = expressiveTypography(), shapes = KasaneShapes, content = content)
+fun KasaneMaterialTheme(colorScheme: ColorScheme, content: @Composable () -> Unit) {
+    val isDark = colorScheme.background.luminance() < 0.3f
+    val isAmoled = isDark && colorScheme.background == Color.Black
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalKasaneTokens provides kasaneTokensFor(colorScheme, dark = isDark, amoled = isAmoled),
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = expressiveTypography(),
+            shapes = KasaneShapes,
+            content = content,
+        )
+    }
+}

@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,15 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
 import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -155,12 +147,12 @@ fun ProfileMenu(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            ProfileMenuItem("Account", Icons.Outlined.AccountCircle) { open = false; onAccount() }
-            ProfileMenuItem("History", Icons.Outlined.History) { open = false; onHistory() }
-            ProfileMenuItem("Downloads", Icons.Outlined.Download) { open = false; onDownloads() }
-            if (app.connect != null) ProfileMenuItem("Kasane Connect", Icons.Outlined.Devices) { open = false; onConnect() }
+            ProfileMenuItem("Account", KasaneIcons.AccountCircle) { open = false; onAccount() }
+            ProfileMenuItem("History", KasaneIcons.History) { open = false; onHistory() }
+            ProfileMenuItem("Downloads", KasaneIcons.Download) { open = false; onDownloads() }
+            if (app.connect != null) ProfileMenuItem("Kasane Connect", KasaneIcons.Devices) { open = false; onConnect() }
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            ProfileMenuItem("Settings", Icons.Outlined.Settings) { open = false; onSettings() }
+            ProfileMenuItem("Settings", KasaneIcons.Settings) { open = false; onSettings() }
         }
     }
 }
@@ -184,7 +176,7 @@ fun ProfileScreen(
         ) {
             if (onBack != null) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    Icon(KasaneIcons.ArrowBack, "Back")
                 }
                 Spacer(Modifier.width(4.dp))
             } else {
@@ -262,19 +254,19 @@ fun ProfileScreen(
             }
 
             val quickRows = buildList<Triple<String, String, Pair<ImageVector, () -> Unit>>> {
-                onOpenLikes?.let { add(Triple("Liked songs", "Your YouTube Music likes", Icons.Outlined.FavoriteBorder to it)) }
-                onOpenHistory?.let { add(Triple("History", "Recently played songs and mixes", Icons.Outlined.History to it)) }
-                onOpenDownloads?.let { add(Triple("Downloads", "Music saved for offline listening", Icons.Outlined.Download to it)) }
+                onOpenLikes?.let { add(Triple("Liked songs", "Your YouTube Music likes", KasaneIcons.Favorite to it)) }
+                onOpenHistory?.let { add(Triple("History", "Recently played songs and mixes", KasaneIcons.History to it)) }
+                onOpenDownloads?.let { add(Triple("Downloads", "Music saved for offline listening", KasaneIcons.Download to it)) }
                 if (app.connect != null && onOpenConnect != null) {
                     add(
                         Triple(
                             "Kasane Connect",
                             if (prefs.connectEnabled) "On · ${app.connect.identity.deviceName}" else "Off",
-                            Icons.Outlined.Devices to onOpenConnect,
+                            KasaneIcons.Devices to onOpenConnect,
                         ),
                     )
                 }
-                onOpenSettings?.let { add(Triple("Settings", "Appearance, interface scale, and devices", Icons.Outlined.Settings to it)) }
+                onOpenSettings?.let { add(Triple("Settings", "Appearance, interface scale, and devices", KasaneIcons.Settings to it)) }
             }
             if (quickRows.isNotEmpty()) {
                 Surface(
@@ -318,7 +310,7 @@ private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             }
         },
-        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )

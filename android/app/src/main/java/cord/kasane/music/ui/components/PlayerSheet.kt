@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -21,13 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.outlined.CompareArrows
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -306,7 +300,7 @@ private fun MiniContent(state: PlaybackUiState, track: Track, actions: PlayerAct
             // Playing on another device: its icon sits here and opens Connect, like Spotify.
             if (remoteName != null && onOpenDevices != null) {
                 IconButton(onClick = onOpenDevices) {
-                    Icon(Icons.Outlined.Devices, "Playing on $remoteName", tint = MaterialTheme.colorScheme.primary)
+                    Icon(KasaneIcons.Devices, "Playing on $remoteName", tint = MaterialTheme.colorScheme.primary)
                 }
             }
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -318,7 +312,7 @@ private fun MiniContent(state: PlaybackUiState, track: Track, actions: PlayerAct
                     iconSize = 22.dp,
                 )
             }
-            IconButton(onClick = actions.next, enabled = state.canSkipNext) { Icon(Icons.Default.SkipNext, "Next track", Modifier.size(24.dp)) }
+            IconButton(onClick = actions.next, enabled = state.canSkipNext) { Icon(KasaneIcons.SkipNext, "Next track", Modifier.size(24.dp)) }
         }
         val progress = if (state.durationMs > 0) (state.currentPositionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp),
@@ -367,7 +361,7 @@ private fun FullContent(
     Column(modifier.fillMaxSize().padding(bottom = bottomInset + 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // Title is centred on the screen, independent of how wide the action group is.
         Box(Modifier.fillMaxWidth().padding(top = topInset).height(56.dp).padding(horizontal = 4.dp)) {
-            IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.Default.KeyboardArrowDown, "Minimize player") }
+            IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) { Icon(KasaneIcons.ChevronDown, "Minimize player") }
             if (sessionMood != null && onOpenMood != null) {
                 SessionMoodChip(
                     session = sessionMood,
@@ -381,11 +375,11 @@ private fun FullContent(
             }
             Row(Modifier.align(Alignment.CenterEnd)) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More options") }
+                    IconButton(onClick = { menuOpen = true }) { Icon(KasaneIcons.MoreVert, "More options") }
                     val playerExtras = if (appCtx != null) listOf(
                         MenuEntry(
                             label = "Automix · ${cord.kasane.ui.screens.automixSummary(automixCfg)}",
-                            icon = Icons.AutoMirrored.Outlined.CompareArrows,
+                            icon = KasaneIcons.CompareArrows,
                             group = MenuEntry.GROUP_PLAYBACK,
                         ) { automixDialogOpen = true }
                     ) else emptyList()
@@ -456,16 +450,16 @@ private fun FullContent(
         Spacer(Modifier.height(gap / 2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = actions.shuffle, modifier = Modifier.semantics { stateDescription = if (state.shuffleEnabled) "On" else "Off" }) {
-                Icon(Icons.Default.Shuffle, "Shuffle", tint = if (state.shuffleEnabled) colors.primary else colors.onSurfaceVariant)
+                Icon(KasaneIcons.Shuffle, "Shuffle", tint = if (state.shuffleEnabled) colors.primary else colors.onSurfaceVariant)
             }
-            FilledTonalIconButton(onClick = actions.previous, enabled = state.canSkipPrevious, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
+            FilledTonalIconButton(onClick = actions.previous, enabled = state.canSkipPrevious, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
             cord.kasane.ui.components.KasaneMorphPlayButton(
                 isPlaying = state.isPlaying, isLoading = state.isLoading,
                 onClick = actions.togglePlay, size = 72.dp, iconSize = 36.dp,
             )
-            FilledTonalIconButton(onClick = actions.next, enabled = state.canSkipNext, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, "Next track", Modifier.size(34.dp)) }
+            FilledTonalIconButton(onClick = actions.next, enabled = state.canSkipNext, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipNext, "Next track", Modifier.size(34.dp)) }
             IconButton(onClick = actions.repeat, modifier = Modifier.semantics { stateDescription = when (state.repeatMode) { 1 -> "Repeat one"; 2 -> "Repeat all"; else -> "Off" } }) {
-                Icon(if (state.repeatMode == 1) Icons.Default.RepeatOne else Icons.Default.Repeat, "Repeat",
+                Icon(if (state.repeatMode == 1) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat",
                     tint = if (state.repeatMode != 0) colors.primary else colors.onSurfaceVariant)
             }
         }
@@ -488,7 +482,7 @@ private fun FullContent(
             // Which device plays, bottom-left like Spotify; a tap opens Connect.
             if (onOpenDevices != null) {
                 FilledTonalIconButton(onClick = onOpenDevices, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
-                    Icon(Icons.Outlined.Devices, remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone",
+                    Icon(KasaneIcons.Devices, remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone",
                         tint = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(8.dp))
@@ -496,13 +490,13 @@ private fun FullContent(
             actions.openLyrics?.let { open ->
                 cord.kasane.ui.components.KasaneButton(onClick = open,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.filledTonalButtonColors()) {
-                    Icon(Icons.Outlined.Lyrics, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Lyrics", maxLines = 1)
+                    Icon(KasaneIcons.Lyrics, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Lyrics", maxLines = 1)
                 }
                 Spacer(Modifier.width(6.dp))
             }
             cord.kasane.ui.components.KasaneButton(onClick = actions.openQueue,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.filledTonalButtonColors()) {
-                Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Icon(KasaneIcons.QueueMusic, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(if (state.queue.size > 1) "Up next · ${state.queue.size}" else "Up next", maxLines = 1)
             }
         }

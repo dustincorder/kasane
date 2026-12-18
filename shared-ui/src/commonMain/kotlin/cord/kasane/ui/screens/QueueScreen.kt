@@ -1,4 +1,5 @@
 package cord.kasane.ui.screens
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -15,13 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -139,9 +133,9 @@ fun QueueContent(
                 val track = state.queue[queueIndex]
                 ReorderableItem(reorderState, key = key("q:", queueIndex)) { dragging ->
                     val menu = buildList {
-                        if (reorderable && position > 0) add(MenuEntry("Move up", icon = Icons.Outlined.ArrowUpward) { onMove(queueIndex, queueIndex - 1) })
-                        if (reorderable && position < upNext.lastIndex) add(MenuEntry("Move down", icon = Icons.Outlined.ArrowDownward) { onMove(queueIndex, queueIndex + 1) })
-                        add(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline) { onRemove(queueIndex) })
+                        if (reorderable && position > 0) add(MenuEntry("Move up", icon = KasaneIcons.ArrowUp) { onMove(queueIndex, queueIndex - 1) })
+                        if (reorderable && position < upNext.lastIndex) add(MenuEntry("Move down", icon = KasaneIcons.ArrowDown) { onMove(queueIndex, queueIndex + 1) })
+                        add(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle) { onRemove(queueIndex) })
                     }
                     val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
                         if (value == SwipeToDismissBoxValue.EndToStart) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onRemove(queueIndex); true } else false
@@ -170,7 +164,7 @@ fun QueueContent(
                             },
                             modifier = Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface),
                             trailing = if (reorderable) ({
-                                Icon(Icons.Default.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Icon(KasaneIcons.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
                                         onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                         onDragStopped = {
@@ -187,12 +181,12 @@ fun QueueContent(
                 item(key = "h-played") {
                     Row(Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Played · ${sections.played.size}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        Icon(if (showPlayed) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (showPlayed) "Hide played" else "Show played")
+                        Icon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, if (showPlayed) "Hide played" else "Show played")
                     }
                 }
                 if (showPlayed) itemsIndexed(sections.played, key = { _, i -> key("p:", i) }) { _, queueIndex ->
                     TrackListItem(state.queue[queueIndex], onClick = { onPlayIndex(queueIndex) },
-                        menu = listOf(MenuEntry("Remove from queue", icon = Icons.Outlined.RemoveCircleOutline) { onRemove(queueIndex) }))
+                        menu = listOf(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle) { onRemove(queueIndex) }))
                 }
             }
         }

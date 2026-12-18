@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -9,13 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -134,8 +128,8 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         TextField(query, { query = it; submitted = false }, singleLine = true, shape = MaterialTheme.shapes.medium,
-            placeholder = { Text("Search songs, albums, artists") }, leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Clear, "Clear search") } },
+            placeholder = { Text("Search songs, albums, artists") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -162,8 +156,8 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 recentSearches.forEach { recent ->
                     ListItem(
                         headlineContent = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        trailingContent = { IconButton(onClick = { onRemoveRecent(recent) }) { Icon(Icons.Default.Close, "Remove $recent from recent searches", Modifier.size(20.dp)) } },
+                        leadingContent = { Icon(KasaneIcons.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = { IconButton(onClick = { onRemoveRecent(recent) }) { Icon(KasaneIcons.Close, "Remove $recent from recent searches", Modifier.size(20.dp)) } },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() })
                 }
@@ -171,7 +165,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             showSuggestions -> suggestions.forEach { suggestion ->
                 ListItem(
                     headlineContent = { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leadingContent = { Icon(KasaneIcons.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() })
             }
@@ -300,7 +294,7 @@ private fun SearchHint(
     onAction: (() -> Unit)? = null,
 ) {
     KasaneEmptyState(
-        icon = Icons.Default.Search,
+        icon = KasaneIcons.Search,
         title = title,
         subtitle = body,
         actionLabel = actionLabel,
@@ -329,10 +323,10 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
             }
             if (entries.isNotEmpty()) {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.MoreVert, "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.MoreVert, "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         CollectionContextMenu(item, menuOpen, { menuOpen = false })
@@ -477,7 +471,7 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
                     items(options, key = { it.id }) { destination ->
                         ListItem(headlineContent = { Text(destination.title) },
                             leadingContent = { if (destination.artwork != null) TrackArtwork(destination.artwork, Modifier.size(44.dp))
-                                else Icon(Icons.AutoMirrored.Filled.PlaylistPlay, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp)) },
+                                else Icon(KasaneIcons.PlaylistPlay, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp)) },
                             supportingContent = if (destination.alreadyAdded) ({ Text("Some tracks already in this playlist") }) else null,
                             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                             modifier = Modifier.heightIn(min = 56.dp).clickable {
@@ -540,7 +534,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
         val bannerArtist = item.kind == CatalogKind.ARTIST && isWideArtwork(page?.artwork ?: item.artwork)
         // Over a wide artist banner the back button sits on the image itself; the bar only appears once collapsed.
         if (!bannerArtist || heroGone) Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") }
             Text(if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -580,12 +574,12 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         cord.kasane.ui.components.KasaneConnectedCollectionActions(
                             onPlay = { onPlay(displayedTracks, false) },
                             onShuffle = { onPlay(displayedTracks, true) },
-                            radioLabel = "Mix", radioIcon = Icons.Default.Radio,
+                            radioLabel = "Mix", radioIcon = KasaneIcons.Radio,
                             onRadio = if (page?.radioPlaylistId != null) onMix else null,
                             modifier = Modifier.weight(1f), height = 48.dp,
                         )
                         FilledTonalIconButton(onClick = { more = true }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
-                            Icon(Icons.Default.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
+                            Icon(KasaneIcons.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
                         }
                     }
                     bulkStatus?.let { (message, busy) ->
@@ -608,7 +602,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                         0.3f to androidx.compose.ui.graphics.Color.Transparent, 1f to MaterialTheme.colorScheme.background)))
                                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
                                         .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape)) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White)
+                                        Icon(KasaneIcons.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White)
                                     }
                                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
                                         Text(title, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
@@ -655,14 +649,14 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                                     modifier = Modifier.heightIn(min = 56.dp).clickable { more = false; onClick() })
                             }
-                        if (onPlayNext != null) menuItem("Play next", Icons.Default.PlayArrow, onPlayNext)
-                        if (onAddAllToQueue != null) menuItem("Add to queue", Icons.AutoMirrored.Filled.QueueMusic, onAddAllToQueue)
+                        if (onPlayNext != null) menuItem("Play next", KasaneIcons.Play, onPlayNext)
+                        if (onAddAllToQueue != null) menuItem("Add to queue", KasaneIcons.QueueMusic, onAddAllToQueue)
                         if (item.kind == CatalogKind.PLAYLIST || item.kind == CatalogKind.ALBUM)
-                            menuItem("Find in ${item.kind.label.removeSuffix("s").lowercase()}", Icons.Default.Search) { findOpen = true }
-                        if (sortable) menuItem("Sort by…", Icons.AutoMirrored.Filled.Sort) { sortSheet = true }
-                        if (onAddToPlaylist != null) menuItem("Add all to playlist…", Icons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
-                        if (onSaveAll != null) menuItem("Save all offline", Icons.Default.Download, onSaveAll)
-                        else if (offline != null) menuItem("Save shown tracks offline", Icons.Default.Download) { offline.save(tracks) }
+                            menuItem("Find in ${item.kind.label.removeSuffix("s").lowercase()}", KasaneIcons.Search) { findOpen = true }
+                        if (sortable) menuItem("Sort by…", KasaneIcons.Sort) { sortSheet = true }
+                        if (onAddToPlaylist != null) menuItem("Add all to playlist…", KasaneIcons.PlaylistAdd, onAddToPlaylist)
+                        if (onSaveAll != null) menuItem("Save all offline", KasaneIcons.Download, onSaveAll)
+                        else if (offline != null) menuItem("Save shown tracks offline", KasaneIcons.Download) { offline.save(tracks) }
                     }
                 }
                 if (sortSheet) ModalBottomSheet(onDismissRequest = { sortSheet = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -685,7 +679,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
                 val isLiked = item.id.removePrefix("VL") == "LM"
                 KasaneEmptyState(
-                    icon = if (isLiked) Icons.Default.Favorite else Icons.Default.LibraryMusic,
+                    icon = if (isLiked) KasaneIcons.FavoriteFilled else KasaneIcons.Library,
                     title = if (isLiked) "No liked songs yet" else "Nothing in this collection",
                     subtitle = if (isLiked) "Songs you like on YouTube Music appear here."
                     else "No available tracks were returned for this collection.",
@@ -698,7 +692,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                     placeholder = { Text("Find in this ${item.kind.label.removeSuffix("s").lowercase()}") },
                     textStyle = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                    trailingIcon = { IconButton(onClick = { findOpen = false; findQuery = "" }) { Icon(Icons.Default.Close, "Close search") } })
+                    trailingIcon = { IconButton(onClick = { findOpen = false; findQuery = "" }) { Icon(KasaneIcons.Close, "Close search") } })
             }
             if (findActive || (sortable && sortMode != "default")) {
                 if (displayedTracks.isEmpty() && page != null) item {

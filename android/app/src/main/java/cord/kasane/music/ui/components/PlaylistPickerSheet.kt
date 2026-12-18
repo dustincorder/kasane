@@ -1,13 +1,10 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,7 +45,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
     Column(Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Add to playlist", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close playlist picker") }
+            IconButton(onClick = onClose) { Icon(KasaneIcons.Close, "Close playlist picker") }
         }
         state.track?.let { track ->
             Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
@@ -74,7 +71,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
                     .heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (playlist.artwork != null) TrackArtwork(playlist.artwork, Modifier.size(44.dp))
-                    else Icon(Icons.AutoMirrored.Filled.PlaylistPlay, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp))
+                    else Icon(KasaneIcons.PlaylistPlay, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(playlist.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, color = if (playlist.alreadyAdded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
@@ -87,7 +84,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
                         }, style = MaterialTheme.typography.labelMediumMuted, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                    else if (playlist.alreadyAdded) Icon(Icons.Default.Check, "Already in playlist", tint = MaterialTheme.colorScheme.primary)
+                    else if (playlist.alreadyAdded) Icon(KasaneIcons.Check, "Already in playlist", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }

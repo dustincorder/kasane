@@ -1,4 +1,5 @@
 package cord.kasane.ui.components
+import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,19 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Air
-import androidx.compose.material.icons.outlined.AutoAwesomeMotion
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CenterFocusStrong
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Spa
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -83,13 +71,13 @@ val Mood.shortDescription: String
 
 val Mood.icon: ImageVector
     get() = when (this) {
-        Mood.ENERGETIC -> Icons.Outlined.Bolt
-        Mood.RELAXED -> Icons.Outlined.Spa
-        Mood.MELANCHOLIC -> Icons.Outlined.WaterDrop
-        Mood.EUPHORIC -> Icons.Outlined.WbSunny
-        Mood.AGGRESSIVE -> Icons.Outlined.LocalFireDepartment
-        Mood.ATMOSPHERIC -> Icons.Outlined.Air
-        Mood.FOCUSED -> Icons.Outlined.CenterFocusStrong
+        Mood.ENERGETIC -> KasaneIcons.Bolt
+        Mood.RELAXED -> KasaneIcons.Spa
+        Mood.MELANCHOLIC -> KasaneIcons.WaterDrop
+        Mood.EUPHORIC -> KasaneIcons.Sun
+        Mood.AGGRESSIVE -> KasaneIcons.Flame
+        Mood.ATMOSPHERIC -> KasaneIcons.Wind
+        Mood.FOCUSED -> KasaneIcons.Target
     }
 
 data class MoodShare(
@@ -209,10 +197,10 @@ fun SessionMoodChip(
     val contentColor = if (manual) colors.onPrimaryContainer else colors.onSurface
     val iconTint = if (manual) colors.primary else colors.onSurfaceVariant
     val leadIcon = when {
-        manual && summary.isMixed -> Icons.Outlined.Tune
+        manual && summary.isMixed -> KasaneIcons.Tune
         summary.components.size == 1 -> summary.components.first().mood.icon
-        summary.isMixed -> Icons.Outlined.AutoAwesomeMotion
-        else -> Icons.Outlined.GraphicEq
+        summary.isMixed -> KasaneIcons.SparklesMotion
+        else -> KasaneIcons.GraphicEq
     }
 
     Surface(
@@ -258,7 +246,7 @@ fun SessionMoodChip(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = KasaneIcons.Close,
                         contentDescription = "Reset mood to automatic",
                         tint = contentColor.copy(alpha = 0.8f),
                         modifier = Modifier.size(14.dp),
@@ -395,7 +383,7 @@ fun MoodSelectorContent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = if (manual) Icons.Outlined.Tune else Icons.Outlined.GraphicEq,
+                        imageVector = if (manual) KasaneIcons.Tune else KasaneIcons.GraphicEq,
                         contentDescription = null,
                         tint = colors.primary,
                         modifier = Modifier.size(20.dp),
@@ -419,7 +407,7 @@ fun MoodSelectorContent(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(34.dp),
                         ) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(KasaneIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Auto", style = MaterialTheme.typography.labelMedium)
                         }
