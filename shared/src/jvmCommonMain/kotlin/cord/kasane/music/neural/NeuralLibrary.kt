@@ -17,14 +17,19 @@ class NeuralLibrary(
     private val offline: () -> Boolean,
 ) : NeuralControl {
     private val store = NeuralModelStore(client, root)
+    private val vadStore = NeuralModelStore(client, root, NeuralModelPack.FIRERED_VAD)
     private val cache = File(root, "results")
     private val results = ConcurrentHashMap<String, NeuralFeatures>()
     private val keys get() = results.keys
     private val keyMemo = ConcurrentHashMap<String, String>()
     private val lock = Mutex()
+    private val vadLock = Mutex()
     @Volatile private var active: Musicnn? = null
+    @Volatile private var activeVad: FireRedVad? = null
     private var idleReleaseJob: Job? = null
+    private var vadIdleReleaseJob: Job? = null
     override val state = MutableStateFlow(PackState())
+    override val vadState = MutableStateFlow(PackState())
     private val version = store.pack.version + ":mono22050-structure-v2"
     private fun key(id: String): String = keyMemo.getOrPut(id) {
         if (keyMemo.size > 8192) keyMemo.clear()
@@ -44,6 +49,12 @@ class NeuralLibrary(
             if (store.isInstalled() && !store.verifyInstalled()) {
                 store.setEnabled(false)
                 error("Invalid weights")
+            }
+        }
+        vadCommand(initializing = true) {
+            if (vadStore.isInstalled() && !vadStore.verifyInstalled()) {
+                vadStore.setEnabled(false)
+                error("Invalid FireRedVAD weights")
             }
         }
     }
@@ -91,6 +102,69 @@ class NeuralLibrary(
         keys.clear()
         keyMemo.clear()
         check(cache.deleteRecursively() && !store.isInstalled())
+    }
+
+    private fun vadCommand(initializing: Boolean = false, action: suspend () -> Unit) {
+        vadState.update {
+            if (it.busy && !initializing) return
+            it.copy(busy = true, enabled = false, error = null)
+        }
+        vadIdleReleaseJob?.cancel()
+        activeVad?.close()
+        activeVad = null
+        scope.launch(Dispatchers.IO) {
+            try {
+                vadLock.withLock { action() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                vadState.update { it.copy(error = "Could not update FireRedVAD. Check storage, connection and file integrity.") }
+            } finally {
+                vadState.update {
+                    it.copy(
+                        installed = vadStore.isInstalled(),
+                        enabled = vadStore.isEnabled(),
+                        busy = false,
+                        progress = null,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun downloadVad() = vadCommand {
+        check(!offline())
+        vadStore.download { done, total ->
+            check(!offline())
+            vadState.update { it.copy(progress = done.toFloat() / total) }
+        }
+    }
+
+    override fun enableVad(value: Boolean) = vadCommand {
+        if (value) check(vadStore.verifyInstalled())
+        vadStore.setEnabled(value)
+        check(vadStore.isEnabled() == value)
+    }
+
+    override fun deleteVad() = vadCommand {
+        vadStore.setEnabled(false)
+        vadStore.delete()
+        check(!vadStore.isInstalled())
+    }
+
+    override suspend fun detectVocals(pcm16k: FloatArray, offsetSec: Float): List<cord.kasane.music.analysis.VocalSection>? {
+        if (!vadState.value.enabled || pcm16k.size < 400) return null
+        return vadLock.withLock {
+            if (!vadStore.isEnabled()) return@withLock null
+            vadIdleReleaseJob?.cancel()
+            val instance = activeVad ?: FireRedVad(vadStore).also { activeVad = it }
+            val result = runCatching { instance.detectVocals(pcm16k, offsetSec) }.getOrNull()
+            vadIdleReleaseJob = scope.launch(Dispatchers.IO) {
+                delay(20_000)
+                vadLock.withLock { activeVad?.releaseSession() }
+            }
+            result
+        }
     }
 
     override fun needs(id: String) = state.value.enabled && key(id) !in keys

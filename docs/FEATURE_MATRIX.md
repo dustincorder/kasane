@@ -10,6 +10,7 @@ ownership information. Smart Mix mood changes and Automix transition quality rem
 
 Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
 analysis and separate versioned cache. Optional acoustic and mood signals for Smart Mix and offline recommendations.
+Optional FireRedVAD (`Mazino0/fire-red-streaming-vad-onnx`, 2.21 MB, Apache-2.0): UNIT-TESTED & wired on Android and Desktop via `NeuralLibrary` + `AnalysisOrchestrator` (`refineVocalsFromExcerpts`) for Automix vocal-conflict detection.
 Android's PCM tap checks the DSP result independently of the neural result. Both clients
 reuse fixed FFT coefficients for DSP and MusiCNN. See [analysis performance](architecture/neural-analysis.md#offline-playback-cpu).
 

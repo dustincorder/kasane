@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Design System & Icons (`Kasane Studio`):
+  - Replaced Material 3 Expressive surfaces, shapes, and springs with the Linear × Raycast-inspired
+    **Kasane Studio** design system (`Obsidian` dark / `Porcelain` light, `1 dp` hairlines, tight
+    `4–14 dp` radii, tabular numerals, crisp high-damping springs) and exported platform-agnostic
+    tokens to `docs/design-tokens.json`.
+  - Replaced `material-icons-extended` across `:ui`, `:app`, and `:desktop` with custom
+    Lucide/Phosphor-style `KasaneIcons` (`ImageVector` set).
+- Build Size & Minification:
+  - Enabled Android R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) with narrow keep rules,
+    added `-PkasaneAbi=<abi>` / `arm64-v8a` release APK output (33 MB universal / 13 MB `arm64-v8a`),
+    enabled Desktop ProGuard (`createReleaseDistributable`, 65 MB `.tar.gz` vs 121.5 MB baseline),
+    and restricted Desktop ONNX Runtime native packaging to the target host OS/arch.
+- Neural Vocal Detection (`FireRedVAD`):
+  - Added optional `FireRedVAD` streaming ONNX vocal-activity pack (2.21 MB, Apache-2.0) with
+    80-dim Kaldi log-mel fbank + CMVN + hysteresis segmentation to refine `TrackAnalysis.vocalSections`
+    for Automix transitions.
 - Network & Proxy (Android & Desktop):
   - Added configurable per-app HTTP / SOCKS5 proxy support (`Settings -> General -> Network & proxy`)
     with routing scopes (`All`, `YouTube only`, `API only`), custom bypass domains (automatic

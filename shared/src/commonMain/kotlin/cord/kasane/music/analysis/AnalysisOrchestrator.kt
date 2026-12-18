@@ -158,7 +158,8 @@ class AnalysisOrchestrator(
             val fastExcerpts = if (cached != null && cached.durationSec >= 15f && job.decodeExcerpts != null) {
                 runCatching {
                     job.decodeExcerpts.invoke(job.trackId, cached.durationSec) {
-                        job.trackId in cancelled || job.trackId in preempted || neural?.state?.value?.enabled != true
+                        job.trackId in cancelled || job.trackId in preempted ||
+                            (neural?.state?.value?.enabled != true && neural?.vadState?.value?.enabled != true)
                     }
                 }.getOrNull()
             } else null
@@ -176,12 +177,22 @@ class AnalysisOrchestrator(
                     }
                     continue
                 }
-                onReused(job.trackId)
-                if (!wasCancelled && !wasPreempted) neural?.process(job.trackId, fastExcerpts)
+                if (!wasCancelled && !wasPreempted) {
+                    val refined = refineVocalsFromExcerpts(cached, fastExcerpts)
+                    if (refined != null) {
+                        onResult(job.trackId, refined)
+                    } else {
+                        onReused(job.trackId)
+                    }
+                    neural?.process(job.trackId, fastExcerpts)
+                } else {
+                    onReused(job.trackId)
+                }
                 continue
             }
             val analyzer = if (reuse) null else StreamingAnalyzer(sampleRate)
-            val clip = if (neural?.needs(job.trackId) == true) cord.kasane.music.neural.MusicExcerpts(sampleRate) else null
+            val needVad = neural?.vadState?.value?.enabled == true
+            val clip = if (neural?.needs(job.trackId) == true || needVad) cord.kasane.music.neural.MusicExcerpts(sampleRate) else null
             var failed = false
             try {
                 if (!job.decode({ block ->
@@ -189,7 +200,7 @@ class AnalysisOrchestrator(
                         clip?.feed(block)
                     },
                         { job.trackId in cancelled || job.trackId in preempted ||
-                            (reuse && neural?.state?.value?.enabled != true) })) failed = true
+                            (reuse && neural?.state?.value?.enabled != true && !needVad) })) failed = true
             } catch (_: Throwable) { failed = true }
             runningTrackId = null
             runningJob = null
@@ -206,8 +217,14 @@ class AnalysisOrchestrator(
             }
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
             if (cached != null) {
-                onReused(job.trackId)
-                if (!failed && !wasCancelled && !wasPreempted) clip?.select(cached)?.let { neural?.process(job.trackId, it) }
+                val selected = if (!failed && !wasCancelled && !wasPreempted) clip?.select(cached) else null
+                val refined = if (selected != null) refineVocalsFromExcerpts(cached, selected) else null
+                if (refined != null) {
+                    onResult(job.trackId, refined)
+                } else {
+                    onReused(job.trackId)
+                }
+                if (selected != null) neural?.process(job.trackId, selected)
                 continue
             }
             val result = if (!failed && !wasCancelled) analyzer?.result() else null
@@ -219,10 +236,37 @@ class AnalysisOrchestrator(
             val poisoned = result != null && expected > 0 && result.durationSec > 0 &&
                 kotlin.math.abs(result.durationSec - expected) > maxOf(6.0, expected * 0.08)
             if (result != null && !poisoned) {
-                onResult(job.trackId, result)
-                clip?.select(result)?.let { neural?.process(job.trackId, it) }
+                val selected = clip?.select(result)
+                val finalResult = (if (selected != null) refineVocalsFromExcerpts(result, selected) else null) ?: result
+                onResult(job.trackId, finalResult)
+                if (selected != null && neural?.needs(job.trackId) == true) neural.process(job.trackId, selected)
             }
             else onFailure(job.trackId)
         }
+    }
+
+    /**
+     * Maps FireRedVAD detections from the intro/mid/outro 3-second 16 kHz excerpts back onto
+     * [analysis]'s real track timeline so Automix cue selection sees accurate intro/outro vocals.
+     */
+    private suspend fun refineVocalsFromExcerpts(analysis: TrackAnalysis, excerpts16k: FloatArray): TrackAnalysis? {
+        if (neural?.vadState?.value?.enabled != true) return null
+        val chunk = 48_000 // 3 s at 16 kHz
+        if (excerpts16k.size < chunk) return null
+        val dur = analysis.durationSec
+        val offsets: List<Float> = when (excerpts16k.size) {
+            96_000 -> listOf(0f, (dur - 3f).coerceAtLeast(0f))
+            144_000 -> listOf(0f, (dur * 0.5f - 1.5f).coerceAtLeast(0f), (dur - 3f).coerceAtLeast(0f))
+            else -> listOf(0f)
+        }
+        val detected = mutableListOf<VocalSection>()
+        for ((idx, off) in offsets.withIndex()) {
+            val from = idx * chunk
+            val to = minOf(from + chunk, excerpts16k.size)
+            if (to - from < 400) continue
+            val slice = excerpts16k.copyOfRange(from, to)
+            neural.detectVocals(slice, offsetSec = off)?.let { detected += it }
+        }
+        return analysis.copy(vocalSections = detected)
     }
 }
