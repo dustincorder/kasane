@@ -1570,3 +1570,9 @@ pressing'а не масштабируется — если для какого-�
 - За окном (pos 170.5с > window end 169.5с): `no-mix … fade window passed (pos=170,5s > window end 169,5s, likely seeked past) — plain natural end` — честная деградация с точной причиной в логе
 
 **Остаток**: живой before/after лог smart-пиков на стенде не снят (queue-end ждёт ~20 мин воспроизведения); механизм доказан юнитом на engine-уровне. Косвенное: analysis=3.1s poisoned entry Fdu3r на стенде — старая запись кэша, honest fallback работает.
+
+## KI-106 — Android 10+ W^X: встроенный `sing-box` требует `arm64-singbox` APK
+
+- **Ограничение платформы**: начиная с Android 10 (API 29+, `targetSdk >= 29`), SELinux запрещает `execve()` для бинарников, скачанных приложением в `filesDir`.
+- **Решение**: встроенный `sing-box` (`libsingbox.so` в `jniLibs/arm64-v8a`) поставляется в отдельном релизном артефакте `kasane-android-arm64-singbox-*` (извлекается системой в `nativeLibraryDir` с правами на исполнение). Облегчённые lean APK (`kasane-android-*`, `kasane-android-arm64-*`) не несут `libsingbox.so` внутри, но работают с внешним `sing-box` / NekoBox / qWDTT через режим `SOCKS5` / `HTTP`.
+

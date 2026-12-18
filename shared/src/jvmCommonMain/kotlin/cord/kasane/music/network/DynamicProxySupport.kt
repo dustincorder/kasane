@@ -20,18 +20,23 @@ import java.util.concurrent.TimeUnit
  */
 class DynamicProxySelector(
     private val config: () -> ProxyConfig,
+    private val singBoxPort: () -> Int?,
 ) : ProxySelector() {
+    constructor(config: () -> ProxyConfig) : this(config, { null })
     override fun select(uri: URI?): List<Proxy> {
         val cfg = config().sanitized()
         if (!cfg.isActive) return NO_PROXY_LIST
         val host = uri?.host ?: return NO_PROXY_LIST
         if (!cfg.shouldProxyHost(host)) return NO_PROXY_LIST
-        val type = when (cfg.mode) {
-            ProxyMode.DIRECT -> return NO_PROXY_LIST
-            ProxyMode.HTTP -> Proxy.Type.HTTP
-            ProxyMode.SOCKS5 -> Proxy.Type.SOCKS
+        return when (cfg.mode) {
+            ProxyMode.DIRECT -> NO_PROXY_LIST
+            ProxyMode.HTTP -> listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(cfg.host, cfg.port)))
+            ProxyMode.SOCKS5 -> listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved(cfg.host, cfg.port)))
+            ProxyMode.SING_BOX -> {
+                val localPort = singBoxPort()?.takeIf { it in 1024..65535 } ?: cfg.singBoxLocalPort
+                listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved("127.0.0.1", localPort)))
+            }
         }
-        return listOf(Proxy(type, InetSocketAddress.createUnresolved(cfg.host, cfg.port)))
     }
 
     override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {
@@ -74,7 +79,13 @@ fun installSocksAuthenticator(config: () -> ProxyConfig) {
 }
 
 fun OkHttpClient.Builder.applyDynamicProxy(config: () -> ProxyConfig): OkHttpClient.Builder =
-    proxySelector(DynamicProxySelector(config))
+    applyDynamicProxy(config) { null }
+
+fun OkHttpClient.Builder.applyDynamicProxy(
+    config: () -> ProxyConfig,
+    singBoxPort: () -> Int?,
+): OkHttpClient.Builder =
+    proxySelector(DynamicProxySelector(config, singBoxPort))
         .proxyAuthenticator(dynamicProxyAuthenticator(config))
 
 data class ProxyProbeResult(
@@ -90,15 +101,23 @@ suspend fun testProxyConnection(
     baseClient: OkHttpClient,
     config: ProxyConfig,
     probeUrl: String = "https://music.youtube.com/generate_204",
+    singBoxPort: Int? = null,
 ): ProxyProbeResult {
     val clean = config.sanitized()
-    if (clean.mode != ProxyMode.DIRECT && !clean.isActive) {
+    if (clean.mode == ProxyMode.SING_BOX) {
+        if (clean.singBoxProfile.isEmpty()) {
+            return ProxyProbeResult(false, "Paste a sing-box share URI or JSON config first.")
+        }
+        if (singBoxPort == null) {
+            return ProxyProbeResult(false, "sing-box core is not running yet. Save & start sing-box first.")
+        }
+    } else if (clean.mode != ProxyMode.DIRECT && !clean.isActive) {
         return ProxyProbeResult(false, "Enter a valid proxy host and port (1–65535).")
     }
     val probeClient = baseClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
-        .applyDynamicProxy { clean }
+        .applyDynamicProxy({ clean }, { singBoxPort })
         .build()
     installSocksAuthenticator { clean }
     val startMs = System.currentTimeMillis()
@@ -107,7 +126,11 @@ suspend fun testProxyConnection(
         probeClient.newCall(req).awaitResponse().use { res ->
             val ms = System.currentTimeMillis() - startMs
             if (res.code in 200..399) {
-                val via = if (clean.mode == ProxyMode.DIRECT) "direct" else "${clean.mode.key}://${clean.host}:${clean.port}"
+                val via = when (clean.mode) {
+                    ProxyMode.DIRECT -> "direct"
+                    ProxyMode.SING_BOX -> "sing-box (127.0.0.1:${singBoxPort ?: clean.singBoxLocalPort})"
+                    else -> "${clean.mode.key}://${clean.host}:${clean.port}"
+                }
                 ProxyProbeResult(true, "Connected via $via (HTTP ${res.code}, ${ms} ms).")
             } else {
                 ProxyProbeResult(false, "Server returned HTTP ${res.code}.")

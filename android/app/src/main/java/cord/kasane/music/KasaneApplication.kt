@@ -72,6 +72,10 @@ class KasaneApplication : Application() {
     lateinit var httpClient: okhttp3.OkHttpClient
         private set
 
+    /** Built-in sing-box core supervisor (active on +singbox builds). */
+    lateinit var singBox: cord.kasane.music.network.SingBoxProcessRunner
+        private set
+
     lateinit var accountRepository: cord.kasane.music.auth.AccountRepository
         private set
 
@@ -117,6 +121,18 @@ class KasaneApplication : Application() {
         ).addMigrations(KasaneDatabase.MIGRATION_1_2, KasaneDatabase.MIGRATION_2_3, KasaneDatabase.MIGRATION_3_4, KasaneDatabase.MIGRATION_4_5, KasaneDatabase.MIGRATION_5_6, KasaneDatabase.MIGRATION_6_7, KasaneDatabase.MIGRATION_7_8, KasaneDatabase.MIGRATION_8_9, KasaneDatabase.MIGRATION_9_10, KasaneDatabase.MIGRATION_10_11, KasaneDatabase.MIGRATION_11_12).build()
 
         cord.kasane.music.network.installSocksAuthenticator { settings.proxyConfig.value }
+        val bundledSingBox = java.io.File(applicationInfo.nativeLibraryDir, "libsingbox.so")
+            .takeIf { it.isFile && it.canExecute() }
+        singBox = cord.kasane.music.network.SingBoxProcessRunner(
+            rootDir = filesDir,
+            scope = applicationScope,
+            downloadClient = null,
+            offline = { settings.offlineOnly.value },
+            bundledBinary = bundledSingBox,
+            canDownload = false,
+            unsupportedReason = "Built-in sing-box core is not included in the lean APK. Install the arm64 +singbox APK from GitHub Releases, or use SOCKS5 mode with external sing-box / NekoBox / qWDTT.",
+            onReady = { if (::httpClient.isInitialized) httpClient.connectionPool.evictAll() },
+        )
         httpClient = okhttp3.OkHttpClient.Builder()
             .apply {
                 if (BuildConfig.UPDATE_CHANNEL == "nightly")
@@ -124,11 +140,16 @@ class KasaneApplication : Application() {
             }
             .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .applyDynamicProxy { settings.proxyConfig.value }
+            .applyDynamicProxy(
+                config = { settings.proxyConfig.value },
+                singBoxPort = { singBox.state.value.activePort },
+            )
             .addInterceptor(cord.kasane.music.offline.OfflineGateInterceptor { settings.offlineOnly.value })
             .build()
+        Runtime.getRuntime().addShutdownHook(Thread { runCatching { singBox.close() } })
         applicationScope.launch {
-            settings.proxyConfig.drop(1).collect {
+            settings.proxyConfig.collect { cfg ->
+                singBox.apply(cfg)
                 httpClient.connectionPool.evictAll()
             }
         }

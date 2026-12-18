@@ -11,6 +11,10 @@ on:
         default: all
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - "LICENSE"
     tags:
       - "v*-nightly"
 
@@ -201,16 +205,15 @@ jobs:
             fi
           fi
 
-      - run: |
+      - name: Build lean APKs (universal + arm64-v8a)
+        run: |
           if [ "${{ needs.prepare.outputs.channel }}" = nightly ]; then
-            ./gradlew -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
-            ./gradlew -PkasaneAbi=arm64-v8a -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
+            ./gradlew --no-daemon -PkasaneAbiSplits=true -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
           else
-            ./gradlew -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
-            ./gradlew -PkasaneAbi=arm64-v8a -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
+            ./gradlew --no-daemon -PkasaneAbiSplits=true -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
           fi
 
-      - name: Collect APK
+      - name: Collect lean APKs
         working-directory: .
         run: |
           set -eu
@@ -218,11 +221,13 @@ jobs:
           CH="${{ needs.prepare.outputs.channel }}"
           if [ "$CH" = nightly ]; then
             DIR="android/app/build/outputs/apk/nightlyRelease"
-            SRC="$DIR/app-nightlyRelease.apk"
+            SRC="$DIR/app-universal-nightlyRelease.apk"
+            [ -f "$SRC" ] || SRC="$DIR/app-nightlyRelease.apk"
             ARM="$DIR/app-arm64-v8a-nightlyRelease.apk"
           else
             DIR="android/app/build/outputs/apk/release"
-            SRC="$DIR/app-release.apk"
+            SRC="$DIR/app-universal-release.apk"
+            [ -f "$SRC" ] || SRC="$DIR/app-release.apk"
             ARM="$DIR/app-arm64-v8a-release.apk"
           fi
           [ -f "$SRC" ] || { echo "expected APK at $SRC" >&2; exit 1; }
@@ -233,6 +238,37 @@ jobs:
           if [ -f "$ARM" ]; then
             cp "$ARM" "dist/kasane-android-arm64-${V}${SUFFIX}.apk"
           fi
+
+      - name: Build arm64 +singbox APK
+        working-directory: .
+        run: |
+          set -eu
+          SB_VER="1.14.9"
+          SB_SHA="b938e6e136bcf461d0c805a7f97499ee2cb19182df27d8f3af678a4601709b00"
+          TMP_TGZ="$(mktemp)"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_TGZ" "$TMP_DIR" android/app/src/main/jniLibs/arm64-v8a/libsingbox.so' EXIT
+          curl -fsSL --retry 3 -o "$TMP_TGZ" \
+            "https://github.com/SagerNet/sing-box/releases/download/v${SB_VER}/sing-box-${SB_VER}-android-arm64.tar.gz"
+          echo "${SB_SHA}  ${TMP_TGZ}" | sha256sum --check
+          tar -xzf "$TMP_TGZ" -C "$TMP_DIR"
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          cp "$TMP_DIR/sing-box-${SB_VER}-android-arm64/sing-box" android/app/src/main/jniLibs/arm64-v8a/libsingbox.so
+          chmod 755 android/app/src/main/jniLibs/arm64-v8a/libsingbox.so
+
+          V="${{ needs.prepare.outputs.version }}"
+          CH="${{ needs.prepare.outputs.channel }}"
+          SUFFIX=""; [ "$CH" = nightly ] && SUFFIX="-nightly"
+          [ "${{ steps.sign.outputs.signed }}" = ci ] && SUFFIX="$SUFFIX-ci"
+          cd android
+          if [ "$CH" = nightly ]; then
+            ./gradlew --no-daemon -PkasaneAbi=arm64-v8a -PkasaneNightlyRun=${{ github.run_number }} -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleNightlyRelease
+            cp "app/build/outputs/apk/nightlyRelease/app-arm64-v8a-nightlyRelease.apk" "../dist/kasane-android-arm64-singbox-${V}${SUFFIX}.apk"
+          else
+            ./gradlew --no-daemon -PkasaneAbi=arm64-v8a -PkasaneBuildTag=${{ needs.prepare.outputs.tag }} :app:assembleRelease
+            cp "app/build/outputs/apk/release/app-arm64-v8a-release.apk" "../dist/kasane-android-arm64-singbox-${V}${SUFFIX}.apk"
+          fi
+          cd ..
           ls -la dist/
 
       - uses: actions/upload-artifact@v4

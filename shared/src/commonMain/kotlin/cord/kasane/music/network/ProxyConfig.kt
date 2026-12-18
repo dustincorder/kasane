@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 enum class ProxyMode(val key: String) {
     DIRECT("direct"),
     HTTP("http"),
-    SOCKS5("socks5");
+    SOCKS5("socks5"),
+    SING_BOX("singbox");
 
     companion object {
         fun fromKey(key: String?): ProxyMode = entries.firstOrNull { it.key == key } ?: DIRECT
@@ -40,15 +41,25 @@ data class ProxyConfig(
     val password: String = "",
     val scope: ProxyScope = ProxyScope.ALL,
     val bypassHosts: String = "",
+    val singBoxProfile: String = "",
+    val singBoxLocalPort: Int = 20808,
+    val singBoxCustomBinary: String = "",
 ) {
     val isActive: Boolean
-        get() = mode != ProxyMode.DIRECT && host.trim().isNotEmpty() && port in 1..65535
+        get() = when (mode) {
+            ProxyMode.DIRECT -> false
+            ProxyMode.HTTP, ProxyMode.SOCKS5 -> host.trim().isNotEmpty() && port in 1..65535
+            ProxyMode.SING_BOX -> singBoxProfile.trim().isNotEmpty() && singBoxLocalPort in 1024..65535
+        }
 
     fun sanitized(): ProxyConfig = copy(
         host = host.trim(),
         port = if (port in 1..65535) port else 10808,
         username = username.trim(),
         bypassHosts = bypassHosts.trim(),
+        singBoxProfile = singBoxProfile.trim(),
+        singBoxLocalPort = if (singBoxLocalPort in 1024..65535) singBoxLocalPort else 20808,
+        singBoxCustomBinary = singBoxCustomBinary.trim(),
     )
 
     fun shouldProxyHost(rawHost: String?): Boolean {
@@ -66,6 +77,7 @@ data class ProxyConfig(
         val XRAY_LOCAL = ProxyConfig(mode = ProxyMode.SOCKS5, host = "127.0.0.1", port = 10808)
         val MIHOMO_LOCAL = ProxyConfig(mode = ProxyMode.HTTP, host = "127.0.0.1", port = 7890)
         val SINGBOX_LOCAL = ProxyConfig(mode = ProxyMode.SOCKS5, host = "127.0.0.1", port = 2080)
+        val QWDTT_LOCAL = ProxyConfig(mode = ProxyMode.SOCKS5, host = "127.0.0.1", port = 1080)
 
         private val YOUTUBE_DOMAINS = listOf(
             "youtube.com",
@@ -140,6 +152,7 @@ data class ProxyConfig(
         private fun defaultPort(mode: ProxyMode): Int = when (mode) {
             ProxyMode.HTTP -> 7890
             ProxyMode.SOCKS5, ProxyMode.DIRECT -> 10808
+            ProxyMode.SING_BOX -> 20808
         }
 
         private fun matchesDomain(host: String, domain: String): Boolean =

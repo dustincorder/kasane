@@ -41,13 +41,36 @@ class DesktopApp(
     init {
         cord.kasane.music.network.installSocksAuthenticator { settings.prefs.value.proxy }
     }
-    val http: OkHttpClient = with(cord.kasane.music.network.DynamicProxySelector { settings.prefs.value.proxy }) {
+    private val singBoxDownloadHttp: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
+        }.build()
+    lateinit var singBox: cord.kasane.music.network.SingBoxProcessRunner
+        private set
+    val http: OkHttpClient = with(
+        cord.kasane.music.network.DynamicProxySelector(
+            config = { settings.prefs.value.proxy },
+            singBoxPort = { if (::singBox.isInitialized) singBox.state.value.activePort else null },
+        )
+    ) {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
             .proxySelector(this)
             .proxyAuthenticator(cord.kasane.music.network.dynamicProxyAuthenticator { settings.prefs.value.proxy })
             .addInterceptor { chain ->
                 if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
             }.build()
+    }
+    init {
+        singBox = cord.kasane.music.network.SingBoxProcessRunner(
+            rootDir = root,
+            scope = scope,
+            downloadClient = singBoxDownloadHttp,
+            offline = { settings.prefs.value.offlineOnly },
+            canDownload = true,
+            onReady = { http.connectionPool.evictAll() },
+        )
     }
     /** One client identity for everything that carries the account's cookies: catalog, player, watch pings. */
     private val clientProfile = cord.kasane.music.provider.deviceClientProfile(
@@ -145,7 +168,8 @@ class DesktopApp(
         }
         backgroundWork.start()
         scope.launch {
-            settings.prefs.map { it.proxy }.distinctUntilChanged().drop(1).collect {
+            settings.prefs.map { it.proxy }.distinctUntilChanged().collect { proxy ->
+                singBox.apply(proxy)
                 http.connectionPool.evictAll()
             }
         }
@@ -259,6 +283,7 @@ class DesktopApp(
     private val shutdownHook = Thread({
         runCatching { engine.close() }
         runCatching { analysis.close() }
+        runCatching { singBox.close() }
         runCatching { ProcessHandle.current().descendants().forEach { it.destroyForcibly() } }
     }, "kasane-shutdown")
 
@@ -317,7 +342,9 @@ class DesktopApp(
         runCatching { verifier.close() }
         runCatching { likes.close() }
         runCatching { proxy.close() }
+        runCatching { singBox.close() }
         runCatching { scope.cancel() }
         runCatching { http.dispatcher.executorService.shutdown() }
+        runCatching { singBoxDownloadHttp.dispatcher.executorService.shutdown() }
     }
 }

@@ -214,7 +214,15 @@ fun SettingsScreen(
                 cord.kasane.ui.screens.ProxySection(
                     config = prefs.proxy,
                     onSave = app.settings::setProxy,
-                    onTest = { cfg -> cord.kasane.music.network.testProxyConnection(app.http, cfg).summary },
+                    onTest = { cfg ->
+                        cord.kasane.music.network.testProxyConnection(
+                            baseClient = app.http,
+                            config = cfg,
+                            singBoxPort = app.singBox.state.value.activePort,
+                        ).summary
+                    },
+                    singBox = app.singBox,
+                    showCustomBinaryPath = true,
                 )
             }
         }

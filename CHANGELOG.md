@@ -19,6 +19,12 @@
     80-dim Kaldi log-mel fbank + CMVN + hysteresis segmentation to refine `TrackAnalysis.vocalSections`
     for Automix transitions.
 - Network & Proxy (Android & Desktop):
+  - Added built-in `sing-box` core support (`ProxyMode.SING_BOX`) with URI parsing (`vless://`
+    with Reality/XTLS-Vision/WS/gRPC/HTTPUpgrade, `hysteria2://`/`hy2://`, `tuic://`, `trojan://`,
+    `ss://`, `vmess://`, `anytls://`) and raw `sing-box` JSON configs, `qWDTT / TURN` local SOCKS5
+    preset (`127.0.0.1:1080`), on-demand SHA-256-verified Desktop binary download (`v1.14.9`),
+    custom/PATH binary fallback, and an `arm64 +singbox` Android APK build variant.
+  - Added `paths-ignore` for docs/Markdown and single-pass `-PkasaneAbiSplits=true` in CI.
   - Added configurable per-app HTTP / SOCKS5 proxy support (`Settings -> General -> Network & proxy`)
     with routing scopes (`All`, `YouTube only`, `API only`), custom bypass domains (automatic
     localhost/LAN bypass), local-core presets (Xray, Mihomo, sing-box), URI paste, and live

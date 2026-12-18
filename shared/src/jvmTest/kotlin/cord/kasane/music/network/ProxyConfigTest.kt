@@ -116,4 +116,30 @@ class ProxyConfigTest {
             assertTrue(recorded.requestLine.contains("music.youtube.com"))
         }
     }
+
+    @Test fun singBoxModeRoutesFailClosedToLocalSocksAndRespectsScope() {
+        var activePort: Int? = null
+        val cfg = ProxyConfig(
+            mode = ProxyMode.SING_BOX,
+            singBoxProfile = "vless://11111111-2222-3333-4444-555555555555@edge.example.com:443?security=tls",
+            singBoxLocalPort = 20808,
+            scope = ProxyScope.YOUTUBE_ONLY,
+        )
+        val selector = DynamicProxySelector({ cfg }, { activePort })
+
+        // Even before activePort is published, fail-closed routes to singBoxLocalPort (never direct).
+        val pending = selector.select(URI("https://music.youtube.com/")).single()
+        assertEquals(Proxy.Type.SOCKS, pending.type())
+        assertEquals(20808, (pending.address() as InetSocketAddress).port)
+
+        // Once sing-box binds a dynamic/custom inbound port, selector follows it.
+        activePort = 21999
+        val running = selector.select(URI("https://music.youtube.com/")).single()
+        assertEquals(21999, (running.address() as InetSocketAddress).port)
+
+        // Scope & LAN bypass still apply.
+        assertEquals(Proxy.NO_PROXY, selector.select(URI("https://api.github.com/")).single())
+        assertEquals(Proxy.NO_PROXY, selector.select(URI("http://127.0.0.1:8080/")).single())
+        assertEquals(1080, ProxyConfig.QWDTT_LOCAL.port)
+    }
 }
