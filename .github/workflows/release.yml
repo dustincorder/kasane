@@ -425,59 +425,17 @@ jobs:
             }
           ' CHANGELOG.md || true)
 
+          SHORT_SHA=$(git rev-parse --short HEAD)
+
           {
             if [ -n "$UNRELEASED_NOTES" ]; then
-              echo "## Changelog"
+              echo "## Overview"
               echo
               echo "$UNRELEASED_NOTES"
               echo
             fi
 
-            echo "## What's Changed"
-            echo
-
-            COMMIT_COUNT=$(git rev-list --count --no-merges "${RANGE_ARGS[@]}" 2>/dev/null || echo 0)
-            if [ "$COMMIT_COUNT" -eq 0 ] && [ -n "$PREV_TAG" ]; then
-              echo "* Rebuild of \`${{ github.sha }}\` (no new commits since \`${PREV_TAG}\`)."
-              echo
-            else
-              FEAT_RE='^(feat(\(.*\))?:|Add |Support |Import |Implement )'
-              FIX_RE='^(fix(\(.*\))?:|Fix |Resolve |Reject |Prevent |Correct |Repair )'
-              FEATURES=$(git log "${RANGE_ARGS[@]}" --no-merges -i -E --grep="$FEAT_RE" --pretty=format:'* %s ([`%h`](https://github.com/'"$REPO"'/commit/%H))' || true)
-              FIXES=$(git log "${RANGE_ARGS[@]}" --no-merges -i -E --grep="$FIX_RE" --pretty=format:'* %s ([`%h`](https://github.com/'"$REPO"'/commit/%H))' || true)
-              OTHER=$(git log "${RANGE_ARGS[@]}" --no-merges -i -E --invert-grep --grep="$FEAT_RE" --grep="$FIX_RE" --pretty=format:'* %s ([`%h`](https://github.com/'"$REPO"'/commit/%H))' || true)
-
-              if [ -n "$FEATURES" ]; then
-                echo "### Features"
-                echo "$FEATURES"
-                echo
-              fi
-              if [ -n "$FIXES" ]; then
-                echo "### Bug Fixes"
-                echo "$FIXES"
-                echo
-              fi
-              if [ -n "$OTHER" ]; then
-                echo "### Other Changes"
-                echo "$OTHER"
-                echo
-              fi
-
-              echo "## Commits"
-              echo
-              git log "${RANGE_ARGS[@]}" --no-merges --pretty=format:'* [`%h`](https://github.com/'"$REPO"'/commit/%H) %s (%an)'
-              echo
-              echo
-            fi
-
-            if [ -n "$PREV_TAG" ]; then
-              echo "**Full Changelog**: https://github.com/$REPO/compare/${PREV_TAG}...${TAG}"
-              echo
-            fi
-
-            echo "---"
-            echo
-            echo "**Build:** \`Kasane $VERSION ($CHANNEL)\` from \`${{ github.sha }}\`"
+            echo "**Build:** \`Kasane $VERSION ($CHANNEL)\` ([\`$SHORT_SHA\`](https://github.com/$REPO/commit/${{ github.sha }}))"
             echo
             case "${{ needs.android.outputs.signed }}" in
               ci)
@@ -493,6 +451,27 @@ jobs:
                 ;;
             esac
             echo "See \`docs/MANUAL_ACCEPTANCE.md\` for the acceptance checklist."
+            echo
+
+            if [ -n "$PREV_TAG" ]; then
+              echo "## Changelog since [$PREV_TAG](https://github.com/$REPO/releases/tag/$PREV_TAG)"
+            else
+              echo "## Changelog"
+            fi
+            echo
+
+            COMMIT_COUNT=$(git rev-list --count --no-merges "${RANGE_ARGS[@]}" 2>/dev/null || echo 0)
+            if [ "$COMMIT_COUNT" -eq 0 ] && [ -n "$PREV_TAG" ]; then
+              echo "- Rebuild of [\`$SHORT_SHA\`](https://github.com/$REPO/commit/${{ github.sha }}) (no new commits since \`$PREV_TAG\`)."
+            else
+              git log "${RANGE_ARGS[@]}" --no-merges --pretty=format:'- [`%h`](https://github.com/'"$REPO"'/commit/%H) %s'
+              echo
+            fi
+
+            if [ -n "$PREV_TAG" ]; then
+              echo
+              echo "**Full Changelog**: https://github.com/$REPO/compare/${PREV_TAG}...${TAG}"
+            fi
           } > notes.md
 
       - name: Create or update release
