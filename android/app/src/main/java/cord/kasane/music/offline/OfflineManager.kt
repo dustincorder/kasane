@@ -340,10 +340,6 @@ class OfflineManager(
         // Transient markers survived the restart only as ids; re-arm them when the network is already up.
         if (hasNetwork()) resumeTransientFailures()
         while (scope.isActive) {
-            if (transientFailures.isNotEmpty() && hasNetwork() &&
-                OfflinePolicy.blockReason(offlineOnly, settings.wifiOnlyDownloads.value, isMetered(), true) == null) {
-                resumeTransientFailures()
-            }
             val next = dao.nextQueued()
             if (next == null) { trigger.receive(); continue }
             if (next.videoId in cancelledIds) {

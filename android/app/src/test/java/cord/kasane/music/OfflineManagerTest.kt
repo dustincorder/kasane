@@ -87,9 +87,9 @@ class OfflineManagerTest {
         db.close()
     }
 
-    private fun manager() = OfflineManager(app, db.audioDao(), db.trackDao(), stores, settings,
+    private fun manager(managerScope: CoroutineScope = scope) = OfflineManager(app, db.audioDao(), db.trackDao(), stores, settings,
         resolve = { resolveResult ?: throw IllegalStateException("resolve must not be called") },
-        network = dynamicFactory, http = OkHttpClient(), scope = scope)
+        network = dynamicFactory, http = OkHttpClient(), scope = managerScope)
 
     private fun setNetwork(up: Boolean) {
         val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -226,6 +226,8 @@ class OfflineManagerTest {
         manager.save(listOf(track))
         val failed = awaitRow(timeout = 45_000) { it?.audioState == AudioState.FAILED }
         assertNotNull("transient failures must still end as FAILED rows", failed)
+        delay(250)
+        assertEquals(AudioState.FAILED, db.audioDao().get(videoId)!!.audioState)
         assertNull(manager.local(videoId))
 
         resolveResult = ProgressiveStream(ResolvedAudioStream("https://x/v", 140, "audio/mp4", Long.MAX_VALUE, audio.size.toLong()), "TEST")
@@ -264,8 +266,10 @@ class OfflineManagerTest {
         // Simulate a killed process: bytes already written, row left mid-flight, new manager instance.
         val latch = CountDownLatch(1)
         upstream = DataSource.Factory { LatchedDataSource(latch, audio) }
-        manager().save(listOf(track))
+        val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        manager(firstScope).save(listOf(track))
         awaitRow { it?.audioState == AudioState.DOWNLOADING }
+        firstScope.cancel()
         db.audioDao().resetInterrupted()
         assertEquals(AudioState.QUEUED, db.audioDao().get(videoId)!!.audioState)
 
