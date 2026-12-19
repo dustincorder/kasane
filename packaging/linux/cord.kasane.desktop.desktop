@@ -6,5 +6,5 @@ Exec=kasane %U
 Icon=cord.kasane.desktop
 Categories=AudioVideo;Audio;Player;
 Terminal=false
-StartupWMClass=kasane
+StartupWMClass=kasane-compose
 StartupNotify=true

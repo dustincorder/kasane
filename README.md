@@ -36,6 +36,12 @@ For the Nightly pre-release channel:
 curl -fsSL https://raw.githubusercontent.com/dustincorder/kasane/main/scripts/install.sh | sh -s -- --nightly
 ```
 
+The script runs the release archive's own `install.sh` (see [Install Linux](#install-linux)), so the
+app lands in `~/.local/opt/kasane-compose` or `~/.local/opt/kasane-nightly`, the same place in-app
+updates write to, and adds a `kasane` / `kasane-nightly` command to `~/.local/bin`. Copies left in
+`~/.local/share/kasane*` by earlier versions of the script are removed together with their
+duplicate menu entry. Add `--uninstall` (with `--nightly` for that channel) to remove the app.
+
 **Windows (PowerShell, x86-64):**
 
 ```powershell

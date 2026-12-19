@@ -43,12 +43,14 @@ if [ "$PACKAGE" = "kasane-compose" ]; then
     APP_NAME="Kasane"
     DESKTOP_FILE="cord.kasane.desktop.desktop"
     WMCLASS="kasane-compose"
+    LEGACY_NAME="kasane"
 else
     # Can't be "$PACKAGE": the staged AppDir already takes that directory name.
     RUN_NAME="$PACKAGE-run"
     APP_NAME="Kasane Nightly"
     DESKTOP_FILE="cord.kasane.desktop.nightly.desktop"
     WMCLASS="$PACKAGE"
+    LEGACY_NAME="$PACKAGE"
 fi
 
 STAGE="$OUT/kasane-desktop-$VERSION"
@@ -83,6 +85,7 @@ PACKAGE="KASANE_PACKAGE_PLACEHOLDER"
 APP_NAME="KASANE_APPNAME_PLACEHOLDER"
 DESKTOP_FILE="KASANE_DESKTOP_PLACEHOLDER"
 WMCLASS="KASANE_WMCLASS_PLACEHOLDER"
+LEGACY_NAME="KASANE_LEGACY_PLACEHOLDER"
 
 HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 SRC="$HERE/$PACKAGE"
@@ -125,6 +128,29 @@ DESKTOP
 mkdir -p "$ICONS"
 cp -f "$SRC/lib/$PACKAGE.png" "$ICONS/$PACKAGE.png"
 
+# Earlier versions of the one-line installer (scripts/install.sh) kept a second copy under
+# <prefix>/share/<name> with its own <name>.desktop, so the menu listed the app twice and that copy
+# never received updates. Remove it now that this install exists; its command is kept and
+# repointed here. A copy that is still running is left until the next install.
+LEGACY_PREFIX="${KASANE_PREFIX:-$HOME/.local}"
+LEGACY_DIR="$LEGACY_PREFIX/share/$LEGACY_NAME"
+if [ -x "$LEGACY_DIR/$PACKAGE/bin/$PACKAGE-java" ]; then
+    if command -v pgrep >/dev/null 2>&1 && pgrep -f "$LEGACY_DIR/" >/dev/null 2>&1; then
+        echo "An older copy in $LEGACY_DIR is running; it will be removed on the next install."
+    else
+        rm -rf "$LEGACY_DIR"
+        echo "Removed the older copy in $LEGACY_DIR"
+    fi
+fi
+if [ -f "$APPS/$LEGACY_NAME.desktop" ] && grep -qF "$LEGACY_PREFIX/bin/$LEGACY_NAME" "$APPS/$LEGACY_NAME.desktop"; then
+    rm -f "$APPS/$LEGACY_NAME.desktop"
+fi
+LEGACY_BIN="$LEGACY_PREFIX/bin/$LEGACY_NAME"
+if [ -f "$LEGACY_BIN" ] && grep -qF "$LEGACY_DIR/" "$LEGACY_BIN"; then
+    printf '#!/bin/sh\nexec "%s" "$@"\n' "$DEST/bin/$PACKAGE-java" > "$LEGACY_BIN"
+    chmod +x "$LEGACY_BIN"
+fi
+
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APPS" >/dev/null 2>&1 || true
 fi
@@ -140,6 +166,7 @@ sed -i \
     -e "s|KASANE_APPNAME_PLACEHOLDER|$APP_NAME|g" \
     -e "s|KASANE_DESKTOP_PLACEHOLDER|$DESKTOP_FILE|g" \
     -e "s|KASANE_WMCLASS_PLACEHOLDER|$WMCLASS|g" \
+    -e "s|KASANE_LEGACY_PLACEHOLDER|$LEGACY_NAME|g" \
     "$STAGE/install.sh"
 chmod +x "$STAGE/install.sh"
 

@@ -54,23 +54,31 @@ case "$ARCH" in
     *) echo "Unsupported architecture: $ARCH (only x86_64 is published)." >&2; exit 1 ;;
 esac
 
+# Same names as the release archive's own install.sh (packaging/linux/stage-desktop.sh), which
+# this script runs: one install location and one desktop entry per channel, shared with in-app updates.
 if [ "$CHANNEL" = "nightly" ]; then
-    APP_NAME="Kasane Nightly"
-    BIN_NAME="kasane-nightly"
-    DESKTOP_ID="kasane-nightly.desktop"
+    PACKAGE="kasane-nightly"
+    DESKTOP_FILE="cord.kasane.desktop.nightly.desktop"
 else
-    APP_NAME="Kasane"
-    BIN_NAME="kasane"
-    DESKTOP_ID="kasane.desktop"
+    PACKAGE="kasane-compose"
+    DESKTOP_FILE="cord.kasane.desktop.desktop"
 fi
 
-INSTALL_DIR="$PREFIX/share/$BIN_NAME"
+bin_name() { if [ "$1" = "kasane-compose" ]; then echo "kasane"; else echo "$1"; fi; }
+
+OPT_HOME="${XDG_OPT_HOME:-$PREFIX/opt}"
 BIN_DIR="$PREFIX/bin"
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+ICONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
 
 if [ "$UNINSTALL" -eq 1 ]; then
-    rm -rf "$INSTALL_DIR" "$BIN_DIR/$BIN_NAME" "$APPS_DIR/$DESKTOP_ID"
-    echo "Removed $APP_NAME from $PREFIX."
+    BIN_NAME=$(bin_name "$PACKAGE")
+    rm -rf "${OPT_HOME:?}/${PACKAGE:?}"
+    rm -f "$APPS_DIR/$DESKTOP_FILE" "$ICONS_DIR/$PACKAGE.png" "$BIN_DIR/$BIN_NAME"
+    # Layout of earlier versions of this script: ~/.local/share/<name> plus <name>.desktop.
+    if [ -x "$PREFIX/share/$BIN_NAME/$PACKAGE/bin/$PACKAGE-java" ]; then rm -rf "$PREFIX/share/$BIN_NAME"; fi
+    rm -f "$APPS_DIR/$BIN_NAME.desktop"
+    echo "Removed $PACKAGE from $PREFIX."
     exit 0
 fi
 
@@ -157,39 +165,23 @@ STAGE_DIR="$TMP_DIR/extract"
 mkdir -p "$STAGE_DIR"
 tar -xzf "$TMP_DIR/$ASSET_NAME" -C "$STAGE_DIR"
 
-# Prefer the direct `bin/*-java` launcher; fall back to `*-run` / `kasane` / `Kasane*`.
-LAUNCHER=$(find "$STAGE_DIR" -maxdepth 4 -type f -path '*/bin/*-java' -perm -u+x | head -n 1 || true)
-[ -n "$LAUNCHER" ] || LAUNCHER=$(find "$STAGE_DIR" -maxdepth 4 -type f \( -name "Kasane" -o -name "Kasane Nightly" -o -name "kasane" -o -name "kasane-*-run" \) -perm -u+x | head -n 1 || true)
-[ -n "$LAUNCHER" ] || { echo "Could not locate launcher inside archive." >&2; exit 1; }
-
 TOP_DIR=$(find "$STAGE_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1 || true)
-SRC_DIR="${TOP_DIR:-$STAGE_DIR}"
+[ -n "$TOP_DIR" ] && [ -f "$TOP_DIR/install.sh" ] || {
+    echo "The archive $ASSET_NAME has no install.sh; install it manually from the release page." >&2
+    exit 1
+}
+LAUNCHER=$(find "$TOP_DIR" -mindepth 3 -maxdepth 3 -type f -path '*/bin/*-java' | head -n 1 || true)
+[ -n "$LAUNCHER" ] || { echo "Could not locate the launcher inside $ASSET_NAME." >&2; exit 1; }
+PACKAGE=$(basename "$(dirname "$(dirname "$LAUNCHER")")")
+BIN_NAME=$(bin_name "$PACKAGE")
 
-mkdir -p "$PREFIX/share" "$BIN_DIR" "$APPS_DIR"
-rm -rf "$INSTALL_DIR"
-mv "$SRC_DIR" "$INSTALL_DIR"
+XDG_OPT_HOME="$OPT_HOME" KASANE_PREFIX="$PREFIX" sh "$TOP_DIR/install.sh"
 
-REL_LAUNCHER="${LAUNCHER#"$SRC_DIR"/}"
+mkdir -p "$BIN_DIR"
 rm -f "$BIN_DIR/$BIN_NAME"
-cat > "$BIN_DIR/$BIN_NAME" <<EOF
-#!/bin/sh
-exec "$INSTALL_DIR/$REL_LAUNCHER" "\$@"
-EOF
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$OPT_HOME/$PACKAGE/bin/$PACKAGE-java" > "$BIN_DIR/$BIN_NAME"
 chmod +x "$BIN_DIR/$BIN_NAME"
 
-ICON_PATH=$(find "$INSTALL_DIR" -maxdepth 4 -type f \( -name "*.png" -o -name "*.svg" \) | head -n 1 || true)
-cat > "$APPS_DIR/$DESKTOP_ID" <<EOF
-[Desktop Entry]
-Type=Application
-Name=$APP_NAME
-Comment=YouTube Music client
-Exec=$BIN_DIR/$BIN_NAME
-Terminal=false
-Categories=AudioVideo;Audio;Music;Player;
-${ICON_PATH:+Icon=$ICON_PATH}
-EOF
-
-echo "Installed $APP_NAME to $INSTALL_DIR"
 echo "Launcher: $BIN_DIR/$BIN_NAME"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;

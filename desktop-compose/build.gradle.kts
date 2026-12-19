@@ -73,6 +73,8 @@ tasks.named("processTestResources") { dependsOn(generateBuildInfo) }
 compose.desktop {
     application {
         mainClass = "cord.kasane.desktop.MainKt"
+        // X11WmClass sets the window class per channel so launchers match the running window.
+        jvmArgs += listOf("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
         // JDK 21 is still affected by the launcher's exit-time crash on current glibc.
         javaHome = packagingJdk.absolutePath
         nativeDistributions {
@@ -128,6 +130,7 @@ tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDi
             |    -Dcompose.application.resources.dir="${'$'}APP_ROOT/lib/app/resources" \
             |    -Dcompose.application.configure.swing.globals=true \
             |    -Dskiko.library.path="${'$'}APP_ROOT/lib/app" \
+            |    --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED \
             |    -cp "${'$'}APP_ROOT/lib/app/*" \
             |    cord.kasane.desktop.MainKt "${'$'}@"
             |""".trimMargin()

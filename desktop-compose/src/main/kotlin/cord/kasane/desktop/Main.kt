@@ -45,6 +45,7 @@ fun main(args: Array<String>) {
     // Crash capture before the Compose app exists: the handler writes a crash file under
     // <dataDir>/crashes whenever the diagnostics opt-in is on (seeded from settings.json).
     cord.kasane.desktop.diagnostics.DesktopDiagnostics.installEarly(dataDir)
+    System.err.println("wm-class: " + X11WmClass.apply(BuildInfo.installDirName))
     runUi()
     exitDesktop(0)
 }

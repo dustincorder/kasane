@@ -3,6 +3,13 @@
 ## Unreleased
 
 - Fixed:
+  - Linux: Kasane Nightly (or Kasane) appeared twice in the application menu after an in-app update
+    of a copy installed with the one-line installer. `scripts/install.sh` now runs the archive's
+    `install.sh`, so both paths share `~/.local/opt/<package>` and one desktop entry, and the
+    archive installer removes the old `~/.local/share/<name>` copy and its menu entry.
+  - Linux: the running window did not belong to its launcher in KDE/GNOME task bars (it showed as a
+    second app) because its WM_CLASS was `cord-kasane-desktop-MainKt`; it is now `kasane-compose`
+    or `kasane-nightly`, matching `StartupWMClass` of each channel's desktop entry.
   - Desktop: cancelling or removing a download no longer waits for a stalled connection (up to the 60 s
     read timeout); the in-flight range request is aborted immediately and the next queued download
     starts right away.
