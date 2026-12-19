@@ -362,6 +362,17 @@ class DesktopPlayerTest {
         r.done()
     }
 
+    @Test fun aBlankArtistSeedGetsItsArtistFromTheRadioPage() = runTest {
+        val r = rig()
+        r.radioPages += RadioPage(listOf(track("seed", artist = "Real Artist")) + tracks("r", 3), null)
+        r.player.playTrack(Track("seed", "Title seed", ""))
+        val queue = r.player.state.value.queue
+        assertEquals("Real Artist", r.player.state.value.current?.artist)
+        assertEquals(200.0, r.player.state.value.current?.durationSeconds)
+        assertEquals(listOf("seed", "r1", "r2", "r3"), queue.map { it.id })
+        r.done()
+    }
+
     // "Start radio" on the track that is already playing anchors there: no reload, position kept.
     @Test fun radioOnThePlayingTrackKeepsItPlaying() = runTest {
         val r = rig()

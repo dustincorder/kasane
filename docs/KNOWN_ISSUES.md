@@ -1576,3 +1576,9 @@ pressing'а не масштабируется — если для какого-�
 - **Ограничение платформы**: начиная с Android 10 (API 29+, `targetSdk >= 29`), SELinux запрещает `execve()` для бинарников, скачанных приложением в `filesDir`.
 - **Решение**: встроенный `sing-box` (`libsingbox.so` в `jniLibs/arm64-v8a`) поставляется в отдельном релизном артефакте `kasane-android-arm64-singbox-*` (извлекается системой в `nativeLibraryDir` с правами на исполнение). Облегчённые lean APK (`kasane-android-*`, `kasane-android-arm64-*`) не несут `libsingbox.so` внутри, но работают с внешним `sing-box` / NekoBox / qWDTT через режим `SOCKS5` / `HTTP`.
 
+
+## KI-107 — Android: Speed dial tracks keep an empty artist while playing
+
+- **Limitation**: Home "Speed dial" lockups carry only a title, so the track starts without an artist. Desktop fills the missing fields from the radio page once it loads (`QueuePolicy.enrichFromRadio`). Android does not apply that enrichment to the queued `MediaItem`s.
+- **Why**: `PlaybackService` builds each item with `TransportMediaSource`, which extends `CompositeMediaSource`. In Media3 1.5.1 `MediaSource.canUpdateMediaItem` defaults to `false` and neither `CompositeMediaSource` nor `BaseMediaSource` overrides it (only `ProgressiveMediaSource` does). `replaceMediaItem` on the current item would therefore rebuild its media source and interrupt playback.
+- **Effect**: the mini-player, Now Playing and the notification show no artist for that track until it is played again from a list that carries one. Tracks queued from the radio page itself, search and playlists are unaffected.

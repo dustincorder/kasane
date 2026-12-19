@@ -574,10 +574,12 @@ class DesktopPlayer(
             if (!QueuePolicy.acceptRadioPage(context, setOf(radioContext))) return@launch
             radioContinuation = page.continuation
             _state.update { s ->
-                val additions = QueuePolicy.radioAppend(s.queue.map { it.id }.toSet(),
-                    QueuePolicy.dropSeedAliases(page.tracks, radioSeed), QueuePolicy.LIMIT - s.queue.size)
+                val queue = QueuePolicy.enrichFromRadio(s.queue, page.tracks)
+                radioSeed = radioSeed?.let { seed -> queue.firstOrNull { it.id == seed.id } ?: seed }
+                val additions = QueuePolicy.radioAppend(queue.map { it.id }.toSet(),
+                    QueuePolicy.dropSeedAliases(page.tracks, radioSeed), QueuePolicy.LIMIT - queue.size)
                 synchronized(radioAdded) { additions.forEach { radioAdded += it.id } }
-                s.copy(queue = s.queue + additions, autoAddedIds = s.autoAddedIds + additions.map { it.id })
+                s.copy(queue = queue + additions, autoAddedIds = s.autoAddedIds + additions.map { it.id })
             }
             val queue = _state.value
             if (radioContext == context && mixSettings.mode in setOf(MixMode.AUTOMIX, MixMode.SMART_MIX)) {

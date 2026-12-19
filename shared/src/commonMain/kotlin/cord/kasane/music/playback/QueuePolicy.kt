@@ -23,6 +23,29 @@ object QueuePolicy {
         fun artist(v: String) = norm(v.substringBefore('•').substringBefore(','))
         return tracks.filterNot { it.id == seed.id || (norm(it.title) == norm(seed.title) && artist(it.artist) == artist(seed.artist) && norm(seed.title).isNotEmpty()) }
     }
+
+    /**
+     * Catalog lockups (Speed dial) carry only a title, so a track started from one has no artist. The radio page
+     * names the same ids in full; only fields missing on the queued entry are filled, existing data is never replaced.
+     */
+    fun enrichFromRadio(queue: List<Track>, page: List<Track>): List<Track> {
+        if (queue.isEmpty() || page.isEmpty()) return queue
+        val byId = page.associateBy { it.id }
+        var changed = false
+        val result = queue.map { t ->
+            val source = byId[t.id] ?: return@map t
+            val filled = t.copy(
+                artist = if (t.artist.isBlank()) source.artist else t.artist,
+                album = if (t.album.isNullOrBlank()) source.album else t.album,
+                durationSeconds = if (t.durationSeconds <= 0.0) source.durationSeconds else t.durationSeconds,
+                thumbnailUri = t.thumbnailUri ?: source.thumbnailUri,
+                videoType = t.videoType ?: source.videoType,
+            )
+            if (filled != t) { changed = true; filled } else t
+        }
+        return if (changed) result else queue
+    }
+
     fun prepare(tracks: List<Track>): List<Track> =
         tracks.filter { it.id.isNotBlank() }.distinctBy { it.id }.take(LIMIT)
 

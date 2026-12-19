@@ -31,4 +31,31 @@ class QueuePolicyTest {
         assertNull(QueuePolicy.anchoredRadio(tracks, index = 9, seedId = "t1"))
         assertNull(QueuePolicy.anchoredRadio(emptyList(), index = 0, seedId = "t0"))
     }
+
+    @Test fun enrichFromRadioFillsOnlyMissingFields() {
+        val seed = Track("a", "A", "", album = null, durationSeconds = 0.0)
+        val full = Track("a", "A (radio)", "Artist", album = "Album", durationSeconds = 200.0, thumbnailUri = "art", videoType = "ATV")
+        val result = QueuePolicy.enrichFromRadio(listOf(seed), listOf(full))
+        assertEquals(Track("a", "A", "Artist", album = "Album", durationSeconds = 200.0, thumbnailUri = "art", videoType = "ATV"), result.single())
+    }
+
+    @Test fun enrichFromRadioNeverOverwritesExistingData() {
+        val queued = Track("a", "A", "Mine", album = "My Album", durationSeconds = 100.0, thumbnailUri = "mine", videoType = "OMV")
+        val page = Track("a", "A", "Other", album = "Other Album", durationSeconds = 200.0, thumbnailUri = "other", videoType = "ATV")
+        val queue = listOf(queued)
+        assertSame(queue, QueuePolicy.enrichFromRadio(queue, listOf(page)))
+    }
+
+    @Test fun enrichFromRadioLeavesUnrelatedIdsAlone() {
+        val other = Track("b", "B", "")
+        val result = QueuePolicy.enrichFromRadio(listOf(Track("a", "A", ""), other), listOf(Track("a", "A", "Artist")))
+        assertEquals("Artist", result[0].artist)
+        assertSame(other, result[1])
+    }
+
+    @Test fun enrichFromRadioReturnsSameInstanceWhenNothingMatches() {
+        val queue = listOf(Track("a", "A", ""))
+        assertSame(queue, QueuePolicy.enrichFromRadio(queue, listOf(Track("z", "Z", "Artist"))))
+        assertSame(queue, QueuePolicy.enrichFromRadio(queue, emptyList()))
+    }
 }
