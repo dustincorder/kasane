@@ -290,4 +290,85 @@ class DiagnosticsTest {
         assertFalse(SentryClient(OkHttpClient(), dead).send(crash()))
     }
 
+    // ---------- sendLogs & DiagnosticsUploadLimiter ----------
+
+    @Test fun `sendLogs redacts secrets, bounds payload, and posts info envelope`() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+        server.start()
+        try {
+            val dsn = SentryDsn("0123456789abcdef", "127.0.0.1:" + server.port, "1", scheme = "http")
+            val oversized = ("line Authorization: Bearer secretToken99 /home/slut/dir\n").repeat(2500)
+            val ok = SentryClient(OkHttpClient(), dsn).sendLogs(oversized, info)
+            assertTrue(ok)
+            val body = server.takeRequest().body.readUtf8()
+            assertTrue(body.contains("\"level\":\"info\""))
+            assertTrue(body.contains("\"kind\":\"diagnostic_log\""))
+            assertTrue(body.contains("\"truncated\":true"))
+            assertFalse(body.contains("secretToken99"))
+            assertFalse(body.contains("/home/slut"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `upload limiter enforces 10-min cooldown, 5-per-day cap, persistence, and failure backoff`() {
+        var now = 1_000_000_000_000L
+        val rateFile = File(dir, "rate.txt")
+        val limiter = DiagnosticsUploadLimiter(rateFile) { now }
+
+        assertEquals(UploadGate.Allowed, limiter.checkLogUpload())
+
+        // Failed upload triggers 60s backoff without consuming the 5/day quota
+        limiter.recordLogUploadFailure()
+        val afterFail = limiter.checkLogUpload()
+        assertTrue(afterFail is UploadGate.RateLimited)
+        now += DiagnosticsUploadLimiter.FAILURE_BACKOFF_MS
+        assertEquals(UploadGate.Allowed, limiter.checkLogUpload())
+
+        // 5 successful uploads spaced 10 minutes apart
+        repeat(DiagnosticsUploadLimiter.MAX_LOGS_PER_DAY) { i ->
+            assertEquals(UploadGate.Allowed, limiter.checkLogUpload(), "attempt $i should be allowed")
+            limiter.recordLogUploadSuccess()
+            // Immediate retry is blocked by 10-min cooldown
+            assertTrue(limiter.checkLogUpload() is UploadGate.RateLimited)
+            now += DiagnosticsUploadLimiter.LOG_COOLDOWN_MS
+        }
+
+        // 6th attempt within 24h is blocked by daily cap even after cooldown
+        val capped = limiter.checkLogUpload()
+        assertTrue(capped is UploadGate.RateLimited)
+
+        // New instance reads persisted timestamps from disk
+        val reloaded = DiagnosticsUploadLimiter(rateFile) { now }
+        assertTrue(reloaded.checkLogUpload() is UploadGate.RateLimited)
+
+        // Advancing past 24h from the first upload frees a slot
+        now += DiagnosticsUploadLimiter.DAY_MS
+        assertEquals(UploadGate.Allowed, reloaded.checkLogUpload())
+    }
+
+    @Test fun `non-fatal error limiter deduplicates within 5 min and caps at 10 per hour`() {
+        var now = 1_000_000_000_000L
+        val limiter = DiagnosticsUploadLimiter(File(dir, "rate.txt")) { now }
+        assertTrue(limiter.allowNonFatalError("stream:403"))
+        assertFalse(limiter.allowNonFatalError("stream:403"), "duplicate within 5 min must be suppressed")
+        now += DiagnosticsUploadLimiter.NON_FATAL_DEDUPE_MS
+        assertTrue(limiter.allowNonFatalError("stream:403"), "duplicate after 5 min is allowed")
+
+        repeat(8) { i -> assertTrue(limiter.allowNonFatalError("err:$i")) }
+        assertFalse(limiter.allowNonFatalError("err:overflow"))
+    }
+
+    @Test fun `collectRecentLogs reads rotated logs oldest-first and redacts`() {
+        val logs = File(dir, "logs").apply { mkdirs() }
+        File(logs, "kasane.log.1").writeText("older line Cookie: SAPISID=abc123\n")
+        File(logs, "kasane.log").writeText("newer line /home/slut/music\n")
+        val collected = collectRecentLogs(logs)
+        assertNotNull(collected)
+        assertTrue(collected.indexOf("older line") < collected.indexOf("newer line"))
+        assertFalse(collected.contains("abc123"))
+        assertFalse(collected.contains("/home/slut"))
+    }
+
 }

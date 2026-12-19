@@ -730,6 +730,26 @@ internal fun DiagnosticsSection(app: DesktopApp) {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
             },
         )
+        ListItem(
+            headlineContent = { Text("Send logs to GlitchTip", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = {
+                Text(
+                    "Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            leadingContent = {
+                Icon(KasaneIcons.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    app.diagnostics.sendLogs()
+                    app.diagnostics.uiState.value.lastSendResult?.let { app.player.notify(it) }
+                }
+            },
+        )
     } else if (diag.diagnosticsEnabled) {
         Text(
             "Direct crash upload is not configured in this build — use Export diagnostics above to save a redacted .zip bundle.",

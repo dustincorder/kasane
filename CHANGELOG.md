@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Diagnostics (Android & Desktop):
+  - Added opt-in `"Send logs to GlitchTip"` action in Settings (`SentryClient.sendLogs`, redacted
+    48 KB tail) protected by persistent client-side rate limits (10-minute cooldown, 5 uploads/24h,
+    60s failure backoff) and hourly/deduplicated rate limiting on automatic `PlaybackError` events.
 - Design System & Icons (`Kasane Studio`):
   - Replaced Material 3 Expressive surfaces, shapes, and springs with the Linear × Raycast-inspired
     **Kasane Studio** design system (`Obsidian` dark / `Porcelain` light, `1 dp` hairlines, tight

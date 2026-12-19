@@ -125,4 +125,32 @@ class DesktopDiagnosticsTest {
             server.shutdown()
         }
     }
+
+    @Test fun `sendLogs uploads redacted logs and enforces rate limit on immediate retry`() {
+        val server = okhttp3.mockwebserver.MockWebServer()
+        server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(200))
+        server.start()
+        try {
+            var now = 1_700_000_000_000L
+            val settings = DesktopSettings(File(root, "settings.json"))
+            val dsn = cord.kasane.music.diagnostics.SentryDsn(
+                "abcdef0123456789abcdef0123456789", server.hostName + ":" + server.port, "9", "http")
+            val diag = DesktopDiagnostics(root, settings, OkHttpClient(), scope, injectedDsn = dsn, nowMs = { now })
+            diag.setDiagnosticsEnabled(true)
+            File(root, "logs").mkdirs()
+            File(root, "logs/kasane.log").writeText("INFO test — token=supersecret99\n")
+
+            assertTrue(diag.sendLogs())
+            assertEquals("logs sent to GlitchTip", diag.uiState.value.lastSendResult)
+            assertEquals(1, server.requestCount)
+            val body = server.takeRequest().body.readUtf8()
+            assertFalse(body.contains("supersecret99"))
+
+            assertFalse(diag.sendLogs())
+            assertTrue(diag.uiState.value.lastSendResult.orEmpty().startsWith("rate limited"))
+            assertEquals(1, server.requestCount, "rate-limited call must not hit network")
+        } finally {
+            server.shutdown()
+        }
+    }
 }

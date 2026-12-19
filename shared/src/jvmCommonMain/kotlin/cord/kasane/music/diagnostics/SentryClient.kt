@@ -75,6 +75,46 @@ class SentryClient(private val http: OkHttpClient, private val dsn: SentryDsn) {
         http.newCall(req).execute().use { it.isSuccessful }
     }.getOrDefault(false)
 
+    /**
+     * Uploads a redacted diagnostic log tail as an info-level Sentry/GlitchTip event.
+     * Defense-in-depth: always redacts and bounds [logs] to 48 KB before sending.
+     */
+    fun sendLogs(logs: String, app: DiagnosticsInfo, note: String? = null): Boolean = runCatching {
+        val redacted = Redactor.redact(logs)
+        val rawBytes = redacted.toByteArray(Charsets.UTF_8)
+        val maxBytes = 48 * 1024
+        val truncated = rawBytes.size > maxBytes
+        val tail = if (!truncated) {
+            redacted
+        } else {
+            var start = rawBytes.size - maxBytes
+            while (start < rawBytes.size && (rawBytes[start].toInt() and 0xC0) == 0x80) start++
+            String(rawBytes, start, rawBytes.size - start, Charsets.UTF_8)
+        }
+        val tailBytes = tail.toByteArray(Charsets.UTF_8).size
+        val eventId = java.util.UUID.randomUUID().toString().replace("-", "")
+        val header = """{"event_id":"$eventId","dsn":"${dsn.envelopeUrl}",""" +
+            """"sdk":{"name":"kasane.diagnostics","version":"${app.version}"}}"""
+        val summary = buildString {
+            append("Kasane diagnostic log report (${app.channel}/${app.platform})")
+            note?.takeIf { it.isNotBlank() }?.let { append(": ").append(Redactor.redact(it)) }
+        }
+        val event = """{"event_id":"$eventId","timestamp":"${java.time.Instant.ofEpochMilli(System.currentTimeMillis())}",""" +
+            """"platform":"java","level":"info","release":"${app.appName}@${app.version}",""" +
+            """"message":${jsonStr(summary)},""" +
+            """"tags":{"channel":${jsonStr(app.channel)},"platform":${jsonStr(app.platform)},"kind":"diagnostic_log"},""" +
+            """"contexts":{"os":{"name":${jsonStr(app.osName)},"version":${jsonStr(app.osVersion)}},""" +
+            """"app":{"app_name":${jsonStr(app.appName)},"app_version":${jsonStr(app.version)}}},""" +
+            """"extra":{"log_tail":${jsonStr(tail)},"truncated":$truncated,"bytes":$tailBytes}}"""
+        val itemHeader = """{"type":"event","length":${event.toByteArray(Charsets.UTF_8).size}}"""
+        val body = "$header\n$itemHeader\n$event".toRequestBody("application/x-sentry-envelope".toMediaType())
+        val req = Request.Builder().url(dsn.envelopeUrl).post(body)
+            .header("X-Sentry-Auth",
+                "Sentry sentry_version=7, sentry_key=${dsn.publicKey}, sentry_client=kasane/${app.version}")
+            .build()
+        http.newCall(req).execute().use { it.isSuccessful }
+    }.getOrDefault(false)
+
     private fun eventJson(eventId: String, crash: CrashRecord): String {
         val frames = parseFrames(crash.stacktrace)
         val framesJson = frames.joinToString(",") { f ->

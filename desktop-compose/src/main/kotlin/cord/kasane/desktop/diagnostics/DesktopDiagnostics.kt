@@ -7,11 +7,14 @@ import cord.kasane.music.diagnostics.CrashStore
 import cord.kasane.music.diagnostics.DiagLog
 import cord.kasane.music.diagnostics.DiagnosticsBundle
 import cord.kasane.music.diagnostics.DiagnosticsInfo
+import cord.kasane.music.diagnostics.DiagnosticsUploadLimiter
 import cord.kasane.music.diagnostics.Redactor
 import cord.kasane.music.diagnostics.RotatingFileLogSink
 import cord.kasane.music.diagnostics.SentryClient
 import cord.kasane.music.diagnostics.SentryDsn
 import cord.kasane.music.diagnostics.StdErrSink
+import cord.kasane.music.diagnostics.UploadGate
+import cord.kasane.music.diagnostics.collectRecentLogs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +60,7 @@ class DesktopDiagnostics(
         SentryDsn.parse(
             System.getenv("KASANE_SENTRY_DSN")?.takeIf { it.isNotBlank() } ?: BuildInfo.sentryDsn)
     },
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     val logsDir = File(root, "logs")
     val crashesDir = File(root, "crashes")
@@ -68,6 +72,7 @@ class DesktopDiagnostics(
     )
     private val store = CrashStore(crashesDir)
     private val sink = RotatingFileLogSink(logsDir)
+    private val limiter = DiagnosticsUploadLimiter(File(root, "diagnostics-rate.txt"), nowMs)
     private val dsn = injectedDsn ?: dsnFallback()
 
     private val _uiState = MutableStateFlow(DiagnosticsUiState())
@@ -97,13 +102,15 @@ class DesktopDiagnostics(
         cord.kasane.music.diagnostics.PlaybackErrorReporter.sink = { error ->
             if (settings.prefs.value.diagnosticsEnabled && settings.prefs.value.crashReportsEnabled) {
                 val client = dsn?.let { SentryClient(http, it) }
-                if (client != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    client.sendError(
-                        type = "PlaybackError",
-                        message = error.message,
-                        tags = mapOf("stage" to error.stage.key, "track_id" to error.trackId),
-                        app = info,
-                    )
+                if (client != null && limiter.allowNonFatalError("${error.stage.key}:${error.message.take(80)}")) {
+                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        client.sendError(
+                            type = "PlaybackError",
+                            message = error.message,
+                            tags = mapOf("stage" to error.stage.key, "track_id" to error.trackId),
+                            app = info,
+                        )
+                    }
                 }
             }
         }
@@ -171,6 +178,41 @@ class DesktopDiagnostics(
             pendingCrashes = store.pendingCount(),
             lastSendResult = "sent $sent crash report(s)",
         )
+    }
+
+    /** Upload recent redacted logs to GlitchTip with client-side rate limiting. */
+    fun sendLogs(): Boolean {
+        if (!settings.prefs.value.diagnosticsEnabled) {
+            _uiState.value = _uiState.value.copy(lastSendResult = "diagnostics disabled")
+            return false
+        }
+        val client = dsn?.let { SentryClient(http, it) }
+            ?: run {
+                _uiState.value = _uiState.value.copy(lastSendResult = "no DSN configured")
+                return false
+            }
+        when (val gate = limiter.checkLogUpload()) {
+            is UploadGate.RateLimited -> {
+                _uiState.value = _uiState.value.copy(
+                    lastSendResult = "rate limited — try again in ${DiagnosticsUploadLimiter.formatWait(gate.retryAfterMs)}"
+                )
+                return false
+            }
+            UploadGate.Allowed -> Unit
+        }
+        val logs = collectRecentLogs(logsDir) ?: run {
+            _uiState.value = _uiState.value.copy(lastSendResult = "no logs collected yet")
+            return false
+        }
+        return if (client.sendLogs(logs, info)) {
+            limiter.recordLogUploadSuccess()
+            _uiState.value = _uiState.value.copy(lastSendResult = "logs sent to GlitchTip")
+            true
+        } else {
+            limiter.recordLogUploadFailure()
+            _uiState.value = _uiState.value.copy(lastSendResult = "failed to upload logs")
+            false
+        }
     }
 
     private fun installCrashHandler() {

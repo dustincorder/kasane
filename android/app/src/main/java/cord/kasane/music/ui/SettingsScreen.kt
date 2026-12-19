@@ -383,6 +383,16 @@ private fun DiagnosticsSection(app: KasaneApplication) {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
             },
         )
+        ListItem(
+            headlineContent = { Text("Send logs to GlitchTip", style = MaterialTheme.typography.titleSmall) },
+            supportingContent = { Text("Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmallMuted) },
+            leadingContent = { Icon(KasaneIcons.Upload, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            modifier = Modifier.clickable(onClickLabel = "Send logs to GlitchTip") {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendLogs() }
+            },
+        )
     }
 
     if (cord.kasane.music.BuildConfig.UPDATE_CHANNEL == "nightly") {

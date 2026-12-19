@@ -65,6 +65,7 @@ class AndroidDiagnostics(
         SentryDsn.parse(
             System.getenv("KASANE_SENTRY_DSN")?.takeIf { it.isNotBlank() } ?: BuildConfig.SENTRY_DSN)
     },
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val root = context.filesDir
     val logsDir = File(root, "logs")
@@ -72,6 +73,7 @@ class AndroidDiagnostics(
     val info = diagnosticsInfo()
     private val store = CrashStore(crashesDir)
     private val fileSink = RotatingFileLogSink(logsDir)
+    private val limiter = DiagnosticsUploadLimiter(File(root, "diagnostics-rate.txt"), nowMs)
     private val dsn = injectedDsn ?: dsnFallback()
 
     private val _uiState = MutableStateFlow(DiagnosticsUiState())
@@ -100,13 +102,15 @@ class AndroidDiagnostics(
         cord.kasane.music.diagnostics.PlaybackErrorReporter.sink = { error ->
             if (settings.diagnosticsEnabled.value && settings.crashReportsEnabled.value) {
                 val client = dsn?.let { SentryClient(http, it) }
-                if (client != null) scope.launch(Dispatchers.IO) {
-                    client.sendError(
-                        type = "PlaybackError",
-                        message = error.message,
-                        tags = mapOf("stage" to error.stage.key, "track_id" to error.trackId),
-                        app = info,
-                    )
+                if (client != null && limiter.allowNonFatalError("${error.stage.key}:${error.message.take(80)}")) {
+                    scope.launch(Dispatchers.IO) {
+                        client.sendError(
+                            type = "PlaybackError",
+                            message = error.message,
+                            tags = mapOf("stage" to error.stage.key, "track_id" to error.trackId),
+                            app = info,
+                        )
+                    }
                 }
             }
         }
@@ -190,6 +194,42 @@ class AndroidDiagnostics(
             pendingCrashes = store.pendingCount(),
             lastSendResult = "sent $sent crash report(s)",
         )
+    }
+
+    /** Upload recent redacted logs to GlitchTip with client-side rate limiting. */
+    fun sendLogs(): Boolean {
+        if (!settings.diagnosticsEnabled.value) {
+            _uiState.value = _uiState.value.copy(lastSendResult = "diagnostics disabled")
+            return false
+        }
+        val client = dsn?.let { SentryClient(http, it) }
+            ?: run {
+                _uiState.value = _uiState.value.copy(
+                    pendingCrashes = store.pendingCount(), lastSendResult = "no DSN configured")
+                return false
+            }
+        when (val gate = limiter.checkLogUpload()) {
+            is UploadGate.RateLimited -> {
+                _uiState.value = _uiState.value.copy(
+                    lastSendResult = "rate limited — try again in ${DiagnosticsUploadLimiter.formatWait(gate.retryAfterMs)}"
+                )
+                return false
+            }
+            UploadGate.Allowed -> Unit
+        }
+        val logs = collectRecentLogs(logsDir) ?: run {
+            _uiState.value = _uiState.value.copy(lastSendResult = "no logs collected yet")
+            return false
+        }
+        return if (client.sendLogs(logs, info)) {
+            limiter.recordLogUploadSuccess()
+            _uiState.value = _uiState.value.copy(lastSendResult = "logs sent to GlitchTip")
+            true
+        } else {
+            limiter.recordLogUploadFailure()
+            _uiState.value = _uiState.value.copy(lastSendResult = "failed to upload logs")
+            false
+        }
     }
 
     private fun installCrashHandler() {
