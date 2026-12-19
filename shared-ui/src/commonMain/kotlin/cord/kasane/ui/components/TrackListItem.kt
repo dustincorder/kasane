@@ -4,7 +4,11 @@ import cord.kasane.ui.icons.KasaneIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -81,20 +86,44 @@ fun TrackListItem(
     var menuOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val active = isPlaying || isLoading
+    val rowShape = RoundedCornerShape(8.dp)
     Row(
         modifier.fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(rowShape)
+            .background(
+                when {
+                    active -> colors.surfaceContainerHigh.copy(alpha = 0.72f)
+                    hovered -> colors.surfaceContainerHigh.copy(alpha = 0.45f)
+                    else -> Color.Transparent
+                },
+            )
+            .then(
+                if (active) Modifier.border(1.dp, colors.primary.copy(alpha = 0.30f), rowShape)
+                else Modifier,
+            )
+            .hoverable(interaction)
             .combinedClickable(
-                indication = ripple(), interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = ripple(), interactionSource = interaction,
                 onClickLabel = "Play ${track.title}", onClick = onClick, onLongClickLabel = "Open menu",
                 onLongClick = { if (menu.isNotEmpty()) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menuOpen = true } })
             .semantics { customActions = menu.filter { it.enabled }.map { e -> CustomAccessibilityAction(e.label) { e.action(); true } } }
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            TrackArtwork(track.thumbnailUri, Modifier.fillMaxSize())
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            TrackArtwork(track.thumbnailUri, Modifier.fillMaxSize(), shape = RoundedCornerShape(6.dp))
             if (isLoading || isPlaying) Box(
-                Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.55f)),
+                Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isLoading) CircularProgressIndicator(color = colors.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))

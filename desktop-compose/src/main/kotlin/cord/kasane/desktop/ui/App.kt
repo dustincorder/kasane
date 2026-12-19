@@ -15,8 +15,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,18 +35,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,9 +55,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -474,16 +477,14 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 Box(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxSize()) {
                     if (!compactNav) {
-                        val railItemColors = NavigationRailItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        )
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            header = {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.width(if (shortRail) 64.dp else 80.dp).fillMaxHeight(),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            ) {
                                 ProfileMenu(
                                     app = app,
                                     selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
@@ -495,54 +496,61 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 )
                                 if (!shortRail) {
                                     HorizontalDivider(
-                                        modifier = Modifier.width(32.dp).padding(bottom = 4.dp),
+                                        modifier = Modifier.width(32.dp).padding(vertical = 8.dp),
                                         color = MaterialTheme.colorScheme.outlineVariant,
                                     )
                                 }
-                            },
-                            modifier = Modifier.width(if (shortRail) 64.dp else 80.dp).fillMaxHeight(),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
-                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                            ) {
-                                listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY).forEach { t ->
-                                    val selected = nav.tab == t
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false },
-                                        label = if (shortRail) null else ({ Text(t.label, style = MaterialTheme.typography.labelMedium) }),
-                                        colors = railItemColors,
-                                        icon = {
-                                            Icon(
-                                                when (t) {
-                                                    Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
-                                                    Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
-                                                    Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
-                                                    else -> KasaneIcons.Home
-                                                },
-                                                contentDescription = t.label,
-                                                modifier = Modifier.size(22.dp),
-                                            )
-                                        },
-                                    )
-                                }
-                                if (!shortRail) Spacer(Modifier.height(16.dp))
-                                val settingsSelected = nav.tab == Tab.SETTINGS
-                                NavigationRailItem(
-                                    selected = settingsSelected,
-                                    onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
-                                    label = if (shortRail) null else ({ Text(Tab.SETTINGS.label, style = MaterialTheme.typography.labelMedium) }),
-                                    colors = railItemColors,
-                                    icon = {
-                                        Icon(
-                                            if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
-                                            contentDescription = Tab.SETTINGS.label,
-                                            modifier = Modifier.size(22.dp),
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 8.dp),
+                                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY).forEach { t ->
+                                        val selected = nav.tab == t
+                                        StudioRailItem(
+                                            label = t.label,
+                                            icon = when (t) {
+                                                Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
+                                                Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
+                                                Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
+                                                else -> KasaneIcons.Home
+                                            },
+                                            selected = selected,
+                                            showLabel = !shortRail,
+                                            onClick = { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false },
                                         )
-                                    },
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                )
+                                    }
+                                    if (shortRail) {
+                                        val settingsSelected = nav.tab == Tab.SETTINGS
+                                        StudioRailItem(
+                                            label = Tab.SETTINGS.label,
+                                            icon = if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
+                                            selected = settingsSelected,
+                                            showLabel = false,
+                                            onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
+                                        )
+                                    }
+                                }
+                                if (!shortRail) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.width(32.dp).padding(vertical = 8.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                    val settingsSelected = nav.tab == Tab.SETTINGS
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                                        StudioRailItem(
+                                            label = Tab.SETTINGS.label,
+                                            icon = if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
+                                            selected = settingsSelected,
+                                            showLabel = true,
+                                            onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
+                                        )
+                                    }
+                                }
                             }
                         }
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -719,48 +727,40 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                             showWhenOff = true,
                         )
                     })
-                // Compact bottom NavigationBar when window width < 600 dp (tiling column / phone-width)
+                // Compact Studio bottom bar when window width < 600 dp (tiling column / phone-width)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if (maxWidth < 600.dp) {
                         val showLabels = maxWidth >= 380.dp && maxHeight >= 300.dp
-                        val barColors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                        )
-                        Column {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                tonalElevation = 0.dp,
-                                modifier = Modifier.height(if (showLabels) 60.dp else 48.dp),
-                            ) {
-                                listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY, Tab.SETTINGS, Tab.PROFILE).forEach { t ->
-                                    val selected = nav.tab == t
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = {
-                                            if (t == Tab.PROFILE) nav.openProfile()
-                                            else { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false }
-                                        },
-                                        icon = {
-                                            Icon(
-                                                when (t) {
-                                                    Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
-                                                    Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
-                                                    Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
-                                                    Tab.SETTINGS -> if (selected) KasaneIcons.SettingsFilled else KasaneIcons.Settings
-                                                    Tab.PROFILE -> KasaneIcons.AccountCircle
-                                                },
-                                                contentDescription = t.label,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        },
-                                        label = if (showLabels) ({ Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }) else null,
-                                        colors = barColors,
-                                    )
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                            Column {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(if (showLabels) 56.dp else 46.dp)
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY, Tab.SETTINGS, Tab.PROFILE).forEach { t ->
+                                        val selected = nav.tab == t
+                                        StudioBottomNavItem(
+                                            label = t.label,
+                                            icon = when (t) {
+                                                Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
+                                                Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
+                                                Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
+                                                Tab.SETTINGS -> if (selected) KasaneIcons.SettingsFilled else KasaneIcons.Settings
+                                                Tab.PROFILE -> KasaneIcons.AccountCircle
+                                            },
+                                            selected = selected,
+                                            showLabel = showLabels,
+                                            onClick = {
+                                                if (t == Tab.PROFILE) nav.openProfile()
+                                                else { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false }
+                                            },
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -859,6 +859,147 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp)) {
                     Text(notice, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioRailItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    showLabel: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                when {
+                    selected -> colors.surfaceContainerHigh
+                    hovered -> colors.surfaceContainerHigh.copy(alpha = 0.6f)
+                    else -> Color.Transparent
+                },
+            )
+            .then(
+                if (selected) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier,
+            )
+            .hoverable(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClickLabel = label,
+                onClick = onClick,
+            )
+            .padding(vertical = if (showLabel) 8.dp else 10.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.CenterStart)
+                    .padding(start = 2.dp)
+                    .width(2.5.dp)
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(colors.primary),
+            )
+        }
+        Column(
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = if (showLabel) null else label,
+                tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            if (showLabel) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioBottomNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    showLabel: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                when {
+                    selected -> colors.surfaceContainerHigh
+                    hovered -> colors.surfaceContainerHigh.copy(alpha = 0.55f)
+                    else -> Color.Transparent
+                },
+            )
+            .then(
+                if (selected) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier,
+            )
+            .hoverable(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClickLabel = label,
+                onClick = onClick,
+            ),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.TopCenter)
+                    .padding(top = 2.dp)
+                    .width(20.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(colors.primary),
+            )
+        }
+        Column(
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = if (showLabel) null else label,
+                tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.size(19.dp),
+            )
+            if (showLabel) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
         }
     }

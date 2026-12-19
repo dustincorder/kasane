@@ -7,6 +7,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -766,41 +767,92 @@ private fun KasaneContent(app: KasaneApplication) {
             },
             bottomBar = {
                 Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
-                    androidx.compose.material3.ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        val navItems = listOf(
-                            Triple(0, "Home", KasaneIcons.Home to KasaneIcons.Home),
-                            Triple(1, "Search", KasaneIcons.Search to KasaneIcons.Search),
-                            Triple(2, "Library", KasaneIcons.Library to KasaneIcons.Library)
-                        )
-                        for ((tabIndex, label, icons) in navItems) {
-                            val isSelected = selectedTab == tabIndex && !showSettings && !showProfile && !showDownloads
-                            androidx.compose.material3.ShortNavigationBarItem(
-                                selected = isSelected,
-                                onClick = {
-                                    if (tabIndex != 1) focusManager.clearFocus()
-                                    val navigation = navigationAfterTabSelection(tabIndex)
-                                    if (selectedTab == tabIndex) {
-                                        // Re-tap on the active section returns to its root; other sections keep their stacks.
-                                        setDetailStack(emptyList())
-                                        if (tabIndex == 2) { libraryOnline = false; libraryFilter = "All" }
-                                    } else {
-                                        selectedTab = navigation.selectedTab
+                    val colors = MaterialTheme.colorScheme
+                    Surface(
+                        color = colors.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.navigationBarsPadding()) {
+                            HorizontalDivider(color = colors.outlineVariant)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(60.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val navItems = listOf(
+                                    Triple(0, "Home", KasaneIcons.HomeFilled to KasaneIcons.Home),
+                                    Triple(1, "Search", KasaneIcons.SearchFilled to KasaneIcons.Search),
+                                    Triple(2, "Library", KasaneIcons.LibraryFilled to KasaneIcons.Library),
+                                )
+                                for ((tabIndex, label, icons) in navItems) {
+                                    val isSelected = selectedTab == tabIndex && !showSettings && !showProfile && !showDownloads
+                                    val itemShape = RoundedCornerShape(8.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(itemShape)
+                                            .background(if (isSelected) colors.surfaceContainerHigh else Color.Transparent)
+                                            .then(
+                                                if (isSelected) Modifier.border(1.dp, colors.outlineVariant, itemShape)
+                                                else Modifier,
+                                            )
+                                            .clickable(
+                                                role = androidx.compose.ui.semantics.Role.Tab,
+                                                onClickLabel = label,
+                                                onClick = {
+                                                    if (tabIndex != 1) focusManager.clearFocus()
+                                                    val navigation = navigationAfterTabSelection(tabIndex)
+                                                    if (selectedTab == tabIndex) {
+                                                        // Re-tap on the active section returns to its root; other sections keep their stacks.
+                                                        setDetailStack(emptyList())
+                                                        if (tabIndex == 2) { libraryOnline = false; libraryFilter = "All" }
+                                                    } else {
+                                                        selectedTab = navigation.selectedTab
+                                                    }
+                                                    showSettings = false
+                                                    showProfile = false
+                                                    showDownloads = false
+                                                    showConnectSettings = false
+                                                    playerSheet.collapse()
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .padding(top = 2.dp)
+                                                    .width(24.dp)
+                                                    .height(2.dp)
+                                                    .clip(RoundedCornerShape(1.dp))
+                                                    .background(colors.primary),
+                                            )
+                                        }
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isSelected) icons.first else icons.second,
+                                                contentDescription = null,
+                                                tint = if (isSelected) colors.primary else colors.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                                                color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                                                maxLines = 1,
+                                            )
+                                        }
                                     }
-                                    showSettings = false
-                                    showProfile = false
-                                    showDownloads = false
-                                    showConnectSettings = false
-                                    playerSheet.collapse()
-                                },
-                                icon = { Icon(if (isSelected) icons.first else icons.second, contentDescription = null) },
-                                label = { Text(label) },
-                                colors = androidx.compose.material3.ShortNavigationBarItemDefaults.colors(
-                                    selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                            )
+                                }
+                            }
                         }
                     }
                 }

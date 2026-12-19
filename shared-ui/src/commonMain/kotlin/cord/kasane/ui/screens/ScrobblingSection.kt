@@ -171,9 +171,10 @@ private fun ConnectedActions(
         else "Connected to $serviceName — scrobbling is paused.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        androidx.compose.material3.Switch(
+        cord.kasane.ui.components.KasaneSwitch(
             checked = config.enabled,
-            onCheckedChange = { onToggleEnabled(it) })
+            onCheckedChange = { onToggleEnabled(it) },
+        )
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
         Text(if (config.enabled) "Scrobbling on" else "Scrobbling off",
             style = MaterialTheme.typography.bodyMedium)

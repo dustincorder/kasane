@@ -203,7 +203,7 @@ fun AutomixSection(
                     color = if (isEnabled) colors.primary else colors.onSurfaceVariant,
                 )
             }
-            Switch(
+            cord.kasane.ui.components.KasaneSwitch(
                 checked = isEnabled,
                 onCheckedChange = { checked ->
                     val nextMode = if (checked) rememberedActiveMode else MixMode.OFF
@@ -386,7 +386,7 @@ fun AutomixSection(
                         color = colors.onSurfaceVariant,
                     )
                 }
-                Switch(
+                cord.kasane.ui.components.KasaneSwitch(
                     checked = offlineOnly,
                     onCheckedChange = { restrictOffline ->
                         onChange(settings.copy(onlineCandidates = !restrictOffline))

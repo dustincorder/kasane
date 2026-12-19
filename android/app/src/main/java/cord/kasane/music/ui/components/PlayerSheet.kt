@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -117,7 +118,7 @@ data class PlayerGeometry(
                 sheetHeight = mix(MiniHeight, h),
                 sidePadding = mix(8.dp, 0.dp),
                 bottomPadding = mix(dockedBottom.coerceAtLeast(0.dp) + 6.dp, 0.dp),
-                corner = mix(16.dp, 0.dp),
+                corner = mix(10.dp, 0.dp),
                 cover = cover,
                 coverSize = mix(MiniCover, cover),
                 coverX = lerp(10f, ((w - cover) / 2).value, p).dp,
@@ -218,6 +219,7 @@ fun PlayerSheet(
         Surface(
             color = lerpColor(colors.surfaceContainerHigh, colors.surface, p),
             shape = RoundedCornerShape(g.corner),
+            border = if (p < 0.98f) BorderStroke(1.dp, colors.outlineVariant.copy(alpha = (1f - p).coerceIn(0f, 1f))) else null,
             tonalElevation = 0.dp, shadowElevation = lerp(3f, 0f, p).dp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
                 .fillMaxWidth().height(g.sheetHeight)
@@ -262,7 +264,7 @@ private fun CoverArtwork(track: Track, transition: cord.kasane.music.automix.Liv
                 (slideOutHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { if (forward) -it / 3 else it / 3 } + fadeOut())
         }, label = "coverSwap"
     ) { _ ->
-        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, transition, Modifier.fillMaxSize(), shape = RoundedCornerShape(lerp(8f, 16f, progress).dp), minPixels = pixels)
+        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, transition, Modifier.fillMaxSize(), shape = RoundedCornerShape(lerp(6f, 12f, progress).dp), minPixels = pixels)
     }
 }
 

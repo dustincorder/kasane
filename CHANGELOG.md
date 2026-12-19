@@ -7,6 +7,13 @@
     48 KB tail) protected by persistent client-side rate limits (10-minute cooldown, 5 uploads/24h,
     60s failure backoff) and hourly/deduplicated rate limiting on automatic `PlaybackError` events.
 - Design System & Icons (`Kasane Studio`):
+  - Fixed `KasaneIcons.SettingsFilled` center hole (`PathFillType.EvenOdd` combined outer gear +
+    inner ring), weighted active `SearchFilled`/`LibraryFilled` strokes, and split
+    `ThumbDownFilled` wrist cuff.
+  - Replaced remaining stock Material 3 controls with **Kasane Studio** primitives: compact
+    `KasaneSwitch` (`40×22 dp`), `6 dp` hairline `KasaneChoiceChip`, unified continuous
+    `KasaneSlider`, `8 dp` hover/active `TrackListItem` framing, custom Desktop Studio rail and
+    bottom bar, and Android Studio bottom bar + `1 dp` hairline mini-player framing.
   - Replaced Material 3 Expressive surfaces, shapes, and springs with the Linear × Raycast-inspired
     **Kasane Studio** design system (`Obsidian` dark / `Porcelain` light, `1 dp` hairlines, tight
     `4–14 dp` radii, tabular numerals, crisp high-damping springs) and exported platform-agnostic

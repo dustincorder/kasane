@@ -219,16 +219,13 @@ fun SettingsScreen(
             val signedIn = state is AccountState.SignedIn
             SettingsSection("Personalization") {
                 val historyOn by (if (signedIn) app.settings.saveListeningHistory else app.settings.guestSaveHistory).collectAsState()
-                ListItem(
-                    headlineContent = { Text("Save listening history", style = MaterialTheme.typography.titleSmall) },
-                    supportingContent = { Text(if (signedIn) "Feeds History and Home picks"
-                        else "Off for guests by default", style = MaterialTheme.typography.bodySmallMuted) },
-                    trailingContent = { Switch(checked = historyOn, onCheckedChange = {
-                        if (signedIn) app.settings.setSaveListeningHistory(it) else app.settings.setGuestSaveHistory(it) }) },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable(onClickLabel = "Save listening history") {
-                        if (signedIn) app.settings.setSaveListeningHistory(!historyOn)
-                        else app.settings.setGuestSaveHistory(!historyOn) })
+                SettingsSwitchRow(
+                    title = "Save listening history",
+                    summary = if (signedIn) "Feeds History and Home picks" else "Off for guests by default",
+                    checked = historyOn,
+                ) {
+                    if (signedIn) app.settings.setSaveListeningHistory(it) else app.settings.setGuestSaveHistory(it)
+                }
             }
             SettingsSection("Local data") {
                 ListItem(

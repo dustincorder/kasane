@@ -102,18 +102,22 @@ overshoot color or opacity):
 and native morphing loading phase) are owned by Material3; continuous phases may use
 constant speed. They are not screen or panel transition easings.
 
-## Shared MD3E Components
+## Shared Kasane Studio Components
 
 | Component | Rule |
 |---|---|
-| `KasaneLoadingIndicator` | Native `ContainedLoadingIndicator` (`primary` on `secondaryContainer`) for screen/page loading states. Replaces generic `CircularProgressIndicator` spinners on page loads. |
-| `KasaneWavyProgressIndicator` | Sinusoidal wave along the active portion + calm flat inactive track (`4 dp` gap) for downloads, cache usage, and buffering strips. |
-| `KasaneMorphPlayButton` | Dominant primary transport CTA; morphs Circle (`50%`, paused) ↔ Squircle (`28%`, playing) with spring press squish. |
-| `KasaneConnectedActionRow` | Connected MD3E action group (`[► Play]` dominant primary segment + tonal `[⇄ Shuffle]` + `[📻 Radio]` segments with `6 dp` inner seams). |
-| `TrackRow` | 56–64 dp row: artwork, title, artist, duration; like + overflow at trailing. Current track = accent title + playing indicator. |
-| `ShelfRow` | Horizontal carousel of artwork cards with spring press feedback; title row + `<`/`>` + optional "See all". |
+| `KasaneSwitch` / `KasaneSettingsSwitch` | Compact `40×22 dp` Studio toggle with `16 dp` thumb, `1 dp` unchecked outline, and `8 dp` hoverable settings rows (`min 48 dp` height). |
+| `KasaneChoiceChip` | `6 dp` Studio filter tile with `1 dp` hairline border (`primary` tint when selected) and press compression. |
+| `KasaneSlider` | Unified continuous rounded Studio track + spring-animated circular thumb across compact bars and Now Playing. |
+| `KasaneLoadingIndicator` | Studio `40 dp` `8 dp`-radius `1 dp`-bordered container with `2 dp` stroke spinner. |
+| `KasaneWavyProgressIndicator` | Crisp `3 dp` Studio linear progress track. |
+| `KasaneMorphPlayButton` | Raycast-inspired `10 dp` (`8 dp` playing/pressed) primary transport tile with spring press compression. |
+| `KasaneConnectedCollectionActions` | Connected Studio action group (`[► Play]` dominant primary segment + `[⇄ Shuffle]` + `[📻 Radio]` segments with `4 dp` inner seams). |
+| `TrackListItem` (`TrackRow`) | `8 dp` hover/active-bordered row with `1 dp` artwork hairline, title, artist, duration, mood tag, like + overflow. |
+| Navigation shells | Custom Desktop Studio Rail + bottom bar and Android Studio bottom bar (`8 dp` active tile, `1 dp` border, `2 dp` primary accent notch). |
+| ShelfRow | Horizontal carousel of artwork cards with spring press feedback; title row + `<`/`>` + optional "See all". |
 | Detail header | Pinned static header (2-pane left card at ≥760 dp on desktop, compact pinned bar below); connected hero action group (**Play** dominates). |
-| Mini-player / PlayerBar | Persistent strip above nav (Android) / priority-degrading bottom bar (desktop); tap → spring-expanded Now Playing. |
+| Mini-player / PlayerBar | `10 dp` hairline-bordered mini-player (Android) / priority-degrading bottom bar (desktop); tap → spring-expanded Now Playing. |
 | Queue sheet/panel | "Now playing" + "Up next" with compact `BPM` + `% match` + tool badges; independent from Now Playing collapse. |
 | Menus & pickers | Modal bottom sheets on Android; context menus + dialogs on desktop. |
 | Empty / error | Centered single message + one prominent pill action button. |

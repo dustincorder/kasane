@@ -86,7 +86,7 @@ fun ConnectDevicesContent(
                             color = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = enabled, onCheckedChange = null)
+                    cord.kasane.ui.components.KasaneSwitch(checked = enabled, onCheckedChange = null)
                 }
             }
         }
