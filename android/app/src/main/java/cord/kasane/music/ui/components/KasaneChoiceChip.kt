@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import cord.kasane.music.ui.theme.*
 import cord.kasane.ui.theme.*
 
-/** Selected = tonal primary container; unselected = outlined. Delegates to shared (:ui) implementation. */
+/** Selected = raised neutral fill with a strong outline; unselected = hairline. Delegates to shared (:ui) implementation. */
 @Composable
 fun KasaneChoiceChip(
     label: String,

@@ -1,4 +1,6 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.KasaneButtonShape
+import cord.kasane.ui.components.KasaneBanner
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -301,8 +303,8 @@ private fun KasaneContent(app: KasaneApplication) {
                 onDismissRequest = { pendingSave = null },
                 title = { Text("Save offline") },
                 text = { Text("Saved audio stays inside Kasane. It is not exported or shared. Whether a track can be saved depends on YouTube: some tracks stream in formats that cannot be stored, and saved copies may stop working if YouTube or its terms change. Only save music you are allowed to keep offline; Kasane does not grant any download rights.") },
-                confirmButton = { TextButton(onClick = { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }) { Text("Save") } },
-                dismissButton = { TextButton(onClick = { pendingSave = null }) { Text("Cancel") } })
+                confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }) { Text("Save") } },
+                dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { pendingSave = null }) { Text("Cancel") } })
         }
         // Likes are YTM-synced ratings only — there is no local favorites system.
         val cloud = cord.kasane.music.ui.components.LocalCloudLikes.current
@@ -723,10 +725,10 @@ private fun KasaneContent(app: KasaneApplication) {
                         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                         action = {
                             Row {
-                                TextButton(onClick = { app.playbackManager.retryPlayback() }) {
+                                TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.retryPlayback() }) {
                                     Text("Retry", color = MaterialTheme.colorScheme.inversePrimary)
                                 }
-                                TextButton(onClick = { app.playbackManager.clearError() }) {
+                                TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearError() }) {
                                     Text("Dismiss", color = MaterialTheme.colorScheme.inversePrimary)
                                 }
                             }
@@ -740,7 +742,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         containerColor = MaterialTheme.colorScheme.inverseSurface,
                         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                         action = {
-                            TextButton(onClick = { app.playbackManager.clearNotice() }) {
+                            TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearNotice() }) {
                                 Text("Dismiss", color = MaterialTheme.colorScheme.inversePrimary)
                             }
                         },
@@ -753,7 +755,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         containerColor = MaterialTheme.colorScheme.inverseSurface,
                         contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                         action = {
-                            TextButton(onClick = { appNotice = null }) {
+                            TextButton(shape = KasaneButtonShape, onClick = { appNotice = null }) {
                                 Text("Dismiss", color = MaterialTheme.colorScheme.inversePrimary)
                             }
                         },
@@ -848,14 +850,13 @@ private fun KasaneContent(app: KasaneApplication) {
         ) { innerPadding ->
           // consumeWindowInsets: the Scaffold already padded the status bar, so nested TopAppBars must not add it again.
           Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).background(MaterialTheme.colorScheme.background)) {
-            if (offlineOnly) Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(KasaneIcons.CloudOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Text("Offline Only · playing saved and cached music", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    TextButton(onClick = { app.settings.setOfflineOnly(false) }) { Text("Turn off") }
-                }
-            }
+            if (offlineOnly) KasaneBanner(
+                text = "Offline Only · playing saved and cached music",
+                icon = KasaneIcons.CloudOff,
+                actionLabel = "Turn off",
+                onAction = { app.settings.setOfflineOnly(false) },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
             Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = if (displayedState.currentTrack != null) 76.dp else 0.dp)) {
                 if (showConnectSettings) {
                     val connectOn by app.settings.connectEnabled.collectAsState()
@@ -1194,7 +1195,7 @@ fun LibraryScreen(
                         onFilter("Local files")
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Text("Your YouTube Music playlists", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    Text("Your YouTube Music playlists", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp))
                     AccountLibraryScreen(accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
                         modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
@@ -1208,9 +1209,7 @@ fun LibraryScreen(
 @Composable
 private fun LibraryCollectionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
-        }
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall)

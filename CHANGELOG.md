@@ -13,6 +13,12 @@
 - Changed:
   - Navigation selection (desktop rail and bottom bar, Android bottom bar) uses a neutral raised
     fill with a filled icon instead of an accent tint, notch or border.
+  - Kasane Studio conformance sweep (Android & Desktop): track rows no longer tint the playing row,
+    banners (`KasaneBanner`), tabs (`KasaneTabs`), chips, mood chips, settings and library icons,
+    empty states, shuffle buttons and the analysis status use neutral surfaces instead of accent
+    fills; buttons are 6 dp rectangles instead of pills.
+  - Release notes in the update UI are rendered as structured text (headings, bullets, linked
+    commits) in a scrollable area with a "View on GitHub" action, instead of truncated raw Markdown.
 - Diagnostics (Android & Desktop):
   - Added opt-in `"Send logs to GlitchTip"` action in Settings (`SentryClient.sendLogs`, redacted
     48 KB tail) protected by persistent client-side rate limits (10-minute cooldown, 5 uploads/24h,

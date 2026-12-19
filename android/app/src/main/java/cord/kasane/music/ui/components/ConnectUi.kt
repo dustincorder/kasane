@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -109,7 +110,7 @@ fun ConnectSheet(
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp))
             }
-            TextButton(onClick = { onDismiss(); onAddDevice() }) {
+            TextButton(shape = KasaneButtonShape, onClick = { onDismiss(); onAddDevice() }) {
                 Icon(KasaneIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add a device")
             }
         }
@@ -152,9 +153,9 @@ private fun CurrentDeviceCard(
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                Icon(deviceIcon(platform), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                Icon(deviceIcon(platform), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
             }
             val volume = if (local) localVolume else dragged ?: remoteVolume
             if (volume != null) {
@@ -214,8 +215,8 @@ private fun DeviceListRow(
         AlertDialog(onDismissRequest = { confirmForget = false },
             title = { Text("Forget $name?") },
             text = { Text("It will have to be paired again with a code before it can control or play.") },
-            confirmButton = { TextButton(onClick = { confirmForget = false; onForget() }) { Text("Forget") } },
-            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text("Cancel") } })
+            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmForget = false; onForget() }) { Text("Forget") } },
+            dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmForget = false }) { Text("Cancel") } })
     }
 }
 

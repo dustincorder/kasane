@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -111,14 +112,14 @@ fun LyricsSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Lyrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Lyrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (hasTranslations) {
                     IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
                         Icon(KasaneIcons.Translate, "Show translations",
                             modifier = Modifier.size(20.dp),
-                            tint = if (showTranslations) MaterialTheme.colorScheme.primary
+                            tint = if (showTranslations) MaterialTheme.colorScheme.onSurface
                                 else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -284,7 +285,7 @@ private fun SourceRow(
             if (candidate.uncertain) RatingBadge("Possible match")
             if (isCurrent) {
                 Text("Current", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
             }
         }
         candidate.attribution?.let {
@@ -306,7 +307,7 @@ private fun SourceRow(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onChoose,
+                    TextButton(shape = KasaneButtonShape, onClick = onChoose,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.height(32.dp)) {
                         Text("Use this source", style = MaterialTheme.typography.labelMedium)

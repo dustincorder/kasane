@@ -179,7 +179,7 @@ object MoodPresentation {
 
 /**
  * Compact session-mood indicator chip for Home and Now Playing headers.
- * Visually distinguishes AUTO (neutral surface + outline) from MANUAL (accent primaryContainer),
+ * Visually distinguishes AUTO (neutral surface + outline) from MANUAL (raised neutral fill + strong outline),
  * shows mixed moods honestly, and offers a direct 1-tap reset when manual override is active.
  */
 @Composable
@@ -192,10 +192,10 @@ fun SessionMoodChip(
     val colors = MaterialTheme.colorScheme
     val summary = remember(session) { MoodPresentation.summarize(session) }
     val manual = summary.mode == MoodMode.MANUAL
-    val container = if (manual) colors.primaryContainer else colors.surfaceContainerHigh
-    val border = if (manual) colors.primary.copy(alpha = 0.7f) else colors.outlineVariant
-    val contentColor = if (manual) colors.onPrimaryContainer else colors.onSurface
-    val iconTint = if (manual) colors.primary else colors.onSurfaceVariant
+    val container = if (manual) colors.surfaceContainerHighest else colors.surfaceContainerHigh
+    val border = if (manual) colors.outline else colors.outlineVariant
+    val contentColor = colors.onSurface
+    val iconTint = if (manual) colors.onSurface else colors.onSurfaceVariant
     val leadIcon = when {
         manual && summary.isMixed -> KasaneIcons.Tune
         summary.components.size == 1 -> summary.components.first().mood.icon
@@ -364,13 +364,13 @@ fun MoodSelectorContent(
     ) {
         // Current state summary + Auto reset
         Surface(
-            color = if (manual) colors.primaryContainer.copy(alpha = 0.45f) else colors.surfaceContainer,
+            color = if (manual) colors.surfaceContainerHigh else colors.surfaceContainer,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier
                 .fillMaxWidth()
                 .border(
                     1.dp,
-                    if (manual) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant,
+                    if (manual) colors.outline else colors.outlineVariant,
                     MaterialTheme.shapes.medium,
                 ),
         ) {
@@ -385,7 +385,7 @@ fun MoodSelectorContent(
                     Icon(
                         imageVector = if (manual) KasaneIcons.Tune else KasaneIcons.GraphicEq,
                         contentDescription = null,
-                        tint = colors.primary,
+                        tint = colors.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
                     Column(Modifier.weight(1f)) {
@@ -430,7 +430,7 @@ fun MoodSelectorContent(
                                 modifier = Modifier
                                     .weight(share.weight.coerceAtLeast(0.05f))
                                     .fillMaxHeight()
-                                    .background(colors.primary.copy(alpha = alpha)),
+                                    .background(colors.onSurfaceVariant.copy(alpha = alpha)),
                             )
                         }
                     }
@@ -482,7 +482,7 @@ fun MoodSelectorContent(
                         Icon(
                             mood.icon,
                             contentDescription = null,
-                            tint = colors.primary,
+                            tint = colors.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
@@ -525,17 +525,17 @@ private fun MoodCategoryTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val bg = when {
-        selected -> colors.primaryContainer
-        inferredHighlight -> colors.secondaryContainer.copy(alpha = 0.55f)
+        selected -> colors.surfaceContainerHighest
+        inferredHighlight -> colors.surfaceContainerHigh
         else -> colors.surfaceContainer
     }
     val border = when {
-        selected -> colors.primary
-        inferredHighlight -> colors.outline
+        selected -> colors.outline
+        inferredHighlight -> colors.outlineVariant
         else -> colors.outlineVariant
     }
-    val titleColor = if (selected) colors.onPrimaryContainer else colors.onSurface
-    val iconTint = if (selected || inferredHighlight) colors.primary else colors.onSurfaceVariant
+    val titleColor = colors.onSurface
+    val iconTint = if (selected) colors.onSurface else colors.onSurfaceVariant
 
     Surface(
         color = bg,

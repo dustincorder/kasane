@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.kasaneLinkStyles
 import cord.kasane.ui.icons.KasaneIcons
 
@@ -36,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +55,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -365,7 +369,7 @@ fun TrackDropdownMenu(
                                     .heightIn(min = 36.dp)
                                     .clip(MaterialTheme.shapes.small)
                                     .background(
-                                        if (hovered && item.enabled) colors.secondaryContainer.copy(alpha = 0.65f)
+                                        if (hovered && item.enabled) colors.surfaceContainerHighest
                                         else Color.Transparent,
                                     )
                                     .hoverable(rowHover)
@@ -403,7 +407,7 @@ fun TrackDropdownMenu(
                         adapter = rememberScrollbarAdapter(scrollState),
                         style = androidx.compose.foundation.defaultScrollbarStyle().copy(
                             unhoverColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
-                            hoverColor = colors.primary.copy(alpha = 0.85f),
+                            hoverColor = colors.onSurface.copy(alpha = 0.85f),
                         ),
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -463,6 +467,8 @@ fun formatTime(seconds: Double): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+private val LocalTrackMenuOpen = compositionLocalOf { false }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackMenu(
@@ -491,7 +497,7 @@ fun TrackMenu(
             }
         },
     ) {
-        content()
+        CompositionLocalProvider(LocalTrackMenuOpen provides open) { content() }
         if (open) {
             Box(Modifier.offset(x = offset.x, y = offset.y).size(0.dp)) {
                 TrackDropdownMenu(
@@ -527,7 +533,7 @@ fun TrackRow(
                 .clip(MaterialTheme.shapes.small)
                 .background(
                     when {
-                        current -> colors.secondaryContainer.copy(alpha = 0.65f)
+                        LocalTrackMenuOpen.current -> colors.surfaceContainerHighest
                         hovered -> colors.surfaceContainerHigh
                         else -> Color.Transparent
                     }
@@ -614,7 +620,7 @@ fun TrackRow(
                     Icon(
                         if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
                         if (liked) "Unlike" else "Like",
-                        tint = if (liked) colors.primary else colors.onSurfaceVariant,
+                        tint = if (liked) colors.onSurface else colors.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -790,7 +796,7 @@ fun CollectionMenu(
             }
         },
     ) {
-        content()
+        CompositionLocalProvider(LocalTrackMenuOpen provides open) { content() }
         if (open) {
             Box(Modifier.offset(x = offset.x, y = offset.y).size(0.dp)) {
                 TrackDropdownMenu(
@@ -852,7 +858,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                         if (hovered) {
                             IconButton(
                                 onClick = { overflowOpen = true },
-                                modifier = Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)),
+                                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)),
                             ) {
                                 Icon(KasaneIcons.MoreVert, "More actions", Modifier.size(18.dp), tint = Color.White)
                             }
@@ -936,7 +942,7 @@ fun DesktopShelfHeader(
         if (actionLabel != null && onAction != null) {
             OutlinedButton(
                 onClick = onAction,
-                shape = CircleShape,
+                shape = KasaneButtonShape,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 border = BorderStroke(1.dp, colors.outlineVariant),
                 modifier = Modifier.height(32.dp),
@@ -974,7 +980,7 @@ private fun CarouselStepButton(
     Box(
         modifier = Modifier
             .size(32.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(6.dp))
             .background(
                 when {
                     !enabled -> Color.Transparent
@@ -985,7 +991,7 @@ private fun CarouselStepButton(
             .border(
                 1.dp,
                 if (enabled) colors.outlineVariant else colors.outlineVariant.copy(alpha = 0.38f),
-                CircleShape,
+                RoundedCornerShape(6.dp),
             )
             .hoverable(hover)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick) else Modifier),
@@ -1148,7 +1154,7 @@ private fun QuickPickCoverTile(
                     if (hovered) {
                         IconButton(
                             onClick = { overflowOpen = true },
-                            modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.48f)),
+                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.48f)),
                         ) {
                             Icon(KasaneIcons.MoreVert, "More actions", Modifier.size(16.dp), tint = Color.White)
                         }

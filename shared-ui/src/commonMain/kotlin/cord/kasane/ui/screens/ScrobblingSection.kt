@@ -1,5 +1,6 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +95,7 @@ fun ScrobblingSection(
                     label = { Text("Username") })
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Password") }, visualTransformation = PasswordVisualTransformation())
-                Button(enabled = !busy && apiKey.isNotBlank() && apiSecret.isNotBlank()
+                Button(shape = KasaneButtonShape, enabled = !busy && apiKey.isNotBlank() && apiSecret.isNotBlank()
                         && username.isNotBlank() && password.isNotBlank(),
                     onClick = {
                         scope.launch {
@@ -113,7 +114,7 @@ fun ScrobblingSection(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("User token") }, visualTransformation = PasswordVisualTransformation())
-                Button(enabled = !busy && token.isNotBlank(), onClick = {
+                Button(shape = KasaneButtonShape, enabled = !busy && token.isNotBlank(), onClick = {
                     scope.launch {
                         busy = true; error = null
                         error = onSaveListenBrainzToken(token.trim())
@@ -140,7 +141,7 @@ fun ScrobblingSection(
                 OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(if (type == "webhook") "Bearer token (optional)" else "API token / key") },
                     visualTransformation = PasswordVisualTransformation())
-                Button(enabled = url.isNotBlank(), onClick = { onSaveCustom(url.trim(), type, token.trim()) }) { Text("Save") }
+                Button(shape = KasaneButtonShape, enabled = url.isNotBlank(), onClick = { onSaveCustom(url.trim(), type, token.trim()) }) { Text("Save") }
                 if (config.customReady) Text("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -181,7 +182,7 @@ private fun ConnectedActions(
     }
     androidx.compose.foundation.layout.Row {
         if (onTestConnection != null) {
-            TextButton(enabled = !busy, onClick = {
+            TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = {
                 scope.launch {
                     setBusy(true); testResult = null
                     testResult = runCatching { onTestConnection() }.getOrElse { "Test failed to run." }
@@ -189,7 +190,7 @@ private fun ConnectedActions(
                 }
             }) { Text(if (busy) "Testing…" else "Test connection") }
         }
-        TextButton(onClick = onDisconnect) { Text("Disconnect") }
+        TextButton(shape = KasaneButtonShape, onClick = onDisconnect) { Text("Disconnect") }
     }
     testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

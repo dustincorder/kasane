@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -61,7 +62,7 @@ fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
     Box {
         IconButton(onClick = { open = true }) {
             Icon(KasaneIcons.Devices, if (name != null) "Playing on $name" else "Connect to a device",
-                tint = if (name != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                tint = if (name != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(
             expanded = open,
@@ -93,9 +94,9 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                     Column(Modifier.weight(1f)) {
                         Text(current?.name ?: "${remote.manager.localDeviceName} (this computer)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         val line = if (current != null) states[current.id]?.track?.let { "${it.title} — ${it.artist}" } else local.current?.let { "${it.title} — ${it.artist}" }
-                        Text(line ?: "Ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(line ?: "Ready", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(deviceIcon(current?.platform ?: "linux"), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                    Icon(deviceIcon(current?.platform ?: "linux"), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
                 }
                 var dragged by remember(target) { mutableStateOf<Float?>(null) }
                 // Remote volume applies live during the drag — coalesced so the wire is not flooded.
@@ -126,7 +127,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
         if (online.isEmpty()) Text("No other devices are online. Open Kasane on a paired phone, tablet or computer on this network.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        TextButton(onClick = onAddDevice) { Text("Add a device…") }
+        TextButton(shape = KasaneButtonShape, onClick = onAddDevice) { Text("Add a device…") }
     }
 }
 

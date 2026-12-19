@@ -257,17 +257,8 @@ fun seedColorScheme(
             isAmoled = amoled,
             style = PaletteStyle.Neutral,
         )
-        val keepStyleContainers = monetStyle == MonetStyle.EXPRESSIVE || monetStyle == MonetStyle.TONAL || monetStyle == MonetStyle.NEUTRAL
-        val cleanSecondaryContainer = if (keepStyleContainers) {
-            accent.secondaryContainer
-        } else {
-            lerp(baseNeutral.surfaceContainerHighest, accent.primaryContainer, if (dark) 0.42f else 0.55f)
-        }
-        val cleanOnSecondaryContainer = if (keepStyleContainers) {
-            accent.onSecondaryContainer
-        } else {
-            lerp(baseNeutral.onSurface, accent.onPrimaryContainer, 0.55f)
-        }
+        val cleanSecondaryContainer = if (amoled) Color(0xFF15151B) else if (dark) Color(0xFF202026) else Color(0xFFE6E6EC)
+        val cleanOnSecondaryContainer = if (dark) Color(0xFFF4F4F6) else Color(0xFF111114)
         baseNeutral.copy(
             background = if (amoled) Color.Black else if (dark) Color(0xFF09090B) else Color(0xFFFAFAFB),
             surface = if (amoled) Color.Black else if (dark) Color(0xFF111114) else Color.White,
@@ -288,7 +279,7 @@ fun seedColorScheme(
             primaryContainer = accent.primaryContainer,
             onPrimaryContainer = accent.onPrimaryContainer,
             inversePrimary = accent.inversePrimary,
-            secondary = if (keepStyleContainers) accent.secondary else lerp(baseNeutral.onSurfaceVariant, accent.primary, 0.65f),
+            secondary = lerp(baseNeutral.onSurfaceVariant, accent.primary, 0.65f),
             onSecondary = accent.onSecondary,
             secondaryContainer = cleanSecondaryContainer,
             onSecondaryContainer = cleanOnSecondaryContainer,

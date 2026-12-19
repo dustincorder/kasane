@@ -1,4 +1,10 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.kasaneSecondaryButtonColors
+import cord.kasane.ui.components.kasaneSecondaryBorder
+import cord.kasane.ui.components.kasaneSecondaryIconColors
+import cord.kasane.ui.components.KasaneButtonShape
+import cord.kasane.ui.components.KasaneBanner
+import cord.kasane.ui.components.KasaneTabs
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -47,14 +53,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -401,34 +406,13 @@ private fun OfflineHome(
 
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 4.dp),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(KasaneIcons.CloudOff, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (offlineOnly) "Offline Only is on — playing saved music."
-                                else "You're offline — showing saved music.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (offlineOnly) {
-                                TextButton(
-                                    onClick = { app.settings.update { it.copy(offlineOnly = false) } },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                ) { Text("Turn off", maxLines = 1, softWrap = false) }
-                            }
-                        }
-                    }
+                    KasaneBanner(
+                        text = if (offlineOnly) "Offline Only is on — playing saved music." else "You're offline — showing saved music.",
+                        icon = KasaneIcons.CloudOff,
+                        actionLabel = if (offlineOnly) "Turn off" else null,
+                        onAction = if (offlineOnly) { { app.settings.update { it.copy(offlineOnly = false) } } } else null,
+                        modifier = Modifier.padding(horizontal = hPad, vertical = 4.dp),
+                    )
                 }
                 if (offlineTracks.isNotEmpty()) {
                     item(key = "offline-playlist-header") {
@@ -476,7 +460,8 @@ private fun OfflineHome(
                                                 Spacer(Modifier.width(6.dp))
                                                 Text("Play", maxLines = 1, softWrap = false)
                                             }
-                                            FilledTonalIconButton(
+                                            OutlinedIconButton(
+                                                colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
                                                 onClick = { actions.playList(playTarget, shuffle = true) },
                                                 shape = MaterialTheme.shapes.small,
                                                 modifier = Modifier.size(36.dp),
@@ -496,7 +481,8 @@ private fun OfflineHome(
                                             Spacer(Modifier.width(4.dp))
                                             Text("Play", maxLines = 1, softWrap = false)
                                         }
-                                        FilledTonalIconButton(
+                                        OutlinedIconButton(
+                                            colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
                                             onClick = { actions.playList(playTarget, shuffle = true) },
                                             shape = MaterialTheme.shapes.small,
                                             modifier = Modifier.size(34.dp),
@@ -527,7 +513,7 @@ private fun OfflineHome(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text("No matching songs", style = MaterialTheme.typography.titleMedium)
-                                TextButton(onClick = { filterQuery = "" }) { Text("Clear filter") }
+                                TextButton(shape = KasaneButtonShape, onClick = { filterQuery = "" }) { Text("Clear filter") }
                             }
                         }
                     } else {
@@ -738,20 +724,12 @@ fun SearchScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Box(
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(MaterialTheme.shapes.small)
-                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            KasaneIcons.Search,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
+                                    Icon(
+                                        KasaneIcons.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                     Column {
                                         Text(
                                             "Explore YouTube Music",
@@ -1014,29 +992,7 @@ fun LibraryScreen(
 
     Column(Modifier.fillMaxSize()) {
         SectionTitle("Library")
-        Box(Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            ScrollableTabRow(
-                selectedTabIndex = selected.coerceIn(0, tabs.lastIndex),
-                edgePadding = 24.dp,
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary,
-                divider = {},
-            ) {
-                tabs.forEachIndexed { index, label ->
-                    Tab(
-                        selected = selected == index,
-                        onClick = { onTab(index) },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        text = { Text(label, maxLines = 1, softWrap = false) },
-                    )
-                }
-            }
-        }
+        KasaneTabs(tabs, selected.coerceIn(0, tabs.lastIndex), onTab, edgePadding = 24.dp)
         val localTab = if (signedIn) 5 else 2
         when {
             selected == localTab -> LocalFilesTab(app, actions, current.current?.id)
@@ -1188,7 +1144,7 @@ private fun HistoryTab(
                     Text(
                         section.label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
@@ -1470,12 +1426,12 @@ private fun BrowseContent(
                             Text("Save offline", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1518,7 +1474,8 @@ private fun BrowseContent(
                             Spacer(Modifier.width(6.dp))
                             Text("Play", maxLines = 1, softWrap = false)
                         }
-                        FilledTonalIconButton(
+                        OutlinedIconButton(
+                            colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
                             onClick = { actions.playList(displayedTracks, shuffle = true) },
                             shape = MaterialTheme.shapes.small,
                             modifier = Modifier.size(38.dp),
@@ -1526,6 +1483,7 @@ private fun BrowseContent(
                     }
                     if (radioSeed != null) {
                         FilledTonalButton(
+                            colors = kasaneSecondaryButtonColors(), border = kasaneSecondaryBorder(),
                             onClick = { actions.startRadio(radioSeed) },
                             shape = MaterialTheme.shapes.small,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -1539,12 +1497,12 @@ private fun BrowseContent(
                     Spacer(Modifier.weight(1f))
                     if (tracks.isNotEmpty()) {
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1645,7 +1603,7 @@ private fun BrowseContent(
                     modifier = Modifier.padding(top = 4.dp).widthIn(max = 560.dp),
                 )
                 if (expandable || expanded) {
-                    TextButton(
+                    TextButton(shape = KasaneButtonShape, 
                         onClick = { expanded = !expanded },
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.heightIn(min = 36.dp),
@@ -1745,7 +1703,8 @@ private fun BrowseContent(
                                     Spacer(Modifier.width(4.dp))
                                     Text("Play", maxLines = 1, softWrap = false)
                                 }
-                                FilledTonalIconButton(
+                                OutlinedIconButton(
+                                    colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
                                     onClick = { actions.playList(displayedTracks, shuffle = true) },
                                     shape = MaterialTheme.shapes.small,
                                     modifier = Modifier.size(32.dp),
@@ -1851,7 +1810,7 @@ private fun BrowseContent(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { bulkPlaylist = null }) { Text("Close") } },
+            dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { bulkPlaylist = null }) { Text("Close") } },
         )
     }
 }

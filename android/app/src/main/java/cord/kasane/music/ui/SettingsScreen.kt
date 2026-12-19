@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         content()
     }
@@ -244,13 +245,13 @@ fun SettingsScreen(
                 onDismissRequest = { confirmClear = false },
                 title = { Text("Clear listening history?") },
                 text = { Text("History and the picks Home built from it are removed. Favorites and saved music are not affected.") },
-                confirmButton = { TextButton(onClick = { confirmClear = false; scope.launch {
+                confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmClear = false; scope.launch {
                     app.database.trackDao().clearHistory()
                     app.cachedCatalog.evict(cord.kasane.music.data.CatalogCache.accountScope(
                         app.accountRepository.session(), (state as? AccountState.SignedIn)?.identity),
                         "browse:FEmusic_history")
                 } }) { Text("Clear") } },
-                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep") } })
+                dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmClear = false }) { Text("Keep") } })
             SettingsSection("Diagnostics") {
                 DiagnosticsSection(app)
             }
@@ -445,7 +446,7 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
     )
     entry?.let { name ->
         AlertDialog(
@@ -456,7 +457,7 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodySmallMuted,
                     modifier = Modifier.height(320.dp).fillMaxWidth().verticalScroll(rememberScrollState()))
             },
-            confirmButton = { TextButton(onClick = { entry = null }) { Text("Back") } },
+            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { entry = null }) { Text("Back") } },
         )
     }
 }
@@ -511,7 +512,7 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } },
+            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { open = false }) { Text("Done") } },
             title = { Text("Automix") },
             text = {
                 Column(

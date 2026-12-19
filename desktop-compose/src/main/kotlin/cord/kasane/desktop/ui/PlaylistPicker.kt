@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -77,7 +78,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                                 when {
                                     pending -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                     option.alreadyAdded -> Icon(KasaneIcons.Check, "Already in ${option.title}",
-                                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -90,8 +91,8 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
             }
         },
         confirmButton = {
-            if (state.error != null || state.refreshRequired) TextButton(onClick = { picker.refresh() }) { Text("Refresh") }
+            if (state.error != null || state.refreshRequired) TextButton(shape = KasaneButtonShape, onClick = { picker.refresh() }) { Text("Refresh") }
         },
-        dismissButton = { TextButton(onClick = { picker.dismiss() }) { Text("Close") } },
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { picker.dismiss() }) { Text("Close") } },
     )
 }

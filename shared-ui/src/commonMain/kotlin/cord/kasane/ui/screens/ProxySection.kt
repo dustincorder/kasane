@@ -1,5 +1,6 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -278,20 +279,20 @@ fun ProxySection(
                 if (singBox != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (!sbState.installed && sbState.supported && !sbState.bundled) {
-                            Button(enabled = !sbState.busy, onClick = singBox::install) {
+                            Button(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::install) {
                                 Text("Download sing-box (v${sbState.version ?: "1.14.9"})")
                             }
                         }
                         if (sbState.running) {
-                            OutlinedButton(enabled = !sbState.busy, onClick = singBox::restart) {
+                            OutlinedButton(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::restart) {
                                 Text("Restart")
                             }
-                            OutlinedButton(enabled = !sbState.busy, onClick = singBox::stop) {
+                            OutlinedButton(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::stop) {
                                 Text("Stop")
                             }
                         }
                         if (sbState.installed && !sbState.bundled) {
-                            OutlinedButton(enabled = !sbState.busy, onClick = singBox::removeCore) {
+                            OutlinedButton(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::removeCore) {
                                 Text("Remove core")
                             }
                         }
@@ -389,7 +390,7 @@ fun ProxySection(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                Button(shape = KasaneButtonShape, 
                     onClick = {
                         val cfg = draftConfig()
                         if (!cfg.isActive) {
@@ -410,7 +411,7 @@ fun ProxySection(
                 ) {
                     Text(if (mode == ProxyMode.SING_BOX) "Save & start" else "Save proxy")
                 }
-                OutlinedButton(
+                OutlinedButton(shape = KasaneButtonShape, 
                     enabled = !testing,
                     onClick = {
                         val cfg = draftConfig()
@@ -426,7 +427,7 @@ fun ProxySection(
                 }
             }
         } else {
-            OutlinedButton(
+            OutlinedButton(shape = KasaneButtonShape, 
                 enabled = !testing,
                 onClick = {
                     testing = true

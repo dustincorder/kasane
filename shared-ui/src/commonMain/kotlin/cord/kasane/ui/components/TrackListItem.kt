@@ -89,21 +89,17 @@ fun TrackListItem(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val active = isPlaying || isLoading
-    val rowShape = RoundedCornerShape(8.dp)
+    val rowShape = RoundedCornerShape(6.dp)
     Row(
         modifier.fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 1.dp)
             .clip(rowShape)
             .background(
                 when {
-                    active -> colors.surfaceContainerHigh.copy(alpha = 0.72f)
-                    hovered -> colors.surfaceContainerHigh.copy(alpha = 0.45f)
+                    menuOpen -> colors.surfaceContainerHighest
+                    hovered -> colors.surfaceContainerHigh
                     else -> Color.Transparent
                 },
-            )
-            .then(
-                if (active) Modifier.border(1.dp, colors.primary.copy(alpha = 0.30f), rowShape)
-                else Modifier,
             )
             .hoverable(interaction)
             .combinedClickable(

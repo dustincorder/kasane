@@ -66,7 +66,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                 }
             },
             confirmButton = {
-                TextButton(
+                TextButton(shape = KasaneButtonShape, 
                     onClick = {
                         if (isDelete) {
                             if (isVad) control.deleteVad() else control.delete()
@@ -82,7 +82,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                 }
             },
             dismissButton = {
-                TextButton({ dialogPack = null; deletingPack = null }) { Text("Cancel") }
+                TextButton(onClick = { dialogPack = null; deletingPack = null }, shape = KasaneButtonShape) { Text("Cancel") }
             },
         )
     }
@@ -100,10 +100,10 @@ private fun ModelPackCard(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (state.installed) {
             KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
-            TextButton(onDelete, enabled = !state.busy) { Text("Delete pack") }
+            TextButton(onClick = onDelete, shape = KasaneButtonShape, enabled = !state.busy) { Text("Delete pack") }
         } else {
             Text("$name · $summary", style = MaterialTheme.typography.labelLarge)
-            Button(onView, enabled = !state.busy) { Text("View pack") }
+            Button(onClick = onView, shape = KasaneButtonShape, enabled = !state.busy) { Text("View pack") }
         }
         if (state.busy) {
             val progress = state.progress

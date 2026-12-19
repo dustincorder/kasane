@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import android.annotation.SuppressLint
@@ -123,7 +124,7 @@ fun YtMusicLoginDialog(
                     if (isCheckingChannels) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)
                     errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp)) }
                     if (!isCheckingChannels && errorMessage != null) {
-                        TextButton(onClick = onRetryChannels, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Retry channel check") }
+                        TextButton(shape = KasaneButtonShape, onClick = onRetryChannels, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Retry channel check") }
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 } else if (channels == null) {
@@ -273,13 +274,13 @@ fun YtMusicLoginDialog(
                     }, modifier = Modifier.weight(1f).fillMaxWidth(), update = { _: WebView -> })
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Continue on the official Google and YouTube pages. Kasane never asks for your password.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        if (pageError != null) TextButton(onClick = {
+                        if (pageError != null) TextButton(shape = KasaneButtonShape, onClick = {
                             pageError = null
                             progress = true
                             pageReady = false
                             webView?.loadUrl(LOGIN_URL)
                         }) { Text("Retry") }
-                        Button(enabled = pageReady && !isCheckingChannels, onClick = {
+                        Button(shape = KasaneButtonShape, enabled = pageReady && !isCheckingChannels, onClick = {
                             val view = webView
                             if (view == null || !WebSessionParser.isTrustedHttpsUrl(view.url) || view.url?.startsWith(MUSIC_ORIGIN) != true) {
                                 pageError = "Open YouTube Music and finish sign in before checking the account."
@@ -307,7 +308,7 @@ fun YtMusicLoginDialog(
                             if (isCheckingChannels) CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 12.dp)) }
                             if (!isCheckingChannels && errorMessage != null) {
-                                Button(onClick = { currentOnConfirmChannel(channels.single()) }) { Text("Retry") }
+                                Button(shape = KasaneButtonShape, onClick = { currentOnConfirmChannel(channels.single()) }) { Text("Retry") }
                             }
                         }
                     } else if (isCheckingChannels) Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -329,8 +330,8 @@ fun YtMusicLoginDialog(
                     }
                     if (channels.size > 1) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = onRetryChannels, enabled = !isCheckingChannels) { Text("Retry") }
-                            Button(
+                            TextButton(shape = KasaneButtonShape, onClick = onRetryChannels, enabled = !isCheckingChannels) { Text("Retry") }
+                            Button(shape = KasaneButtonShape, 
                                 enabled = !isCheckingChannels && selectedKey != null,
                                 colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                                 onClick = {

@@ -182,17 +182,17 @@ fun KasaneEmptyState(
         ) {
             Surface(
                 color = colors.surfaceContainerHigh,
-                shape = RoundedCornerShape(if (tight) 14.dp else 16.dp),
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
-                    .size(if (tight) 46.dp else 56.dp)
-                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(if (tight) 14.dp else 16.dp)),
+                    .size(48.dp)
+                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(10.dp)),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = colors.primary,
-                        modifier = Modifier.size(if (tight) 22.dp else 26.dp),
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -223,7 +223,7 @@ fun KasaneEmptyState(
                     if (actionLabel != null && onAction != null) {
                         androidx.compose.material3.Button(
                             onClick = onAction,
-                            shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                            shapes = androidx.compose.material3.ButtonDefaults.shapes(KasaneButtonShape, KasaneButtonShape),
                             modifier = Modifier.heightIn(min = 44.dp),
                         ) {
                             Text(actionLabel, style = MaterialTheme.typography.labelLargeEmphasized)

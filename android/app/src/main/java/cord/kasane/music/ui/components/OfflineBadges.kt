@@ -29,7 +29,7 @@ val LocalOfflineActions = staticCompositionLocalOf<OfflineActions?> { null }
 fun OfflineBadgeIcon(badge: OfflineBadge) {
     val colors = MaterialTheme.colorScheme
     when (badge) {
-        OfflineBadge.SAVED -> Icon(KasaneIcons.DownloadDone, badge.label, Modifier.size(14.dp), tint = colors.primary)
+        OfflineBadge.SAVED -> Icon(KasaneIcons.DownloadDone, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
         OfflineBadge.DOWNLOADING -> Icon(KasaneIcons.Downloading, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
         OfflineBadge.FAILED -> Icon(KasaneIcons.ErrorOutline, badge.label, Modifier.size(14.dp), tint = colors.error)
         OfflineBadge.CACHED -> Icon(KasaneIcons.CloudOff, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)

@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -217,7 +218,7 @@ fun HomeScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text("No matching songs", style = MaterialTheme.typography.titleMedium)
-                                TextButton(onClick = { offlineFilter = "" }) { Text("Clear filter") }
+                                TextButton(shape = KasaneButtonShape, onClick = { offlineFilter = "" }) { Text("Clear filter") }
                             }
                         }
                     } else {
@@ -273,7 +274,7 @@ private fun SectionHeader(title: String, action: String? = null, onAction: (() -
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (action != null && onAction != null) OutlinedButton(onClick = onAction, shape = CircleShape, contentPadding = PaddingValues(horizontal = 14.dp),
+        if (action != null && onAction != null) OutlinedButton(onClick = onAction, shape = KasaneButtonShape, contentPadding = PaddingValues(horizontal = 14.dp),
             modifier = Modifier.height(32.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Text(action, style = MaterialTheme.typography.labelLarge)
         }

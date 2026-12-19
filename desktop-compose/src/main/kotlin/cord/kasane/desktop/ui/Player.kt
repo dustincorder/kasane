@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
@@ -167,7 +168,7 @@ private fun TransportButtons(
                     KasaneIcons.Shuffle,
                     if (state.shuffle) "Shuffle on" else "Shuffle off",
                     modifier = Modifier.size(sideIconSize),
-                    tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (state.shuffle) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -196,7 +197,7 @@ private fun TransportButtons(
                     if (state.repeat == RepeatMode.ONE) KasaneIcons.RepeatOne else KasaneIcons.Repeat,
                     "Repeat ${state.repeat.name.lowercase()}",
                     modifier = Modifier.size(sideIconSize),
-                    tint = if (state.repeat != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (state.repeat != RepeatMode.OFF) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -372,14 +373,14 @@ fun PlayerBar(
                                 }
                                 if (deviceLabel != null && barWidth >= 1480.dp) {
                                     Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         shape = MaterialTheme.shapes.small,
                                         modifier = Modifier.padding(end = 4.dp),
                                     ) {
                                         Text(
                                             deviceLabel,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.widthIn(max = 72.dp).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -500,7 +501,7 @@ fun PlayerBar(
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    TextButton(onClick = { controls.playIndex(state.index) }) { Text("Retry") }
+                    TextButton(shape = KasaneButtonShape, onClick = { controls.playIndex(state.index) }) { Text("Retry") }
                 }
             }
         }
@@ -522,7 +523,7 @@ private fun LikeButton(track: Track, actions: Actions) {
             if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
             if (liked) "Remove YouTube Music like" else "Like on YouTube Music",
             modifier = Modifier.size(20.dp),
-            tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (liked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -577,7 +578,7 @@ fun QueueList(
                 Text(
                     "Now playing",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -601,7 +602,7 @@ fun QueueList(
                 Text(
                     if (sections.upNext.isEmpty()) "Up next · nothing yet" else "Up next",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -790,13 +791,13 @@ fun NowPlaying(
                         ) {
                             if (deviceLabel != null && !compactTopBar) {
                                 Surface(
-                                    color = colors.primaryContainer,
+                                    color = colors.surfaceContainerHigh,
                                     shape = MaterialTheme.shapes.small,
                                 ) {
                                     Text(
                                         deviceLabel,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = colors.onPrimaryContainer,
+                                        color = colors.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.widthIn(max = 160.dp).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1129,7 +1130,7 @@ private fun NowPlayingControlDeck(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { controls.playIndex(state.index) }) { Text("Retry") }
+                    TextButton(shape = KasaneButtonShape, onClick = { controls.playIndex(state.index) }) { Text("Retry") }
                 }
             }
         }

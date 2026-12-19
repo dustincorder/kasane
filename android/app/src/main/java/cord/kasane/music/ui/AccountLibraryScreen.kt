@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -82,7 +83,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
             }
         } else {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.primary)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)); TextButton(onClick = { revision++ }) { Text("Retry") } }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
             // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.
             val entries = buildList {
@@ -117,7 +118,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                             ) {
                                 if (item.artwork.isNullOrBlank() && item.id == YtmLikedSongs.id) {
                                     cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
-                                } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
                                     else Icon(KasaneIcons.Library, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -139,7 +140,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                     }
                 }
                 if (page?.continuation != null && entries.size < 2000) item {
-                    TextButton(enabled = !loading, onClick = {
+                    TextButton(shape = KasaneButtonShape, enabled = !loading, onClick = {
                         val current = page ?: return@TextButton
                         val ticket = generation
                         val collection = selected

@@ -58,11 +58,11 @@ fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject:
                     else "Waiting for ${prompt.peerName}. Confirm there if this code matches.")
                 Spacer(Modifier.height(12.dp))
                 Text(prompt.code.chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
         },
-        confirmButton = { if (prompt.incoming) Button(onClick = onConfirm) { Text("Confirm") } },
-        dismissButton = { TextButton(onClick = onReject) { Text(if (prompt.incoming) "Reject" else "Cancel") } },
+        confirmButton = { if (prompt.incoming) Button(shape = KasaneButtonShape, onClick = onConfirm) { Text("Confirm") } },
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = onReject) { Text(if (prompt.incoming) "Reject" else "Cancel") } },
         shape = MaterialTheme.shapes.extraLarge,
     )
 }

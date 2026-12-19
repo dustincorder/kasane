@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Spacer
@@ -44,14 +45,14 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
                 Icon(KasaneIcons.GraphicEq, workSummary(state), Modifier.size(16.dp))
             }
         }
-    } else TextButton(onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
-        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+    } else TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
+        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(6.dp))
         Text(
             workSummary(state),
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
         )
     }
@@ -65,7 +66,7 @@ internal fun workSummary(s: BackgroundWorkState): String = formatBackgroundWorkS
 internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
         title = { Text("Background activity", style = MaterialTheme.typography.titleLarge) },
         text = {
             BackgroundWorkContent(

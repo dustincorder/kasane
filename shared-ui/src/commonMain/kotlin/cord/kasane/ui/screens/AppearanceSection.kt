@@ -66,7 +66,7 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
         )
         content()
@@ -352,12 +352,12 @@ private fun ThemeSegmentedControl(mode: ThemeMode, onMode: (ThemeMode) -> Unit, 
                     checked = selected,
                     onCheckedChange = { onMode(item) },
                     modifier = itemModifier.semantics { role = Role.RadioButton },
-                    border = if (selected) BorderStroke(1.dp, Color.Transparent) else BorderStroke(1.dp, colors.outlineVariant),
+                    border = if (selected) BorderStroke(1.dp, colors.outline) else BorderStroke(1.dp, colors.outlineVariant),
                     colors = androidx.compose.material3.ToggleButtonDefaults.colors(
-                        containerColor = colors.surfaceContainerHigh.copy(alpha = 0.35f),
+                        containerColor = Color.Transparent,
                         contentColor = colors.onSurfaceVariant,
-                        checkedContainerColor = colors.primaryContainer,
-                        checkedContentColor = colors.onPrimaryContainer,
+                        checkedContainerColor = colors.surfaceContainerHighest,
+                        checkedContentColor = colors.onSurface,
                     ),
                     shapes = when {
                         stacked -> androidx.compose.material3.ToggleButtonDefaults.shapesFor(androidx.compose.material3.ToggleButtonDefaults.MinHeight)

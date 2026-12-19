@@ -38,7 +38,7 @@ fun TrackLikeButton(track: Track, localFavorite: Boolean, onLocalToggle: () -> U
             if (unknown) KasaneIcons.QuestionMark else if (cloud != null && state == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled
             else if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
             contentDescription = null,
-            tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (liked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

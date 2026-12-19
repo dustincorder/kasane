@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
@@ -300,13 +301,13 @@ private fun MiniContent(state: PlaybackUiState, track: Track, actions: PlayerAct
                     state.errorMessage ?: remoteName?.let { "$it · ${track.artist}" } ?: track.artist,
                     style = MaterialTheme.typography.bodySmallMuted.let {
                         if (state.errorMessage != null) it.copy(color = MaterialTheme.colorScheme.error)
-                        else if (remoteName != null) it.copy(color = MaterialTheme.colorScheme.primary) else it },
+                        else if (remoteName != null) it.copy(color = MaterialTheme.colorScheme.onSurface) else it },
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // Playing on another device: its icon sits here and opens Connect, like Spotify.
             if (remoteName != null && onOpenDevices != null) {
                 IconButton(onClick = onOpenDevices) {
-                    Icon(KasaneIcons.Devices, "Playing on $remoteName", tint = MaterialTheme.colorScheme.primary)
+                    Icon(KasaneIcons.Devices, "Playing on $remoteName", tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -424,12 +425,10 @@ private fun FullContent(
         if (state.errorMessage != null) Surface(color = colors.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Column(Modifier.padding(12.dp)) {
                 Text(state.errorMessage, style = MaterialTheme.typography.bodyMedium, color = colors.onErrorContainer)
-                Row { TextButton(onClick = actions.retry) { Text("Retry") }; TextButton(onClick = actions.dismissError) { Text("Dismiss") } }
+                Row { TextButton(shape = KasaneButtonShape, onClick = actions.retry) { Text("Retry") }; TextButton(shape = KasaneButtonShape, onClick = actions.dismissError) { Text("Dismiss") } }
             }
         } else state.noticeMessage?.let {
-            Surface(color = colors.secondaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSecondaryContainer, modifier = Modifier.padding(12.dp))
-            }
+            cord.kasane.ui.components.KasaneBanner(it, modifier = Modifier.padding(top = 10.dp))
         }
         Spacer(Modifier.height(gap))
         val duration = state.durationMs
@@ -451,17 +450,17 @@ private fun FullContent(
         Spacer(Modifier.height(gap / 2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = actions.shuffle, modifier = Modifier.semantics { stateDescription = if (state.shuffleEnabled) "On" else "Off" }) {
-                Icon(KasaneIcons.Shuffle, "Shuffle", tint = if (state.shuffleEnabled) colors.primary else colors.onSurfaceVariant)
+                Icon(KasaneIcons.Shuffle, "Shuffle", tint = if (state.shuffleEnabled) colors.onSurface else colors.onSurfaceVariant)
             }
-            FilledTonalIconButton(onClick = actions.previous, enabled = state.canSkipPrevious, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
+            FilledTonalIconButton(onClick = actions.previous, enabled = state.canSkipPrevious, shapes = IconButtonDefaults.shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp)), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
             cord.kasane.ui.components.KasaneMorphPlayButton(
                 isPlaying = state.isPlaying, isLoading = state.isLoading,
                 onClick = actions.togglePlay, size = 72.dp, iconSize = 36.dp,
             )
-            FilledTonalIconButton(onClick = actions.next, enabled = state.canSkipNext, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipNext, "Next track", Modifier.size(34.dp)) }
+            FilledTonalIconButton(onClick = actions.next, enabled = state.canSkipNext, shapes = IconButtonDefaults.shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp)), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipNext, "Next track", Modifier.size(34.dp)) }
             IconButton(onClick = actions.repeat, modifier = Modifier.semantics { stateDescription = when (state.repeatMode) { 1 -> "Repeat one"; 2 -> "Repeat all"; else -> "Off" } }) {
                 Icon(if (state.repeatMode == 1) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat",
-                    tint = if (state.repeatMode != 0) colors.primary else colors.onSurfaceVariant)
+                    tint = if (state.repeatMode != 0) colors.onSurface else colors.onSurfaceVariant)
             }
         }
         Spacer(Modifier.weight(1f))
@@ -482,9 +481,9 @@ private fun FullContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Which device plays, bottom-left like Spotify; a tap opens Connect.
             if (onOpenDevices != null) {
-                FilledTonalIconButton(onClick = onOpenDevices, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
+                FilledTonalIconButton(onClick = onOpenDevices, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp))) {
                     Icon(KasaneIcons.Devices, remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone",
-                        tint = if (remoteName != null) colors.primary else colors.onSurfaceVariant)
+                        tint = if (remoteName != null) colors.onSurface else colors.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(8.dp))
             }

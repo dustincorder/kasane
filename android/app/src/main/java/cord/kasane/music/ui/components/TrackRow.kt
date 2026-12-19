@@ -55,6 +55,7 @@ fun TrackRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(if (menuExpanded) colors.surfaceContainerHighest else Color.Transparent)
             .trackGestures(entries, "Play ${track.title}", onClick, { menuExpanded = true })
             .padding(start = if (leading == null) 16.dp else 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically

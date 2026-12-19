@@ -1,4 +1,8 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.kasaneSecondaryBorder
+import cord.kasane.ui.components.kasaneSecondaryIconColors
+import cord.kasane.ui.components.KasaneButtonShape
+import cord.kasane.ui.components.KasaneBanner
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -73,7 +77,7 @@ fun DownloadsContent(
         TopAppBar(
             title = { Text("Saved music") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
-            actions = { if (active > 0) TextButton(onClick = onCancelAll) { Text("Cancel all") } },
+            actions = { if (active > 0) TextButton(shape = KasaneButtonShape, onClick = onCancelAll) { Text("Cancel all") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Text(
@@ -81,21 +85,13 @@ fun DownloadsContent(
                 if (offlineOnly) " · Offline Only is on" else "",
             style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         if (waitingForWifi && onAllowMobileData != null) {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Downloads are waiting for Wi-Fi.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onAllowMobileData) { Text("Use mobile data") }
-                }
-            }
+            KasaneBanner(
+                text = "Downloads are waiting for Wi-Fi.",
+                icon = KasaneIcons.Info,
+                actionLabel = "Use mobile data",
+                onAction = onAllowMobileData,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
         }
         if (records.isNotEmpty()) {
             Row(
@@ -115,10 +111,10 @@ fun DownloadsContent(
                     } else null,
                 )
                 if (savedTracks.isNotEmpty()) {
-                    FilledTonalIconButton(onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
+                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = MaterialTheme.shapes.small, onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
                         Icon(KasaneIcons.Play, "Play saved")
                     }
-                    FilledTonalIconButton(onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
+                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = MaterialTheme.shapes.small, onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
                         Icon(KasaneIcons.Shuffle, "Shuffle saved")
                     }
                 }
@@ -136,7 +132,7 @@ fun DownloadsContent(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No matching songs", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { filterQuery = "" }) { Text("Clear search") }
+                    TextButton(shape = KasaneButtonShape, onClick = { filterQuery = "" }) { Text("Clear search") }
                 }
             }
         } else LazyColumn(Modifier.fillMaxSize()) {
@@ -172,7 +168,7 @@ fun DownloadRow(
             Text(track?.artist.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when (state) {
                 AudioState.SAVED -> Text("Saved · ${OfflinePolicy.formatBytes(record.contentLength)}", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 AudioState.DOWNLOADING -> {
                     val fraction = progress?.fraction ?: 0f
                     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))

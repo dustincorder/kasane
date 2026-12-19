@@ -123,8 +123,7 @@ fun QueueContent(
                         mood = trackMood?.invoke(current.id),
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)),
+                            .clip(MaterialTheme.shapes.small),
                     )
                 }
             }
@@ -196,5 +195,5 @@ fun QueueContent(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
 }

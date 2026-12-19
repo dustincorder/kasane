@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -234,7 +235,7 @@ fun ProfileScreen(
                         }
                         AccountState.SigningIn -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            TextButton(onClick = app.account::cancelSignIn) { Text("Cancel") }
+                            TextButton(shape = KasaneButtonShape, onClick = app.account::cancelSignIn) { Text("Cancel") }
                         }
                         is AccountState.SignedIn -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             FilledTonalButton(onClick = { app.account.signIn() }, shape = MaterialTheme.shapes.small) {
@@ -300,15 +301,7 @@ private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector
         headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
         supportingContent = { Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         leadingContent = {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            }
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         },
         trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

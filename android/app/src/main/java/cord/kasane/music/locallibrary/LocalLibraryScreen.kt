@@ -1,4 +1,5 @@
 package cord.kasane.music.locallibrary
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.*
@@ -51,25 +52,25 @@ fun LocalLibraryScreen(
         onDismissRequest = { confirm = false },
         title = { Text("Remove ${selected.size} imported copies?") },
         text = { Text("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") },
-        confirmButton = { TextButton(enabled = !busy, onClick = {
+        confirmButton = { TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = {
             onRemove(selected)
             confirm = false
             selecting = false
             selected = emptySet()
         }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirm = false }) { Text("Cancel") } },
     )
     Column(Modifier.fillMaxSize()) {
         if (selecting) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(onClick = { selecting = false; selected = emptySet() }) { Text("Cancel") }
-                TextButton(onClick = { selected = tracks.map { it.id }.toSet() }) { Text("Select all") }
-                TextButton(enabled = selected.isNotEmpty() && !busy, onClick = { confirm = true }) {
+                TextButton(shape = KasaneButtonShape, onClick = { selecting = false; selected = emptySet() }) { Text("Cancel") }
+                TextButton(shape = KasaneButtonShape, onClick = { selected = tracks.map { it.id }.toSet() }) { Text("Select all") }
+                TextButton(shape = KasaneButtonShape, enabled = selected.isNotEmpty() && !busy, onClick = { confirm = true }) {
                     Text("Remove (${selected.size})")
                 }
             }
         } else {
-        Button(onClick = onImportZip, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Button(shape = KasaneButtonShape, onClick = onImportZip, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Text("Import OpenTune backup")
         }
         Row(
@@ -81,7 +82,7 @@ fun LocalLibraryScreen(
             OutlinedButton(onClick = onImportZip, enabled = importState !is ImportUiState.Running,
                 shape = MaterialTheme.shapes.small) { Text("ZIP") }
         }
-        if (tracks.isNotEmpty()) TextButton(enabled = !busy, onClick = { selecting = true }) {
+        if (tracks.isNotEmpty()) TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = { selecting = true }) {
             Text("Select tracks to remove")
         }
         }
@@ -139,7 +140,7 @@ fun LocalLibraryScreen(
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!selecting && q.isEmpty()) items(playlists) { playlist ->
                     val queue = remember(byId, playlist) { playlist.ids.mapNotNull(byId::get) }
-                    if (queue.isNotEmpty()) TextButton(onClick = { onPlayList(queue) }) {
+                    if (queue.isNotEmpty()) TextButton(shape = KasaneButtonShape, onClick = { onPlayList(queue) }) {
                         Text("Play ${playlist.name} (${queue.size})")
                     }
                 }

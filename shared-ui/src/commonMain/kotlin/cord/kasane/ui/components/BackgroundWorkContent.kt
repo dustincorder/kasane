@@ -58,7 +58,7 @@ fun BackgroundWorkContent(
                         KasaneIcons.GraphicEq,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = colors.primary,
+                        tint = colors.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

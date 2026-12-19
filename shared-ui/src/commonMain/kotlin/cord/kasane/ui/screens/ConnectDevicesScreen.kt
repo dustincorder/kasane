@@ -1,5 +1,6 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -94,14 +95,14 @@ fun ConnectDevicesContent(
             item { Header("Paired devices") }
             if (paired.isEmpty()) item { Hint("None yet. Each pair of devices is paired once with a verification code.") }
             items(paired, key = { "p:" + it.id }) { d ->
-                DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = { TextButton(onClick = { forgetting = d }) { Text("Forget") } })
+                DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = d }) { Text("Forget") } })
             }
             item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
             item { Header("Available on this network") }
             if (nearby.isEmpty()) item { Hint("Open Kasane on the other device and keep it on the same network.") }
             items(nearby, key = { "n:" + (it.id ?: it.addr ?: it.name) }) { d ->
                 DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = {
-                    FilledTonalButton(onClick = { actions.pair(d.id ?: d.addr ?: return@FilledTonalButton) },
+                    FilledTonalButton(shape = KasaneButtonShape, onClick = { actions.pair(d.id ?: d.addr ?: return@FilledTonalButton) },
                         enabled = d.state == DeviceState.AVAILABLE) { Text(if (d.state == DeviceState.PAIRING) "Pairing…" else "Pair") }
                 })
             }
@@ -136,8 +137,8 @@ fun ConnectDevicesContent(
     forgetting?.let { d ->
         AlertDialog(onDismissRequest = { forgetting = null }, title = { Text("Forget ${d.name}?") },
             text = { Text("It will have to be paired again with a code before it can control or play.") },
-            confirmButton = { TextButton(onClick = { forgetting = null; d.id?.let(actions::forget) }) { Text("Forget") } },
-            dismissButton = { TextButton(onClick = { forgetting = null }) { Text("Cancel") } })
+            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = null; d.id?.let(actions::forget) }) { Text("Forget") } },
+            dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = null }) { Text("Cancel") } })
     }
 }
 

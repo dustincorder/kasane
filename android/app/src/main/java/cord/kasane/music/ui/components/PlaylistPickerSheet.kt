@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -88,7 +89,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
                 }
             }
         }
-        TextButton(onClick = onRefresh, enabled = !state.loading && state.pendingPlaylist == null,
+        TextButton(shape = KasaneButtonShape, onClick = onRefresh, enabled = !state.loading && state.pendingPlaylist == null,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp)) {
             Text(if (state.loading) "Loading playlists…" else "Refresh playlists", color = if (state.loading || state.pendingPlaylist != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
         }

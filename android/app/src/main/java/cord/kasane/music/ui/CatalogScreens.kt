@@ -1,4 +1,7 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.kasaneSecondaryBorder
+import cord.kasane.ui.components.kasaneSecondaryIconColors
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.activity.compose.BackHandler
@@ -151,7 +154,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             query.isBlank() -> {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent searches", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClearRecent) { Text("Clear") }
+                    TextButton(shape = KasaneButtonShape, onClick = onClearRecent) { Text("Clear") }
                 }
                 recentSearches.forEach { recent ->
                     ListItem(
@@ -172,7 +175,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             loading && items.isEmpty() -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             error != null -> {
                 Text(error!!, style = MaterialTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
-                TextButton(onClick = { revision++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Retry search") }
+                TextButton(shape = KasaneButtonShape, onClick = { revision++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Retry search") }
             }
             items.isEmpty() -> SearchHint(
                 "No results for “${query.trim()}”",
@@ -192,7 +195,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 else CatalogResult(item) { onCommitSearch(query); onOpen(item); focus.clearFocus() }
             }
             if (continuation != null && items.size < 2000) item {
-                TextButton(enabled = !loadingMore, onClick = {
+                TextButton(shape = KasaneButtonShape, enabled = !loadingMore, onClick = {
                     val token = continuation ?: return@TextButton
                     val expected = generation
                     loadingMore = true
@@ -267,11 +270,11 @@ private fun ExpandableDescription(description: String?) {
     var open by remember { mutableStateOf(false) }
     Column {
         Text(description, style = MaterialTheme.typography.bodySmallMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        TextButton(onClick = { open = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("Read more") }
+        TextButton(shape = KasaneButtonShape, onClick = { open = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("Read more") }
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { open = false }) { Text("Close") } },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(description, style = MaterialTheme.typography.bodyMedium) } })
 }
 
@@ -578,7 +581,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                             onRadio = if (page?.radioPlaylistId != null) onMix else null,
                             modifier = Modifier.weight(1f), height = 48.dp,
                         )
-                        FilledTonalIconButton(onClick = { more = true }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
+                        OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), onClick = { more = true }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
                             Icon(KasaneIcons.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
                         }
                     }
@@ -674,7 +677,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
             if (error != null) item {
                 Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
-                TextButton(onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
+                TextButton(shape = KasaneButtonShape, onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
             }
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
                 val isLiked = item.id.removePrefix("VL") == "LM"
@@ -717,7 +720,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 } else item { CatalogShelfRow(shelf, onOpen) }
             }
             if (page?.continuation != null && page.shelves.sumOf { it.items.size } < 2000) item {
-                TextButton(enabled = !loadingMore, onClick = onLoadMore) { Text(if (loadingMore) "Loading…" else "Load more") }
+                TextButton(shape = KasaneButtonShape, enabled = !loadingMore, onClick = onLoadMore) { Text(if (loadingMore) "Loading…" else "Load more") }
             }
         }
     }

@@ -74,8 +74,8 @@ val cord.kasane.music.model.CatalogItem.displaySubtitle: String
  */
 @Composable
 fun LikedSongsArtwork(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp)) {
-    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-        Icon(KasaneIcons.FavoriteFilled, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxSize(0.42f))
+    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+        Icon(KasaneIcons.FavoriteFilled, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxSize(0.42f))
     }
 }
 

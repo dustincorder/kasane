@@ -1,5 +1,6 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,17 +38,17 @@ fun EqualizerSection(
         text = { Column {
             OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null }, label = { Text("Name") }, singleLine = true)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        } }, confirmButton = { TextButton(onClick = {
+        } }, confirmButton = { TextButton(shape = KasaneButtonShape, onClick = {
             runCatching {
                 require(presets.none { it.name.equals(name.trim(), true) }) { "This name is already in use." }
                 val next = EqualizerPresets.validate(presets + SavedEqualizerPreset(name, settings.sanitized()))
                 onPresetsChange?.invoke(next)
             }.onSuccess { saveDialog = false }.onFailure { error = it.message }
-        }) { Text("Save") } }, dismissButton = { TextButton(onClick = { saveDialog = false }) { Text("Cancel") } })
+        }) { Text("Save") } }, dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { saveDialog = false }) { Text("Cancel") } })
     remove?.let { p -> AlertDialog(onDismissRequest = { remove = null }, title = { Text("Delete ${p.name}?") },
         text = { Text("The current sound will stay unchanged.") },
-        confirmButton = { TextButton(onClick = { onPresetsChange?.invoke(presets - p); remove = null }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } }) }
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { onPresetsChange?.invoke(presets - p); remove = null }) { Text("Delete") } },
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { remove = null }) { Text("Cancel") } }) }
 
     val s = settings.sanitized()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -66,8 +67,8 @@ fun EqualizerSection(
                 Text("Your presets", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 presets.forEach { preset ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onChange(preset.settings.copy(enabled = true)) }, modifier = Modifier.weight(1f)) { Text(preset.name) }
-                        if (onPresetsChange != null) TextButton(onClick = { remove = preset }) { Text("Delete") }
+                        TextButton(shape = KasaneButtonShape, onClick = { onChange(preset.settings.copy(enabled = true)) }, modifier = Modifier.weight(1f)) { Text(preset.name) }
+                        if (onPresetsChange != null) TextButton(shape = KasaneButtonShape, onClick = { remove = preset }) { Text("Delete") }
                     }
                 }
             }
@@ -88,12 +89,12 @@ fun EqualizerSection(
             Text("Headroom is adjusted automatically when bands are boosted.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { onChange(EqualizerSettings(enabled = true)) }) { Text("Reset") }
-                if (onPresetsChange != null) TextButton(onClick = { name = ""; error = null; saveDialog = true }) { Text("Save preset") }
-                if (onExport != null) TextButton(onClick = onExport) { Text("Export") }
+                TextButton(shape = KasaneButtonShape, onClick = { onChange(EqualizerSettings(enabled = true)) }) { Text("Reset") }
+                if (onPresetsChange != null) TextButton(shape = KasaneButtonShape, onClick = { name = ""; error = null; saveDialog = true }) { Text("Save preset") }
+                if (onExport != null) TextButton(shape = KasaneButtonShape, onClick = onExport) { Text("Export") }
             }
         }
-        if (onImport != null) TextButton(onClick = onImport) { Text("Import presets") }
+        if (onImport != null) TextButton(shape = KasaneButtonShape, onClick = onImport) { Text("Import presets") }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

@@ -237,6 +237,10 @@ fun KasaneConnectedCollectionActions(
             val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             FilledTonalIconButton(
                 onClick = onShuffle,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
                 shape = shape,
                 interactionSource = src,
                 modifier = Modifier
@@ -257,6 +261,7 @@ fun KasaneConnectedCollectionActions(
             val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             FilledTonalButton(
                 onClick = onRadio,
+                colors = kasaneSecondaryButtonColors(),
                 shape = shape,
                 interactionSource = src,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),

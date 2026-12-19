@@ -1,4 +1,5 @@
 package cord.kasane.music.ui.components
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Column
@@ -36,13 +37,13 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     val state by bus.state.collectAsState()
     if (state.idle) return
     var details by remember { mutableStateOf(false) }
-    TextButton(onClick = { details = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(KasaneIcons.GraphicEq, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+    TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+        Icon(KasaneIcons.GraphicEq, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(6.dp))
         Text(
             formatBackgroundWorkSummary(state),
             maxLines = 1,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
         )
     }

@@ -1,4 +1,5 @@
 package cord.kasane.ui.screens
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
@@ -200,7 +201,7 @@ fun AutomixSection(
                     if (isEnabled) "Active: ${automixSummary(settings)}"
                     else "Turn on to blend tracks without gaps or pauses",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isEnabled) colors.primary else colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                 )
             }
             cord.kasane.ui.components.KasaneSwitch(
@@ -242,7 +243,7 @@ fun AutomixSection(
                         Text(
                             mode.displayTitle,
                             style = MaterialTheme.typography.titleSmall,
-                            color = if (selected) colors.primary else colors.onSurface,
+                            color = colors.onSurface,
                         )
                         Text(
                             mode.plainDescription,
@@ -274,7 +275,7 @@ fun AutomixSection(
                     Text(
                         "$displaySec s",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.primary,
+                        color = colors.onSurface,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
@@ -415,11 +416,8 @@ fun AutomixStatusPill(
     Surface(
         onClick = onClick,
         shape = shape,
-        color = if (active) colors.secondaryContainer else colors.surfaceContainerLow,
-        border = BorderStroke(
-            1.dp,
-            if (active) colors.primary.copy(alpha = 0.40f) else colors.outlineVariant,
-        ),
+        color = if (active) colors.surfaceContainerHighest else colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, if (active) colors.outline else colors.outlineVariant),
         modifier = modifier.height(32.dp),
     ) {
         Row(
@@ -431,12 +429,12 @@ fun AutomixStatusPill(
                 KasaneIcons.CompareArrows,
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
-                tint = if (active) colors.primary else colors.onSurfaceVariant,
+                tint = if (active) colors.onSurface else colors.onSurfaceVariant,
             )
             Text(
                 if (active) automixSummary(settings) else "Mix · Off",
                 style = MaterialTheme.typography.labelMedium,
-                color = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                color = if (active) colors.onSurface else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -468,7 +466,7 @@ fun AutomixQuickDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Done") }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     )
@@ -685,14 +683,12 @@ fun QueueTransitionBadges(
         if (pillText != null) {
             val pendingMuted = info.analysisPending && info.matchPercent == null && !info.autoAdded
             val bg = when {
-                info.autoAdded -> colors.primaryContainer.copy(alpha = 0.85f)
                 pendingMuted -> colors.surfaceContainerHigh
-                else -> colors.secondaryContainer.copy(alpha = 0.85f)
+                else -> colors.surfaceContainerHighest
             }
             val fg = when {
-                info.autoAdded -> colors.onPrimaryContainer
                 pendingMuted -> colors.onSurfaceVariant
-                else -> colors.onSecondaryContainer
+                else -> colors.onSurface
             }
             Surface(
                 color = bg,
@@ -768,7 +764,7 @@ fun QueueTransitionExplainDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    color = if (info.analysisPending && info.matchPercent == null) colors.surfaceContainerHigh else colors.secondaryContainer.copy(alpha = 0.65f),
+                    color = if (info.analysisPending && info.matchPercent == null) colors.surfaceContainerHigh else colors.surfaceContainerHighest,
                     shape = MaterialTheme.shapes.small,
                 ) {
                     Row(
@@ -780,7 +776,7 @@ fun QueueTransitionExplainDialog(
                             KasaneIcons.CompareArrows,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = colors.primary,
+                            tint = colors.onSurfaceVariant,
                         )
                         Text(
                             text = explanation.headline,
@@ -795,7 +791,7 @@ fun QueueTransitionExplainDialog(
                         Text(
                             text = if (info.autoAdded) "Why this song" else "Musical fit",
                             style = MaterialTheme.typography.labelMedium,
-                            color = colors.primary,
+                            color = colors.onSurfaceVariant,
                         )
                         explanation.whyLines.forEach { line ->
                             Text(
@@ -811,7 +807,7 @@ fun QueueTransitionExplainDialog(
                     Text(
                         text = "How it mixes",
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary,
+                        color = colors.onSurfaceVariant,
                     )
                     Text(
                         text = explanation.howLine,
@@ -822,7 +818,7 @@ fun QueueTransitionExplainDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Got it") }
+            TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Got it") }
         },
         containerColor = colors.surfaceContainerLow,
     )

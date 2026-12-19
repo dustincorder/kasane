@@ -1,5 +1,6 @@
 package cord.kasane.music.ui
 
+import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -94,7 +95,7 @@ fun StorageContent(
                 SegmentedButton(!wifiOnly, { onWifiOnly(false) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Wi-Fi & mobile") }
             }
         }
-        TextButton(onClick = { help = !help }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(if (help) "Hide details" else "How offline music works") }
+        TextButton(shape = KasaneButtonShape, onClick = { help = !help }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(if (help) "Hide details" else "How offline music works") }
         AnimatedVisibility(help) {
             Text("Saved music is what you chose to keep. It stays until you remove it, and only tracks YouTube delivers as a plain audio file can be saved. " +
                 "The temporary cache holds songs you streamed and removes the least recently played first when it is full; clearing it never touches saved music. " +
@@ -106,8 +107,8 @@ fun StorageContent(
         onDismissRequest = { confirmClear = false },
         title = { Text("Clear temporary cache?") },
         text = { Text("Streamed songs will need the network again. Saved music is not affected.") },
-        confirmButton = { TextButton(onClick = { confirmClear = false; onClearTemp() }) { Text("Clear") } },
-        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep") } })
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmClear = false; onClearTemp() }) { Text("Clear") } },
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmClear = false }) { Text("Keep") } })
     if (custom) CustomLimitDialog(limitMb, { custom = false }) { onLimit(it); custom = false }
 }
 
@@ -130,8 +131,8 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text("Set limit") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text("Set limit") } },
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 900)

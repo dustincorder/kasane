@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -145,7 +146,7 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Lyrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text("Lyrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(shown?.let { "${it.title} — ${it.artist}" } ?: "", style = MaterialTheme.typography.titleSmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -153,11 +154,11 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                         IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
                             Icon(KasaneIcons.Translate, "Show translations",
                                 modifier = Modifier.size(20.dp),
-                                tint = if (showTranslations) MaterialTheme.colorScheme.primary
+                                tint = if (showTranslations) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    TextButton(onClick = {
+                    TextButton(shape = KasaneButtonShape, onClick = {
                         val t = shown ?: return@TextButton
                         sourcesOpen = !sourcesOpen
                         if (sourcesOpen) {
@@ -167,7 +168,7 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.size(width = 64.dp, height = 36.dp)) {
                         Text("Sources", style = MaterialTheme.typography.labelMedium,
-                            color = if (sourcesOpen) MaterialTheme.colorScheme.primary
+                            color = if (sourcesOpen) MaterialTheme.colorScheme.onSurface
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, softWrap = false)
                     }
@@ -324,7 +325,7 @@ private fun SourceRow(
             if (candidate.uncertain) RatingBadge("Possible match")
             if (isCurrent) {
                 Text("Current", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
             }
         }
         candidate.attribution?.let {
@@ -346,7 +347,7 @@ private fun SourceRow(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onChoose,
+                    TextButton(shape = KasaneButtonShape, onClick = onChoose,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.height(32.dp)) {
                         Text("Use this source", style = MaterialTheme.typography.labelMedium)

@@ -1,7 +1,9 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,7 +57,10 @@ import androidx.compose.ui.unit.dp
 import cord.kasane.desktop.DesktopApp
 import cord.kasane.desktop.offline.DesktopOffline
 import cord.kasane.music.auth.AccountState
+import cord.kasane.ui.components.KasaneButton
 import cord.kasane.ui.components.KasaneChoiceChip
+import cord.kasane.ui.components.kasaneSecondaryBorder
+import cord.kasane.ui.components.kasaneSecondaryButtonColors
 import cord.kasane.ui.components.KasaneSlider
 import cord.kasane.ui.screens.AppearanceSection
 import cord.kasane.ui.screens.AutomixSection
@@ -115,11 +121,11 @@ fun SettingsScreen(
                     SettingsGroup.entries.forEach { destination ->
                         val active = group == destination
                         Surface(
-                            color = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                            shape = RoundedCornerShape(6.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .clip(RoundedCornerShape(6.dp))
                                 .clickable { group = destination },
                         ) {
                             Row(
@@ -131,12 +137,12 @@ fun SettingsScreen(
                                     destination.icon,
                                     contentDescription = null,
                                     modifier = Modifier.size(19.dp),
-                                    tint = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
                                     destination.title,
                                     style = if (active) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
-                                    color = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
@@ -555,15 +561,7 @@ private fun SettingsRootList(
                                 )
                             },
                             leadingContent = {
-                                Box(
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(MaterialTheme.shapes.small)
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(dest.icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                }
+                                Icon(dest.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                             },
                             trailingContent = {
                                 Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -839,7 +837,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
     )
     entry?.let { name ->
         AlertDialog(
@@ -852,7 +850,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                     modifier = Modifier.height(320.dp).width(420.dp).verticalScroll(rememberScrollState()),
                 )
             },
-            confirmButton = { TextButton(onClick = { entry = null }) { Text("Back") } },
+            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { entry = null }) { Text("Back") } },
         )
     }
 }
@@ -888,7 +886,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
                 textAlign = TextAlign.End,
                 modifier = Modifier.width(48.dp),
             )
-            TextButton(
+            TextButton(shape = KasaneButtonShape, 
                 onClick = { app.settings.update { it.copy(uiScale = 1f) } },
                 enabled = scale != 1f,
             ) { Text("Reset") }
@@ -926,25 +924,33 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
                         progress = { state.doneBytes.toFloat() / state.totalBytes },
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     )
-                if (state is cord.kasane.desktop.update.DesktopUpdates.State.Available && state.release.changelog.isNotBlank())
-                    Text(state.release.changelog.trim().take(600),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state is cord.kasane.desktop.update.DesktopUpdates.State.Available) {
+                    val notes = remember(state.release.changelog) { cord.kasane.music.ota.ReleaseNotes.parse(state.release.changelog) }
+                    if (notes.isNotEmpty()) Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
+                        cord.kasane.ui.components.ReleaseNotesView(notes, onOpenUrl = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(it)) } })
+                    }
+                    TextButton(
+                        shape = KasaneButtonShape,
+                        onClick = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) } },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    ) { Text("View on GitHub") }
+                }
             }
         },
         trailingContent = {
             when (state) {
                 is cord.kasane.desktop.update.DesktopUpdates.State.Available ->
                     state.asset?.let { asset ->
-                        FilledTonalButton(onClick = { app.updates.downloadAndInstall(state.release, asset) }) {
+                        KasaneButton(onClick = { app.updates.downloadAndInstall(state.release, asset) }, elevation = null) {
                             Text("Install")
                         }
-                    } ?: FilledTonalButton(onClick = {
-                        java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl))
-                    }) { Text("Open") }
+                    } ?: KasaneButton(
+                        onClick = { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) },
+                        colors = kasaneSecondaryButtonColors(), border = kasaneSecondaryBorder(), elevation = null,
+                    ) { Text("Open") }
                 is cord.kasane.desktop.update.DesktopUpdates.State.Checking,
                 is cord.kasane.desktop.update.DesktopUpdates.State.Downloading -> Unit
-                else -> TextButton(onClick = { app.updates.checkNow() }) { Text("Check") }
+                else -> TextButton(shape = KasaneButtonShape, onClick = { app.updates.checkNow() }) { Text("Check") }
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
@@ -845,7 +846,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = { nav.moodOpen = false }) { Text("Done") }
+                        TextButton(shape = KasaneButtonShape, onClick = { nav.moodOpen = false }) { Text("Done") }
                     },
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 )

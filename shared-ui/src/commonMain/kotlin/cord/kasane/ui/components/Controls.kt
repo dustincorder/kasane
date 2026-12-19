@@ -165,7 +165,7 @@ fun KasaneSlider(
 
 /**
  * Kasane Studio choice/filter chip:
- * `6.dp` radius, `1.dp` hairline border (`primary` tint when selected), crisp surface states.
+ * `6.dp` radius, `1.dp` hairline border (`outline` when selected), crisp surface states.
  */
 @Composable
 fun KasaneChoiceChip(
@@ -182,16 +182,16 @@ fun KasaneChoiceChip(
     val colors = MaterialTheme.colorScheme
     val containerColor = when {
         !enabled -> Color.Transparent
-        selected -> colors.primary.copy(alpha = 0.14f)
+        selected -> colors.surfaceContainerHighest
         hovered -> colors.surfaceContainerHigh
-        else -> colors.surfaceContainerLow.copy(alpha = 0.7f)
+        else -> Color.Transparent
     }
     val contentColor = when {
         !enabled -> colors.outline
-        selected -> colors.primary
+        selected -> colors.onSurface
         else -> colors.onSurfaceVariant
     }
-    val borderColor = if (selected) colors.primary.copy(alpha = 0.55f) else colors.outlineVariant
+    val borderColor = if (selected) colors.outline else colors.outlineVariant
 
     Surface(
         onClick = onClick,
@@ -233,7 +233,7 @@ fun SharedAccountAvatar(
     modifier: Modifier = Modifier,
 ) {
     val ringModifier = if (selected) {
-        modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+        modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
     } else {
         modifier
     }
@@ -242,14 +242,14 @@ fun SharedAccountAvatar(
     } else {
         Surface(
             shape = CircleShape,
-            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = ringModifier.size(size),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = KasaneIcons.Person,
                     contentDescription = null,
-                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(size * 0.56f),
                 )
             }

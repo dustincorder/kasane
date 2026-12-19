@@ -1,5 +1,6 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -140,7 +141,7 @@ private fun ColumnScope.WelcomeActions(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-                TextButton(onClick = onCancelSignIn, modifier = Modifier.padding(top = 4.dp)) {
+                TextButton(shape = KasaneButtonShape, onClick = onCancelSignIn, modifier = Modifier.padding(top = 4.dp)) {
                     Text("Cancel")
                 }
             }

@@ -1,4 +1,5 @@
 package cord.kasane.music.ui
+import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.icons.KasaneIcons
 
 import cord.kasane.ui.components.KasaneButton as Button
@@ -24,9 +25,9 @@ import cord.kasane.ui.theme.*
 @Composable
 fun AccountAvatar(avatar: String?, size: androidx.compose.ui.unit.Dp) {
     if (avatar != null) TrackArtwork(avatar, Modifier.size(size), shape = CircleShape)
-    else Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(size)) {
+    else Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(KasaneIcons.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            Icon(KasaneIcons.Person, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(size * 0.58f))
         }
     }
@@ -52,13 +53,13 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
             AccountState.SigningIn -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text("Finish sign-in in the YouTube Music window…", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = onCancel) { Text("Cancel") }
+                TextButton(shape = KasaneButtonShape, onClick = onCancel) { Text("Cancel") }
             }
             AccountState.Expired -> Text("Your YouTube Music session expired. Sign in again to reconnect this channel.",
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             is AccountState.Unavailable -> {
                 Text(state.message, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRetry) { Text("Check saved session") }
+                TextButton(shape = KasaneButtonShape, onClick = onRetry) { Text("Check saved session") }
             }
             else -> Unit
         }
