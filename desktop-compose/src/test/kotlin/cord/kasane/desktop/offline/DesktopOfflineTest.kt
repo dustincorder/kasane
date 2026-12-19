@@ -250,4 +250,64 @@ class DesktopOfflineTest {
         }
         r.done()
     }
+
+    /** `/stall` sends 206 headers and a few bytes, then holds the socket open; `/audio` is a normal ranged file. */
+    private class StallingServer(val bytes: ByteArray) : AutoCloseable {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val stallStarted = java.util.concurrent.CountDownLatch(1)
+        private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also {
+            it.executor = java.util.concurrent.Executors.newCachedThreadPool()
+            it.start()
+        }
+        val audioUrl = "http://127.0.0.1:${server.address.port}/audio"
+        val stallUrl = "http://127.0.0.1:${server.address.port}/stall"
+        init {
+            server.createContext("/audio") { ex ->
+                val (from, to) = ex.requestHeaders.getFirst("Range").removePrefix("bytes=").split('-').let { it[0].toLong() to it[1].toLong() }
+                val body = bytes.copyOfRange(from.toInt(), (to + 1).toInt().coerceAtMost(bytes.size))
+                ex.responseHeaders.add("Content-Range", "bytes $from-$to/${bytes.size}")
+                ex.sendResponseHeaders(206, body.size.toLong())
+                ex.responseBody.use { it.write(body) }
+                ex.close()
+            }
+            server.createContext("/stall") { ex ->
+                val (from, to) = ex.requestHeaders.getFirst("Range").removePrefix("bytes=").split('-').let { it[0].toLong() to it[1].toLong() }
+                ex.responseHeaders.add("Content-Range", "bytes $from-$to/${bytes.size}")
+                ex.sendResponseHeaders(206, to - from + 1)
+                runCatching {
+                    ex.responseBody.write(ByteArray(4096)); ex.responseBody.flush()
+                    stallStarted.countDown()
+                    release.await()
+                }
+                runCatching { ex.close() }
+            }
+        }
+        override fun close() { release.countDown(); server.stop(0) }
+    }
+
+    @Test fun removeAbortsAStalledReadAndTheNextDownloadStartsPromptly() = runBlocking<Unit> {
+        val body = ByteArray(600 * 1024) { (it * 31 % 251).toByte() }
+        StallingServer(body).use { server ->
+            val root = createTempDirectory("offline-stall").toFile()
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val settings = DesktopSettings(File(root, "prefs.json"))
+            val client = OkHttpClient.Builder().readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+            val offline = DesktopOffline(root, client, scope, settings, resolveForSave = { id ->
+                ResolvedAudioStream(if (id == "stalledtrac") server.stallUrl else server.audioUrl, 140, "audio/mp4", Long.MAX_VALUE, body.size.toLong())
+            })
+            try {
+                offline.save(listOf(track("stalledtrac")))
+                assertTrue(server.stallStarted.await(10, java.util.concurrent.TimeUnit.SECONDS), "the stalled range must start")
+                withTimeout(5_000) { while ((offline.progress.value["stalledtrac"]?.bytes ?: 0L) <= 0L) delay(10) }
+                delay(300)
+                offline.save(listOf(track("nexttrack01")))
+                val removedAt = System.currentTimeMillis()
+                offline.remove("stalledtrac")
+                withTimeout(1_000) { while (offline.record("stalledtrac") != null) delay(10) }
+                withTimeout(3_000) { while (offline.record("nexttrack01")?.state != "saved") delay(25) }
+                assertTrue(System.currentTimeMillis() - removedAt < 3_000)
+                assertNull(offline.record("stalledtrac"))
+            } finally { server.release.countDown(); scope.cancel(); root.deleteRecursively() }
+        }
+    }
 }

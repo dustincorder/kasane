@@ -1582,3 +1582,10 @@ pressing'а не масштабируется — если для какого-�
 - **Limitation**: Home "Speed dial" lockups carry only a title, so the track starts without an artist. Desktop fills the missing fields from the radio page once it loads (`QueuePolicy.enrichFromRadio`). Android does not apply that enrichment to the queued `MediaItem`s.
 - **Why**: `PlaybackService` builds each item with `TransportMediaSource`, which extends `CompositeMediaSource`. In Media3 1.5.1 `MediaSource.canUpdateMediaItem` defaults to `false` and neither `CompositeMediaSource` nor `BaseMediaSource` overrides it (only `ProgressiveMediaSource` does). `replaceMediaItem` on the current item would therefore rebuild its media source and interrupt playback.
 - **Effect**: the mini-player, Now Playing and the notification show no artist for that track until it is played again from a list that carries one. Tracks queued from the radio page itself, search and playlists are unaffected.
+
+## KI-108 — Android: downloads that stay stuck after a mobile-to-Wi-Fi switch could not be reproduced
+
+- **Report**: downloads started on mobile data stay stuck after switching to Wi-Fi, and cancelling takes long.
+- **Checked**: `OfflineManagerTest` now covers, under Robolectric with real `NetworkCallback` invocations and, for two cases, a real local socket that stalls after the response headers: a Wi-Fi-only download held on mobile resuming from `onAvailable`/`onCapabilitiesChanged` within seconds (not the 15 s poll), including `onAvailable` arriving while the network still reports metered; an active mobile download being re-queued and finished on Wi-Fi without ever turning `FAILED`; and `remove`/`cancelAll` during `resolve` and during a stalled write freeing the worker within about a second. All pass on the current code.
+- **Not covered**: a real handover between radios on a device, where the platform may deliver callbacks in a different order or delay validating the Wi-Fi network. If the symptom persists, capture `adb logcat -s KasanePlayback` around the switch.
+

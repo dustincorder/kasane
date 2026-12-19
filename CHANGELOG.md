@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Fixed:
+  - Desktop: cancelling or removing a download no longer waits for a stalled connection (up to the 60 s
+    read timeout); the in-flight range request is aborted immediately and the next queued download
+    starts right away.
   - Settings gear icon redrawn (clean ring, no jagged corners); filled Home, Search, Library and
     Settings nav icons redrawn with softened corners.
   - Artist and album links are no longer underlined at rest; they show the surrounding text colour,

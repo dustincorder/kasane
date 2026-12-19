@@ -6,9 +6,11 @@ import cord.kasane.music.provider.ResolvedAudioStream
 import cord.kasane.music.provider.awaitResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -490,6 +492,12 @@ class DesktopOffline(
                 var offset = 0L
                 val call = http.newCall(Request.Builder().url(stream.url).header("Range", "bytes=$position-${position + length - 1}")
                     .apply { stream.headers.forEach { (k, v) -> header(k, v) } }.build())
+                // A read blocked on a stalled socket never sees coroutine cancellation: cancelling the Call is
+                // what unblocks it, so a watcher child aborts the Call the moment this range is cancelled.
+                val abortOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try { awaitCancellation() } finally { call.cancel() }
+                }
+                try {
                 call.awaitResponse().use { response ->
                     if (response.code == 403 || response.code == 410) throw AudioHttpException(response.code)
                     if (!response.isSuccessful) throw IOException("Audio server returned ${response.code}.")
@@ -509,6 +517,10 @@ class DesktopOffline(
                         onProgress(fetched.addAndGet(n.toLong()))
                     }
                 }
+                } catch (e: IOException) {
+                    if (!isActive) throw CancellationException("Download cancelled").also { it.initCause(e) }
+                    throw e
+                } finally { abortOnCancel.cancel() }
                 if (offset != length) throw IOException("Short read: $offset of $length bytes at $position")
                 } finally { channel.close() }
                 synchronized(indexLock) {
