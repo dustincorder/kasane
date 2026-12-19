@@ -19,9 +19,12 @@
     enabled Desktop ProGuard (`createReleaseDistributable`, 65 MB `.tar.gz` vs 121.5 MB baseline),
     and restricted Desktop ONNX Runtime native packaging to the target host OS/arch.
 - Neural Vocal Detection (`FireRedVAD`):
-  - Added optional `FireRedVAD` streaming ONNX vocal-activity pack (2.21 MB, Apache-2.0) with
-    80-dim Kaldi log-mel fbank + CMVN + hysteresis segmentation to refine `TrackAnalysis.vocalSections`
-    for Automix transitions.
+  - Upgraded to **FireRedVAD AED** (`fireredvad_aed.onnx` 2.35 MB + Kaldi `cmvn.ark`, Apache-2.0 / MIT)
+    classifying `[speech, singing, music]` over full 16 kHz intro (up to 24 s) and outro (up to 36 s)
+    windows via `VocalWindows` while preserving mid-track detections.
+- Audio Analysis (`DspCore`):
+  - Improved BPM detection (`ALGO_VERSION = 6`) with local adaptive onset subtraction and normalized
+    autocorrelation prominence gating so compressed modern tracks retain reliable tempo grids.
 - Network & Proxy (Android & Desktop):
   - Added built-in `sing-box` core support (`ProxyMode.SING_BOX`) with URI parsing (`vless://`
     with Reality/XTLS-Vision/WS/gRPC/HTTPUpgrade, `hysteria2://`/`hy2://`, `tuic://`, `trojan://`,

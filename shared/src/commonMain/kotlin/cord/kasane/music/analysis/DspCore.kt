@@ -19,6 +19,12 @@ object Fft {
         FloatArray(re.size / 2).also { magnitudesInto(re, im, it) }
 
     fun magnitudesInto(re: FloatArray, im: FloatArray, out: FloatArray) {
+        forward(re, im)
+        val half = re.size / 2
+        for (i in 0 until half) out[i] = sqrt(re[i] * re[i] + im[i] * im[i])
+    }
+
+    fun forward(re: FloatArray, im: FloatArray) {
         val n = re.size
         val table = when (n) {
             2048 -> dsp
@@ -48,8 +54,6 @@ object Fft {
             }
             len = len shl 1
         }
-        val half = n / 2
-        for (i in 0 until half) out[i] = sqrt(re[i] * re[i] + im[i] * im[i])
     }
 }
 
@@ -96,6 +100,7 @@ class StreamingAnalyzer(
     private val voiceBandRatio = ArrayList<Float>()   // 300..3400Hz energy share per frame
     private val voiceBandStability = ArrayList<Float>() // 1 - normalized frame-to-frame band energy delta
     private val onset = ArrayList<Float>()          // positive spectral flux per frame — bounded by duration/0.023s ≈ 43/s
+    private val onsetNorm = ArrayList<Float>()      // normalized spectral flux per frame (flux / magSum)
     private val segEnergy = ArrayList<Float>()      // per-hop energy
     // BS.1770-ish: mean square per 400ms block for gating (simplified — no K-weighting filter, documented)
     private var blockMsAcc = 0.0
@@ -187,10 +192,12 @@ class StreamingAnalyzer(
         magBuf = prevMagBuf
         prevMagBuf = prevMag!!
         if (magSum > 0) centroidSum += cen / magSum
-        if (magSum > 0) fluxNormSum += flux / magSum
+        val fluxNorm = if (magSum > 0) (flux / magSum).toFloat() else 0f
+        fluxNormSum += fluxNorm
         energySum += e
         fluxSum += flux
         onset += flux.toFloat()
+        onsetNorm += fluxNorm
         segEnergy += e.toFloat()
     }
 
@@ -304,33 +311,70 @@ class StreamingAnalyzer(
         return out
     }
 
+    private fun adaptiveOnset(flux: List<Float>, start: Int, len: Int): FloatArray {
+        val out = FloatArray(len)
+        val prefix = DoubleArray(len + 1)
+        for (i in 0 until len) prefix[i + 1] = prefix[i] + flux[start + i]
+        val halfWin = (0.4 * fps).roundToInt().coerceAtLeast(4)
+        for (i in 0 until len) {
+            val lo = max(0, i - halfWin)
+            val hi = min(len, i + halfWin + 1)
+            val localMean = (prefix[hi] - prefix[lo]) / (hi - lo)
+            out[i] = (flux[start + i] - (localMean * 1.10).toFloat()).coerceAtLeast(0f)
+        }
+        return out
+    }
+
     /** Normalized autocorrelation tempo of one onset-envelope window, 60..200 BPM. */
     private fun measureWindowTempo(flux: List<Float>, start: Int, len: Int): Pair<Double, Double>? {
         var mean = 0.0
-        for (k in start until start + len) mean += flux[k]
-        mean /= len
-        if (mean <= 0) return null
         var peak = 0f
-        for (k in start until start + len) if (flux[k] > peak) peak = flux[k]
-        if (peak < mean * 3.5f) return null
+        var meanNorm = 0.0
+        var peakNorm = 0f
+        val hasNorm = start + len <= onsetNorm.size
+        for (k in start until start + len) {
+            val v = flux[k]
+            mean += v
+            if (v > peak) peak = v
+            if (hasNorm) {
+                val vn = onsetNorm[k]
+                meanNorm += vn
+                if (vn > peakNorm) peakNorm = vn
+            }
+        }
+        mean /= len
+        if (hasNorm) meanNorm /= len
+        if (mean <= 0.0 || peak < mean * 1.35f || (hasNorm && (meanNorm < 0.008 || peakNorm < 0.04f))) return null
+
+        val onsetEnv = adaptiveOnset(flux, start, len)
+        var power = 0.0
+        for (v in onsetEnv) power += v.toDouble() * v
+        if (power <= 1e-8) return null
+
         val minLag = (60.0 / 200.0 * fps).roundToInt().coerceAtLeast(1)
         val maxLag = (60.0 / 60.0 * fps).roundToInt().coerceAtMost(len / 2)
         if (maxLag <= minLag) return null
         val top = minOf(maxLag * 4, len / 2)
         val acf = DoubleArray(top + 1)
         for (lag in minLag..top) {
-            var c = 0.0; var nn = 0
-            for (k in start until start + len - lag) { c += (flux[k] - mean) * (flux[k + lag] - mean); nn++ }
-            acf[lag] = if (nn > 0) c / nn else 0.0
+            var sum = 0.0; var powA = 0.0; var powB = 0.0
+            for (k in lag until len) {
+                val a = onsetEnv[k].toDouble()
+                val b = onsetEnv[k - lag].toDouble()
+                sum += a * b
+                powA += a * a
+                powB += b * b
+            }
+            val denom = kotlin.math.sqrt(powA * powB)
+            acf[lag] = if (denom > 1e-12) (sum / denom).coerceAtLeast(0.0) else 0.0
         }
-        var sum = 0.0; var n = 0
-        for (lag in minLag..maxLag) { sum += acf[lag]; n++ }
+        val sorted = (minLag..maxLag).map { acf[it] }.sorted()
+        val median = sorted[sorted.size / 2]
         val bestLag = pickTempoLag(acf, minLag, maxLag, fps)
         val bestVal = if (bestLag > 0) acf[bestLag.roundToInt()] else 0.0
-        val contrast = bestVal / (sum / n).coerceAtLeast(1e-12)
-        if (contrast < 1.28) return null
-        // contrast 1.28 → ~0.45 confidence, 2.0+ → ~1.0: steady club grids measure well above 2
-        val conf = (0.45 + (contrast - 1.28) * 0.75).coerceIn(0.0, 1.0)
+        val prominence = (bestVal - median).coerceAtLeast(0.0)
+        if (bestLag <= 0.0 || bestVal < 0.14 || prominence < 0.04) return null
+        val conf = (0.45 + ((bestVal - 0.14) * 1.4 + (prominence - 0.04) * 1.8)).coerceIn(0.0, 1.0)
         return (60.0 * fps / bestLag) to conf
     }
 
@@ -480,28 +524,44 @@ class StreamingAnalyzer(
         val mean = flux.average()
         if (mean <= 0) return null
         val peak = flux.maxOrNull() ?: return null
-        if (peak < mean * 4.5f) return null
-        val centered = DoubleArray(flux.size) { flux[it] - mean }
+        if (peak < mean * 1.35f) return null
+        val meanNorm = if (onsetNorm.isNotEmpty()) onsetNorm.average() else 0.0
+        val peakNorm = onsetNorm.maxOrNull() ?: 0f
+        if (meanNorm < 0.008 || peakNorm < 0.04f) return null
+
+        val onsetEnv = adaptiveOnset(flux, 0, flux.size)
+        var power = 0.0
+        for (v in onsetEnv) power += v.toDouble() * v
+        if (power <= 1e-8) return null
+
         val minLag = (60.0 / 200.0 * fps).roundToInt().coerceAtLeast(1)
         val maxLag = (60.0 / 60.0 * fps).roundToInt().coerceAtMost(flux.size / 2)
         if (maxLag <= minLag) return null
         val top = minOf(maxLag * 4, flux.size / 2)
         val acf = DoubleArray(top + 1)
         for (lag in minLag..top) {
-            var c = 0.0
-            for (k in 0 until centered.size - lag) c += centered[k] * centered[k + lag]
-            acf[lag] = c / (centered.size - lag)
+            var sum = 0.0; var powA = 0.0; var powB = 0.0
+            for (k in lag until onsetEnv.size) {
+                val a = onsetEnv[k].toDouble()
+                val b = onsetEnv[k - lag].toDouble()
+                sum += a * b
+                powA += a * a
+                powB += b * b
+            }
+            val denom = kotlin.math.sqrt(powA * powB)
+            acf[lag] = if (denom > 1e-12) (sum / denom).coerceAtLeast(0.0) else 0.0
         }
-        var sum = 0.0; var n = 0
-        for (lag in minLag..maxLag) { sum += acf[lag]; n++ }
+        val sorted = (minLag..maxLag).map { acf[it] }.sorted()
+        val median = sorted[sorted.size / 2]
         val bestLag = pickTempoLag(acf, minLag, maxLag, fps)
         val bestVal = if (bestLag > 0) acf[bestLag.roundToInt()] else 0.0
-        if (bestLag <= 0.0 || bestVal <= 0) return null
-        if (bestVal / (sum / n).coerceAtLeast(1e-12) < 1.28) return null
+        val prominence = (bestVal - median).coerceAtLeast(0.0)
+        if (bestLag <= 0.0 || bestVal < 0.14 || prominence < 0.04) return null
         val bpm = 60.0 * fps / bestLag
-        // beat phase: first strong onset
-        val threshold = mean * 3.5
-        val first = flux.indexOfFirst { it > threshold }.takeIf { it >= 0 } ?: 0
+        // beat phase: first strong adaptive onset
+        val posVals = onsetEnv.filter { it > 0f }.sorted()
+        val threshold = if (posVals.isNotEmpty()) posVals[((posVals.size - 1) * 0.80).toInt()] else Float.MAX_VALUE
+        val first = onsetEnv.indexOfFirst { it >= threshold }.takeIf { it >= 0 } ?: 0
         return bpm to (first / fps)
     }
 

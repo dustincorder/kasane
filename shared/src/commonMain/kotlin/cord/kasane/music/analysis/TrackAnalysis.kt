@@ -170,6 +170,6 @@ data class TrackAnalysis(
 
     companion object {
         /** Bump on any algorithm change — cache invalidates by key prefix. */
-        const val ALGO_VERSION = 5
+        const val ALGO_VERSION = 6
     }
 }

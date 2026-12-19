@@ -200,4 +200,20 @@ class SonaWaveCoreTest {
         assertTrue("size ${json.length}B", json.length <= 10 * 1024)
         assertEquals(TrackAnalysis.ALGO_VERSION, r.version)
     }
+
+    @Test fun `compressed low-crest-factor rhythmic track still detects BPM`() {
+        val n = (30f * SR).toInt()
+        val period = 60.0 / 128.0
+        val pcm = FloatArray(n) { i ->
+            val t = i.toDouble() / SR
+            val pos = t % period
+            // Loud continuous synth bed + modest rhythmic transient on top (compressed master)
+            val bed = 0.28 * sin(2 * PI * 220.0 * t) + 0.14 * sin(2 * PI * 440.0 * t)
+            val pulse = if (pos < 0.03) 0.35 * sin(2 * PI * 1400.0 * pos) else 0.0
+            (bed + pulse).toFloat()
+        }
+        val r = analyze(pcm)
+        assertNotNull("compressed rhythmic track must not lose BPM", r.bpm)
+        assertTrue("expected ~128 BPM, got ${r.bpm}", kotlin.math.abs(r.bpm!! - 128f) <= 3f)
+    }
 }

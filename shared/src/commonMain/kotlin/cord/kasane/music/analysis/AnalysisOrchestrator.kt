@@ -192,12 +192,14 @@ class AnalysisOrchestrator(
             }
             val analyzer = if (reuse) null else StreamingAnalyzer(sampleRate)
             val needVad = neural?.vadState?.value?.enabled == true
-            val clip = if (neural?.needs(job.trackId) == true || needVad) cord.kasane.music.neural.MusicExcerpts(sampleRate) else null
+            val clip = if (neural?.needs(job.trackId) == true) cord.kasane.music.neural.MusicExcerpts(sampleRate) else null
+            val vocalWin = if (needVad) cord.kasane.music.neural.VocalWindows(sampleRate) else null
             var failed = false
             try {
                 if (!job.decode({ block ->
                         analyzer?.feed(block)
                         clip?.feed(block)
+                        vocalWin?.feed(block)
                     },
                         { job.trackId in cancelled || job.trackId in preempted ||
                             (reuse && neural?.state?.value?.enabled != true && !needVad) })) failed = true
@@ -218,7 +220,9 @@ class AnalysisOrchestrator(
             val wasCancelled = lock.withLock { (job.trackId in cancelled).also { if (it) cancelled -= job.trackId } }
             if (cached != null) {
                 val selected = if (!failed && !wasCancelled && !wasPreempted) clip?.select(cached) else null
-                val refined = if (selected != null) refineVocalsFromExcerpts(cached, selected) else null
+                val refined = if (!failed && !wasCancelled && !wasPreempted && vocalWin != null) {
+                    refineVocalsFromWindows(cached, vocalWin)
+                } else null
                 if (refined != null) {
                     onResult(job.trackId, refined)
                 } else {
@@ -237,7 +241,7 @@ class AnalysisOrchestrator(
                 kotlin.math.abs(result.durationSec - expected) > maxOf(6.0, expected * 0.08)
             if (result != null && !poisoned) {
                 val selected = clip?.select(result)
-                val finalResult = (if (selected != null) refineVocalsFromExcerpts(result, selected) else null) ?: result
+                val finalResult = (if (vocalWin != null) refineVocalsFromWindows(result, vocalWin) else null) ?: result
                 onResult(job.trackId, finalResult)
                 if (selected != null && neural?.needs(job.trackId) == true) neural.process(job.trackId, selected)
             }
@@ -246,27 +250,78 @@ class AnalysisOrchestrator(
     }
 
     /**
-     * Maps FireRedVAD detections from the intro/mid/outro 3-second 16 kHz excerpts back onto
-     * [analysis]'s real track timeline so Automix cue selection sees accurate intro/outro vocals.
+     * Runs FireRedVAD AED on full 16 kHz intro (up to 24 s) and outro (up to 36 s) windows,
+     * merging detections back into [analysis] while preserving unmeasured middle sections.
      */
-    private suspend fun refineVocalsFromExcerpts(analysis: TrackAnalysis, excerpts16k: FloatArray): TrackAnalysis? {
+    private suspend fun refineVocalsFromWindows(
+        analysis: TrackAnalysis,
+        windows: cord.kasane.music.neural.VocalWindows,
+    ): TrackAnalysis? {
         if (neural?.vadState?.value?.enabled != true) return null
-        val chunk = 48_000 // 3 s at 16 kHz
-        if (excerpts16k.size < chunk) return null
+        val intro = windows.intro16k()
+        val outroPair = windows.outro16k(analysis.durationSec)
+        val measured = mutableListOf<VocalSection>()
+        val ranges = mutableListOf<Pair<Float, Float>>()
+
+        if (intro.size >= 400) {
+            neural.detectVocals(intro, offsetSec = 0f)?.let {
+                measured += it
+                ranges += 0f to (intro.size.toFloat() / cord.kasane.music.neural.VocalWindows.TARGET_RATE)
+            }
+        }
+        if (outroPair != null && outroPair.second.size >= 400) {
+            val (off, pcm) = outroPair
+            neural.detectVocals(pcm, offsetSec = off)?.let {
+                measured += it
+                ranges += off to (off + pcm.size.toFloat() / cord.kasane.music.neural.VocalWindows.TARGET_RATE)
+            }
+        }
+        if (ranges.isEmpty()) return null
+        return analysis.copy(
+            vocalSections = cord.kasane.music.neural.VocalWindows.mergeSections(
+                existing = analysis.vocalSections,
+                measured = measured,
+                measuredRanges = ranges,
+            )
+        )
+    }
+
+    /**
+     * Maps FireRedVAD AED detections from cached-DSP excerpt fast path (resampled to 16 kHz)
+     * onto [analysis]'s timeline without discarding unmeasured heuristic sections.
+     */
+    private suspend fun refineVocalsFromExcerpts(analysis: TrackAnalysis, excerptsPcm: FloatArray): TrackAnalysis? {
+        if (neural?.vadState?.value?.enabled != true) return null
+        val chunk = sampleRate * 3
+        if (excerptsPcm.size < chunk) return null
         val dur = analysis.durationSec
-        val offsets: List<Float> = when (excerpts16k.size) {
-            96_000 -> listOf(0f, (dur - 3f).coerceAtLeast(0f))
-            144_000 -> listOf(0f, (dur * 0.5f - 1.5f).coerceAtLeast(0f), (dur - 3f).coerceAtLeast(0f))
+        val offsets: List<Float> = when (excerptsPcm.size / chunk) {
+            2 -> listOf((dur * 0.25f - 1.5f).coerceAtLeast(0f), (dur * 0.75f - 1.5f).coerceAtLeast(0f))
+            3 -> listOf((dur * 0.25f - 1.5f).coerceAtLeast(0f), (dur * 0.5f - 1.5f).coerceAtLeast(0f), (dur * 0.75f - 1.5f).coerceAtLeast(0f))
             else -> listOf(0f)
         }
-        val detected = mutableListOf<VocalSection>()
+        val measured = mutableListOf<VocalSection>()
+        val ranges = mutableListOf<Pair<Float, Float>>()
         for ((idx, off) in offsets.withIndex()) {
             val from = idx * chunk
-            val to = minOf(from + chunk, excerpts16k.size)
+            val to = minOf(from + chunk, excerptsPcm.size)
             if (to - from < 400) continue
-            val slice = excerpts16k.copyOfRange(from, to)
-            neural.detectVocals(slice, offsetSec = off)?.let { detected += it }
+            val slice16k = cord.kasane.music.neural.VocalWindows.resampleTo16k(
+                excerptsPcm.copyOfRange(from, to),
+                inputRate = sampleRate,
+            )
+            neural.detectVocals(slice16k, offsetSec = off)?.let {
+                measured += it
+                ranges += off to (off + slice16k.size.toFloat() / cord.kasane.music.neural.VocalWindows.TARGET_RATE)
+            }
         }
-        return analysis.copy(vocalSections = detected)
+        if (ranges.isEmpty()) return null
+        return analysis.copy(
+            vocalSections = cord.kasane.music.neural.VocalWindows.mergeSections(
+                existing = analysis.vocalSections,
+                measured = measured,
+                measuredRanges = ranges,
+            )
+        )
     }
 }

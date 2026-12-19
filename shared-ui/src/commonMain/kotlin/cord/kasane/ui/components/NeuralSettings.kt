@@ -37,8 +37,8 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         ModelPackCard(
-            name = "FireRedVAD (vocals)",
-            summary = if (vadState.installed) "Detects singing & speech cues for Automix" else "2.21 MB · ${NeuralModelPack.FIRERED_VAD.license}",
+            name = "FireRedVAD AED (vocals)",
+            summary = if (vadState.installed) "Detects speech & singing for Automix cues & ducking" else "2.35 MB · ${NeuralModelPack.FIRERED_VAD.license}",
             state = vadState,
             onToggle = control::enableVad,
             onView = { dialogPack = NeuralModelPack.FIRERED_VAD },

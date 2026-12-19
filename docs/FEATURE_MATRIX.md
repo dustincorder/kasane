@@ -10,7 +10,7 @@ ownership information. Smart Mix mood changes and Automix transition quality rem
 
 Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
 analysis and separate versioned cache. Optional acoustic and mood signals for Smart Mix and offline recommendations.
-Optional FireRedVAD (`Mazino0/fire-red-streaming-vad-onnx`, 2.21 MB, Apache-2.0): UNIT-TESTED & wired on Android and Desktop via `NeuralLibrary` + `AnalysisOrchestrator` (`refineVocalsFromExcerpts`) for Automix vocal-conflict detection.
+Optional FireRedVAD AED (`eschmidbauer/fireredvad-onnx` / `FireRedTeam/FireRedVAD`, 2.35 MB, Apache-2.0 / MIT): UNIT-TESTED & wired on Android and Desktop via `NeuralLibrary` + `VocalWindows` + `AnalysisOrchestrator` over 16 kHz intro (24 s) and outro (36 s) windows (`[speech, singing, music]`) for Automix cue selection and ducking.
 Network & Proxy / `sing-box` (`ProxyMode.SING_BOX`): UNIT-TESTED & IMPLEMENTED across `:shared` (`SingBoxConfigBuilder`, `SingBoxCoreStore`, `SingBoxProcessRunner`), `:ui` (`ProxySection`), Desktop (on-demand SHA-256-verified download / custom / `PATH` binary), and Android (`arm64-singbox` APK via `nativeLibraryDir/libsingbox.so`; lean APKs use external SOCKS5/HTTP/qWDTT). Live verification against real VLESS/Hysteria2/TUIC servers is pending.
 Android's PCM tap checks the DSP result independently of the neural result. Both clients
 reuse fixed FFT coefficients for DSP and MusiCNN. See [analysis performance](architecture/neural-analysis.md#offline-playback-cpu).

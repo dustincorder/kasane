@@ -34,26 +34,26 @@ data class NeuralModelPack(
                 file("classification-heads/danceability/danceability-msd-musicnn-1.onnx", 82_098, "c38f0d428bc02dfec79b50dbe6044c5371fe766340b9f6c1b43e1c5b0d5ef278"),
             ))
 
-        /** FireRedVAD Stream-VAD (DFSMN ONNX, 16 kHz) for accurate singing/speech vocal detection in Automix. */
+        /** FireRedVAD AED (DFSMN ONNX, 16 kHz, [speech, singing, music]) for vocal detection in Automix. */
         val FIRERED_VAD = NeuralModelPack(
-            id = "firered-vad",
-            title = "FireRedVAD vocal detection",
-            version = "stream-vad-onnx-1",
-            license = "Apache-2.0",
+            id = "firered-vad-aed",
+            title = "FireRedVAD AED (vocals & singing)",
+            version = "fireredvad-aed-onnx-1",
+            license = "Apache-2.0 / MIT",
             licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
-            licenseNote = "Stream-VAD ONNX weights from FireRedTeam/FireRedVAD (Apache 2.0). Detects speech and singing vocals for cleaner Automix transitions.",
+            licenseNote = "FireRedVAD AED weights from FireRedTeam/FireRedVAD (Apache 2.0) via eschmidbauer/fireredvad-onnx (MIT). Detects speech and singing vocals for Automix cues and ducking.",
             files = listOf(
                 NeuralModelFile(
-                    name = "firered_vad.onnx",
-                    url = "https://huggingface.co/Mazino0/fire-red-streaming-vad-onnx/resolve/main/firered_vad.onnx",
-                    sizeBytes = 2_312_089L,
-                    sha256 = "e91eb229a5f7c91d76976b186d89fa0798141abd473bcc06113a67ccfcf401f6",
+                    name = "fireredvad_aed.onnx",
+                    url = "https://raw.githubusercontent.com/eschmidbauer/fireredvad-onnx/main/onnx_models/fireredvad_aed.onnx",
+                    sizeBytes = 2_463_953L,
+                    sha256 = "b77aaf7ef1c719f1ef94cb0a2a686e63c7689cba2e54f5b14b0e4f5ed96cd976",
                 ),
                 NeuralModelFile(
-                    name = "cmvn.json",
-                    url = "https://huggingface.co/Mazino0/fire-red-streaming-vad-onnx/resolve/main/cmvn.json",
-                    sizeBytes = 3_269L,
-                    sha256 = "f3dabbc5d611fd2d73edadb0730909b4f03ac93538cff75c6a43c23f4cd771b4",
+                    name = "cmvn.ark",
+                    url = "https://raw.githubusercontent.com/eschmidbauer/fireredvad-onnx/main/onnx_models/cmvn.ark",
+                    sizeBytes = 1_311L,
+                    sha256 = "c87f6f13edf0f0ec7535ddfc9cc3387d9268cb234b70182d566c5e2edf3ca473",
                 ),
             ),
         )
