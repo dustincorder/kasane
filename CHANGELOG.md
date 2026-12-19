@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Fixed:
+  - Settings gear icon redrawn (clean ring, no jagged corners); filled Home, Search, Library and
+    Settings nav icons redrawn with softened corners.
+  - Artist and album links are no longer underlined at rest; they show the surrounding text colour,
+    and on hover (desktop) or press (Android) switch to the primary text colour, never the accent.
+  - Desktop mini-player and Now Playing showed no artist for tracks started from Home "Speed dial";
+    the missing artist, album, duration and artwork are now filled from the track's radio page.
+    Android still shows no artist for those tracks (see `docs/KNOWN_ISSUES.md`, KI-107).
+- Changed:
+  - Navigation selection (desktop rail and bottom bar, Android bottom bar) uses a neutral raised
+    fill with a filled icon instead of an accent tint, notch or border.
 - Diagnostics (Android & Desktop):
   - Added opt-in `"Send logs to GlitchTip"` action in Settings (`SentryClient.sendLogs`, redacted
     48 KB tail) protected by persistent client-side rate limits (10-minute cooldown, 5 uploads/24h,

@@ -19,9 +19,6 @@ object KasaneIcons {
     private fun stroke(name: String, vararg paths: String): ImageVector =
         strokeWeighted(name, 1.75f, *paths)
 
-    private fun strokeBold(name: String, vararg paths: String): ImageVector =
-        strokeWeighted(name, 2.35f, *paths)
-
     private fun strokeWeighted(name: String, width: Float, vararg paths: String): ImageVector =
         ImageVector.Builder(
             name = name,
@@ -59,7 +56,7 @@ object KasaneIcons {
             }
         }.build()
 
-    private fun solidEvenOdd(name: String, combinedPath: String): ImageVector =
+    private fun softSolid(name: String, fillType: PathFillType, path: String): ImageVector =
         ImageVector.Builder(
             name = name,
             defaultWidth = 24.dp,
@@ -68,26 +65,49 @@ object KasaneIcons {
             viewportHeight = 24f,
         ).apply {
             addPath(
-                pathData = PathParser().parsePathString(combinedPath).toNodes(),
+                pathData = PathParser().parsePathString(path).toNodes(),
                 fill = black,
-                pathFillType = PathFillType.EvenOdd,
+                pathFillType = fillType,
+                stroke = black,
+                strokeLineWidth = 1f,
+                strokeLineJoin = StrokeJoin.Round,
             )
         }.build()
 
     // Navigation & Shell
     val Home by lazy { stroke("Home", "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z") }
-    val HomeFilled by lazy { solid("HomeFilled", "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z") }
+    val HomeFilled by lazy { softSolid("HomeFilled", PathFillType.NonZero, "M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z") }
     val Search by lazy { stroke("Search", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-3.9-3.9") }
-    val SearchFilled by lazy { strokeBold("SearchFilled", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-3.9-3.9") }
+    val SearchFilled by lazy {
+        ImageVector.Builder(
+            name = "SearchFilled",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            addPath(pathData = PathParser().parsePathString("M11 3.75a7.25 7.25 0 1 0 0 14.5a7.25 7.25 0 1 0 0-14.5z").toNodes(), fill = black)
+            addPath(
+                pathData = PathParser().parsePathString("M16.4 16.4L20.2 20.2").toNodes(),
+                fill = null,
+                stroke = black,
+                strokeLineWidth = 2.6f,
+                strokeLineCap = StrokeCap.Round,
+            )
+        }.build()
+    }
     val Library by lazy { stroke("Library", "M16 6l4 14", "M12 6v14", "M8 8v12", "M4 4v16") }
-    val LibraryFilled by lazy { strokeBold("LibraryFilled", "M16 6l4 14", "M12 6v14", "M8 8v12", "M4 4v16") }
-    val Settings by lazy { stroke("Settings", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z") }
-    val SettingsFilled by lazy {
-        solidEvenOdd(
-            "SettingsFilled",
-            "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
+    val LibraryFilled by lazy {
+        solid(
+            "LibraryFilled",
+            "M4 3.5h0.8a1 1 0 0 1 1 1v15a1 1 0 0 1 -1 1h-0.8a1 1 0 0 1 -1 -1v-15a1 1 0 0 1 1 -1z",
+            "M8 7.5h0.8a1 1 0 0 1 1 1v11a1 1 0 0 1 -1 1h-0.8a1 1 0 0 1 -1 -1v-11a1 1 0 0 1 1 -1z",
+            "M12 5.5h0.8a1 1 0 0 1 1 1v13a1 1 0 0 1 -1 1h-0.8a1 1 0 0 1 -1 -1v-13a1 1 0 0 1 1 -1z",
+            "M15.27 6.46L17.38 5.86A0.6 0.6 0 0 1 18.12 6.27L21.75 19.03A0.6 0.6 0 0 1 21.34 19.77L19.23 20.37A0.6 0.6 0 0 1 18.49 19.96L14.86 7.20A0.6 0.6 0 0 1 15.27 6.46z",
         )
     }
+    val Settings by lazy { stroke("Settings", "M10.34 5.30L10.46 2.73L13.54 2.73L13.66 5.30A6.9 6.9 0 0 1 15.56 6.09L17.47 4.35L19.65 6.53L17.91 8.44A6.9 6.9 0 0 1 18.70 10.34L21.27 10.46L21.27 13.54L18.70 13.66A6.9 6.9 0 0 1 17.91 15.56L19.65 17.47L17.47 19.65L15.56 17.91A6.9 6.9 0 0 1 13.66 18.70L13.54 21.27L10.46 21.27L10.34 18.70A6.9 6.9 0 0 1 8.44 17.91L6.53 19.65L4.35 17.47L6.09 15.56A6.9 6.9 0 0 1 5.30 13.66L2.73 13.54L2.73 10.46L5.30 10.34A6.9 6.9 0 0 1 6.09 8.44L4.35 6.53L6.53 4.35L8.44 6.09A6.9 6.9 0 0 1 10.34 5.30z M12.00 9.10a2.90 2.90 0 1 0 0 5.80a2.90 2.90 0 1 0 0 -5.80z") }
+    val SettingsFilled by lazy { softSolid("SettingsFilled", PathFillType.EvenOdd, "M10.22 4.82L10.36 2.14L13.64 2.14L13.78 4.82A7.4 7.4 0 0 1 15.82 5.66L17.81 3.86L20.14 6.19L18.34 8.18A7.4 7.4 0 0 1 19.18 10.22L21.86 10.36L21.86 13.64L19.18 13.78A7.4 7.4 0 0 1 18.34 15.82L20.14 17.81L17.81 20.14L15.82 18.34A7.4 7.4 0 0 1 13.78 19.18L13.64 21.86L10.36 21.86L10.22 19.18A7.4 7.4 0 0 1 8.18 18.34L6.19 20.14L3.86 17.81L5.66 15.82A7.4 7.4 0 0 1 4.82 13.78L2.14 13.64L2.14 10.36L4.82 10.22A7.4 7.4 0 0 1 5.66 8.18L3.86 6.19L6.19 3.86L8.18 5.66A7.4 7.4 0 0 1 10.22 4.82z M12.00 8.70a3.30 3.30 0 1 0 0 6.60a3.30 3.30 0 1 0 0 -6.60z") }
 
     // Arrows & Chevrons
     val ArrowBack by lazy { stroke("ArrowBack", "M19 12H5", "M12 19l-7-7 7-7") }

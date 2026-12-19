@@ -15,7 +15,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -61,7 +60,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -541,7 +539,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                         color = MaterialTheme.colorScheme.outlineVariant,
                                     )
                                     val settingsSelected = nav.tab == Tab.SETTINGS
-                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                         StudioRailItem(
                                             label = Tab.SETTINGS.label,
                                             icon = if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
@@ -875,20 +873,17 @@ private fun StudioRailItem(
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
+            .width(56.dp)
+            .height(if (showLabel) 52.dp else 40.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    selected -> colors.surfaceContainerHigh
-                    hovered -> colors.surfaceContainerHigh.copy(alpha = 0.6f)
+                    selected -> colors.surfaceContainerHighest
+                    hovered -> colors.surfaceContainerHigh
                     else -> Color.Transparent
                 },
-            )
-            .then(
-                if (selected) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier,
             )
             .hoverable(interaction)
             .clickable(
@@ -897,21 +892,9 @@ private fun StudioRailItem(
                 role = Role.Tab,
                 onClickLabel = label,
                 onClick = onClick,
-            )
-            .padding(vertical = if (showLabel) 8.dp else 10.dp),
+            ),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(androidx.compose.ui.Alignment.CenterStart)
-                    .padding(start = 2.dp)
-                    .width(2.5.dp)
-                    .height(18.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.primary),
-            )
-        }
         Column(
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -919,14 +902,13 @@ private fun StudioRailItem(
             Icon(
                 imageVector = icon,
                 contentDescription = if (showLabel) null else label,
-                tint = if (selected) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                tint = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
             if (showLabel) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -947,19 +929,15 @@ private fun StudioBottomNavItem(
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    selected -> colors.surfaceContainerHigh
-                    hovered -> colors.surfaceContainerHigh.copy(alpha = 0.55f)
+                    selected -> colors.surfaceContainerHighest
+                    hovered -> colors.surfaceContainerHigh
                     else -> Color.Transparent
                 },
-            )
-            .then(
-                if (selected) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier,
             )
             .hoverable(interaction)
             .clickable(
@@ -971,17 +949,6 @@ private fun StudioBottomNavItem(
             ),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(androidx.compose.ui.Alignment.TopCenter)
-                    .padding(top = 2.dp)
-                    .width(20.dp)
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(colors.primary),
-            )
-        }
         Column(
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -989,14 +956,13 @@ private fun StudioBottomNavItem(
             Icon(
                 imageVector = icon,
                 contentDescription = if (showLabel) null else label,
-                tint = if (selected) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.size(19.dp),
+                tint = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
             if (showLabel) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                     maxLines = 1,
                 )

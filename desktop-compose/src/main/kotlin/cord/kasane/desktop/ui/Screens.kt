@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1606,13 +1607,21 @@ private fun BrowseContent(
                     firstPage.creators.forEachIndexed { idx, creator ->
                         if (idx > 0) Text("·", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val link = creator.browseId?.let { CatalogItem(it, CatalogKind.ARTIST, creator.name, artwork = creator.avatar) }
+                        val creatorHover = remember { MutableInteractionSource() }
+                        val creatorHovered by creatorHover.collectIsHoveredAsState()
                         Text(
                             creator.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (link != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                textDecoration = if (link != null && creatorHovered) androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = if (link != null) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable { actions.open(link) } else Modifier,
+                            modifier = if (link != null) {
+                                Modifier.clip(MaterialTheme.shapes.extraSmall).hoverable(creatorHover)
+                                    .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
+                                    .clickable { actions.open(link) }
+                            } else Modifier,
                         )
                     }
                 }

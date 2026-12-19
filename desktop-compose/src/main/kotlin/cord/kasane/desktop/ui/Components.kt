@@ -1,4 +1,5 @@
 package cord.kasane.desktop.ui
+import cord.kasane.ui.components.kasaneLinkStyles
 import cord.kasane.ui.icons.KasaneIcons
 
 import androidx.compose.foundation.rememberScrollState
@@ -659,7 +660,7 @@ private fun BylineSegment(name: String, link: CatalogItem?, style: TextStyle, on
         Text(
             name,
             style = style.copy(textDecoration = if (segHovered) TextDecoration.Underline else null),
-            color = if (segHovered) colors.primary else colors.onSurfaceVariant,
+            color = if (segHovered) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -683,6 +684,7 @@ fun TrackByline(
     val cleanArtist = artist.trim()
     val cleanAlbum = album?.trim().orEmpty()
     if (links != null && links.artists.isNotEmpty()) {
+        val linkStyles = kasaneLinkStyles()
         val line = androidx.compose.ui.text.buildAnnotatedString {
             val names = if (links.artists.size > 1) links.artists.joinToString(", ") { it.title } else cleanArtist
             var cursor = 0
@@ -690,7 +692,7 @@ fun TrackByline(
                 val start = names.indexOf(item.title, cursor, ignoreCase = true)
                 if (start < 0) continue
                 append(names.substring(cursor, start))
-                pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(item.id) { onOpen(item) })
+                pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(item.id, linkStyles) { onOpen(item) })
                 cursor = start + item.title.length
                 append(names.substring(start, cursor))
                 pop()
@@ -699,7 +701,7 @@ fun TrackByline(
             if (cleanAlbum.isNotBlank()) {
                 append(" · ")
                 val albumLink = links.album
-                if (albumLink != null) pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(albumLink.id) { onOpen(albumLink) })
+                if (albumLink != null) pushLink(androidx.compose.ui.text.LinkAnnotation.Clickable(albumLink.id, linkStyles) { onOpen(albumLink) })
                 append(cleanAlbum)
                 if (albumLink != null) pop()
             }

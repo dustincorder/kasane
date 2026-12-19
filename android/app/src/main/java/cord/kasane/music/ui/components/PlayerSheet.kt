@@ -16,6 +16,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.Track
 import cord.kasane.music.playback.PlaybackUiState
 import cord.kasane.music.profile.MoodVector
@@ -403,15 +407,10 @@ private fun FullContent(
                     val albumLink = links?.album
                     val albumName = track.album?.takeIf { it.isNotBlank() } ?: albumLink?.title
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (artistName != null) Text(artistName, style = MaterialTheme.typography.bodyLarge.copy(color = if (artistLink != null) colors.primary else colors.onSurfaceVariant),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(
-                                if (artistLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Open artist $artistName") { navigation?.open?.invoke(artistLink) } else Modifier))
+                        if (artistName != null) PlayerLinkText(artistName, artistLink, "Open artist $artistName", navigation?.open, Modifier.weight(1f, fill = false))
                         if (albumName != null) {
                             if (artistName != null) Text(" · ", style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurfaceVariant))
-                            Text(albumName, style = MaterialTheme.typography.bodyLarge.copy(color = if (albumLink != null) colors.primary else colors.onSurfaceVariant),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false).then(
-                                    if (albumLink != null) Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClickLabel = "Open album $albumName") { navigation?.open?.invoke(albumLink) } else Modifier))
+                            PlayerLinkText(albumName, albumLink, "Open album $albumName", navigation?.open, Modifier.weight(1f, fill = false))
                         }
                         if (trackMood != null) {
                             Spacer(Modifier.width(8.dp))
@@ -532,3 +531,21 @@ fun PlayerSheetExpandedPreview() {
 private fun previewState() = PlaybackUiState(currentTrack = Track("preview", "Midnight City Lights with a very long title", "Aether"), durationMs = 240000,
     currentPositionMs = 65000, isPlaying = true, canSkipNext = true, canSkipPrevious = true, queue = List(8) { Track("q$it", "T$it", "A") }, queueIndex = 0)
 private fun previewActions() = PlayerActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+
+@Composable
+private fun PlayerLinkText(text: String, link: CatalogItem?, clickLabel: String, onOpen: ((CatalogItem) -> Unit)?, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge.copy(color = if (link != null && pressed) colors.onSurface else colors.onSurfaceVariant),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.then(
+            if (link != null) Modifier.clip(MaterialTheme.shapes.extraSmall)
+                .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClickLabel = clickLabel) { onOpen?.invoke(link) }
+            else Modifier,
+        ),
+    )
+}

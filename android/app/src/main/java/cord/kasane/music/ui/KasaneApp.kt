@@ -7,7 +7,6 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -777,7 +775,7 @@ private fun KasaneContent(app: KasaneApplication) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(60.dp)
+                                    .height(64.dp)
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -788,17 +786,11 @@ private fun KasaneContent(app: KasaneApplication) {
                                 )
                                 for ((tabIndex, label, icons) in navItems) {
                                     val isSelected = selectedTab == tabIndex && !showSettings && !showProfile && !showDownloads
-                                    val itemShape = RoundedCornerShape(8.dp)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .clip(itemShape)
-                                            .background(if (isSelected) colors.surfaceContainerHigh else Color.Transparent)
-                                            .then(
-                                                if (isSelected) Modifier.border(1.dp, colors.outlineVariant, itemShape)
-                                                else Modifier,
-                                            )
+                                            .clip(RoundedCornerShape(8.dp))
                                             .clickable(
                                                 role = androidx.compose.ui.semantics.Role.Tab,
                                                 onClickLabel = label,
@@ -821,31 +813,27 @@ private fun KasaneContent(app: KasaneApplication) {
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (isSelected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.TopCenter)
-                                                    .padding(top = 2.dp)
-                                                    .width(24.dp)
-                                                    .height(2.dp)
-                                                    .clip(RoundedCornerShape(1.dp))
-                                                    .background(colors.primary),
-                                            )
-                                        }
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
-                                            Icon(
-                                                imageVector = if (isSelected) icons.first else icons.second,
-                                                contentDescription = null,
-                                                tint = if (isSelected) colors.primary else colors.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp),
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(width = 56.dp, height = 30.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (isSelected) colors.surfaceContainerHighest else Color.Transparent),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isSelected) icons.first else icons.second,
+                                                    contentDescription = null,
+                                                    tint = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
                                             Text(
                                                 text = label,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                                 color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
                                                 maxLines = 1,
                                             )

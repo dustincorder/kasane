@@ -255,7 +255,7 @@ private fun CreatorLine(credits: Credits, start: Boolean, onOpen: (CatalogItem) 
                     .padding(horizontal = 4.dp)) {
                 if (!creator.avatar.isNullOrBlank()) TrackArtwork(creator.avatar, Modifier.size(24.dp), shape = androidx.compose.foundation.shape.CircleShape).also { Spacer(Modifier.width(6.dp)) }
                 Text(creator.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (link != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
