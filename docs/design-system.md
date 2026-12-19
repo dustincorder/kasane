@@ -1,269 +1,190 @@
-# Kasane — Kasane Studio Design System (Linear × Raycast + Lucide/Phosphor)
+# Kasane Studio — design system
 
-**Kasane Studio** is Kasane's cross-platform design language inspired by Linear and Raycast, built on
-crisp Obsidian Dark (`#09090B` / `#111114` / `#18181C` / `#202026`) and Porcelain Light (`#FAFAFB` /
-`#FFFFFF` / `#F4F4F6`) surfaces, `1 dp` hairline borders (`#23232A` / `#E4E4E9`), tight `4–14 dp`
-radii, tabular numerals (`tnum`), crisp high-stiffness/high-damping springs, and a custom
-Lucide/Phosphor-style `ImageVector` icon set (`KasaneIcons`).
+Kasane Studio is Kasane's own design language for the Android and Linux clients and for future
+web and Telegram surfaces. Its lineage is Linear and Raycast: neutral graphite surfaces, 1 dp
+hairlines, tight radii, dense but calm lists, and one accent colour used only where it carries
+meaning. Icons follow the Lucide / Phosphor geometric grid.
 
-Exportable platform-agnostic design tokens for future web and Telegram Mini App clients live in
-`docs/design-tokens.json`. Kotlin Compose source of truth lives in
-`shared-ui/src/commonMain/kotlin/cord/kasane/ui/theme/` (`KasaneTokens.kt`, `Theme.kt`, `Motion.kt`),
-`shared-ui/src/commonMain/kotlin/cord/kasane/ui/icons/KasaneIcons.kt`, and
-`shared-ui/src/commonMain/kotlin/cord/kasane/ui/components/ExpressiveComponents.kt`.
-Principles behind these tokens: `docs/UX_GUIDELINES.md` §8–§9.
+Kasane Studio replaces Material 3 Expressive as the visual language. Material 3 stays only as an
+implementation engine (ripple, focus, semantics, text fields, sheets, menus). Screens must not use
+raw Material 3 components for anything visible when a Studio component exists (see
+[Components](#components)); M3 defaults (tonal containers, pills, circular buttons, filled nav
+indicators) are the look we are replacing.
 
-## Color tokens
+Sources of truth:
 
-| Role | Dark | Light | Use |
+- Kotlin: `shared-ui/src/commonMain/kotlin/cord/kasane/ui/theme/` (`KasaneTokens.kt`, `Theme.kt`,
+  `Motion.kt`), `shared-ui/.../ui/icons/KasaneIcons.kt`, `shared-ui/.../ui/components/`.
+- Platform-neutral tokens for web and Telegram: `docs/design-tokens.json`.
+- Principles: `docs/UX_GUIDELINES.md`.
+
+## 1. Colour
+
+### Neutral ramp
+
+| Token | Dark | Light | Use |
 |---|---|---|---|
-| Background (`bg.base`) | `#09090B` | `#FAFAFB` | App base (`surfaceTint = Color.Transparent`) |
-| Surface (`surfaceContainerLow/Default/High`) | `#111114` / `#18181C` / `#202026` | `#FFFFFF` / `#F4F4F6` / `#EAEAEF` | Cards, nav rail/bar, mini-player/player bar |
-| Primary (`TetoRed` on stable / `NightlyBlue` on nightly) | `#E43258` / `#8AB6F9` | `#D82850` / `#4F8BE8` | Active track, progress, primary CTA, selected states |
-| On-surface / variant | `#F4F4F5` / `#8E8E98` | `#111114` / `#5E5E68` | Text, metadata |
-| Outline / hairline (`border`) | `#32323C` / `#23232A` | `#D4D4DC` / `#E4E4E9` | `1 dp` hairlines (`Modifier.kasaneBorder`), dividers |
-| Error | Material 3 `error` role | Material 3 `error` role | Error text, destructive markers |
+| `canvas` | `#09090B` | `#FAFAFB` | Window background behind everything |
+| `panel` | `#111114` | `#FFFFFF` | Nav rail, player bar, cards, side panels |
+| `raised` | `#18181C` | `#F4F4F6` | Hover fill, inputs, menus, dialogs, secondary buttons |
+| `selected` | `#202026` | `#EAEAEF` | Selected nav item, selected segment/chip, pressed fill |
+| `borderSubtle` | `#23232A` | `#E4E4E9` | Default 1 dp hairline, dividers |
+| `borderStrong` | `#32323C` | `#D1D1DA` | Border of selected segment/chip, input hover |
+| `textPrimary` | `#F4F4F6` | `#111114` | Titles, labels, selected text |
+| `textSecondary` | `#A1A1AA` | `#52525B` | Artists, metadata, unselected nav/tab labels, idle icons |
+| `textMuted` | `#71717A` | `#71717A` | Chevrons, placeholders, disabled hints |
 
-Rules:
-- Always use `MaterialTheme.colorScheme` roles — never raw constants — so optional
-  dynamic accents and Monet (`MaterialKolor`) palette styles work.
-- Channel-aware built-in default: stable builds default to saturated `Teto Red`
-  (`#D82850` seed / `#E43258` dark primary); nightly builds default to cold
-  `Nightly Blue` (`#4F8BE8` seed / `#8AB6F9` dark primary), matching each channel's
-  launcher/window icon.
-- Monet customization (`Settings → Appearance`): users can select Automatic (wallpaper
-  Material You on Android 12+ / `matugen` on Linux, falling back to the channel seed)
-  or a manual preset / custom Hue + Chroma, pick a Monet palette style (`Vibrant`,
-  `Tonal`, `Expressive`, `Fidelity`, `Neutral`), and choose whether dark surfaces stay
-  pure neutral charcoal (`#0F1012`, default) or adopt subtle Monet surface tinting.
-- One active accent family at a time. Contrast ≥ WCAG AA for every text/background pair.
+Pure Black (OLED) maps `canvas` and `panel` to `#000000`; `raised`/`selected` stay near-black
+(`#0E0E12` / `#15151B`) so hover and selection remain visible.
 
-## Typography (MD3E Focal Hierarchy)
+Material roles are mapped onto this ramp in `Theme.kt` (`background`=canvas,
+`surfaceContainerLow`=panel, `surfaceContainerHigh`=raised, `surfaceContainerHighest`=selected,
+`outlineVariant`=borderSubtle, `outline`=borderStrong, `onSurface`=textPrimary,
+`onSurfaceVariant`=textSecondary). With neutral surfaces (the default) `secondaryContainer` is the
+`selected` neutral and `onSecondaryContainer` is `textPrimary`, so any remaining M3 selection
+indicator renders neutral instead of accent-tinted.
 
-Bundled Google Sans Flex on both Kotlin clients (OFL 1.1; system glyph fallback). Monospace is
-forbidden in user-facing text — it is a debug-font smell. MD3E establishes strong contrast
-between bold, tight-tracked focal headlines and crisp, readable list typography:
+### Accent
 
-| Style | Scale | Use |
+One accent family at a time: Teto Red on stable (`#DF2B52` seed), Nightly Blue on nightly
+(`#4F8BE8` seed), or the user's Monet/preset choice. The accent is a signal, not decoration.
+It is allowed only on:
+
+1. the primary button fill (at most one primary action per region);
+2. active tracks of progress, seek and volume, and the on-state of switches;
+3. the currently playing track: its title and the playing glyph;
+4. focus rings and the text caret;
+5. the selected colour swatch in Appearance.
+
+The accent is **never** used for: selected nav items, selected tabs, chips or segments, section
+headings, list-row backgrounds, icon tiles, banners, status text such as "Analyzing", or links.
+Accent-tinted container fills (`primaryContainer`, `secondaryContainer`, `tertiaryContainer` and
+`primary.copy(alpha = …)` backgrounds) are not used in screen code. The optional "Tint surfaces
+with accent" setting is the one exception and works through theme roles only.
+
+Status colours: `error` for errors and destructive actions; warnings use `textPrimary` text with a
+warning icon, not a coloured fill.
+
+## 2. Typography
+
+Bundled Google Sans Flex on both clients (OFL 1.1). No monospace in user-facing text; numbers use
+tabular figures (`tnum`) through the type scale.
+
+| Style | Spec | Use |
 |---|---|---|
-| `displaySmall` | `36 sp · ExtraBold · -0.8 sp` | Onboarding brand hero, focal empty/welcome moments |
-| `headlineLarge` | `32 sp · ExtraBold · -0.6 sp` | Detail hero and Android Now Playing title (emphasized variant) |
-| `headlineMedium` | `26 sp · Bold · -0.4 sp` | Medium detail headers |
-| `headlineSmall` | `22 sp · Bold · -0.3 sp` | Top-level screen headers (`Home`, `Library`, `Settings`) |
-| `titleLarge` | `20 sp · SemiBold · -0.2 sp` | Shelf headers, sheet/panel headers (`Queue`, `Lyrics`) |
-| `titleMedium` | `15 sp · SemiBold · 0 sp` | Sub-screen bars, dialog titles, Now Playing artist/album |
-| `titleSmall` | `14 sp · Medium · 0 sp` | Track names in rows, card titles |
-| `bodyMedium` | `13 sp · Normal · 0.1 sp` | Artists, descriptions, supporting text |
-| `bodySmall` / `labelMedium` | `12 sp · Medium · 0.2 sp` | Captions, durations, shelf metadata, status pills |
+| `displaySmall` | 32 sp · Bold · −0.6 | Now Playing title (desktop), onboarding brand |
+| `headlineMedium` | 24 sp · SemiBold · −0.35 | Detail page title (album, playlist, artist) |
+| `headlineSmall` | 20 sp · SemiBold · −0.25 | Top-level page title (Home, Library, Settings) |
+| `titleMedium` | 15 sp · SemiBold | Section headings, dialog titles, panel headers |
+| `titleSmall` | 14 sp · Medium | Track titles in rows, card titles, settings row titles |
+| `bodyMedium` | 13 sp · Normal | Descriptions, artists in detail headers |
+| `bodySmall` | 12 sp · Normal · tnum | Artists in rows, row subtitles, durations |
+| `labelLarge` | 13 sp · Medium · tnum | Button and tab labels |
+| `labelMedium` | 12 sp · Medium · tnum | Chips, segments, nav labels (desktop) |
+| `labelSmall` | 11 sp · Normal · tnum | Badges (BPM, mood), nav labels (Android) |
 
-No custom ad-hoc font sizes per screen. Ellipsize (`TextOverflow.Ellipsis`) instead of
-shrinking type.
+Weights stop at Bold; ExtraBold is not used. No uppercase tracked labels. Ellipsize long text;
+never shrink type to fit.
 
-## Shape, Morphing, Spacing, Elevation
+## 3. Shape, spacing, borders, elevation
 
-- **Extended MD3E shape scale**: **4 / 8 / 12 / 16 / 20 / 28 dp + Full Pill (`50%`)**:
-  - `extraSmall` (`4 dp`) — inline tags, micro-badges
-  - `small` (`8 dp`) — list rows, track thumbnails, secondary buttons
-  - `medium` (`12 dp`) — shelf cards, compact containers
-  - `large` (`16 dp`) — album/playlist hero art, side-panels
-  - `extraLarge` (`28 dp`) — modal sheets, dialogs
-  - `ExpressiveShapes.pill` (`50%`) — primary hero CTAs, active chips
-  - `ExpressiveShapes.connectedInner` (`6 dp` idle → `14 dp` pressed) — inner seam of
-    connected button groups (`Play + Shuffle + Radio`)
-- **State-driven shape morphing (mandatory MD3E affordance)**:
-  - **Play / Pause hero button (`KasaneMorphPlayButton`)**: full circle (`50%`) when paused,
-    morphing via `spatialFast` spring into an anchored squircle (`28%`) while playing.
-  - **Choice / Filter chips (`KasaneChoiceChip`)**: native `ToggleButton` default shape when idle,
-    morphing through the native selected/pressed shape states.
-  - **Connected action groups**: outer ends are `20 dp` pills; adjacent inner corners are
-    `6 dp` and round out to `14 dp` while pressed.
-- Spacing grid: 4 dp steps; standard gutters 16 dp (Android) / 24 dp (desktop);
-  list row padding 12–16 dp; section gap 8–12 dp + divider.
-- Elevation: tonal only (`surfaceContainer*`; `#000000` + `1 dp` `outlineVariant` in OLED
-  Pure Black mode). No drop shadows except the floating mini-player; no glows.
-- Touch targets ≥ 48 dp (Android); desktop hit areas ≥ 32 dp with hover + spring press feedback.
+- Radii: `xs 4` (badges), `sm 6` (buttons, chips, segments, rows, icon buttons, small artwork),
+  `md 8` (inputs, nav items, segmented container, banners, artwork in rows ≥ 48 dp),
+  `lg 10` (cards, panels, menus, mini-player), `xl 14` (dialogs, sheets, hero artwork).
+- Circles only for: avatars, colour swatches, slider thumbs, the switch thumb. Never for buttons
+  or chips. No full pills anywhere.
+- Spacing on a 4 dp grid. Page gutters 24 dp desktop / 16 dp Android. Row padding 8–12 dp
+  vertical, 12–16 dp horizontal. Gap between sections 24 dp; inside a section 8–12 dp.
+- Borders are 1 dp `borderSubtle`. Selection may raise a border to `borderStrong`.
+- Elevation is expressed by the neutral ramp plus a hairline, never by shadows or tonal tint.
+  The Android floating mini-player is the only element with a shadow (8 dp, 24 % black).
+- Do not nest cards. Inside a card, separate groups with 1 dp dividers.
 
-## Motion System (MD3E Physics — Normative)
+## 4. Icons
 
-Linear / cubic-bezier `tween` curves are **forbidden for spatial movement**. All UI motion
-routes through `KasaneMotion` (`shared-ui/.../theme/Motion.kt`), split strictly into
-**Spatial** springs (may bounce subtly) and **Effects** springs (critically damped, never
-overshoot color or opacity):
+`KasaneIcons`: 24×24 grid, 1.75 px round-cap strokes for idle glyphs. Navigation destinations
+have filled selected variants drawn as real silhouettes with their counters cut out (EvenOdd), not
+thicker strokes: `HomeFilled`, `SearchFilled`, `LibraryFilled`, `SettingsFilled`. Filled glyphs
+add a 1 px same-colour round-join stroke to soften corners. The outline and filled variants of a
+glyph share the same geometry, so selection reads as "filled in", not as a different icon.
 
-| Token | Damping (`ζ`) | Stiffness (`k`) | Use |
-|---|---|---|---|
-| `spatialFast` | `0.60f` | `800f` | Press squish (`expressivePress`), Play/Chip/Slider corner & thumb morphing |
-| `spatialDefault` | `0.80f` | `380f` | Side panels (`Queue`/`Lyrics`), `Now Playing` expand/collapse, drawer slide |
-| `spatialSlow` | `0.80f` | `200f` | Full-screen sheet settle & drag-to-dismiss snap-back |
-| `effectsFast` | `1.00f` | `3800f` | Hover/press state layers, micro-fades (zero overshoot) |
-| `effectsDefault` | `1.00f` | `1600f` | Tab crossfades, content state transitions (`Loading → Content`) |
+Sizes: 16 dp inline (buttons, menus, chips), 18 dp desktop rows and nav, 20 dp desktop transport,
+24 dp Android nav and transport. Icon colour follows text colour (`textSecondary` idle,
+`textPrimary` selected or hovered). Icons sit directly on the surface; no coloured tiles behind
+row icons.
 
-*Exception*: continuous phase loops (sinusoidal wave phase in `KasaneWavyProgressIndicator`
-and native morphing loading phase) are owned by Material3; continuous phases may use
-constant speed. They are not screen or panel transition easings.
+## 5. Components
 
-## Shared Kasane Studio Components
+All visible controls come from `:ui` (`shared-ui/.../ui/components/Studio*.kt`) on both clients.
+Desktop uses the `Compact` density (32 dp controls); Android uses `Touch` density (40 dp controls,
+48 dp minimum touch target via `minimumInteractiveComponentSize`).
 
-| Component | Rule |
+| Component | Spec |
 |---|---|
-| `KasaneSwitch` / `KasaneSettingsSwitch` | Compact `40×22 dp` Studio toggle with `16 dp` thumb, `1 dp` unchecked outline, and `8 dp` hoverable settings rows (`min 48 dp` height). |
-| `KasaneChoiceChip` | `6 dp` Studio filter tile with `1 dp` hairline border (`primary` tint when selected) and press compression. |
-| `KasaneSlider` | Unified continuous rounded Studio track + spring-animated circular thumb across compact bars and Now Playing. |
-| `KasaneLoadingIndicator` | Studio `40 dp` `8 dp`-radius `1 dp`-bordered container with `2 dp` stroke spinner. |
-| `KasaneWavyProgressIndicator` | Crisp `3 dp` Studio linear progress track. |
-| `KasaneMorphPlayButton` | Raycast-inspired `10 dp` (`8 dp` playing/pressed) primary transport tile with spring press compression. |
-| `KasaneConnectedCollectionActions` | Connected Studio action group (`[► Play]` dominant primary segment + `[⇄ Shuffle]` + `[📻 Radio]` segments with `4 dp` inner seams). |
-| `TrackListItem` (`TrackRow`) | `8 dp` hover/active-bordered row with `1 dp` artwork hairline, title, artist, duration, mood tag, like + overflow. |
-| Navigation shells | Custom Desktop Studio Rail + bottom bar and Android Studio bottom bar (`8 dp` active tile, `1 dp` border, `2 dp` primary accent notch). |
-| ShelfRow | Horizontal carousel of artwork cards with spring press feedback; title row + `<`/`>` + optional "See all". |
-| Detail header | Pinned static header (2-pane left card at ≥760 dp on desktop, compact pinned bar below); connected hero action group (**Play** dominates). |
-| Mini-player / PlayerBar | `10 dp` hairline-bordered mini-player (Android) / priority-degrading bottom bar (desktop); tap → spring-expanded Now Playing. |
-| Queue sheet/panel | "Now playing" + "Up next" with compact `BPM` + `% match` + tool badges; independent from Now Playing collapse. |
-| Menus & pickers | Modal bottom sheets on Android; context menus + dialogs on desktop. |
-| Empty / error | Centered single message + one prominent pill action button. |
+| `KasaneButton` | Height 32 / 40 dp, radius 6, padding 12 dp, `labelLarge`, optional 16 dp leading icon with 6 dp gap. Variants: **Primary** (accent fill, `onPrimary` text; hover +8 % `onPrimary` overlay, pressed +12 %); **Secondary** (`raised` fill, 1 dp `borderSubtle`, `textPrimary`; hover `selected` fill); **Ghost** (transparent, `textSecondary`; hover `raised` fill + `textPrimary`); **Danger** (Ghost with `error` text). Disabled: 38 % alpha. |
+| `KasaneIconButton` | Square 32 / 40 dp, radius 6, Ghost behaviour, icon 18 / 24 dp. `toggled = true` → `selected` fill + `textPrimary` icon (never an accent fill). |
+| `KasaneSegmented` | Container `raised`, 1 dp `borderSubtle`, radius 8, 2 dp inset. Segments radius 6, height 28 / 36 dp, `labelMedium`. Selected: `selected` fill, 1 dp `borderStrong`, `textPrimary`; idle `textSecondary`, hover `textPrimary`. Replaces `SegmentedButton` and single-choice `ToggleButton` rows. |
+| `KasaneChoiceChip` | Height 28 / 32 dp, radius 6, 1 dp `borderSubtle`, `labelMedium`. Idle transparent + `textSecondary`; selected `selected` fill, `borderStrong`, `textPrimary`. No accent, no check-mark pill morph. |
+| `KasaneTabs` | Text tabs, `labelLarge`, 36 dp tall, 16 dp apart. Selected `textPrimary` with a 2 dp `textPrimary` underline under the label width; idle `textSecondary`. A 1 dp `borderSubtle` line runs under the whole tab row. |
+| `KasaneTextField` / search | Height 36 / 44 dp, radius 8, `raised` fill, 1 dp `borderSubtle` (hover `borderStrong`, focus 1 dp accent). Leading 16 dp icon `textSecondary`, placeholder `textMuted`, trailing clear icon button. |
+| `KasaneCard` | `panel` fill, 1 dp `borderSubtle`, radius 10, padding 16 dp. Groups inside are split by dividers, not nested cards. |
+| `KasaneListRow` (settings, menus of pages) | Min height 48 dp, padding 12 × 16 dp, radius 6, hover `raised`. Leading 18 dp icon `textSecondary` directly on the surface, title `titleSmall`, subtitle `bodySmall textSecondary`, trailing 16 dp chevron `textMuted` or a control. |
+| `KasaneBanner` | Inline notice: `raised` fill, 1 dp `borderSubtle`, radius 8, 16 dp icon `textSecondary` (or `error` for errors), `bodyMedium textPrimary`, trailing Secondary or Ghost button. No tinted backgrounds. |
+| `KasaneBadge` | Height 20 dp, radius 4, `raised` fill, `labelSmall textSecondary`. BPM, mood, "Explicit", counts. |
+| `KasaneSwitch` | 40×22 dp, 16 dp thumb; off: transparent track, 1 dp `borderStrong`, `textSecondary` thumb; on: accent track, white thumb. |
+| `KasaneSlider` | 4 dp track `borderStrong`, active part accent, 12 dp `textPrimary` thumb (grows to 14 dp on hover/drag). |
+| `KasaneMorphPlayButton` | Accent square, radius 8 (10 at ≥ 56 dp), `onPrimary` glyph, press compression. The one place transport uses the accent. |
+| `TrackListItem` / track rows | Radius 6, hover `raised`, context-menu-open `selected`. Playing track: accent title + playing glyph, **no** background tint. Artwork radius 4 (≤ 40 dp) / 6, 1 dp `borderSubtle`. |
+| Navigation rail (desktop) | Items 56 × 52 dp, radius 8, 18 dp icon above `labelMedium` label. Idle: outline icon + `textSecondary`; hover `raised`; selected: `selected` fill, filled icon, `textPrimary`. No side notch, no accent. |
+| Bottom bar (Android) | 64 dp, `panel` with a 1 dp top hairline. Selected: filled 24 dp icon on a 56 × 30 dp `selected` radius-8 indicator, `textPrimary` `labelSmall` label; idle outline icon + `textSecondary`. No accent. |
+| Menus | `raised` card, 1 dp `borderSubtle`, radius 10, 4 dp inset; rows 32 dp (desktop) / 48 dp (Android), radius 6, hover `selected`; 16 dp icons `textSecondary`; group dividers. |
+| Dialogs and sheets | `raised`, 1 dp `borderSubtle`, radius 14; title `titleMedium`; actions right-aligned: Ghost dismiss + Primary (or Danger) confirm. |
+| Empty / error state | 48 dp `raised` square (radius 10, hairline) holding a 24 dp `textSecondary` icon, `titleMedium` title, `bodyMedium textSecondary` body (max 360 dp), then one Primary and at most one Secondary button. |
+| Links (artist, album, playlist names) | Rest: inherit the surrounding text colour, **no underline**. Desktop hover: `textPrimary` + underline, hand cursor. Android pressed: `textPrimary`. Never accent-coloured. Applies to `LinkAnnotation` text (`TextLinkStyles`) and to clickable byline segments alike. |
 
-## Forbidden decorations
+## 6. Motion
 
-Purple/neon gradients, glows, glassmorphism, ambient background art, oversized
-rounded cards, monochrome monospace labels, animated equalizers that convey no
-state. If a visual element does not encode information or affordance, remove it.
+All motion goes through `KasaneMotion` (`Motion.kt`). Spatial movement (panels, Now Playing,
+sheets) uses the spatial springs; hover, press, selection and content crossfades use the
+critically damped effects springs (no overshoot of colour or opacity). Hover/press fills fade with
+`effectsFast`. No decorative loops; continuous phase animation is allowed only for real progress
+(loading, live transitions).
 
-## Platform adaptation
+## 7. Forbidden
+
+Gradients, glows, glass, decorative background art inside app screens, accent-tinted fills,
+coloured icon tiles, full pills, circular buttons, ExtraBold headings, uppercase tracked labels,
+monospace text, emoji labels, pulsing elements, equaliser animations that convey no state.
+If an element does not encode information or affordance, remove it.
+
+## 8. Platform adaptation
 
 | | Android | Desktop |
 |---|---|---|
-| Global nav | Bottom navigation bar (Home · Search · Library) | NavigationRail + Settings entry |
-| Account access | Avatar in Home top bar | Avatar atop NavigationRail |
+| Global nav | Bottom bar (Home · Search · Library) | Navigation rail + Settings at the bottom |
+| Account access | Avatar in the Home top bar | Avatar atop the rail |
 | Secondary actions | Long-press → bottom sheet | Right-click context menu, hover reveal |
-| Window adaptation | Single column; 2-pane at ≥600 dp | 2-pane detail (artwork left, tracks right) at ≥1200 dp; advisory 480×360 dp; tiling may go smaller per SCREEN_SPEC |
-| Player | Bottom-sheet Now Playing + mini-player | Persistent PlayerBar + Now Playing overlay + side queue panel |
-| Input | Swipe, pull-to-refresh, 48 dp targets | Shortcuts (Space, Ctrl+←/→, Ctrl+F, Esc), Ctrl± scale, scroll |
+| Density | `Touch` (40 dp controls, 48 dp targets) | `Compact` (32 dp controls) |
+| Window adaptation | Single column; two panes at ≥ 600 dp | Two-pane detail at ≥ 1200 dp; Settings category pane at ≥ 1000 dp; tiling sizes per SCREEN_SPEC |
+| Player | Floating mini-player + bottom-sheet Now Playing | Persistent player bar + Now Playing overlay + side queue panel |
+| Input | Swipe, pull-to-refresh | Shortcuts (Space, Ctrl+←/→, Ctrl+F, Esc), Ctrl± scale, scroll |
 
----
+## 9. Implementation notes
+
+- `KasaneMaterialTheme` provides the Material theme (as the engine) plus `LocalKasaneTokens`.
+  Screen code reads colours through `MaterialTheme.colorScheme` roles or `LocalKasaneTokens`,
+  never raw hex, so Monet, light/dark and Pure Black work everywhere.
+- `MixingArtwork` composes both covers during an Automix transition and follows live audio
+  progress with `effectsFast` opacity; cancel/seek removes the transition immediately.
+- The equaliser section stays a flat settings group: whole-row enable switch, preset chips,
+  five sliders with frequency/gain labels, Reset; save/export/import are Ghost buttons.
+- Deterministic offline screenshots of the desktop client:
+  `KASANE_MD3E_EVIDENCE=1 ./gradlew :desktop:run --args="--render DIR"`
+  (`KASANE_RENDER_WIDTH` / `KASANE_RENDER_HEIGHT` change the window size).
 
 ## Appendix — legacy Rose palette (frozen Tauri client only)
 
-The Rust/Svelte client is frozen (decision D1) and keeps its old palette — do not
-port it to Kotlin targets, do not redesign under the frozen policy:
-
-`Kasane Rose #EF5C7D` · `Kasane Crimson #D52F58` · `Kasane Wine #790F32` ·
-`Wine Subtle #2B121B` · `Background #0C0D10` · `Surface #14151B` ·
-`Text Primary #FFFFFF` · `Text Secondary #9E9E9E`.
-
-## Historical baseline availability (before the native upgrade)
-
-Before the 2026-12-06 checkpoint the project used CMP 1.7.3.
-This table describes that baseline only; the current native implementation is below.
-
-| Capability | Pinned common UI | Android integration | Project implementation |
-|---|---|---|---|
-| Typography, Shapes, tonal buttons/cards | Available | Same roles | Shared Theme tokens over MaterialKolor |
-| Spring animation, interaction sources, Canvas | Available | Same primitives | KasaneMotion, expressivePress |
-| Expressive MotionScheme / native expressive groups | Not in pinned generation | Newer Android Material3 has APIs | Shared presets and connected actions; no dependency upgrade |
-| Morphing loading / wavy progress | Custom on pinned version | Newer Material3 has native variants | KasaneLoadingIndicator / KasaneWavyProgressIndicator |
-| Wallpaper system palette | No common OS API | Android dynamic colors | Existing Android adapter; Linux matugen adapter retained |
-
-Expressive APIs are **not inherently Android-only**: newer multiplatform Material3
-also exposes MotionScheme. See [multiplatform release notes](https://kotlinlang.org/docs/multiplatform/whats-new-compose-190.html)
-and [Android Material3 releases](https://developer.android.com/jetpack/androidx/releases/compose-material3).
-Desktop tab fades and overlay/panel motion consume the shared effects/spatial presets;
-Android tab fades and both lyric presentations use the same presets. Native modal-sheet
-physics remain owned by Material3; this change does not replace gesture handling.
-
-MD3E integration: primary transport uses `KasaneMorphPlayButton` on Android and
-Desktop; compact desktop collection headers and Android collection headers consume
-`KasaneConnectedCollectionActions`. Storage usage uses the shared wavy progress
-indicator. Platform gesture behavior and tiling breakpoints remain unchanged.
-For deterministic offline motion capture, set `KASANE_MD3E_EVIDENCE=1` with
-`:desktop:run --args='--render DIR'`: null audio output, volume zero, scratch fixture,
-actual KasaneWindow composition, player and queue transition frame sequences.
-
-### Now Playing expressive emphasis
-
-Expanded transport uses a 72 dp primary morph button (compact-height Desktop keeps
-46 dp); the focal Desktop track title uses displaySmallEmphasized. Expanded seek uses the native wavy active track and native draggable thumb. It retains the
-Material Slider interaction and accessibility semantics. Persistent compact seek stays
-flat. At Desktop widths >=1080 dp the player bar reserves equal 280 dp side regions
-so its transport and timeline share the window centre; narrower degradation is retained.
-
-Ergonomic rule (2026-12-06): expanded transport uses 72 dp. Compact volume has no extra card border. Expressive emphasis
-must follow task importance, never grow every control. The concept board is illustrative;
-window and font-size checks determine final measurements.
-
-
-## Native Expressive checkpoint (2026-12-06)
-
-Current stack: CMP Material3 **1.13.0**, Android Material3 **1.5.0**, CMP plugin 1.13.0,
-Kotlin/compiler 2.4.20, KSP 2.3.15, AGP 9.3.1, Gradle 9.5.0, compileSdk 37.1.
-This supersedes the pre-upgrade availability audit above. Maven metadata shows 1.13.0
-is the first stable common Material3 generation after 1.9.0 exposing the required full
-Expressive APIs; stable framework releases 1.10–1.12 used pre-release Material3.
-
-`KasaneMaterialTheme` delegates to **MaterialExpressiveTheme** and the shared
-`KasaneMotion.scheme = MotionScheme.expressive()`. Native presets above are documented
-for the pinned version; code delegates to the scheme rather than duplicating constants.
-Native `LoadingIndicator`, `ContainedLoadingIndicator`, `LinearWavyProgressIndicator`,
-`ToggleButton`, state-based `Slider`, morphing Button/IconButton shapes and
-`SegmentedListItem` power shared controls. Android uses `ShortNavigationBar`;
-Desktop context menus render as a single unified `surfaceContainerHigh` card (`12 dp`
-radius, `1 dp` `outlineVariant` border, subtle internal group dividers, `36 dp` compact
-rows) positioned via viewport-clamped flip/shift rules with a visible scrollbar and edge
-indicators when the window is shorter than the menu.
-
-The bundled font adds approximately 3.7 MiB uncompressed; no runtime font requests.
-License ships in shared resources. All base and emphasized styles share the family.
-MaterialKolor 2.1.1, channel seeds, five Monet styles, wallpaper/matugen and OLED routing
-are retained. Native changes do not select a new palette.
-
-Desktop Settings reveals a 224 dp category pane at >=1000 dp while a category is open;
-smaller windows retain sequential navigation. Playback lists stay open flowing rows,
-not individual cards. Native press/selection motion is used for controls; content text
-stays stable. Empty actions wrap, and settings/onboarding switches have one row target.
-
-AGP compatibility flags retain the existing Android/KMP integration until its independent
-migration to the new DSL; removal is required before AGP 10. Room 2.8.5 is required for
-KSP2 processing compatibility; no database schema/DAO/migration changes are part of UI.
-
-Lyrics keep inactive lines and upcoming words at `onSurfaceVariant` without an extra alpha multiplier. Active hierarchy comes from the active role, stable type, native spatial scale and a tonal focus layer, preserving readability.
-
-
-### Availability audit for the pinned native stack
-
-| Capability | Common / Desktop 1.13.0 | Android 1.5.0 | Kasane decision |
-|---|---|---|---|
-| Expressive theme, emphasized typography, MotionScheme | Native | Native | One shared theme and motion adapter |
-| Morphing Buttons/IconButtons, ToggleButton, connected shapes, ButtonGroup | Native | Native | Native controls; connected collection actions preserve unequal primary/secondary importance |
-| LoadingIndicator, wavy progress, state-based Slider, SegmentedListItem | Native | Native | Shared native wrappers, retaining existing action contracts |
-| Short navigation, expressive menu groups | Native APIs | Native APIs | ShortNavigationBar on phone; desktop rail and native grouped context menus |
-| Mini-player-to-full-player geometry and adaptive panel placement | Application composition | Application composition | Existing gesture/state ownership + common springs; no replacement playback state |
-| Wallpaper/Monet OS source, system bars, window-manager integration | Platform adapters | Android system APIs | Retained platform adapters; no palette/provider rewrite |
-
-Availability was checked against Maven metadata and source JARs saved under
-`build/handoff/md3e-checkpoints/dependencies/`, not assumed from Android documentation.
-The dependency checkpoint has a separate patch and version manifest; no commit was made.
-
-
-Measured debug APKs: pre-upgrade checkpoint **30,449,963 bytes**, final **37,461,780 bytes**
-(+7,011,817 bytes for the complete dependency/resource change, not the font alone).
-Hashes and exact artifact paths are recorded in `build/handoff/md3e-evidence/apk-metadata.json`.
-
-
-## Device sound controls and audio-driven transitions (2026-12-06)
-
-`EqualizerSection` is a shared settings component: calm flat grouping, whole-row enable
-switch, wrapping expressive preset toggles, five native state sliders with frequency/gain
-labels, Reset. Sliders retain 48dp touch height and horizontal layout at all widths; the
-settings page supplies vertical scrolling. Use existing color roles and type tokens.
-The audio curve lives in shared `EqualizerSettings`; the UI never owns a second DSP model.
-
-`MixingArtwork` composes both actual covers, preloads at transition preparation and follows
-live audio progress with `KasaneMotion.effectsFast` opacity smoothing. It is not a fixed
-visual timer or a decorative equalizer. Cancel/seek removes the live transition immediately.
-Keep controls interactive throughout preparation, overlap and handoff.
-
-
-EQ preset management extends the existing flat sound section, with native dialogs/document
-pickers and shared expressive controls. The curve sliders remain primary; save/export/import
-are supporting text actions, not another row of filled primary pills. Custom preset names
-wrap naturally; deletion has a confirmation dialog. Preserve the active curve on import
-failure and when deleting its stored name. Use the same file contract on both targets.
+The Rust/Svelte client is frozen (decision D1) and keeps its old palette; do not port it to the
+Kotlin clients: `Kasane Rose #EF5C7D` · `Kasane Crimson #D52F58` · `Kasane Wine #790F32` ·
+`Wine Subtle #2B121B` · `Background #0C0D10` · `Surface #14151B` · `Text Primary #FFFFFF` ·
+`Text Secondary #9E9E9E`.

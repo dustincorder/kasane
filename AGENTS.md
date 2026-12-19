@@ -56,11 +56,12 @@ Kasane targets modest hardware (a 2018 tablet, a 4-core laptop) and battery use.
 - Avoid redundant network requests; reuse the shared `OkHttpClient`, deduplicate in-flight requests, respect paging.
 - Claims about CPU, RAM, battery or traffic need a measurement (profiler, `dumpsys`, `top`, byte counters), not an estimate.
 
-## 4. UI and UX (Material 3 Expressive)
+## 4. UI and UX (Kasane Studio)
 
 Normative documents: `docs/UX_GUIDELINES.md`, `docs/SCREEN_SPEC.md`, `docs/design-system.md`. Read them before any UI change.
 
-- Use Material 3 Expressive components, tokens, shape and motion from the theme; do not hard-code colors, sizes or durations.
+- Use Kasane Studio components (`:ui`), tokens, shape and motion from the theme; Material 3 is only the engine underneath.
+  Do not hard-code colors, sizes or durations.
 - Layouts must adapt to phone, tablet and desktop windows (including tiling resize). Touch targets are at least 48 dp.
 - Design from user scenarios, not API structure. Do not show internal states, codecs, IDs, resolver names
   or diagnostics in primary UI. Everyday actions stay one tap or click away.

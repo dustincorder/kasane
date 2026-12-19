@@ -50,7 +50,7 @@ fill space — max one line where used.
 
 ## 5. Settings: flat, grouped, honest
 
-- Compact **flat Material 3 list** (`ListItem` rows, section headers, dividers) — not a
+- Compact **flat Studio list** (`KasaneListRow` rows, section headings, dividers) — not a
   wall of cards, not a dashboard.
 - Sections (in order): **Account**, **Appearance**, **Playback**, **Library & storage**,
   **Devices**, **About**. Every row must answer "what does the user get".
@@ -86,20 +86,20 @@ Same Kasane look (tokens in `design-system.md`), but desktop is not a stretched 
 
 - No decorative gradients, glows, glassmorphism, oversized cards, heavy scrims or
   "ambient" background art that fights content.
-- Corners from the shape scale (4/8/12/16/24); when in doubt pick the smaller radius.
-- One accent color, used for: current track, progress, primary actions, selection.
-  Everything else stays on neutral surfaces.
+- Corners from the Studio scale (4/6/8/10/14); when in doubt pick the smaller radius.
+  No pills, no circular buttons.
+- One accent color, used only for: the primary action, progress/seek/volume, switch on-state,
+  the playing track, focus. Selection (nav, tabs, chips, segments) is neutral. The full list
+  is in `design-system.md` §1.
 - No arbitrary count caps ("show 5 items") as UX — content flows by scenario; shelves
   scroll horizontally, lists vertically.
 
-## 9. Motion & feedback (MD3E Spring Physics)
+## 9. Motion & feedback
 
 - Physics-driven springs (`KasaneMotion` in `shared-ui`), never linear/bezier `tween` for
-  spatial movement: fast spatial springs (`ζ=0.72, k=1400`) for press squish and corner
-  morphing, default spatial springs (`ζ=0.78, k=680`) for panels and Now Playing, and
-  critically damped effects springs (`ζ=1.0`) for opacity and color transitions.
-- Shape morphing encodes state: Play button morphs Circle (paused) ↔ Squircle (playing);
-  chips morph rounded-rect (idle) ↔ pill (selected).
+  spatial movement: spatial springs for panels, Now Playing and sheets; critically damped
+  effects springs for hover, press, selection, opacity and colour.
+- Press feedback is a small compression plus a fill change; shapes do not morph into pills.
 - Every action acknowledges immediately — disabled-looking dead buttons are a defect.
 - Page/catalog loading uses the contained `KasaneLoadingIndicator`; linear progress/buffering
   uses `KasaneWavyProgressIndicator`. Loading that blocks interaction gets a cancel path.

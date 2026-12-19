@@ -1,13 +1,13 @@
 {
   "$schema": "https://kasane.music/schemas/design-tokens.v1.json",
   "name": "Kasane Studio",
-  "lineage": ["Linear", "Raycast", "Lucide"],
+  "lineage": ["Linear", "Raycast", "Lucide", "Phosphor"],
   "colors": {
     "dark": {
       "canvas": "#09090B",
-      "surface": "#111114",
-      "surfaceElevated": "#18181C",
-      "surfaceHover": "#202026",
+      "panel": "#111114",
+      "raised": "#18181C",
+      "selected": "#202026",
       "borderSubtle": "#23232A",
       "borderStrong": "#32323C",
       "textPrimary": "#F4F4F6",
@@ -16,19 +16,32 @@
     },
     "light": {
       "canvas": "#FAFAFB",
-      "surface": "#FFFFFF",
-      "surfaceElevated": "#F4F4F6",
-      "surfaceHover": "#EAEAEF",
+      "panel": "#FFFFFF",
+      "raised": "#F4F4F6",
+      "selected": "#EAEAEF",
       "borderSubtle": "#E4E4E9",
       "borderStrong": "#D1D1DA",
       "textPrimary": "#111114",
       "textSecondary": "#52525B",
       "textMuted": "#71717A"
     },
+    "pureBlack": {
+      "canvas": "#000000",
+      "panel": "#000000",
+      "raised": "#0E0E12",
+      "selected": "#15151B"
+    },
     "accents": {
       "tetoRed": "#DF2B52",
       "nightlyBlue": "#4F8BE8"
-    }
+    },
+    "accentUsage": [
+      "primary button fill",
+      "active progress, seek and volume tracks; switch on-state",
+      "currently playing track title and playing glyph",
+      "focus ring and caret",
+      "selected colour swatch"
+    ]
   },
   "radiiDp": {
     "xs": 4,
@@ -39,6 +52,34 @@
   },
   "borders": {
     "hairlineDp": 1
+  },
+  "controlHeightDp": {
+    "compact": 32,
+    "touch": 40,
+    "minTouchTarget": 48
+  },
+  "spacingDp": {
+    "grid": 4,
+    "gutterDesktop": 24,
+    "gutterMobile": 16,
+    "sectionGap": 24
+  },
+  "typography": {
+    "family": "Google Sans Flex",
+    "numerals": "tabular",
+    "maxWeight": 700,
+    "scale": {
+      "displaySmall": { "sizeSp": 32, "weight": 700, "trackingSp": -0.6 },
+      "headlineMedium": { "sizeSp": 24, "weight": 600, "trackingSp": -0.35 },
+      "headlineSmall": { "sizeSp": 20, "weight": 600, "trackingSp": -0.25 },
+      "titleMedium": { "sizeSp": 15, "weight": 600, "trackingSp": 0 },
+      "titleSmall": { "sizeSp": 14, "weight": 500, "trackingSp": 0 },
+      "bodyMedium": { "sizeSp": 13, "weight": 400, "trackingSp": 0.1 },
+      "bodySmall": { "sizeSp": 12, "weight": 400, "trackingSp": 0.1 },
+      "labelLarge": { "sizeSp": 13, "weight": 500, "trackingSp": 0.1 },
+      "labelMedium": { "sizeSp": 12, "weight": 500, "trackingSp": 0.15 },
+      "labelSmall": { "sizeSp": 11, "weight": 400, "trackingSp": 0.15 }
+    }
   },
   "motion": {
     "spatialFast": { "dampingRatio": 0.92, "stiffness": 900 },
