@@ -13,7 +13,7 @@ import cord.kasane.music.neural.PackState
 
 @Composable
 fun NeuralSettings(control: NeuralControl, offline: Boolean) {
-    val musicnnState by control.state.collectAsState()
+    val effnetState by control.state.collectAsState()
     val vadState by control.vadState.collectAsState()
     var dialogPack by remember { mutableStateOf<NeuralModelPack?>(null) }
     var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
@@ -26,12 +26,12 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
         )
 
         ModelPackCard(
-            name = "MusiCNN",
-            summary = if (musicnnState.installed) "${musicnnState.count} tracks analyzed" else "3.66 MB · ${NeuralModelPack.ESSENTIA_MUSICNN.license}",
-            state = musicnnState,
+            name = "Discogs-EffNet + Mood/Theme",
+            summary = if (effnetState.installed) "${effnetState.count} tracks analyzed" else "20.8 MB · ${NeuralModelPack.ESSENTIA_DISCOGS_EFFNET.license}",
+            state = effnetState,
             onToggle = control::enable,
-            onView = { dialogPack = NeuralModelPack.ESSENTIA_MUSICNN },
-            onDelete = { deletingPack = NeuralModelPack.ESSENTIA_MUSICNN },
+            onView = { dialogPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET },
+            onDelete = { deletingPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET },
         )
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -50,7 +50,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     if (activePack != null) {
         val isDelete = deletingPack != null
         val isVad = activePack.id == NeuralModelPack.FIRERED_VAD.id
-        val activeState = if (isVad) vadState else musicnnState
+        val activeState = if (isVad) vadState else effnetState
         AlertDialog(
             onDismissRequest = { dialogPack = null; deletingPack = null },
             title = { Text(if (isDelete) "Delete ${activePack.title}?" else activePack.title) },

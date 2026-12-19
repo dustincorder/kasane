@@ -18,6 +18,12 @@ class MusicTasteTest {
         assertEquals(baseline, TrackMoodClassifier.classify(dsp, NeuralFeatures(danceable = 1f)))
         assertEquals(baseline, TrackMoodClassifier.classify(dsp, NeuralFeatures(valence = Float.NaN)))
         assertNull(acousticSimilarity(FloatArray(200), FloatArray(200)))
+        assertNull(acousticSimilarity(FloatArray(1280), FloatArray(1280)))
+        val effSame = FloatArray(1280).apply { this[0] = 1f }
+        val effOrtho = FloatArray(1280).apply { this[1] = 1f }
+        assertEquals(1f, acousticSimilarity(effSame, effSame)!!, 1e-4f)
+        assertEquals(0f, acousticSimilarity(effSame, effOrtho)!!, 1e-4f)
+        assertNull(acousticSimilarity(FloatArray(200).apply { this[0] = 1f }, effSame))
         assertTrue(TrackMoodClassifier.classify(dsp, NeuralFeatures(relaxed = .99f))[Mood.RELAXED] > baseline[Mood.RELAXED])
     }
 

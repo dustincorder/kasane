@@ -8,12 +8,11 @@ Archive reconstruction is fixture-tested, not device-verified. Desktop supports 
 Desktop: automatic queue markers survive new playback snapshots; older snapshots lack
 ownership information. Smart Mix mood changes and Automix transition quality remain unverified.
 
-Optional MusiCNN: IMPLEMENTED on Android and Linux. Playback settings, local background
-analysis and separate versioned cache. Optional acoustic and mood signals for Smart Mix and offline recommendations.
+Optional Discogs-EffNet + MTG-Jamendo Mood/Theme (`essentia.upf.edu`, 20.8 MB, 2 ONNX files, `CC BY-NC-SA 4.0`): UNIT-TESTED & LIVE-VERIFIED on JVM ONNX Runtime (`DiscogsEffNet` + `NeuralLibrary` v3 cache, 1280-d embeddings, 400 Discogs styles, 56 moods/themes feeding all 7 `TrackMoodClassifier` categories and `acousticSimilarity`) and wired on Android and Linux.
 Optional FireRedVAD AED (`eschmidbauer/fireredvad-onnx` / `FireRedTeam/FireRedVAD`, 2.35 MB, Apache-2.0 / MIT): UNIT-TESTED & wired on Android and Desktop via `NeuralLibrary` + `VocalWindows` + `AnalysisOrchestrator` over 16 kHz intro (24 s) and outro (36 s) windows (`[speech, singing, music]`) for Automix cue selection and ducking.
 Network & Proxy / `sing-box` (`ProxyMode.SING_BOX`): UNIT-TESTED & IMPLEMENTED across `:shared` (`SingBoxConfigBuilder`, `SingBoxCoreStore`, `SingBoxProcessRunner`), `:ui` (`ProxySection`), Desktop (on-demand SHA-256-verified download / custom / `PATH` binary), and Android (`arm64-singbox` APK via `nativeLibraryDir/libsingbox.so`; lean APKs use external SOCKS5/HTTP/qWDTT). Live verification against real VLESS/Hysteria2/TUIC servers is pending.
 Android's PCM tap checks the DSP result independently of the neural result. Both clients
-reuse fixed FFT coefficients for DSP and MusiCNN. See [analysis performance](architecture/neural-analysis.md#offline-playback-cpu).
+reuse fixed FFT coefficients for DSP and Discogs-EffNet. See [analysis performance](architecture/neural-analysis.md#offline-playback-cpu).
 
 Аудит 2026-11-23, ветка `exp/compose-desktop`. Обновляй строку при каждом изменении функции.
 

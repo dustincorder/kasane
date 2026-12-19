@@ -1,23 +1,24 @@
-# Optional neural audio analysis (MusiCNN)
+# Optional neural audio analysis (Discogs-EffNet + MTG-Jamendo Mood/Theme)
 
-The shared `Musicnn` analyzer runs locally with Microsoft ONNX Runtime 1.20.0 (MIT).
+The shared `DiscogsEffNet` analyzer runs locally with Microsoft ONNX Runtime 1.20.0 (MIT).
 Open Settings > Playback > Neural audio analysis > View pack. Review the license and
-checksums, download while online, then enable MusiCNN. Disable to stop analysis without
-losing results, or delete the pack and its cached results. Disabling hides cached features
-from ranking. No model is required for playback, mood classification or Smart Mix.
+checksums, download while online, then enable Discogs-EffNet + Mood/Theme. Disable to stop
+analysis without losing results, or delete the pack and its cached results. Disabling hides
+cached features from ranking. No model is required for playback, mood classification or Smart Mix.
 
 ## Ranking
 
-Smart Mix uses embedding cosine only when both tracks have valid vectors. The acoustic
-adjustment is bounded to 16% in either direction. Decayed listener affinity and early
-skips contribute separately. A manual target halves both adjustments. Offline radio
-and personal mixes combine local metadata, listening signals, mood and acoustic proximity.
+Smart Mix uses L2-normalized 1280-d embedding cosine (`acousticSimilarity`) when both tracks have
+valid vectors. The acoustic adjustment is bounded to 16% in either direction. Decayed listener
+affinity and early skips contribute separately. A manual target halves both adjustments. Offline
+radio and personal mixes combine local metadata, listening signals, mood and acoustic proximity.
 Online Home shelves are not ranked here. Ordinary queues are not edited by the scorer.
 
-DEAM contributes 35% to the valence/arousal inputs when in range. Happy and aggressive
-are secondary hints; sad and relaxed only supply strong positive evidence. The saturated
-danceability head is ignored. Timing, harmony, danceability and transitions remain DSP-based.
-These weights are heuristics, not calibrated emotion probabilities.
+`DiscogsEffNet` maps the 56 MTG-Jamendo Mood/Theme classes plus 400 Discogs style priors onto
+all 7 `Mood` categories (`ENERGETIC`, `RELAXED`, `MELANCHOLIC`, `EUPHORIC`, `AGGRESSIVE`,
+`ATMOSPHERIC`, `FOCUSED`) and derives `valence`/`arousal`/`danceable` scores. When all 7 neural
+mood scores are present, `TrackMoodClassifier` (`MOOD_ALGO_VERSION = 3`) blends each category
+with weight 0.45 and raises confidence up to 0.92. Timing, harmony and transitions remain DSP-based.
 
 ### Paired ranking check
 
@@ -43,12 +44,12 @@ alternate windows and doubles the stride. It selects two or three separated wind
 and likely spoken introductions are filtered heuristically. Voice alone does not identify
 speech. With fewer than two usable windows, no neural result is stored.
 
-Each excerpt gets independent framing at 16 kHz; neither mel frames nor predictions
-cross a splice. At most three patches run, the same limit as the old six-second prefix.
+Each 3-second excerpt gets two 128-frame (96-band Slaney mel, hop 256, patch hop 59) patches at 16 kHz;
+neither mel frames nor predictions cross an excerpt boundary.
 A DSP cache hit now requires streaming through the local file rather than just decoding
 the prefix, but does not recompute DSP. Android playback uses captured PCM at track
 completion or transition and rejects captures shorter than 80% of a known duration.
-Cache revision `mono22050-structure-v2` invalidates old prefix results.
+Cache revision `mono22050-structure-v3` (`v3-` keys) invalidates old MusiCNN prefix results.
 No additional stream is requested. Audio excerpts are not persisted. Results are keyed by
 track ID, pack version and preprocessing revision, capped at 4096 files and aged out at
 startup after 90 days. Disabling stops work between inference calls; each graph is closed
@@ -146,22 +147,20 @@ Standalone JVM and Android ART runs on the same three-second sine wave produced 
 embedding and all seven scalar outputs agreed within 0.00001. This checks portability, not accuracy.
 
 ## What exists
-- `NeuralModelPack` / `NeuralModelPack.ESSENTIA_MUSICNN` (`shared/commonMain/.../neural/NeuralAnalysis.kt`): the pinned file list
+- `NeuralModelPack` / `NeuralModelPack.ESSENTIA_DISCOGS_EFFNET` (`shared/commonMain/.../neural/NeuralAnalysis.kt`): the pinned file list
   (size and SHA-256 of the official ONNX files), version, license and license note shown to the user before a download.
 - `NeuralModelStore` (`shared/jvmCommonMain`): explicit download with progress, size + checksum verification, atomic install (a
   failed download leaves nothing), enable/disable, delete, re-verify. Reading an installed pack needs no network, so Offline Only is
   unaffected. Tests: `NeuralModelStoreTest`.
 - `NeuralAudioAnalyzer` interface (mono 16 kHz PCM in, `NeuralFeatures` out, each value optional, tied to `packId`/`packVersion` so a
-  versioned cache can be invalidated). Both clients share the same implementation.
+  versioned cache can be invalidated). Both clients share the same implementation (`DiscogsEffNet`).
 
 ## Model pack (all from https://essentia.upf.edu/models/, ONNX)
 | File | Size |
 |---|---|
-| `msd-musicnn-1.onnx` (embedding 200-d, 50 tags, 3 s patches) | 3,168,334 B |
-| `deam-msd-musicnn-2.onnx` (valence, arousal, 1-9) | 82,032 B |
-| `mood_happy / mood_sad / mood_relaxed / mood_aggressive / danceability -msd-musicnn-1.onnx` | ~82 KB each |
-Total about 3.7 MB. Class order differs per head (`mood_sad` = [non_sad, sad]; `mood_happy` = [happy, non_happy]); read it from the
-head's JSON, not by position.
+| `discogs-effnet-bsdynamic-1.onnx` (embedding 1280-d, 400 Discogs styles, 128-frame patches) | 18,027,718 B |
+| `mtg_jamendo_moodtheme-discogs-effnet-1.onnx` (56 MTG-Jamendo moods/themes) | 2,739,322 B |
+Total about 20.8 MB (2 ONNX files).
 
 ## Licenses
 - Weights: **CC BY-NC-SA 4.0** (Music Technology Group, UPF; a proprietary license is available on request). Non-commercial,

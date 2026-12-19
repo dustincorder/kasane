@@ -24,16 +24,16 @@ class NeuralLibrary(
     private val keyMemo = ConcurrentHashMap<String, String>()
     private val lock = Mutex()
     private val vadLock = Mutex()
-    @Volatile private var active: Musicnn? = null
+    @Volatile private var active: DiscogsEffNet? = null
     @Volatile private var activeVad: FireRedVad? = null
     private var idleReleaseJob: Job? = null
     private var vadIdleReleaseJob: Job? = null
     override val state = MutableStateFlow(PackState())
     override val vadState = MutableStateFlow(PackState())
-    private val version = store.pack.version + ":mono22050-structure-v2"
+    private val version = store.pack.version + ":mono22050-structure-v3"
     private fun key(id: String): String = keyMemo.getOrPut(id) {
         if (keyMemo.size > 8192) keyMemo.clear()
-        "v2-" + MessageDigest.getInstance("SHA-256")
+        "v3-" + MessageDigest.getInstance("SHA-256")
             .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
     }
 
@@ -41,10 +41,10 @@ class NeuralLibrary(
         command(initializing = true) {
             cache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
                 val features = if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
-                    file.name.startsWith("v2-") && file.extension == "json" && file.length() in 1..16384 &&
+                    file.name.startsWith("v3-") && file.extension == "json" && file.length() in 1..32768 &&
                     file.isFile
                 ) runCatching { Json.decodeFromString<NeuralFeatures>(file.readText()) }.getOrNull() else null
-                if (features?.embedding?.size == 200) results[file.nameWithoutExtension] = features else file.delete()
+                if (features?.embedding?.size == DiscogsEffNet.EMBEDDING_DIM) results[file.nameWithoutExtension] = features else file.delete()
             }
             if (store.isInstalled() && !store.verifyInstalled()) {
                 store.setEnabled(false)
@@ -176,7 +176,7 @@ class NeuralLibrary(
         if (!needs(id)) return@withLock
         idleReleaseJob?.cancel()
         val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
-        val analyzer = active ?: Musicnn(store, dispatcher).also { active = it }
+        val analyzer = active ?: DiscogsEffNet(store, dispatcher).also { active = it }
         try {
             if (!needs(id)) return@withLock
             val result = analyzer.analyzeExcerpts(resample(pcm))

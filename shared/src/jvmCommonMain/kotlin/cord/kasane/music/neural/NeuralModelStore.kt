@@ -13,7 +13,7 @@ import java.security.MessageDigest
  * every file matches its pinned size and SHA-256; a failed download leaves no partial files behind. Reading an installed pack
  * needs no network, so Offline Only is unaffected. Downloading is an explicit user action, never automatic.
  */
-class NeuralModelStore(private val client: OkHttpClient, private val root: File, val pack: NeuralModelPack = NeuralModelPack.ESSENTIA_MUSICNN) {
+class NeuralModelStore(private val client: OkHttpClient, private val root: File, val pack: NeuralModelPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET) {
     private val dir get() = File(root, "${pack.id}")
     private val enabledFlag get() = File(dir, ".enabled")
 
@@ -23,7 +23,7 @@ class NeuralModelStore(private val client: OkHttpClient, private val root: File,
     fun setEnabled(enabled: Boolean) { if (enabled && isInstalled()) enabledFlag.createNewFile() else enabledFlag.delete() }
     fun installedBytes(): Long = if (dir.isDirectory) dir.listFiles().orEmpty().filter { it.isFile }.sumOf { it.length() } else 0L
 
-    /** Re-checks every installed file against its checksum (cheap: about 3.7 MB). */
+    /** Re-checks every installed file against its checksum (about 20.8 MB for Discogs-EffNet). */
     suspend fun verifyInstalled(): Boolean = withContext(Dispatchers.IO) { isInstalled() && pack.files.all { sha256(fileOf(it)) == it.sha256 } }
 
     /** Downloads every file; throws [IOException] (and installs nothing) on a network error, size or checksum mismatch. */

@@ -18,6 +18,15 @@
     added `-PkasaneAbi=<abi>` / `arm64-v8a` release APK output (33 MB universal / 13 MB `arm64-v8a`),
     enabled Desktop ProGuard (`createReleaseDistributable`, 65 MB `.tar.gz` vs 121.5 MB baseline),
     and restricted Desktop ONNX Runtime native packaging to the target host OS/arch.
+- Neural Music Analysis (`Discogs-EffNet + MTG-Jamendo Mood/Theme`):
+  - Replaced `MusiCNN` (7 ONNX models, 200-d MSD embeddings) with Essentia **Discogs-EffNet**
+    (`discogs-effnet-bsdynamic-1.onnx`, 18.03 MB, 1280-d embeddings + 400 Discogs styles) and
+    **MTG-Jamendo Mood/Theme** (`mtg_jamendo_moodtheme-discogs-effnet-1.onnx`, 2.74 MB, 56
+    moods/themes), total 20.8 MB across 2 ONNX files (`CC BY-NC-SA 4.0`).
+  - Wired all 7 `Mood` categories (`ENERGETIC`, `RELAXED`, `MELANCHOLIC`, `EUPHORIC`, `AGGRESSIVE`,
+    `ATMOSPHERIC`, `FOCUSED`) into `TrackMoodClassifier` (`MOOD_ALGO_VERSION = 3`), updated
+    `acousticSimilarity` for 1280-d L2-normalized embeddings, and bumped neural cache revision to
+    `v3-` (`mono22050-structure-v3`).
 - Neural Vocal Detection (`FireRedVAD`):
   - Upgraded to **FireRedVAD AED** (`fireredvad_aed.onnx` 2.35 MB + Kaldi `cmvn.ark`, Apache-2.0 / MIT)
     classifying `[speech, singing, music]` over full 16 kHz intro (up to 24 s) and outro (up to 36 s)

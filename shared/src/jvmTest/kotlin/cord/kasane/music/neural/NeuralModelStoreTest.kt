@@ -57,9 +57,10 @@ class NeuralModelStoreTest {
     }
 
     @Test fun theOfficialPackIsPinnedAndItsLicenseIsSeparateFromKasane() {
-        val p = NeuralModelPack.ESSENTIA_MUSICNN
+        val p = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET
+        assertEquals(2, p.files.size)
         assertTrue(p.files.all { it.url.startsWith("https://essentia.upf.edu/models/") && it.sha256.length == 64 })
-        assertTrue(p.totalBytes in 3_500_000..3_800_000, "pack is about 3.6 MB: ${p.totalBytes}")
+        assertTrue(p.totalBytes in 20_000_000..22_000_000, "pack is about 20.8 MB: ${p.totalBytes}")
         assertTrue("NC" in p.license && "GPL" in p.licenseNote)
     }
 }

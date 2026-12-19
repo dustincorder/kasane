@@ -49,14 +49,17 @@ class MusicTaste(
     }
 }
 
-/** Center the high cosine baseline of the MSD embeddings; absence is not dissimilarity. */
+/** Center the cosine baseline of Discogs-EffNet (1280-d) or legacy MSD (200-d) embeddings; absence is not dissimilarity. */
 fun acousticSimilarity(a: FloatArray?, b: FloatArray?): Float? {
-    if (a?.size != 200 || b?.size != 200) return null
+    if (a == null || b == null || a.size != b.size || (a.size != 1280 && a.size != 200)) return null
     var aa = 0.0; var bb = 0.0; var ab = 0.0
     for (i in a.indices) {
         val x = a[i].toDouble(); val y = b[i].toDouble()
         aa += x * x; bb += y * y; ab += x * y
     }
+    if (aa <= 0.0 || bb <= 0.0) return null
     val cosine = ab / sqrt(aa * bb)
-    return if (cosine.isFinite()) ((cosine - .45) / .5).coerceIn(0.0, 1.0).toFloat() else null
+    val floor = if (a.size == 1280) 0.35 else 0.45
+    val span = if (a.size == 1280) 0.55 else 0.50
+    return if (cosine.isFinite()) ((cosine - floor) / span).coerceIn(0.0, 1.0).toFloat() else null
 }

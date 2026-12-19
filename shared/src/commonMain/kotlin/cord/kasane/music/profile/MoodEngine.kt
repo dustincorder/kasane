@@ -71,7 +71,7 @@ data class MoodVector(
  *    the weakest category, kept low-confidence until embeddings exist
  */
 object TrackMoodClassifier {
-    const val MOOD_ALGO_VERSION = 2
+    const val MOOD_ALGO_VERSION = 3
 
     fun classify(a: TrackAnalysis): MoodVector = classify(a, null)
 
@@ -119,20 +119,36 @@ object TrackMoodClassifier {
         fun hint(mood: Mood, value: Float?, w: Float = 0.20f) {
             if (value != null && value in 0f..1f) raw[mood] = (1f - w) * raw.getValue(mood) + w * value
         }
-        hint(Mood.EUPHORIC, neural?.happy, 0.22f)
-        hint(Mood.AGGRESSIVE, neural?.aggressive, 0.15f)
-        // Saturated heads are positive evidence only, never a veto.
-        hint(Mood.RELAXED, neural?.relaxed?.takeIf { it > .65f }, 0.22f)
-        hint(Mood.MELANCHOLIC, neural?.sad?.takeIf { it > .65f }, 0.22f)
+        val hasFullMoods = neural != null &&
+            (neural.energetic != null || neural.atmospheric != null || neural.focused != null)
+        if (hasFullMoods && neural != null) {
+            hint(Mood.ENERGETIC, neural.energetic, 0.45f)
+            hint(Mood.RELAXED, neural.relaxed, 0.45f)
+            hint(Mood.MELANCHOLIC, neural.sad, 0.45f)
+            hint(Mood.EUPHORIC, neural.happy, 0.45f)
+            hint(Mood.AGGRESSIVE, neural.aggressive, 0.45f)
+            hint(Mood.ATMOSPHERIC, neural.atmospheric, 0.45f)
+            hint(Mood.FOCUSED, neural.focused, 0.45f)
+        } else {
+            hint(Mood.EUPHORIC, neural?.happy, 0.22f)
+            hint(Mood.AGGRESSIVE, neural?.aggressive, 0.15f)
+            // Saturated heads are positive evidence only, never a veto.
+            hint(Mood.RELAXED, neural?.relaxed?.takeIf { it > .65f }, 0.22f)
+            hint(Mood.MELANCHOLIC, neural?.sad?.takeIf { it > .65f }, 0.22f)
+        }
 
         // confidence: feature presence drives it — no BPM/null key lowers certainty
         var confidence = 0.55f
         if (bpm != null) confidence += 0.15f
         if (a.keyTonic >= 0) confidence += 0.1f * a.keyConfidence
         if (a.durationSec >= 60f) confidence += 0.1f
-        if (neural?.valence?.takeIf { it in 1f..9f } != null || neural?.arousal?.takeIf { it in 1f..9f } != null) confidence += 0.05f
+        if (hasFullMoods) {
+            confidence += 0.12f
+        } else if (neural?.valence?.takeIf { it in 1f..9f } != null || neural?.arousal?.takeIf { it in 1f..9f } != null) {
+            confidence += 0.05f
+        }
         confidence *= (0.70f + 0.30f * a.moodConfidence.coerceIn(0f, 1f))
-        confidence = confidence.coerceIn(0f, 0.85f) // heuristics never claim certainty
+        confidence = confidence.coerceIn(0f, if (hasFullMoods) 0.92f else 0.85f) // heuristics never claim certainty
 
         // Temperature-scaled softmax sharpens mood separation so cosine affinity discriminates.
         val maxRaw = raw.values.max()
