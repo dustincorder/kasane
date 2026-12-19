@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.ui.components.KasaneButtonShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,8 +17,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.update.AndroidUpdates
 import cord.kasane.ui.theme.bodySmallMuted
@@ -59,8 +61,8 @@ fun UpdateSection(updates: AndroidUpdates) {
                             progress = { if (s.totalBytes > 0) s.doneBytes.toFloat() / s.totalBytes else 0f },
                             modifier = Modifier.padding(start = 12.dp))
                     is AndroidUpdates.State.ReadyToInstall ->
-                        TextButton(onClick = { updates.installNow() }) { Text("Install") }
-                    else -> TextButton(
+                        TextButton(shape = KasaneButtonShape, onClick = { updates.installNow() }) { Text("Install") }
+                    else -> TextButton(shape = KasaneButtonShape, 
                         onClick = { if (state is AndroidUpdates.State.Failed) updates.dismiss() else updates.checkNow() },
                         enabled = state !is AndroidUpdates.State.Checking) {
                         Text(if (state is AndroidUpdates.State.Failed) "Dismiss" else "Check") }
@@ -75,20 +77,21 @@ fun UpdateSection(updates: AndroidUpdates) {
         onDismissRequest = { updates.dismiss() },
         title = { Text(available.release.name) },
         text = {
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            val notes = remember(available.release.changelog) { cord.kasane.music.ota.ReleaseNotes.parse(available.release.changelog) }
             Column {
-                if (available.release.changelog.isNotBlank())
-                    Text(available.release.changelog,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 20, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp))
+                if (notes.isNotEmpty()) Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                    cord.kasane.ui.components.ReleaseNotesView(notes, onOpenUrl = { runCatching { uriHandler.openUri(it) } })
+                }
                 if (available.asset == null)
                     Text("No Android package attached to this release.",
                         style = MaterialTheme.typography.bodySmallMuted)
+                TextButton(shape = KasaneButtonShape, onClick = { runCatching { uriHandler.openUri(available.release.htmlUrl) } }) { Text("View on GitHub") }
             }
         },
         confirmButton = {
-            TextButton(onClick = { updates.download(available.release, available.asset) },
+            TextButton(shape = KasaneButtonShape, onClick = { updates.download(available.release, available.asset) },
                 enabled = available.asset != null) { Text("Download") }
         },
-        dismissButton = { TextButton(onClick = { updates.dismiss() }) { Text("Later") } })
+        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { updates.dismiss() }) { Text("Later") } })
 }
