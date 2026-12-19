@@ -23,11 +23,27 @@ class LoginProcess {
         val javaBin = File(System.getProperty("java.home"), "bin/java")
         val cmd = if (javaBin.canExecute()) listOf(javaBin.path, "-cp", System.getProperty("java.class.path"), "cord.kasane.desktop.MainKt", "--login")
         else listOf(ProcessHandle.current().info().command().orElseThrow { IOException("cannot locate the app launcher") }, "--login")
+        val logFile = System.getenv("KASANE_LOGIN_LOG")?.let(::File)
         val p = ProcessBuilder(cmd).apply {
             environment().keys.removeIf { it.contains("JPACKAGE", ignoreCase = true) }
-            redirectError(System.getenv("KASANE_LOGIN_LOG")?.let { ProcessBuilder.Redirect.appendTo(File(it)) } ?: ProcessBuilder.Redirect.DISCARD)
+            if (logFile != null) redirectError(ProcessBuilder.Redirect.appendTo(logFile))
         }.start()
         process = p
+        val stderrLines = ArrayDeque<String>(10)
+        if (logFile == null) {
+            Thread({
+                runCatching {
+                    p.errorStream.bufferedReader().useLines { lines ->
+                        for (line in lines) {
+                            synchronized(stderrLines) {
+                                if (stderrLines.size >= 10) stderrLines.removeFirst()
+                                stderrLines.addLast(line)
+                            }
+                        }
+                    }
+                }
+            }, "kasane-login-stderr").apply { isDaemon = true }.start()
+        }
         Thread({
             var finished = false
             p.inputStream.bufferedReader().useLines { lines ->
@@ -46,10 +62,20 @@ class LoginProcess {
                     break
                 }
             }
-            if (!finished && !result.isCompleted) {
-                result.completeExceptionally(IOException("The sign-in window could not start (a display is required)."))
-            }
             p.waitFor()
+            if (!finished && !result.isCompleted) {
+                val tail = synchronized(stderrLines) { stderrLines.joinToString("\n") }
+                val message = when {
+                    "UnsatisfiedLinkError" in tail || "webkit2gtk" in tail || "gtk-3" in tail ->
+                        "Sign-in requires system WebKitGTK (libwebkit2gtk-4.1 / gtk-3) and a graphical display."
+                    else -> {
+                        val last = synchronized(stderrLines) { stderrLines.lastOrNull { it.isNotBlank() } }
+                        if (last != null) "The sign-in window could not start: $last"
+                        else "The sign-in window could not start (a display is required)."
+                    }
+                }
+                result.completeExceptionally(IOException(message))
+            }
         }, "kasane-login-watch").apply { isDaemon = true }.start()
     }
 

@@ -1,8 +1,18 @@
 # Kasane Desktop ProGuard rules
 
+-dontoptimize
+
 -keep public class cord.kasane.desktop.MainKt {
     public static void main(java.lang.String[]);
 }
+
+# OkHttp / Okio (avoid bytecode verification issues & keep reflection entry points)
+-keep class okio.** { *; }
+-keep class okhttp3.** { *; }
+
+# WebKitGTK JNA helpers (--login and --verifier)
+-keep class cord.kasane.desktop.login.** { *; }
+-keep class cord.kasane.desktop.verify.** { *; }
 
 # Kotlinx Serialization
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod

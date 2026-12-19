@@ -165,6 +165,14 @@ private fun ColumnScope.WelcomeActions(
                     style = MaterialTheme.typography.bodySmallMuted,
                     modifier = Modifier.padding(top = 12.dp),
                 )
+                if (state is AccountState.Unavailable) {
+                    Text(
+                        state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         }
     }

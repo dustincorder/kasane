@@ -696,10 +696,18 @@ internal fun DiagnosticsSection(app: DesktopApp) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val dest = java.io.File(System.getProperty("user.home"), "Downloads")
-                    .takeIf { it.isDirectory } ?: cord.kasane.desktop.dataDir
+                val xdgDownload = runCatching {
+                    ProcessBuilder("xdg-user-dir", "DOWNLOAD").start()
+                        .inputStream.bufferedReader().readLine()?.trim()?.takeIf { it.isNotEmpty() }
+                        ?.let { path -> java.io.File(path) }?.takeIf { it.isDirectory }
+                }.getOrNull()
+                val home = System.getProperty("user.home")
+                val dest = xdgDownload
+                    ?: java.io.File(home, "Downloads").takeIf { it.isDirectory }
+                    ?: java.io.File(home, "Загрузки").takeIf { it.isDirectory }
+                    ?: cord.kasane.desktop.dataDir
                 val zip = runCatching { app.diagnostics.exportBundle(dest) }.getOrNull()
-                app.player.notify(if (zip != null) "Diagnostics bundle saved to ${dest.name}" else "Could not export diagnostics")
+                app.player.notify(if (zip != null) "Diagnostics bundle saved: ${zip.absolutePath}" else "Could not export diagnostics")
             }
         },
     )
@@ -721,6 +729,13 @@ internal fun DiagnosticsSection(app: DesktopApp) {
             modifier = Modifier.clip(MaterialTheme.shapes.small).clickable {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
             },
+        )
+    } else if (diag.diagnosticsEnabled) {
+        Text(
+            "Direct crash upload is not configured in this build — use Export diagnostics above to save a redacted .zip bundle.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
 
