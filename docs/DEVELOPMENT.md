@@ -1,5 +1,26 @@
 # Разработка и проверка
 
+## Android Dev APK
+
+Pushes to `dev` build a debug APK retained for one day. The workflow never publishes a release.
+On Linux, set `ANDROID_HOME` and install the SDK command-line tools, platform-tools, emulator,
+`platforms;android-37.1`, `build-tools;37.0.0` and `system-images;android-34;default;x86_64`.
+Use KVM, JDK 21, Node 24, agent-device, OpenSSL, libsecret-tools with an unlocked Secret Service,
+and an authenticated GitHub CLI with Actions read access.
+
+Run `scripts/dev-emulator.sh` (add `-no-window` for headless use). It creates KasaneDev once
+with two cores, 1536 MiB RAM and a 720 × 1280 display. After boot, run `scripts/dev-apk.sh`
+in another terminal. It downloads the latest successful dev workflow artifact, checks the debug
+package, signs it locally, installs with data preserved and opens it in agent-device.
+For a local build run `npm ci && npm run build:verifier`, then
+`(cd android && ./gradlew --no-daemon :app:assembleDebug)` and `scripts/dev-apk.sh --local`.
+
+Keep the encrypted key in `${XDG_DATA_HOME:-$HOME/.local/share}/kasane-dev/dev.p12`
+and its Secret Service password across builds. A different signature prevents updates.
+The scripts never uninstall a conflicting package. Only use this key for development.
+Inspect with `agent-device snapshot -i --session kasane-dev`, then run
+`agent-device close --session kasane-dev` and stop the emulator with Ctrl+C.
+
 ## Releases
 
 Run **Actions → Nightly** from `main` to build prereleases. Pushes to `main` and `v*-nightly` tags start Nightly automatically. Ordinary version tags do not.

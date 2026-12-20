@@ -177,6 +177,7 @@ Engineering-level issue tracking lives in `docs/KNOWN_ISSUES.md` (Russian).
 - [Architecture](docs/ARCHITECTURE.md) and [feature matrix](docs/FEATURE_MATRIX.md) (which
   client implements what, with evidence)
 - [Product spec](docs/PRODUCT_SPEC.md), [roadmap](docs/ROADMAP.md)
+- [Android Dev APK and KasaneDev emulator](docs/DEVELOPMENT.md#android-dev-apk)
 - [Development and testing](docs/DEVELOPMENT.md)
 - [Connect protocol](docs/connect/protocol.md)
 

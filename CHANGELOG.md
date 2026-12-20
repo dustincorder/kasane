@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a one-day debug APK artifact for pushes to `dev` and local KasaneDev install scripts.
+
 - Fixed:
   - Linux: Kasane Nightly (or Kasane) appeared twice in the application menu after an in-app update
     of a copy installed with the one-line installer. `scripts/install.sh` now runs the archive's
