@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -60,15 +64,10 @@ fun UpdateSection(updates: AndroidUpdates) {
             trailingContent = {
                 when (val s = state) {
                     is AndroidUpdates.State.Downloading ->
-                        LinearProgressIndicator(
-                            progress = { if (s.totalBytes > 0) s.doneBytes.toFloat() / s.totalBytes else 0f },
-                            modifier = Modifier.padding(start = 12.dp))
+                        StudioProgressBar(if (s.totalBytes > 0) s.doneBytes.toFloat() / s.totalBytes else 0f, modifier = Modifier.padding(start = 12.dp))
                     is AndroidUpdates.State.ReadyToInstall ->
-                        TextButton(shape = KasaneButtonShape, onClick = { updates.installNow() }) { Text("Install") }
-                    else -> TextButton(shape = KasaneButtonShape, 
-                        onClick = { if (state is AndroidUpdates.State.Failed) updates.dismiss() else updates.checkNow() },
-                        enabled = state !is AndroidUpdates.State.Checking) {
-                        Text(if (state is AndroidUpdates.State.Failed) "Dismiss" else "Check") }
+                        StudioButton("Install", { updates.installNow() }, kind = StudioButtonKind.Quiet)
+                    else -> StudioButton(if (state is AndroidUpdates.State.Failed) "Dismiss" else "Check", { if (state is AndroidUpdates.State.Failed) updates.dismiss() else updates.checkNow() }, kind = StudioButtonKind.Quiet, enabled = state !is AndroidUpdates.State.Checking)
                 }
             },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -89,12 +88,11 @@ fun UpdateSection(updates: AndroidUpdates) {
                 if (available.asset == null)
                     StudioText("No Android package attached to this release.",
                         style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
-                TextButton(shape = KasaneButtonShape, onClick = { runCatching { uriHandler.openUri(available.release.htmlUrl) } }) { Text("View on GitHub") }
+                StudioButton("View on GitHub", { runCatching { uriHandler.openUri(available.release.htmlUrl) } }, kind = StudioButtonKind.Quiet)
             }
         },
         confirmButton = {
-            TextButton(shape = KasaneButtonShape, onClick = { updates.download(available.release, available.asset) },
-                enabled = available.asset != null) { Text("Download") }
+            StudioButton("Download", { updates.download(available.release, available.asset) }, kind = StudioButtonKind.Quiet, enabled = available.asset != null)
         },
-        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { updates.dismiss() }) { Text("Later") } })
+        dismissButton = { StudioButton("Later", { updates.dismiss() }, kind = StudioButtonKind.Quiet) })
 }

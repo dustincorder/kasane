@@ -1,5 +1,11 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -170,9 +176,7 @@ private fun TransportButtons(
         horizontalArrangement = Arrangement.spacedBy(if (large) 12.dp else 6.dp),
     ) {
         if (!compact) {
-            IconButton(onClick = controls::toggleShuffle, modifier = Modifier.size(sideButtonSize)) {
-                StudioIcon(KasaneIcons.Shuffle, if (state.shuffle) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(sideIconSize), contentDescription = if (state.shuffle) "Shuffle on" else "Shuffle off")
-            }
+            StudioIconButton(KasaneIcons.Shuffle, if (state.shuffle) "Shuffle on" else "Shuffle off", controls::toggleShuffle, modifier = Modifier.size(sideButtonSize), tint = if (state.shuffle) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
         }
         IconButton(
             onClick = controls::previous,
@@ -194,9 +198,7 @@ private fun TransportButtons(
             Icon(KasaneIcons.SkipNext, "Next", modifier = Modifier.size(skipIconSize))
         }
         if (!compact) {
-            IconButton(onClick = controls::cycleRepeat, modifier = Modifier.size(sideButtonSize)) {
-                StudioIcon(if (state.repeat == RepeatMode.ONE) KasaneIcons.RepeatOne else KasaneIcons.Repeat, if (state.repeat != RepeatMode.OFF) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(sideIconSize), contentDescription = "Repeat ${state.repeat.name.lowercase()}")
-            }
+            StudioIconButton(if (state.repeat == RepeatMode.ONE) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat ${state.repeat.name.lowercase()}", controls::cycleRepeat, modifier = Modifier.size(sideButtonSize), tint = if (state.repeat != RepeatMode.OFF) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
         }
     }
 }
@@ -221,7 +223,7 @@ fun PlayerBar(
     var preMuteVolume by remember { mutableFloatStateOf(0.8f) }
     Surface(color = Studio.colors.raised, tonalElevation = 0.dp) {
         Column {
-            HorizontalDivider(color = Studio.colors.line)
+            StudioDivider()
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val barWidth = maxWidth
                 val track = state.current
@@ -236,14 +238,7 @@ fun PlayerBar(
                 if (miniMode) {
                     val progress = if (state.durationSec > 0.0) (state.positionSec / state.durationSec).toFloat().coerceIn(0f, 1f) else 0f
                     Column(Modifier.fillMaxWidth()) {
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth().height(2.dp),
-                            color = Studio.colors.sung,
-                            trackColor = Studio.colors.line,
-                            gapSize = 0.dp,
-                            drawStopIndicator = {},
-                        )
+                        StudioProgressBar(progress, modifier = Modifier.fillMaxWidth().height(2.dp), color = Studio.colors.sung, track = Studio.colors.line)
                         Row(
                             Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -289,13 +284,9 @@ fun PlayerBar(
                                     Icon(KasaneIcons.QueueMusic, "Close queue", modifier = Modifier.size(18.dp))
                                 }
                             } else {
-                                IconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
-                                    StudioIcon(KasaneIcons.QueueMusic, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Open queue")
-                                }
+                                StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary)
                             }
-                            IconButton(onClick = onExpand, enabled = track != null, modifier = Modifier.size(32.dp)) {
-                                StudioIcon(KasaneIcons.Expand, Studio.colors.inkSecondary, modifier = Modifier.size(17.dp), contentDescription = "Expand Now Playing")
-                            }
+                            StudioIconButton(KasaneIcons.Expand, "Expand Now Playing", onExpand, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                         }
                     }
                 } else {
@@ -394,18 +385,14 @@ fun PlayerBar(
                                         Icon(KasaneIcons.Lyrics, "Close lyrics", modifier = Modifier.size(19.dp))
                                     }
                                 } else {
-                                    IconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
-                                        StudioIcon(KasaneIcons.Lyrics, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Show lyrics")
-                                    }
+                                    StudioIconButton(KasaneIcons.Lyrics, "Show lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                                 }
                                 if (queueOpen) {
                                     FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
                                         Icon(KasaneIcons.QueueMusic, "Close queue", modifier = Modifier.size(19.dp))
                                     }
                                 } else {
-                                    IconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
-                                        StudioIcon(KasaneIcons.QueueMusic, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Open queue")
-                                    }
+                                    StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
                                 }
                                 deviceButton()
                                 if (showVolume) {
@@ -428,23 +415,18 @@ fun PlayerBar(
                                             }
                                         },
                                     ) {
-                                        IconButton(
-                                            onClick = {
+                                        StudioIconButton(when {
+                                                    currentVol <= 0.01f -> KasaneIcons.VolumeOff
+                                                    currentVol < 0.5f -> KasaneIcons.VolumeDown
+                                                    else -> KasaneIcons.VolumeUp
+                                                }, if (currentVol <= 0.01f) "Unmute" else "Mute", {
                                                 if (currentVol > 0.01f) {
                                                     preMuteVolume = currentVol
                                                     controls.setVolume(0f)
                                                 } else {
                                                     controls.setVolume(preMuteVolume.coerceAtLeast(0.2f))
                                                 }
-                                            },
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            StudioIcon(when {
-                                                    currentVol <= 0.01f -> KasaneIcons.VolumeOff
-                                                    currentVol < 0.5f -> KasaneIcons.VolumeDown
-                                                    else -> KasaneIcons.VolumeUp
-                                                }, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = if (currentVol <= 0.01f) "Unmute" else "Mute")
-                                        }
+                                            }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
                                         KasaneSlider(
                                             value = currentVol,
                                             compact = true,
@@ -455,13 +437,7 @@ fun PlayerBar(
                                     }
                                     Spacer(Modifier.width(2.dp))
                                 }
-                                IconButton(
-                                    onClick = onExpand,
-                                    enabled = track != null,
-                                    modifier = Modifier.size(34.dp),
-                                ) {
-                                    StudioIcon(KasaneIcons.Expand, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Expand Now Playing")
-                                }
+                                StudioIconButton(KasaneIcons.Expand, "Expand Now Playing", onExpand, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                             }
                         }
                     }
@@ -478,7 +454,7 @@ fun PlayerBar(
                         color = Studio.colors.error,
                         style = Studio.type.small,
                     )
-                    TextButton(shape = KasaneButtonShape, onClick = { controls.playIndex(state.index) }) { Text("Retry") }
+                    StudioButton("Retry", { controls.playIndex(state.index) }, kind = StudioButtonKind.Quiet)
                 }
             }
         }
@@ -491,13 +467,7 @@ private fun LikeButton(track: Track, actions: Actions) {
     if (!actions.likesEnabled || track.isLocal || track.sourceProvider != "youtube") return
     val state = actions.likeState(track.id)
     val liked = state == CloudLikeState.LIKED
-    IconButton(
-        onClick = { actions.toggleLike(track) },
-        enabled = !actions.isLikePending(track.id) && state != CloudLikeState.LOADING,
-        modifier = Modifier.size(36.dp),
-    ) {
-        StudioIcon(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = if (liked) "Remove YouTube Music like" else "Like on YouTube Music")
-    }
+    StudioIconButton(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) "Remove YouTube Music like" else "Like on YouTube Music", { actions.toggleLike(track) }, modifier = Modifier.size(36.dp), tint = if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary, enabled = !actions.isLikePending(track.id) && state != CloudLikeState.LOADING)
 }
 
 /**
@@ -972,9 +942,7 @@ private fun NowPlayingPaneToggle(
                 Icon(icon, contentDescription, modifier = Modifier.size(19.dp))
             }
         } else {
-            IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
-                StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = contentDescription)
-            }
+            StudioIconButton(icon, contentDescription, onClick, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
         }
     } else if (active) {
         FilledTonalButton(
@@ -1068,9 +1036,7 @@ private fun NowPlayingControlDeck(
                     var menuOpen by remember { mutableStateOf(false) }
                     LaunchedEffect(menuOpen) { if (menuOpen) actions.loadLinks(track) }
                     Box {
-                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
-                            StudioIcon(KasaneIcons.MoreVert, colors.inkSecondary, modifier = Modifier.size(22.dp), contentDescription = "More options for ${track.title}")
-                        }
+                        StudioIconButton(KasaneIcons.MoreVert, "More options for ${track.title}", { menuOpen = true }, modifier = Modifier.size(40.dp), tint = colors.inkSecondary)
                         TrackDropdownMenu(
                             entries = trackMenuItems(track, actions, includePlay = false),
                             expanded = menuOpen,
@@ -1097,7 +1063,7 @@ private fun NowPlayingControlDeck(
                         style = Studio.type.body,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(shape = KasaneButtonShape, onClick = { controls.playIndex(state.index) }) { Text("Retry") }
+                    StudioButton("Retry", { controls.playIndex(state.index) }, kind = StudioButtonKind.Quiet)
                 }
             }
         }
@@ -1140,19 +1106,14 @@ private fun NowPlayingControlDeck(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(
-                    onClick = {
-                        if (npVol > 0.01f) { npPreMute = npVol; controls.setVolume(0f) }
-                        else controls.setVolume(npPreMute.coerceAtLeast(0.2f))
-                    },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    StudioIcon(when {
+                StudioIconButton(when {
                             npVol <= 0.01f -> KasaneIcons.VolumeOff
                             npVol < 0.5f -> KasaneIcons.VolumeDown
                             else -> KasaneIcons.VolumeUp
-                        }, colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = if (npVol <= 0.01f) "Unmute" else "Mute")
-                }
+                        }, if (npVol <= 0.01f) "Unmute" else "Mute", {
+                        if (npVol > 0.01f) { npPreMute = npVol; controls.setVolume(0f) }
+                        else controls.setVolume(npPreMute.coerceAtLeast(0.2f))
+                    }, modifier = Modifier.size(36.dp), tint = colors.inkSecondary)
                 KasaneSlider(
                     value = npVol,
                     compact = true,

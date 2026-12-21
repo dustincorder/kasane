@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
@@ -54,7 +58,7 @@ fun StorageContent(
         ListItem(
             headlineContent = { Text("Saved music", style = Studio.type.title) },
             supportingContent = { Text("${plural(usage.savedCount, "song")} · ${OfflinePolicy.formatBytes(usage.savedBytes)}\nSongs you chose to keep. They stay until you remove them.") },
-            trailingContent = { FilledTonalButton(onClick = onManageSaved, shape = StudioShapes.round8) { Text("Manage") } },
+            trailingContent = { StudioButton("Manage", onManageSaved, kind = StudioButtonKind.Quiet) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -74,7 +78,7 @@ fun StorageContent(
                 val isCustom = limitMb !in OfflinePolicy.CACHE_PRESETS_MB
                 KasaneChoiceChip(if (isCustom) "Custom · ${OfflinePolicy.limitLabel(limitMb)}" else "Custom…", isCustom, { custom = true }, enabled = cacheOn)
             }
-            OutlinedButton(onClick = { confirmClear = true }, shape = StudioShapes.round8, modifier = Modifier.padding(top = 4.dp)) { Text("Clear temporary cache") }
+            StudioButton("Clear temporary cache", { confirmClear = true }, modifier = Modifier.padding(top = 4.dp), kind = StudioButtonKind.Quiet)
         }
         SettingsSwitchRow("Cache streamed songs", "Replay recent songs without the network", cacheOn, onChange = onCacheOn)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +90,7 @@ fun StorageContent(
             if (!locationApplied) StudioText("Applies the next time Kasane starts.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
         }
     }
-    HorizontalDivider(color = Studio.colors.line)
+    StudioDivider()
     SettingsSection("Offline") {
         SettingsSwitchRow("Offline Only", "Play only saved and cached music", offlineOnly, onChange = onOfflineOnly)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,7 +104,7 @@ fun StorageContent(
                 SegmentedButton(!wifiOnly, { onWifiOnly(false) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Wi-Fi & mobile") }
             }
         }
-        TextButton(shape = KasaneButtonShape, onClick = { help = !help }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(if (help) "Hide details" else "How offline music works") }
+        StudioButton(if (help) "Hide details" else "How offline music works", { help = !help }, modifier = Modifier.padding(horizontal = 12.dp), kind = StudioButtonKind.Quiet)
         AnimatedVisibility(help) {
             StudioText("Saved music is what you chose to keep. It stays until you remove it, and only tracks YouTube delivers as a plain audio file can be saved. " +
                 "The temporary cache holds songs you streamed and removes the least recently played first when it is full; clearing it never touches saved music. " +
@@ -112,8 +116,8 @@ fun StorageContent(
         onDismissRequest = { confirmClear = false },
         title = { Text("Clear temporary cache?") },
         text = { Text("Streamed songs will need the network again. Saved music is not affected.") },
-        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmClear = false; onClearTemp() }) { Text("Clear") } },
-        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmClear = false }) { Text("Keep") } })
+        confirmButton = { StudioButton("Clear", { confirmClear = false; onClearTemp() }, kind = StudioButtonKind.Quiet) },
+        dismissButton = { StudioButton("Keep", { confirmClear = false }, kind = StudioButtonKind.Quiet) })
     if (custom) CustomLimitDialog(limitMb, { custom = false }) { onLimit(it); custom = false }
 }
 
@@ -136,8 +140,8 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
                 }
             }
         },
-        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text("Set limit") } },
-        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Cancel") } })
+        confirmButton = { StudioButton("Set limit", { parsed?.let(onConfirm) }, kind = StudioButtonKind.Quiet, enabled = parsed != null) },
+        dismissButton = { StudioButton("Cancel", onDismiss, kind = StudioButtonKind.Quiet) })
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 900)

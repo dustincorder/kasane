@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -68,8 +71,8 @@ fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject:
                     fontWeight = FontWeight.Bold, color = Studio.colors.inkPrimary)
             }
         },
-        confirmButton = { if (prompt.incoming) Button(shape = KasaneButtonShape, onClick = onConfirm) { Text("Confirm") } },
-        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = onReject) { Text(if (prompt.incoming) "Reject" else "Cancel") } },
+        confirmButton = { if (prompt.incoming) StudioButton("Confirm", onConfirm, kind = StudioButtonKind.Paper) },
+        dismissButton = { StudioButton(if (prompt.incoming) "Reject" else "Cancel", onReject, kind = StudioButtonKind.Quiet) },
         shape = StudioShapes.round24,
     )
 }

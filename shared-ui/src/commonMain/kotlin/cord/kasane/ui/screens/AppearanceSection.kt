@@ -1,5 +1,7 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioDivider
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -140,7 +142,7 @@ fun AppearanceSection(
                 )
             }
 
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -270,7 +272,7 @@ fun AppearanceSection(
             }
 
             if (onMonetStyle != null) {
-                HorizontalDivider(color = colors.line)
+                StudioDivider()
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -321,7 +323,7 @@ fun AppearanceSection(
             }
 
             if (extra != null) {
-                HorizontalDivider(color = colors.line)
+                StudioDivider()
                 extra.invoke(this)
             }
         }

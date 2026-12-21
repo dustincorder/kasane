@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioProgressBar
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +44,7 @@ fun ChoiceStatesPreview() {
                 KasaneChoiceChip("Selected", true, {})
                 KasaneChoiceChip("Disabled", false, {}, enabled = false)
                 KasaneChoiceChip("Disabled selected", true, {}, enabled = false)
-                LinearProgressIndicator()
+                StudioProgressBar(null)
             }
         }
     }

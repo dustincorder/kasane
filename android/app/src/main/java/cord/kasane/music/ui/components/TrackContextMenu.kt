@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -132,7 +134,7 @@ fun CollectionContextMenu(
                 }
             }
             entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Studio.colors.line)
+                StudioDivider(Modifier.padding(vertical = 6.dp))
                 group.forEach { entry ->
                     ListItem(
                         headlineContent = { Text(entry.label, style = Studio.type.body) },
@@ -241,7 +243,7 @@ fun TrackActions(track: Track, entries: List<MenuEntry>, onDismiss: () -> Unit) 
             }
         }
         entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Studio.colors.line)
+            StudioDivider(Modifier.padding(vertical = 6.dp))
             group.forEach { entry ->
                 ListItem(
                     headlineContent = { Text(entry.label, style = Studio.type.body) },

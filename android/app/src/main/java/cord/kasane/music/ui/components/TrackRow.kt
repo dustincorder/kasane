@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -73,7 +76,7 @@ fun TrackRow(
                 Modifier.fillMaxSize().clip(StudioShapes.round8).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center
             ) {
-                if (isLoading) CircularProgressIndicator(color = colors.sung, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                if (isLoading) StudioSpinner(colors.sung, Modifier.size(20.dp))
                 else StudioIcon(KasaneIcons.GraphicEq, colors.sung, modifier = Modifier.size(22.dp), contentDescription = "Playing")
             }
         }
@@ -95,9 +98,7 @@ fun TrackRow(
         }
         if (showMenuButton) Box {
             // A 20dp glyph inside the standard 48dp touch target: compact to look at, comfortable to hit.
-            IconButton(onClick = { menuExpanded = true }) {
-                StudioIcon(KasaneIcons.MoreVert, colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "More options for ${track.title}")
-            }
+            StudioIconButton(KasaneIcons.MoreVert, "More options for ${track.title}", { menuExpanded = true }, tint = colors.inkSecondary)
             TrackContextMenu(track, menuExpanded, { menuExpanded = false }, onClick,
                 onPlayNext, onAddToQueue, onToggleFavorite, isFavorite, extraMenu)
         }

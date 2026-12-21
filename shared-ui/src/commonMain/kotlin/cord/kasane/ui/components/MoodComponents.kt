@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -451,7 +453,7 @@ fun MoodSelectorContent(
 
         // Mix balance controls when 2+ manual categories are blended
         if (manual && selectedWeights.size >= 2) {
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StudioText(
                     text = "Mix balance",

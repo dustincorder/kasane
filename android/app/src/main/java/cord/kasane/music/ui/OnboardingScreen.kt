@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
@@ -137,7 +141,7 @@ private fun ColumnScope.WelcomeStepActions(
     Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         when (state) {
             AccountState.SigningIn -> {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                StudioProgressBar(null, Modifier.fillMaxWidth())
                 StudioText(
                     when (phase) {
                         cord.kasane.music.auth.SignInPhase.STARTING -> "Preparing the sign-in window…"
@@ -150,21 +154,9 @@ private fun ColumnScope.WelcomeStepActions(
                 )
             }
             else -> {
-                Button(
-                    onClick = onSignIn,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    Text("Sign in to YouTube Music")
-                }
+                StudioButton("Sign in to YouTube Music", onSignIn, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), kind = StudioButtonKind.Paper)
                 Spacer(Modifier.height(10.dp))
-                FilledTonalButton(
-                    onClick = onContinue,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                ) {
-                    Text(if (state is AccountState.SignedIn) "Continue" else "Continue as a guest")
-                }
+                StudioButton(if (state is AccountState.SignedIn) "Continue" else "Continue as a guest", onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp), kind = StudioButtonKind.Quiet)
                 StudioText(
                     "You can connect or switch accounts anytime in Profile.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary),

@@ -1,5 +1,11 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -160,7 +166,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             query.isBlank() -> {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Recent searches", style = Studio.type.title, modifier = Modifier.weight(1f))
-                    TextButton(shape = KasaneButtonShape, onClick = onClearRecent) { Text("Clear") }
+                    StudioButton("Clear", onClearRecent, kind = StudioButtonKind.Quiet)
                 }
                 recentSearches.forEach { recent ->
                     ListItem(
@@ -178,10 +184,10 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() })
             }
-            loading && items.isEmpty() -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+            loading && items.isEmpty() -> StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp))
             error != null -> {
                 StudioText(error!!, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
-                TextButton(shape = KasaneButtonShape, onClick = { revision++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Retry search") }
+                StudioButton("Retry search", { revision++ }, modifier = Modifier.padding(horizontal = 8.dp), kind = StudioButtonKind.Quiet)
             }
             items.isEmpty() -> SearchHint(
                 "No results for “${query.trim()}”",
@@ -190,7 +196,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 onAction = { query = "" },
             )
         }
-        if (loading && items.isNotEmpty() && !showSuggestions) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (loading && items.isNotEmpty() && !showSuggestions) StudioProgressBar(null, Modifier.fillMaxWidth())
         if (!showSuggestions && query.isNotBlank()) LazyColumn(Modifier.weight(1f)) {
             // Continuation pages can repeat items; duplicate keys would crash the list.
             items(items.distinctBy { it.kind to it.id }, key = { "${it.kind}:${it.id}" }) { item ->
@@ -201,8 +207,8 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 else CatalogResult(item) { onCommitSearch(query); onOpen(item); focus.clearFocus() }
             }
             if (continuation != null && items.size < 2000) item {
-                TextButton(shape = KasaneButtonShape, enabled = !loadingMore, onClick = {
-                    val token = continuation ?: return@TextButton
+                StudioButton(if (loadingMore) "Loading…" else "More results", {
+                    val token = continuation ?: return@StudioButton
                     val expected = generation
                     loadingMore = true
                     scope.launch {
@@ -221,7 +227,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                         } catch (e: Exception) { if (expected == generation) error = e.message
                         } finally { loadingMore = false }
                     }
-                }) { Text(if (loadingMore) "Loading…" else "More results") }
+                }, kind = StudioButtonKind.Quiet, enabled = !loadingMore)
             }
         }
     }
@@ -276,11 +282,11 @@ private fun ExpandableDescription(description: String?) {
     var open by remember { mutableStateOf(false) }
     Column {
         StudioText(description, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        TextButton(shape = KasaneButtonShape, onClick = { open = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("Read more") }
+        StudioButton("Read more", { open = true }, modifier = Modifier.heightIn(min = 36.dp), kind = StudioButtonKind.Quiet)
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
-        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { open = false }) { Text("Close") } },
+        confirmButton = { StudioButton("Close", { open = false }, kind = StudioButtonKind.Quiet) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(description, style = Studio.type.body) } })
 }
 
@@ -331,9 +337,7 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
                 Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.small)
             }
             if (entries.isNotEmpty()) {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                    StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, contentDescription = "More options for ${item.title}")
-                }
+                StudioIconButton(KasaneIcons.MoreVert, "More options for ${item.title}", { menuOpen = true }, modifier = Modifier.size(48.dp), tint = Studio.colors.inkSecondary)
             } else {
                 StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
             }
@@ -591,7 +595,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                     }
                     bulkStatus?.let { (message, busy) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (busy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                            if (busy) StudioSpinner(Studio.colors.sung, Modifier.size(14.dp))
                             StudioText(message, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -607,10 +611,8 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                     TrackArtwork(art, Modifier.fillMaxSize(), minPixels = 1200, shape = androidx.compose.ui.graphics.RectangleShape)
                                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
                                         0.3f to androidx.compose.ui.graphics.Color.Transparent, 1f to Studio.colors.ground)))
-                                    IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape)) {
-                                        StudioIcon(KasaneIcons.ArrowBack, androidx.compose.ui.graphics.Color.White, contentDescription = "Back")
-                                    }
+                                    StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape), tint = androidx.compose.ui.graphics.Color.White)
                                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
                                         StudioText(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkPrimary)
                                         if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body, color = Studio.colors.inkSecondary)
@@ -678,10 +680,10 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                     }
                 }
             }
-            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
+            if (loading) item { StudioProgressBar(null, Modifier.fillMaxWidth().padding(20.dp)) }
             if (error != null) item {
                 StudioText(error, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp))
-                TextButton(shape = KasaneButtonShape, onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
+                StudioButton("Retry", if (page != null && page.continuation != null) onLoadMore else onRetry, kind = StudioButtonKind.Quiet, enabled = !loadingMore)
             }
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
                 val isLiked = item.id.removePrefix("VL") == "LM"
@@ -724,7 +726,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 } else item { CatalogShelfRow(shelf, onOpen) }
             }
             if (page?.continuation != null && page.shelves.sumOf { it.items.size } < 2000) item {
-                TextButton(shape = KasaneButtonShape, enabled = !loadingMore, onClick = onLoadMore) { Text(if (loadingMore) "Loading…" else "Load more") }
+                StudioButton(if (loadingMore) "Loading…" else "Load more", onLoadMore, kind = StudioButtonKind.Quiet, enabled = !loadingMore)
             }
         }
     }

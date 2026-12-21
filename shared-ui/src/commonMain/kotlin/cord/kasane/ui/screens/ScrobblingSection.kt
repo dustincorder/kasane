@@ -1,5 +1,8 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -99,15 +102,14 @@ fun ScrobblingSection(
                     label = { Text("Username") })
                 OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Password") }, visualTransformation = PasswordVisualTransformation())
-                Button(shape = KasaneButtonShape, enabled = !busy && apiKey.isNotBlank() && apiSecret.isNotBlank()
-                        && username.isNotBlank() && password.isNotBlank(),
-                    onClick = {
+                StudioButton(if (busy) "Signing in…" else "Sign in", {
                         scope.launch {
                             busy = true; error = null
                             error = onLastfmSignIn(apiKey.trim(), apiSecret.trim(), username.trim(), password)
                             busy = false
                         }
-                    }) { Text(if (busy) "Signing in…" else "Sign in") }
+                    }, kind = StudioButtonKind.Paper, enabled = !busy && apiKey.isNotBlank() && apiSecret.isNotBlank()
+                        && username.isNotBlank() && password.isNotBlank())
             }
             ScrobbleService.LISTENBRAINZ -> if (config.listenBrainzReady) {
                 ConnectedActions(config, onToggleEnabled, onTestConnection, onDisconnect,
@@ -118,13 +120,13 @@ fun ScrobblingSection(
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("User token") }, visualTransformation = PasswordVisualTransformation())
-                Button(shape = KasaneButtonShape, enabled = !busy && token.isNotBlank(), onClick = {
+                StudioButton(if (busy) "Checking…" else "Check & save", {
                     scope.launch {
                         busy = true; error = null
                         error = onSaveListenBrainzToken(token.trim())
                         busy = false
                     }
-                }) { Text(if (busy) "Checking…" else "Check & save") }
+                }, kind = StudioButtonKind.Paper, enabled = !busy && token.isNotBlank())
             }
             ScrobbleService.CUSTOM -> {
                 var url by remember { mutableStateOf(config.customUrl) }
@@ -145,7 +147,7 @@ fun ScrobblingSection(
                 OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(if (type == "webhook") "Bearer token (optional)" else "API token / key") },
                     visualTransformation = PasswordVisualTransformation())
-                Button(shape = KasaneButtonShape, enabled = url.isNotBlank(), onClick = { onSaveCustom(url.trim(), type, token.trim()) }) { Text("Save") }
+                StudioButton("Save", { onSaveCustom(url.trim(), type, token.trim()) }, kind = StudioButtonKind.Paper, enabled = url.isNotBlank())
                 if (config.customReady) StudioText("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
@@ -186,15 +188,15 @@ private fun ConnectedActions(
     }
     androidx.compose.foundation.layout.Row {
         if (onTestConnection != null) {
-            TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = {
+            StudioButton(if (busy) "Testing…" else "Test connection", {
                 scope.launch {
                     setBusy(true); testResult = null
                     testResult = runCatching { onTestConnection() }.getOrElse { "Test failed to run." }
                     setBusy(false)
                 }
-            }) { Text(if (busy) "Testing…" else "Test connection") }
+            }, kind = StudioButtonKind.Quiet, enabled = !busy)
         }
-        TextButton(shape = KasaneButtonShape, onClick = onDisconnect) { Text("Disconnect") }
+        StudioButton("Disconnect", onDisconnect, kind = StudioButtonKind.Quiet)
     }
     testResult?.let { StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary) }
 }

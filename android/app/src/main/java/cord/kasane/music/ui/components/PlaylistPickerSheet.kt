@@ -1,5 +1,11 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -58,8 +64,8 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
             StudioText(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkSecondary,
                 style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
         }
-        HorizontalDivider(color = Studio.colors.line)
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Studio.colors.sung)
+        StudioDivider()
+        if (state.loading) StudioProgressBar(null, Modifier.fillMaxWidth(), color = Studio.colors.sung)
         state.error?.let { message ->
             StudioText(message, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), color = Studio.colors.error,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
@@ -88,15 +94,12 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
                             else -> "YouTube Music"
                         }, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), color = Studio.colors.inkSecondary)
                     }
-                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Studio.colors.sung, strokeWidth = 2.dp)
+                    if (busy) StudioSpinner(Studio.colors.sung, Modifier.size(22.dp))
                     else if (playlist.alreadyAdded) StudioIcon(KasaneIcons.Check, Studio.colors.sung, contentDescription = "Already in playlist")
                 }
             }
         }
-        TextButton(shape = KasaneButtonShape, onClick = onRefresh, enabled = !state.loading && state.pendingPlaylist == null,
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp)) {
-            StudioText(if (state.loading) "Loading playlists…" else "Refresh playlists", color = if (state.loading || state.pendingPlaylist != null) Studio.colors.inkSecondary else Studio.colors.sung)
-        }
+        StudioButton(if (state.loading) "Loading playlists…" else "Refresh playlists", onRefresh, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp), kind = StudioButtonKind.Quiet, enabled = !state.loading && state.pendingPlaylist == null)
     }
 }
 

@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -99,18 +103,17 @@ fun ConnectDevicesContent(
             item { Header("Paired devices") }
             if (paired.isEmpty()) item { Hint("None yet. Each pair of devices is paired once with a verification code.") }
             items(paired, key = { "p:" + it.id }) { d ->
-                DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = d }) { Text("Forget") } })
+                DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = { StudioButton("Forget", { forgetting = d }, kind = StudioButtonKind.Quiet) })
             }
-            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Studio.colors.line) }
+            item { StudioDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
             item { Header("Available on this network") }
             if (nearby.isEmpty()) item { Hint("Open Kasane on the other device and keep it on the same network.") }
             items(nearby, key = { "n:" + (it.id ?: it.addr ?: it.name) }) { d ->
                 DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = {
-                    FilledTonalButton(shape = KasaneButtonShape, onClick = { actions.pair(d.id ?: d.addr ?: return@FilledTonalButton) },
-                        enabled = d.state == DeviceState.AVAILABLE) { Text(if (d.state == DeviceState.PAIRING) "Pairing…" else "Pair") }
+                    StudioButton(if (d.state == DeviceState.PAIRING) "Pairing…" else "Pair", { actions.pair(d.id ?: d.addr ?: return@StudioButton) }, kind = StudioButtonKind.Quiet, enabled = d.state == DeviceState.AVAILABLE)
                 })
             }
-            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Studio.colors.line) }
+            item { StudioDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
             item { Header("Pair manually") }
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,11 +131,7 @@ fun ConnectDevicesContent(
                             shape = StudioShapes.round8,
                             modifier = Modifier.weight(1f),
                         )
-                        FilledTonalButton(
-                            onClick = { actions.pair(manual.trim()); manual = "" },
-                            enabled = manual.isNotBlank(),
-                            shape = StudioShapes.round8,
-                        ) { Text("Pair") }
+                        StudioButton("Pair", { actions.pair(manual.trim()); manual = "" }, kind = StudioButtonKind.Quiet, enabled = manual.isNotBlank())
                     }
                 }
             }
@@ -141,8 +140,8 @@ fun ConnectDevicesContent(
     forgetting?.let { d ->
         AlertDialog(onDismissRequest = { forgetting = null }, title = { Text("Forget ${d.name}?") },
             text = { Text("It will have to be paired again with a code before it can control or play.") },
-            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = null; d.id?.let(actions::forget) }) { Text("Forget") } },
-            dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = null }) { Text("Cancel") } })
+            confirmButton = { StudioButton("Forget", { forgetting = null; d.id?.let(actions::forget) }, kind = StudioButtonKind.Quiet) },
+            dismissButton = { StudioButton("Cancel", { forgetting = null }, kind = StudioButtonKind.Quiet) })
     }
 }
 

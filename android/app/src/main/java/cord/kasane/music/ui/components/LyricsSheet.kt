@@ -1,5 +1,11 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -121,25 +127,18 @@ fun LyricsSheet(
                     Text(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (hasTranslations) {
-                    IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
-                        StudioIcon(KasaneIcons.Translate, if (showTranslations) Studio.colors.inkPrimary
-                                else Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Show translations")
-                    }
+                    StudioIconButton(KasaneIcons.Translate, "Show translations", { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp), tint = if (showTranslations) Studio.colors.inkPrimary
+                                else Studio.colors.inkSecondary)
                 }
-                FilledTonalButton(
-                    onClick = {
+                StudioButton("Sources", {
                         sourcesOpen = !sourcesOpen
                         if (sourcesOpen) {
                             searchTitle = track.title; searchArtist = track.artist
                             if (!sourcesLoading) reloadSources()
                         }
-                    },
-                    shape = StudioShapes.round8,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp),
-                ) { Text("Sources", style = Studio.type.label) }
+                    }, modifier = Modifier.height(34.dp), kind = StudioButtonKind.Quiet)
             }
-            HorizontalDivider(color = Studio.colors.line)
+            StudioDivider()
             when {
                 // The Sources view takes over the sheet body — on a phone there is no
                 // room to show it above the lyrics list like the desktop panel does.
@@ -159,7 +158,7 @@ fun LyricsSheet(
                     },
                 )
                 state is LyricsState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                    StudioSpinner(Studio.colors.sung, Modifier.size(28.dp))
                 }
                 state is LyricsState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KasaneEmptyState(
@@ -231,7 +230,7 @@ private fun SourcesView(
         if (loading) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                StudioSpinner(Studio.colors.sung, Modifier.size(16.dp))
                 StudioText("Checking sources…", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             }
         } else if (sources.isEmpty()) {
@@ -310,11 +309,7 @@ private fun SourceRow(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(shape = KasaneButtonShape, onClick = onChoose,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(32.dp)) {
-                        Text("Use this source", style = Studio.type.label)
-                    }
+                    StudioButton("Use this source", onChoose, modifier = Modifier.height(32.dp), kind = StudioButtonKind.Quiet)
                 }
             }
         }

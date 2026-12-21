@@ -200,3 +200,9 @@ fun StudioCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: 
         StudioText(label, Modifier.weight(1f), Studio.type.body, if (enabled) c.inkPrimary else c.inkFaint)
     }
 }
+
+/** Hairline between side-by-side regions. */
+@Composable
+fun StudioVerticalDivider(modifier: Modifier = Modifier) {
+    Box(modifier.width(1.dp).fillMaxHeight().background(Studio.colors.line))
+}

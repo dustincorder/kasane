@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
@@ -80,7 +84,7 @@ fun DownloadsContent(
         TopAppBar(
             title = { Text("Saved music") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
-            actions = { if (active > 0) TextButton(shape = KasaneButtonShape, onClick = onCancelAll) { Text("Cancel all") } },
+            actions = { if (active > 0) StudioButton("Cancel all", onCancelAll, kind = StudioButtonKind.Quiet) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground),
         )
         Text(
@@ -135,7 +139,7 @@ fun DownloadsContent(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No matching songs", style = Studio.type.title)
-                    TextButton(shape = KasaneButtonShape, onClick = { filterQuery = "" }) { Text("Clear search") }
+                    StudioButton("Clear search", { filterQuery = "" }, kind = StudioButtonKind.Quiet)
                 }
             }
         } else LazyColumn(Modifier.fillMaxSize()) {
@@ -174,7 +178,7 @@ fun DownloadRow(
                     color = Studio.colors.inkSecondary)
                 AudioState.DOWNLOADING -> {
                     val fraction = progress?.fraction ?: 0f
-                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                    StudioProgressBar(fraction, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     Text("Downloading · ${(fraction * 100).toInt()}%", style = Studio.type.label)
                 }
                 AudioState.QUEUED -> Text(record.failure ?: "Waiting in queue", style = Studio.type.label)

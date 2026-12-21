@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -219,8 +222,8 @@ private fun DeviceListRow(
         AlertDialog(onDismissRequest = { confirmForget = false },
             title = { Text("Forget $name?") },
             text = { Text("It will have to be paired again with a code before it can control or play.") },
-            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmForget = false; onForget() }) { Text("Forget") } },
-            dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirmForget = false }) { Text("Cancel") } })
+            confirmButton = { StudioButton("Forget", { confirmForget = false; onForget() }, kind = StudioButtonKind.Quiet) },
+            dismissButton = { StudioButton("Cancel", { confirmForget = false }, kind = StudioButtonKind.Quiet) })
     }
 }
 

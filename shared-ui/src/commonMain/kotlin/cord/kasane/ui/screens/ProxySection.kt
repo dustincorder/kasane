@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -275,31 +279,20 @@ fun ProxySection(
                 }
 
                 if (sbState.busy && sbState.progress != null) {
-                    LinearProgressIndicator(
-                        progress = { (sbState.progress ?: 0f).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    StudioProgressBar((sbState.progress ?: 0f).coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
                 }
 
                 if (singBox != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (!sbState.installed && sbState.supported && !sbState.bundled) {
-                            Button(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::install) {
-                                Text("Download sing-box (v${sbState.version ?: "1.14.9"})")
-                            }
+                            StudioButton("Download sing-box (v${sbState.version ?: "1.14.9"})", singBox::install, kind = StudioButtonKind.Paper, enabled = !sbState.busy)
                         }
                         if (sbState.running) {
-                            OutlinedButton(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::restart) {
-                                Text("Restart")
-                            }
-                            OutlinedButton(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::stop) {
-                                Text("Stop")
-                            }
+                            StudioButton("Restart", singBox::restart, kind = StudioButtonKind.Quiet, enabled = !sbState.busy)
+                            StudioButton("Stop", singBox::stop, kind = StudioButtonKind.Quiet, enabled = !sbState.busy)
                         }
                         if (sbState.installed && !sbState.bundled) {
-                            OutlinedButton(shape = KasaneButtonShape, enabled = !sbState.busy, onClick = singBox::removeCore) {
-                                Text("Remove core")
-                            }
+                            StudioButton("Remove core", singBox::removeCore, kind = StudioButtonKind.Quiet, enabled = !sbState.busy)
                         }
                     }
                 }
@@ -395,8 +388,7 @@ fun ProxySection(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(shape = KasaneButtonShape, 
-                    onClick = {
+                StudioButton(if (mode == ProxyMode.SING_BOX) "Save & start" else "Save proxy", {
                         val cfg = draftConfig()
                         if (!cfg.isActive) {
                             status = if (cfg.mode == ProxyMode.SING_BOX) {
@@ -412,13 +404,8 @@ fun ProxySection(
                                 "Proxy saved (${cfg.mode.key}://${cfg.host}:${cfg.port})."
                             }
                         }
-                    },
-                ) {
-                    Text(if (mode == ProxyMode.SING_BOX) "Save & start" else "Save proxy")
-                }
-                OutlinedButton(shape = KasaneButtonShape, 
-                    enabled = !testing,
-                    onClick = {
+                    }, kind = StudioButtonKind.Paper)
+                StudioButton(if (testing) "Testing..." else "Test connection", {
                         val cfg = draftConfig()
                         testing = true
                         status = "Testing..."
@@ -426,25 +413,17 @@ fun ProxySection(
                             status = onTest(cfg)
                             testing = false
                         }
-                    },
-                ) {
-                    Text(if (testing) "Testing..." else "Test connection")
-                }
+                    }, kind = StudioButtonKind.Quiet, enabled = !testing)
             }
         } else {
-            OutlinedButton(shape = KasaneButtonShape, 
-                enabled = !testing,
-                onClick = {
+            StudioButton(if (testing) "Testing..." else "Test connection", {
                     testing = true
                     status = "Testing direct connection..."
                     scope.launch {
                         status = onTest(ProxyConfig(mode = ProxyMode.DIRECT))
                         testing = false
                     }
-                },
-            ) {
-                Text(if (testing) "Testing..." else "Test connection")
-            }
+                }, kind = StudioButtonKind.Quiet, enabled = !testing)
         }
 
         status?.let {

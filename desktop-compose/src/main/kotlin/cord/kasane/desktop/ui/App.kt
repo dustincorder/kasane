@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioVerticalDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -565,7 +570,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 onFooter = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
                             )
                         }
-                        VerticalDivider(color = Studio.colors.line)
+                        StudioVerticalDivider()
                     }
                     Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
@@ -666,7 +671,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
                         Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
-                            VerticalDivider(color = Studio.colors.line)
+                            StudioVerticalDivider()
                             Surface(
                                 color = Studio.colors.raised,
                                 modifier = Modifier.fillMaxSize(),
@@ -695,7 +700,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     exit = slideOutHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it } + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                 ) {
                     Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
-                        VerticalDivider(color = Studio.colors.line)
+                        StudioVerticalDivider()
                         Surface(
                             color = Studio.colors.raised,
                             modifier = Modifier.fillMaxSize(),
@@ -726,7 +731,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         val showLabels = maxWidth >= 380.dp && maxHeight >= 300.dp
                         Surface(color = Studio.colors.raised, modifier = Modifier.fillMaxWidth()) {
                             Column {
-                                HorizontalDivider(color = Studio.colors.line)
+                                StudioDivider()
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -840,7 +845,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         )
                     },
                     confirmButton = {
-                        TextButton(shape = KasaneButtonShape, onClick = { nav.moodOpen = false }) { Text("Done") }
+                        StudioButton("Done", { nav.moodOpen = false }, kind = StudioButtonKind.Quiet)
                     },
                     containerColor = Studio.colors.raised,
                 )

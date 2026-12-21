@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -166,25 +171,16 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                                 }
                             }
                             if (busy.isNotEmpty()) {
-                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = StudioShapes.round8) {
-                                    Text("Cancel all", maxLines = 1, softWrap = false)
-                                }
+                                StudioButton("Cancel all", { app.offline.cancelAll() }, kind = StudioButtonKind.Quiet)
                             }
                             if (usage.tempBytes > 0) {
-                                OutlinedButton(onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, shape = StudioShapes.round8) {
-                                    Text("Clear cache", maxLines = 1, softWrap = false)
-                                }
+                                StudioButton("Clear cache", { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, kind = StudioButtonKind.Quiet)
                             }
                         }
                     }
                     if (usage.tempLimitBytes > 0L) {
                         val cacheFraction = (usage.tempBytes.toFloat() / usage.tempLimitBytes.toFloat()).coerceIn(0f, 1f)
-                        LinearProgressIndicator(
-                            progress = { cacheFraction },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(StudioShapes.round4),
-                            color = Studio.colors.sung,
-                            trackColor = Studio.colors.track,
-                        )
+                        StudioProgressBar(cacheFraction, modifier = Modifier.fillMaxWidth().height(4.dp).clip(StudioShapes.round4), color = Studio.colors.sung, track = Studio.colors.track)
                     }
                     if (records.isNotEmpty()) {
                         OutlinedTextField(
@@ -365,9 +361,7 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-            StudioIcon(KasaneIcons.ArrowBack, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Back")
-        }
+        StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
             Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
@@ -454,12 +448,7 @@ private fun DownloadRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (row.state == "downloading") {
-                LinearProgressIndicator(
-                    progress = { progress?.fraction ?: 0f },
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp),
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
+                StudioProgressBar(progress?.fraction ?: 0f, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp))
             }
         }
         when (row.state) {
@@ -471,9 +460,7 @@ private fun DownloadRow(
                     Icon(KasaneIcons.Delete, "Remove", Modifier.size(18.dp))
                 }
             }
-            else -> IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                StudioIcon(KasaneIcons.Delete, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = if (row.pinned) "Remove from offline" else "Remove cached copy")
-            }
+            else -> StudioIconButton(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
         }
     }
 }

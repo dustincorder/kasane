@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
@@ -407,7 +410,7 @@ private fun FullContent(
         if (state.errorMessage != null) Surface(color = colors.error.copy(alpha = 0.16f), shape = StudioShapes.round12, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Column(Modifier.padding(12.dp)) {
                 StudioText(state.errorMessage, style = Studio.type.body, color = colors.error)
-                Row { TextButton(shape = KasaneButtonShape, onClick = actions.retry) { Text("Retry") }; TextButton(shape = KasaneButtonShape, onClick = actions.dismissError) { Text("Dismiss") } }
+                Row { StudioButton("Retry", actions.retry, kind = StudioButtonKind.Quiet); StudioButton("Dismiss", actions.dismissError, kind = StudioButtonKind.Quiet) }
             }
         } else state.noticeMessage?.let {
             cord.kasane.ui.components.KasaneBanner(it, modifier = Modifier.padding(top = 10.dp))

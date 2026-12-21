@@ -1,5 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
@@ -38,7 +42,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
             onDelete = { deletingPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET },
         )
 
-        HorizontalDivider(color = Studio.colors.line)
+        StudioDivider()
 
         ModelPackCard(
             name = "FireRedVAD AED (vocals)",
@@ -70,8 +74,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                 }
             },
             confirmButton = {
-                TextButton(shape = KasaneButtonShape, 
-                    onClick = {
+                StudioButton(if (isDelete) "Delete" else "Download", {
                         if (isDelete) {
                             if (isVad) control.deleteVad() else control.delete()
                         } else {
@@ -79,14 +82,10 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                         }
                         dialogPack = null
                         deletingPack = null
-                    },
-                    enabled = !activeState.busy && (isDelete || !offline),
-                ) {
-                    Text(if (isDelete) "Delete" else "Download")
-                }
+                    }, kind = StudioButtonKind.Quiet, enabled = !activeState.busy && (isDelete || !offline))
             },
             dismissButton = {
-                TextButton(onClick = { dialogPack = null; deletingPack = null }, shape = KasaneButtonShape) { Text("Cancel") }
+                StudioButton("Cancel", { dialogPack = null; deletingPack = null }, kind = StudioButtonKind.Quiet)
             },
         )
     }
@@ -104,10 +103,10 @@ private fun ModelPackCard(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (state.installed) {
             KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
-            TextButton(onClick = onDelete, shape = KasaneButtonShape, enabled = !state.busy) { Text("Delete pack") }
+            StudioButton("Delete pack", onDelete, kind = StudioButtonKind.Quiet, enabled = !state.busy)
         } else {
             Text("$name · $summary", style = Studio.type.label)
-            Button(onClick = onView, shape = KasaneButtonShape, enabled = !state.busy) { Text("View pack") }
+            StudioButton("View pack", onView, kind = StudioButtonKind.Paper, enabled = !state.busy)
         }
         if (state.busy) {
             val progress = state.progress

@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -610,9 +615,7 @@ fun SearchScreen(
 @Composable
 private fun LoadMoreButton(loading: Boolean, onClick: () -> Unit) {
     Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        OutlinedButton(onClick = onClick, enabled = !loading, shape = StudioShapes.round8) {
-            Text(if (loading) "Loading…" else "Load more")
-        }
+        StudioButton(if (loading) "Loading…" else "Load more", onClick, kind = StudioButtonKind.Quiet, enabled = !loading)
     }
 }
 
@@ -672,9 +675,7 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             }
             if (entries.isNotEmpty()) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
-                        StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "More options for ${item.title}")
-                    }
+                    StudioIconButton(KasaneIcons.MoreVert, "More options for ${item.title}", { menuOpen = true }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
                     TrackDropdownMenu(entries = entries, expanded = menuOpen, onDismiss = { menuOpen = false })
                 }
             } else {
@@ -807,9 +808,9 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { pick("files") }, enabled = !busy, shape = StudioShapes.round8) { Text("Files") }
-            FilledTonalButton(onClick = { pick("folder") }, enabled = !busy, shape = StudioShapes.round8) { Text("Folder") }
-            FilledTonalButton(onClick = { pick("zip") }, enabled = !busy, shape = StudioShapes.round8) { Text("Zip archive") }
+            StudioButton("Files", { pick("files") }, kind = StudioButtonKind.Quiet, enabled = !busy)
+            StudioButton("Folder", { pick("folder") }, kind = StudioButtonKind.Quiet, enabled = !busy)
+            StudioButton("Zip archive", { pick("zip") }, kind = StudioButtonKind.Quiet, enabled = !busy)
         }
         summary?.let {
             StudioText(it, style = Studio.type.small,
@@ -1209,14 +1210,10 @@ private fun BrowseContent(
                             Spacer(Modifier.width(6.dp))
                             Text("Save offline", style = Studio.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            StudioIcon(KasaneIcons.Search, if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Find in collection")
-                        }
+                        StudioIconButton(KasaneIcons.Search, "Find in collection", { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp), tint = if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
                         if (playlist) {
                             Box {
-                                IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    StudioIcon(KasaneIcons.Sort, if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Sort playlist")
-                                }
+                                StudioIconButton(KasaneIcons.Sort, "Sort playlist", { sortMenu = true }, modifier = Modifier.size(36.dp), tint = if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary)
                                 DropdownMenu(
                                     expanded = sortMenu,
                                     onDismissRequest = { sortMenu = false },
@@ -1233,9 +1230,7 @@ private fun BrowseContent(
                             }
                         }
                         Box {
-                            IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Collection options")
-                            }
+                            StudioIconButton(KasaneIcons.MoreVert, "Collection options", { overflowMenu = true }, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
                     }
@@ -1280,14 +1275,10 @@ private fun BrowseContent(
                     }
                     Spacer(Modifier.weight(1f))
                     if (tracks.isNotEmpty()) {
-                        IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            StudioIcon(KasaneIcons.Search, if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Find in collection")
-                        }
+                        StudioIconButton(KasaneIcons.Search, "Find in collection", { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp), tint = if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
                         if (playlist) {
                             Box {
-                                IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    StudioIcon(KasaneIcons.Sort, if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Sort playlist")
-                                }
+                                StudioIconButton(KasaneIcons.Sort, "Sort playlist", { sortMenu = true }, modifier = Modifier.size(36.dp), tint = if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary)
                                 DropdownMenu(
                                     expanded = sortMenu,
                                     onDismissRequest = { sortMenu = false },
@@ -1304,9 +1295,7 @@ private fun BrowseContent(
                             }
                         }
                         Box {
-                            IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Collection options")
-                            }
+                            StudioIconButton(KasaneIcons.MoreVert, "Collection options", { overflowMenu = true }, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
                     }
@@ -1329,7 +1318,7 @@ private fun BrowseContent(
             }
             bulkStatus?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                    StudioSpinner(Studio.colors.sung, Modifier.size(14.dp))
                     StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
                 }
             }
@@ -1387,11 +1376,7 @@ private fun BrowseContent(
                     modifier = Modifier.padding(top = 4.dp).widthIn(max = 560.dp),
                 )
                 if (expandable || expanded) {
-                    TextButton(shape = KasaneButtonShape, 
-                        onClick = { expanded = !expanded },
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.heightIn(min = 36.dp),
-                    ) { Text(if (expanded) "Show less" else "Show more") }
+                    StudioButton(if (expanded) "Show less" else "Show more", { expanded = !expanded }, modifier = Modifier.heightIn(min = 36.dp), kind = StudioButtonKind.Quiet)
                 }
             }
         }
@@ -1594,7 +1579,7 @@ private fun BrowseContent(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { bulkPlaylist = null }) { Text("Close") } },
+            dismissButton = { StudioButton("Close", { bulkPlaylist = null }, kind = StudioButtonKind.Quiet) },
         )
     }
 }

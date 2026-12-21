@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -314,8 +319,8 @@ private fun KasaneContent(app: KasaneApplication) {
                 onDismissRequest = { pendingSave = null },
                 title = { Text("Save offline") },
                 text = { Text("Saved audio stays inside Kasane. It is not exported or shared. Whether a track can be saved depends on YouTube: some tracks stream in formats that cannot be stored, and saved copies may stop working if YouTube or its terms change. Only save music you are allowed to keep offline; Kasane does not grant any download rights.") },
-                confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }) { Text("Save") } },
-                dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { pendingSave = null }) { Text("Cancel") } })
+                confirmButton = { StudioButton("Save", { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }, kind = StudioButtonKind.Quiet) },
+                dismissButton = { StudioButton("Cancel", { pendingSave = null }, kind = StudioButtonKind.Quiet) })
         }
         // Likes are YTM-synced ratings only — there is no local favorites system.
         val cloud = cord.kasane.music.ui.components.LocalCloudLikes.current
@@ -655,12 +660,8 @@ private fun KasaneContent(app: KasaneApplication) {
                         contentColor = Studio.colors.ground,
                         action = {
                             Row {
-                                TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.retryPlayback() }) {
-                                    StudioText("Retry", color = Studio.colors.fill)
-                                }
-                                TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearError() }) {
-                                    StudioText("Dismiss", color = Studio.colors.fill)
-                                }
+                                StudioButton("Retry", { app.playbackManager.retryPlayback() }, kind = StudioButtonKind.Quiet)
+                                StudioButton("Dismiss", { app.playbackManager.clearError() }, kind = StudioButtonKind.Quiet)
                             }
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
@@ -672,9 +673,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         containerColor = Studio.colors.inkPrimary,
                         contentColor = Studio.colors.ground,
                         action = {
-                            TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearNotice() }) {
-                                StudioText("Dismiss", color = Studio.colors.fill)
-                            }
+                            StudioButton("Dismiss", { app.playbackManager.clearNotice() }, kind = StudioButtonKind.Quiet)
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
                     ) {
@@ -685,9 +684,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         containerColor = Studio.colors.inkPrimary,
                         contentColor = Studio.colors.ground,
                         action = {
-                            TextButton(shape = KasaneButtonShape, onClick = { appNotice = null }) {
-                                StudioText("Dismiss", color = Studio.colors.fill)
-                            }
+                            StudioButton("Dismiss", { appNotice = null }, kind = StudioButtonKind.Quiet)
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
                     ) {
@@ -1050,7 +1047,7 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Library", style = Studio.type.h2, modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) { StudioIcon(KasaneIcons.Settings, Studio.colors.inkSecondary, contentDescription = "Settings") }
+            StudioIconButton(KasaneIcons.Settings, "Settings", onOpenSettings, tint = Studio.colors.inkSecondary)
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("All", "History", "Local files", "Playlists", "Albums", "Artists")) { item ->
@@ -1078,7 +1075,7 @@ fun LibraryScreen(
                     LibraryCollectionRow("Local files", "Import OpenTune, ZIP or audio · Manage tracks", KasaneIcons.Folder) {
                         onFilter("Local files")
                     }
-                    HorizontalDivider(Modifier.padding(top = 8.dp), color = Studio.colors.line)
+                    StudioDivider(Modifier.padding(top = 8.dp))
                     StudioText("Your YouTube Music playlists", style = Studio.type.label, color = Studio.colors.inkSecondary,
                         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp))
                     AccountLibraryScreen(accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,

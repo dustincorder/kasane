@@ -1,5 +1,11 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -156,30 +162,22 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (hasTranslations) {
-                        IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
-                            StudioIcon(KasaneIcons.Translate, if (showTranslations) Studio.colors.inkPrimary
-                                    else Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Show translations")
-                        }
+                        StudioIconButton(KasaneIcons.Translate, "Show translations", { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp), tint = if (showTranslations) Studio.colors.inkPrimary
+                                    else Studio.colors.inkSecondary)
                     }
-                    TextButton(shape = KasaneButtonShape, onClick = {
-                        val t = shown ?: return@TextButton
+                    StudioButton("Sources", {
+                        val t = shown ?: return@StudioButton
                         sourcesOpen = !sourcesOpen
                         if (sourcesOpen) {
                             searchTitle = t.title; searchArtist = t.artist
                             if (!sourcesLoading) reloadSources()
                         }
-                    }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.size(width = 64.dp, height = 36.dp)) {
-                        StudioText("Sources", style = Studio.type.label,
-                            color = if (sourcesOpen) Studio.colors.inkPrimary
-                                else Studio.colors.inkSecondary,
-                            maxLines = 1, softWrap = false)
-                    }
+                    }, modifier = Modifier.size(width = 64.dp, height = 36.dp), kind = StudioButtonKind.Quiet)
                     IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
                         Icon(KasaneIcons.Close, "Close lyrics", modifier = Modifier.size(20.dp))
                     }
                 }
-                HorizontalDivider(color = Studio.colors.line)
+                StudioDivider()
                 if (sourcesOpen) {
                     SourcesView(
                         shown = shown,
@@ -194,11 +192,11 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                             scope.launch { app.lyrics.choose(t.id, candidate); sourcesOpen = false; refreshTick++ }
                         },
                     )
-                    HorizontalDivider(color = Studio.colors.line)
+                    StudioDivider()
                 }
                 when (val s = panel) {
                     PanelState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                        StudioSpinner(Studio.colors.sung, Modifier.size(28.dp))
                     }
                     PanelState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         KasaneEmptyState(
@@ -271,7 +269,7 @@ private fun SourcesView(
         if (loading) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                StudioSpinner(Studio.colors.sung, Modifier.size(16.dp))
                 StudioText("Checking sources…", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             }
         } else if (sources.isEmpty()) {
@@ -350,11 +348,7 @@ private fun SourceRow(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(shape = KasaneButtonShape, onClick = onChoose,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(32.dp)) {
-                        Text("Use this source", style = Studio.type.label)
-                    }
+                    StudioButton("Use this source", onChoose, modifier = Modifier.height(32.dp), kind = StudioButtonKind.Quiet)
                 }
             }
         }

@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -324,9 +329,7 @@ fun SettingsScreen(
                     },
                     trailingContent = if (onManageSaved != null) {
                         {
-                            FilledTonalButton(onClick = onManageSaved, shape = StudioShapes.round8) {
-                                Text("Manage")
-                            }
+                            StudioButton("Manage", onManageSaved, kind = StudioButtonKind.Quiet)
                         }
                     } else null,
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -380,15 +383,9 @@ fun SettingsScreen(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() },
-                            shape = StudioShapes.round8,
-                        ) { Text("Clear cache") }
+                        StudioButton("Clear cache", { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, kind = StudioButtonKind.Quiet)
                         if (activeDownloads > 0) {
-                            OutlinedButton(
-                                onClick = { app.offline.cancelAll() },
-                                shape = StudioShapes.round8,
-                            ) { Text("Cancel downloads") }
+                            StudioButton("Cancel downloads", { app.offline.cancelAll() }, kind = StudioButtonKind.Quiet)
                         }
                     }
                 }
@@ -571,10 +568,7 @@ private fun SettingsRootList(
                 Column(Modifier.padding(vertical = 4.dp)) {
                     rows.forEachIndexed { idx, (dest, texts) ->
                         if (idx > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = Studio.colors.line.copy(alpha = 0.6f),
-                            )
+                            StudioDivider(Modifier.padding(horizontal = 16.dp))
                         }
                         ListItem(
                             headlineContent = { Text(texts.first, style = Studio.type.title) },
@@ -645,10 +639,7 @@ private fun SettingsSubScreen(
 
 @Composable
 private fun SectionRule() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        color = Studio.colors.line,
-    )
+    StudioDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
 }
 
 @Composable
@@ -862,7 +853,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
+        confirmButton = { StudioButton("Close", onDismiss, kind = StudioButtonKind.Quiet) },
     )
     entry?.let { name ->
         AlertDialog(
@@ -875,7 +866,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                     modifier = Modifier.height(320.dp).width(420.dp).verticalScroll(rememberScrollState()),
                 )
             },
-            confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { entry = null }) { Text("Back") } },
+            confirmButton = { StudioButton("Back", { entry = null }, kind = StudioButtonKind.Quiet) },
         )
     }
 }
@@ -911,10 +902,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
                 textAlign = TextAlign.End,
                 modifier = Modifier.width(48.dp),
             )
-            TextButton(shape = KasaneButtonShape, 
-                onClick = { app.settings.update { it.copy(uiScale = 1f) } },
-                enabled = scale != 1f,
-            ) { Text("Reset") }
+            StudioButton("Reset", { app.settings.update { it.copy(uiScale = 1f) } }, kind = StudioButtonKind.Quiet, enabled = scale != 1f)
         }
     }
 }
@@ -945,20 +933,13 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
                 StudioText(supporting, style = Studio.type.small,
                     color = Studio.colors.inkSecondary)
                 if (state is cord.kasane.desktop.update.DesktopUpdates.State.Downloading && state.totalBytes > 0)
-                    LinearProgressIndicator(
-                        progress = { state.doneBytes.toFloat() / state.totalBytes },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
+                    StudioProgressBar(state.doneBytes.toFloat() / state.totalBytes, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 if (state is cord.kasane.desktop.update.DesktopUpdates.State.Available) {
                     val notes = remember(state.release.changelog) { cord.kasane.music.ota.ReleaseNotes.parse(state.release.changelog) }
                     if (notes.isNotEmpty()) Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
                         cord.kasane.ui.components.ReleaseNotesView(notes, onOpenUrl = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(it)) } })
                     }
-                    TextButton(
-                        shape = KasaneButtonShape,
-                        onClick = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) } },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Studio.colors.inkSecondary),
-                    ) { Text("View on GitHub") }
+                    StudioButton("View on GitHub", { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) } }, kind = StudioButtonKind.Quiet)
                 }
             }
         },
@@ -975,7 +956,7 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
                     ) { Text("Open") }
                 is cord.kasane.desktop.update.DesktopUpdates.State.Checking,
                 is cord.kasane.desktop.update.DesktopUpdates.State.Downloading -> Unit
-                else -> TextButton(shape = KasaneButtonShape, onClick = { app.updates.checkNow() }) { Text("Check") }
+                else -> StudioButton("Check", { app.updates.checkNow() }, kind = StudioButtonKind.Quiet)
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

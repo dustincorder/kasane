@@ -1,5 +1,8 @@
 package cord.kasane.music.locallibrary
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -57,39 +60,32 @@ fun LocalLibraryScreen(
         onDismissRequest = { confirm = false },
         title = { Text("Remove ${selected.size} imported copies?") },
         text = { Text("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") },
-        confirmButton = { TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = {
+        confirmButton = { StudioButton("Remove", {
             onRemove(selected)
             confirm = false
             selecting = false
             selected = emptySet()
-        }) { StudioText("Remove", color = Studio.colors.error) } },
-        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirm = false }) { Text("Cancel") } },
+        }, kind = StudioButtonKind.Quiet, enabled = !busy) },
+        dismissButton = { StudioButton("Cancel", { confirm = false }, kind = StudioButtonKind.Quiet) },
     )
     Column(Modifier.fillMaxSize()) {
         if (selecting) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton(shape = KasaneButtonShape, onClick = { selecting = false; selected = emptySet() }) { Text("Cancel") }
-                TextButton(shape = KasaneButtonShape, onClick = { selected = tracks.map { it.id }.toSet() }) { Text("Select all") }
-                TextButton(shape = KasaneButtonShape, enabled = selected.isNotEmpty() && !busy, onClick = { confirm = true }) {
-                    Text("Remove (${selected.size})")
-                }
+                StudioButton("Cancel", { selecting = false; selected = emptySet() }, kind = StudioButtonKind.Quiet)
+                StudioButton("Select all", { selected = tracks.map { it.id }.toSet() }, kind = StudioButtonKind.Quiet)
+                StudioButton("Remove (${selected.size})", { confirm = true }, kind = StudioButtonKind.Quiet, enabled = selected.isNotEmpty() && !busy)
             }
         } else {
-        Button(shape = KasaneButtonShape, onClick = onImportZip, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Text("Import OpenTune backup")
-        }
+        StudioButton("Import OpenTune backup", onImportZip, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), kind = StudioButtonKind.Paper, enabled = !busy)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onClick = onImportFiles, enabled = !busy, shape = StudioShapes.round8) { Text("Files") }
-            OutlinedButton(onClick = onImportFolder, enabled = !busy, shape = StudioShapes.round8) { Text("Folder") }
-            OutlinedButton(onClick = onImportZip, enabled = importState !is ImportUiState.Running,
-                shape = StudioShapes.round8) { Text("ZIP") }
+            StudioButton("Files", onImportFiles, kind = StudioButtonKind.Quiet, enabled = !busy)
+            StudioButton("Folder", onImportFolder, kind = StudioButtonKind.Quiet, enabled = !busy)
+            StudioButton("ZIP", onImportZip, kind = StudioButtonKind.Quiet, enabled = importState !is ImportUiState.Running)
         }
-        if (tracks.isNotEmpty()) TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = { selecting = true }) {
-            Text("Select tracks to remove")
-        }
+        if (tracks.isNotEmpty()) StudioButton("Select tracks to remove", { selecting = true }, kind = StudioButtonKind.Quiet, enabled = !busy)
         }
         when (val s = importState) {
             is ImportUiState.Running -> StudioText(
@@ -144,9 +140,7 @@ fun LocalLibraryScreen(
             LazyColumn(Modifier.fillMaxSize()) {
                 if (!selecting && q.isEmpty()) items(playlists) { playlist ->
                     val queue = remember(byId, playlist) { playlist.ids.mapNotNull(byId::get) }
-                    if (queue.isNotEmpty()) TextButton(shape = KasaneButtonShape, onClick = { onPlayList(queue) }) {
-                        Text("Play ${playlist.name} (${queue.size})")
-                    }
+                    if (queue.isNotEmpty()) StudioButton("Play ${playlist.name} (${queue.size})", { onPlayList(queue) }, kind = StudioButtonKind.Quiet)
                 }
                 items(shown, key = { it.id }) { track ->
                     if (selecting) ListItem(

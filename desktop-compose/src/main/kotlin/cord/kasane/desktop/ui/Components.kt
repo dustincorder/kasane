@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -362,10 +367,7 @@ fun TrackDropdownMenu(
                     val groups = entries.groupBy { it.group }.toSortedMap().values.toList()
                     groups.forEachIndexed { groupIdx, group ->
                         if (groupIdx > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                color = colors.line.copy(alpha = 0.65f),
-                            )
+                            StudioDivider(Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                         }
                         group.forEach { item ->
                             val rowHover = remember { MutableInteractionSource() }
@@ -604,13 +606,7 @@ fun TrackRow(
             val liked = state == CloudLikeState.LIKED
             val likesOn = actions.likesEnabled && !track.isLocal && track.sourceProvider == "youtube"
             if (likesOn && (hovered || liked)) {
-                IconButton(
-                    onClick = { actions.toggleLike(track) },
-                    enabled = !actions.isLikePending(track.id),
-                    modifier = Modifier.size(34.dp),
-                ) {
-                    StudioIcon(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) colors.inkPrimary else colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = if (liked) "Unlike" else "Like")
-                }
+                StudioIconButton(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) "Unlike" else "Like", { actions.toggleLike(track) }, modifier = Modifier.size(34.dp), tint = if (liked) colors.inkPrimary else colors.inkSecondary, enabled = !actions.isLikePending(track.id))
             }
             if (track.durationSeconds > 0) {
                 StudioText(
@@ -624,9 +620,7 @@ fun TrackRow(
             var menuOpen by remember { mutableStateOf(false) }
             LaunchedEffect(menuOpen) { if (menuOpen) actions.loadLinks(track) }
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
-                    StudioIcon(KasaneIcons.MoreVert, colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "More options for ${track.title}")
-                }
+                StudioIconButton(KasaneIcons.MoreVert, "More options for ${track.title}", { menuOpen = true }, modifier = Modifier.size(34.dp), tint = colors.inkSecondary)
                 TrackDropdownMenu(
                     entries = trackMenuItems(track, actions, includePlay = false, extraTop = menuExtras),
                     expanded = menuOpen,
@@ -838,12 +832,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                     var overflowOpen by remember { mutableStateOf(false) }
                     Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) {
                         if (hovered) {
-                            IconButton(
-                                onClick = { overflowOpen = true },
-                                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)),
-                            ) {
-                                StudioIcon(KasaneIcons.MoreVert, Color.White, modifier = Modifier.size(18.dp), contentDescription = "More actions")
-                            }
+                            StudioIconButton(KasaneIcons.MoreVert, "More actions", { overflowOpen = true }, modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)), tint = Color.White)
                         }
                         TrackDropdownMenu(
                             entries = if (track != null) trackMenuItems(track, actions, includePlay = false) else collectionEntries,
@@ -922,15 +911,7 @@ fun DesktopShelfHeader(
             modifier = Modifier.weight(1f),
         )
         if (actionLabel != null && onAction != null) {
-            OutlinedButton(
-                onClick = onAction,
-                shape = KasaneButtonShape,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                border = BorderStroke(1.dp, colors.line),
-                modifier = Modifier.height(32.dp),
-            ) {
-                StudioText(actionLabel, style = Studio.type.label, color = colors.inkPrimary)
-            }
+            StudioButton(actionLabel, onAction, modifier = Modifier.height(32.dp), kind = StudioButtonKind.Quiet)
         }
         if (showArrows) {
             CarouselStepButton(
@@ -1124,12 +1105,7 @@ private fun QuickPickCoverTile(
                 var overflowOpen by remember { mutableStateOf(false) }
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                     if (hovered) {
-                        IconButton(
-                            onClick = { overflowOpen = true },
-                            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.48f)),
-                        ) {
-                            StudioIcon(KasaneIcons.MoreVert, Color.White, modifier = Modifier.size(16.dp), contentDescription = "More actions")
-                        }
+                        StudioIconButton(KasaneIcons.MoreVert, "More actions", { overflowOpen = true }, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.48f)), tint = Color.White)
                     }
                     TrackDropdownMenu(
                         entries = if (track != null) trackMenuItems(track, actions, includePlay = false) else collectionEntries,

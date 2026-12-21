@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -67,9 +71,7 @@ fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val name = target?.let { id -> devices.firstOrNull { it.id == id }?.name }
     Box {
-        IconButton(onClick = { open = true }) {
-            StudioIcon(KasaneIcons.Devices, if (name != null) Studio.colors.inkPrimary else Studio.colors.inkSecondary, contentDescription = if (name != null) "Playing on $name" else "Connect to a device")
-        }
+        StudioIconButton(KasaneIcons.Devices, if (name != null) "Playing on $name" else "Connect to a device", { open = true }, tint = if (name != null) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
@@ -133,7 +135,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
         if (online.isEmpty()) StudioText("No other devices are online. Open Kasane on a paired phone, tablet or computer on this network.",
             style = Studio.type.small, color = Studio.colors.inkSecondary, modifier = Modifier.padding(vertical = 8.dp))
         error?.let { StudioText(it, style = Studio.type.small, color = Studio.colors.error) }
-        TextButton(shape = KasaneButtonShape, onClick = onAddDevice) { Text("Add a device…") }
+        StudioButton("Add a device…", onAddDevice, kind = StudioButtonKind.Quiet)
     }
 }
 

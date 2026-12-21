@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -218,7 +222,7 @@ fun AutomixSection(
             )
         }
 
-        HorizontalDivider(color = colors.line)
+        StudioDivider()
 
         // 5-mode picker with plain-English 1-line explanations
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -261,7 +265,7 @@ fun AutomixSection(
         }
 
         if (usesFade) {
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -302,7 +306,7 @@ fun AutomixSection(
         }
 
         if (settings.mode == MixMode.SMART_MIX) {
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Mix vibe", style = Studio.type.title)
                 FlowRow(
@@ -324,7 +328,7 @@ fun AutomixSection(
                 )
             }
 
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Matching style", style = Studio.type.title)
                 FlowRow(
@@ -347,7 +351,7 @@ fun AutomixSection(
             }
 
             if (!compact) {
-                HorizontalDivider(color = colors.line)
+                StudioDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Manual mood strength", style = Studio.type.title)
                     FlowRow(
@@ -370,7 +374,7 @@ fun AutomixSection(
                 }
             }
 
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
             val offlineOnly = !settings.onlineCandidates
             Row(
                 modifier = Modifier
@@ -466,7 +470,7 @@ fun AutomixQuickDialog(
             }
         },
         confirmButton = {
-            TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Done") }
+            StudioButton("Done", onDismiss, kind = StudioButtonKind.Quiet)
         },
         containerColor = Studio.colors.raised,
     )
@@ -808,7 +812,7 @@ fun QueueTransitionExplainDialog(
             }
         },
         confirmButton = {
-            TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Got it") }
+            StudioButton("Got it", onDismiss, kind = StudioButtonKind.Quiet)
         },
         containerColor = colors.raised,
     )

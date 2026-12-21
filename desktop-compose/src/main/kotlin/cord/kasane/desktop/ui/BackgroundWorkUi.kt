@@ -1,5 +1,8 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -72,7 +75,7 @@ internal fun workSummary(s: BackgroundWorkState): String = formatBackgroundWorkS
 internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
+        confirmButton = { StudioButton("Close", onDismiss, kind = StudioButtonKind.Quiet) },
         title = { Text("Background activity", style = Studio.type.h2) },
         text = {
             BackgroundWorkContent(

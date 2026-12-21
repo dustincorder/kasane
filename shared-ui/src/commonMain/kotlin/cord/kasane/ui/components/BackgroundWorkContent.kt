@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioProgressBar
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -99,19 +102,14 @@ fun BackgroundWorkContent(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        LinearProgressIndicator(
-                            progress = { frac },
-                            modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = colors.sung,
-                            trackColor = colors.track,
-                        )
+                        StudioProgressBar(frac, modifier = Modifier.fillMaxWidth().height(4.dp), color = colors.sung, track = colors.track)
                     }
                 }
             }
         }
 
         if (a.active && state.downloads.isNotEmpty()) {
-            HorizontalDivider(color = colors.line)
+            StudioDivider()
         }
 
         if (state.downloads.isNotEmpty()) {
@@ -135,18 +133,9 @@ fun BackgroundWorkContent(
                                     style = Studio.type.small,
                                 )
                                 if (frac != null) {
-                                    LinearProgressIndicator(
-                                        progress = { frac },
-                                        modifier = Modifier.fillMaxWidth().height(4.dp),
-                                        color = colors.sung,
-                                        trackColor = colors.track,
-                                    )
+                                    StudioProgressBar(frac, modifier = Modifier.fillMaxWidth().height(4.dp), color = colors.sung, track = colors.track)
                                 } else {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier.fillMaxWidth().height(4.dp),
-                                        color = colors.sung,
-                                        trackColor = colors.track,
-                                    )
+                                    StudioProgressBar(null, modifier = Modifier.fillMaxWidth().height(4.dp), color = colors.sung, track = colors.track)
                                 }
                             }
                             frac?.let {

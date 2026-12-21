@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDivider
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -111,8 +113,7 @@ private fun HistoryDayHeader(title: String) {
 
 @Composable
 private fun HistoryDivider() {
-    HorizontalDivider(color = Studio.colors.line, thickness = 0.5.dp,
-        modifier = Modifier.padding(horizontal = 16.dp))
+    StudioDivider(Modifier.padding(horizontal = 16.dp))
 }
 
 /** A non-song history entry (mix, radio seed, playlist): artwork, title and a chevron that opens/relaunches it. */

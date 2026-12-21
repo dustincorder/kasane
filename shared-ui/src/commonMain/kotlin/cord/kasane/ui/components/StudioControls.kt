@@ -1,5 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -75,12 +79,7 @@ fun KasaneBanner(
                 modifier = Modifier.weight(1f),
             )
             if (actionLabel != null && onAction != null) {
-                TextButton(
-                    onClick = onAction,
-                    shape = KasaneButtonShape,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.inkPrimary),
-                ) { Text(actionLabel, maxLines = 1, softWrap = false, style = Studio.type.label) }
+                StudioButton(actionLabel, onAction, kind = StudioButtonKind.Quiet)
             }
         }
     }
@@ -100,7 +99,7 @@ fun KasaneTabs(
 ) {
     val colors = Studio.colors
     Box(modifier.fillMaxWidth()) {
-        HorizontalDivider(Modifier.align(Alignment.BottomStart), color = colors.line)
+        StudioDivider(Modifier.align(Alignment.BottomStart))
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = edgePadding),
             horizontalArrangement = Arrangement.spacedBy(16.dp),

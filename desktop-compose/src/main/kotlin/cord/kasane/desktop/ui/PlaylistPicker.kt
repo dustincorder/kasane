@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -56,7 +60,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                 when {
                     state.loading && state.options.isEmpty() ->
                         Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
                             Text("Loading your playlists…", style = Studio.type.body)
                         }
@@ -81,7 +85,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                                         style = Studio.type.small, color = Studio.colors.inkSecondary)
                                 }
                                 when {
-                                    pending -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    pending -> StudioSpinner(Studio.colors.sung, Modifier.size(18.dp))
                                     option.alreadyAdded -> StudioIcon(KasaneIcons.Check, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Already in ${option.title}")
                                 }
                             }
@@ -95,8 +99,8 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
             }
         },
         confirmButton = {
-            if (state.error != null || state.refreshRequired) TextButton(shape = KasaneButtonShape, onClick = { picker.refresh() }) { Text("Refresh") }
+            if (state.error != null || state.refreshRequired) StudioButton("Refresh", { picker.refresh() }, kind = StudioButtonKind.Quiet)
         },
-        dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { picker.dismiss() }) { Text("Close") } },
+        dismissButton = { StudioButton("Close", { picker.dismiss() }, kind = StudioButtonKind.Quiet) },
     )
 }

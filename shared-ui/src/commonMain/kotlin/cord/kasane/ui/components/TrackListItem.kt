@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -127,7 +130,7 @@ fun TrackListItem(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isLoading) CircularProgressIndicator(color = colors.sung, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                if (isLoading) StudioSpinner(colors.sung, Modifier.size(20.dp))
                 else StudioIcon(KasaneIcons.GraphicEq, colors.sung, modifier = Modifier.size(22.dp), contentDescription = "Playing")
             }
         }
@@ -153,9 +156,7 @@ fun TrackListItem(
             }
         }
         if (menu.isNotEmpty()) Box {
-            IconButton(onClick = { menuOpen = true }) {
-                StudioIcon(KasaneIcons.MoreVert, colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "More options for ${track.title}")
-            }
+            StudioIconButton(KasaneIcons.MoreVert, "More options for ${track.title}", { menuOpen = true }, tint = colors.inkSecondary)
             DropdownMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },

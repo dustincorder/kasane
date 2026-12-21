@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -95,8 +100,8 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                 )
             }
         } else {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = Studio.colors.sung)
-            error?.let { StudioText(it, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
+            if (loading) StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp), color = Studio.colors.sung)
+            error?.let { StudioText(it, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp)); StudioButton("Retry", { revision++ }, kind = StudioButtonKind.Quiet) }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
             // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.
             val entries = buildList {
@@ -161,9 +166,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                                         color = Studio.colors.inkSecondary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1)
                                 }
                                 if (menuEntries.isNotEmpty()) {
-                                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                                        StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, contentDescription = "More options for ${item.title}")
-                                    }
+                                    StudioIconButton(KasaneIcons.MoreVert, "More options for ${item.title}", { menuOpen = true }, modifier = Modifier.size(48.dp), tint = Studio.colors.inkSecondary)
                                 } else {
                                     StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                                 }
@@ -173,8 +176,8 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                     }
                 }
                 if (page?.continuation != null && entries.size < 2000) item {
-                    TextButton(shape = KasaneButtonShape, enabled = !loading, onClick = {
-                        val current = page ?: return@TextButton
+                    StudioButton("Load more", {
+                        val current = page ?: return@StudioButton
                         val ticket = generation
                         val collection = selected
                         loading = true
@@ -193,7 +196,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                             catch (e: Exception) { if (ticket == generation) error = e.message ?: "Could not load more items." }
                             finally { if (ticket == generation) loading = false }
                         }
-                    }) { Text("Load more") }
+                    }, kind = StudioButtonKind.Quiet, enabled = !loading)
                 }
             }
         }

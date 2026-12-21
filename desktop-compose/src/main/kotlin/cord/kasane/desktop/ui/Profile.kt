@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.compat.Icon
 
 import cord.kasane.studio.compat.Text
@@ -154,12 +159,12 @@ fun ProfileMenu(
                     )
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Studio.colors.line)
+            StudioDivider(Modifier.padding(vertical = 4.dp))
             ProfileMenuItem("Account", KasaneIcons.AccountCircle) { open = false; onAccount() }
             ProfileMenuItem("History", KasaneIcons.History) { open = false; onHistory() }
             ProfileMenuItem("Downloads", KasaneIcons.Download) { open = false; onDownloads() }
             if (app.connect != null) ProfileMenuItem("Kasane Connect", KasaneIcons.Devices) { open = false; onConnect() }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Studio.colors.line)
+            StudioDivider(Modifier.padding(vertical = 4.dp))
             ProfileMenuItem("Settings", KasaneIcons.Settings) { open = false; onSettings() }
         }
     }
@@ -237,25 +242,19 @@ fun ProfileScreen(
 
                     when (state) {
                         AccountState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
                             StudioText("Verifying session…", style = Studio.type.small, color = Studio.colors.inkSecondary)
                         }
                         AccountState.SigningIn -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            TextButton(shape = KasaneButtonShape, onClick = app.account::cancelSignIn) { Text("Cancel") }
+                            StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
+                            StudioButton("Cancel", app.account::cancelSignIn, kind = StudioButtonKind.Quiet)
                         }
                         is AccountState.SignedIn -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilledTonalButton(onClick = { app.account.signIn() }, shape = StudioShapes.round8) {
-                                Text("Switch account")
-                            }
-                            OutlinedButton(onClick = { app.scope.launch { app.account.signOut() } }, shape = StudioShapes.round8) {
-                                Text("Sign out")
-                            }
+                            StudioButton("Switch account", { app.account.signIn() }, kind = StudioButtonKind.Quiet)
+                            StudioButton("Sign out", { app.scope.launch { app.account.signOut() } }, kind = StudioButtonKind.Quiet)
                         }
                         else -> Row {
-                            Button(onClick = { app.account.signIn() }, shape = StudioShapes.round8) {
-                                Text(if (state is AccountState.Expired) "Sign in again" else "Sign in to YouTube Music")
-                            }
+                            StudioButton(if (state is AccountState.Expired) "Sign in again" else "Sign in to YouTube Music", { app.account.signIn() }, kind = StudioButtonKind.Paper)
                         }
                     }
                 }
@@ -287,10 +286,7 @@ fun ProfileScreen(
                     Column(Modifier.padding(vertical = 4.dp)) {
                         quickRows.forEachIndexed { idx, (title, supporting, iconAndAction) ->
                             if (idx > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = Studio.colors.line.copy(alpha = 0.6f),
-                                )
+                                StudioDivider(Modifier.padding(horizontal = 16.dp))
                             }
                             ProfileQuickRow(title, supporting, iconAndAction.first, iconAndAction.second)
                         }

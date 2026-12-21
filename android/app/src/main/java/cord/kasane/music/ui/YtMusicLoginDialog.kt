@@ -1,5 +1,11 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
@@ -116,7 +122,7 @@ fun YtMusicLoginDialog(
         Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { StudioIcon(KasaneIcons.Close, Studio.colors.inkPrimary, contentDescription = "Close sign in") }
+                    StudioIconButton(KasaneIcons.Close, "Close sign in", onDismiss, tint = Studio.colors.inkPrimary)
                     Column(Modifier.weight(1f)) {
                         StudioText("Sign in to YouTube Music", color = Studio.colors.inkPrimary, style = Studio.type.title)
                         StudioText("Google sign in stays inside this temporary secure web view.", color = Studio.colors.inkSecondary, style = Studio.type.small)
@@ -125,14 +131,14 @@ fun YtMusicLoginDialog(
                 if (channels == null && sessionCaptured) {
                     StudioText("YouTube Music session detected. Checking your channel…", color = Studio.colors.inkSecondary,
                         modifier = Modifier.padding(20.dp), style = Studio.type.body)
-                    if (isCheckingChannels) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Studio.colors.sung)
+                    if (isCheckingChannels) StudioProgressBar(null, Modifier.fillMaxWidth(), color = Studio.colors.sung)
                     errorMessage?.let { StudioText(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 20.dp)) }
                     if (!isCheckingChannels && errorMessage != null) {
-                        TextButton(shape = KasaneButtonShape, onClick = onRetryChannels, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Retry channel check") }
+                        StudioButton("Retry channel check", onRetryChannels, modifier = Modifier.padding(horizontal = 12.dp), kind = StudioButtonKind.Quiet)
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 } else if (channels == null) {
-                    if (progress) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Studio.colors.sung)
+                    if (progress) StudioProgressBar(null, Modifier.fillMaxWidth(), color = Studio.colors.sung)
                     (pageError ?: errorMessage)?.let { StudioText(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     AndroidView(factory = { ctx ->
                         WebView(ctx).apply {
@@ -278,13 +284,13 @@ fun YtMusicLoginDialog(
                     }, modifier = Modifier.weight(1f).fillMaxWidth(), update = { _: WebView -> })
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         StudioText("Continue on the official Google and YouTube pages. Kasane never asks for your password.", color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f), style = Studio.type.small)
-                        if (pageError != null) TextButton(shape = KasaneButtonShape, onClick = {
+                        if (pageError != null) StudioButton("Retry", {
                             pageError = null
                             progress = true
                             pageReady = false
                             webView?.loadUrl(LOGIN_URL)
-                        }) { Text("Retry") }
-                        Button(shape = KasaneButtonShape, enabled = pageReady && !isCheckingChannels, onClick = {
+                        }, kind = StudioButtonKind.Quiet)
+                        StudioButton("Check account", {
                             val view = webView
                             if (view == null || !WebSessionParser.isTrustedHttpsUrl(view.url) || view.url?.startsWith(MUSIC_ORIGIN) != true) {
                                 pageError = "Open YouTube Music and finish sign in before checking the account."
@@ -301,7 +307,7 @@ fun YtMusicLoginDialog(
                                     }
                                 }
                             }
-                        }) { Text("Check account") }
+                        }, kind = StudioButtonKind.Paper, enabled = pageReady && !isCheckingChannels)
                     }
                 } else {
                     StudioText(
@@ -309,14 +315,14 @@ fun YtMusicLoginDialog(
                         color = Studio.colors.inkPrimary, modifier = Modifier.padding(16.dp), style = Studio.type.title)
                     if (channels.size == 1) {
                         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            if (isCheckingChannels) CircularProgressIndicator(color = Studio.colors.sung)
+                            if (isCheckingChannels) StudioSpinner(Studio.colors.sung)
                             errorMessage?.let { StudioText(it, color = Studio.colors.error, modifier = Modifier.padding(vertical = 12.dp)) }
                             if (!isCheckingChannels && errorMessage != null) {
-                                Button(shape = KasaneButtonShape, onClick = { currentOnConfirmChannel(channels.single()) }) { Text("Retry") }
+                                StudioButton("Retry", { currentOnConfirmChannel(channels.single()) }, kind = StudioButtonKind.Paper)
                             }
                         }
                     } else if (isCheckingChannels) Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator(color = Studio.colors.sung); StudioText("Checking your YouTube session…", color = Studio.colors.inkSecondary, modifier = Modifier.padding(12.dp))
+                        StudioSpinner(Studio.colors.sung); StudioText("Checking your YouTube session…", color = Studio.colors.inkSecondary, modifier = Modifier.padding(12.dp))
                     } else {
                         errorMessage?.let { StudioText(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 16.dp)) }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -334,13 +340,10 @@ fun YtMusicLoginDialog(
                     }
                     if (channels.size > 1) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
-                            TextButton(shape = KasaneButtonShape, onClick = onRetryChannels, enabled = !isCheckingChannels) { Text("Retry") }
-                            Button(shape = KasaneButtonShape, 
-                                enabled = !isCheckingChannels && selectedKey != null,
-                                colors = ButtonDefaults.buttonColors(disabledContainerColor = Studio.colors.control, disabledContentColor = Studio.colors.inkSecondary),
-                                onClick = {
+                            StudioButton("Retry", onRetryChannels, kind = StudioButtonKind.Quiet, enabled = !isCheckingChannels)
+                            StudioButton("Confirm channel", {
                                     channels.firstOrNull { (it.pageId ?: it.dataSyncId ?: it.title) == selectedKey }?.let(onConfirmChannel)
-                                }) { Text("Confirm channel") }
+                                }, kind = StudioButtonKind.Paper, enabled = !isCheckingChannels && selectedKey != null)
                         }
                     }
                 }

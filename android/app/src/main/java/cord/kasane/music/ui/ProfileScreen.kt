@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDivider
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.components.StudioButton
+import cord.kasane.studio.components.StudioButtonKind
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -54,26 +59,25 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
     }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
-            AccountState.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            AccountState.Checking -> StudioProgressBar(null, Modifier.fillMaxWidth())
             AccountState.SigningIn -> {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                StudioProgressBar(null, Modifier.fillMaxWidth())
                 Text("Finish sign-in in the YouTube Music window…", style = Studio.type.small)
-                TextButton(shape = KasaneButtonShape, onClick = onCancel) { Text("Cancel") }
+                StudioButton("Cancel", onCancel, kind = StudioButtonKind.Quiet)
             }
             AccountState.Expired -> StudioText("Your YouTube Music session expired. Sign in again to reconnect this channel.",
                 color = Studio.colors.error, style = Studio.type.body)
             is AccountState.Unavailable -> {
                 Text(state.message, style = Studio.type.body)
-                TextButton(shape = KasaneButtonShape, onClick = onRetry) { Text("Check saved session") }
+                StudioButton("Check saved session", onRetry, kind = StudioButtonKind.Quiet)
             }
             else -> Unit
         }
         if (account == null) {
-            if (state != AccountState.SigningIn) Button(onClick = onSignIn,
-                shape = StudioShapes.round8) { Text("Sign in to YouTube Music") }
+            if (state != AccountState.SigningIn) StudioButton("Sign in to YouTube Music", onSignIn, kind = StudioButtonKind.Paper)
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = onSignIn, shape = StudioShapes.round8) { Text("Switch account") }
-            OutlinedButton(onClick = onSignOut, shape = StudioShapes.round8) { Text("Sign out") }
+            StudioButton("Switch account", onSignIn, kind = StudioButtonKind.Quiet)
+            StudioButton("Sign out", onSignOut, kind = StudioButtonKind.Quiet)
         }
     }
 }
@@ -100,7 +104,7 @@ fun ProfileScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             AccountBlock(state, onSignIn, onSignOut, onRetry, onCancel, avatarSize = 64.dp)
-            HorizontalDivider(Modifier.padding(top = 16.dp), color = Studio.colors.line)
+            StudioDivider(Modifier.padding(top = 16.dp))
             val row: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
                 { label, icon, open ->
                     ListItem(

@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioProgressBar
+import cord.kasane.studio.brand.StudioSpinner
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -61,20 +64,10 @@ fun KasaneLoadingIndicator(
                 .border(1.dp, Studio.colors.line, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(size * 0.55f),
-                color = color,
-                strokeWidth = 2.dp,
-                strokeCap = StrokeCap.Round,
-            )
+            StudioSpinner(color, Modifier.size(size * 0.55f))
         }
     } else {
-        CircularProgressIndicator(
-            modifier = modifier.size(size),
-            color = color,
-            strokeWidth = 2.dp,
-            strokeCap = StrokeCap.Round,
-        )
+        StudioSpinner(color, modifier.size(size))
     }
 }
 
@@ -90,20 +83,9 @@ fun KasaneWavyProgressIndicator(
     wavelength: Dp = 24.dp,
 ) {
     if (progress != null) {
-        LinearProgressIndicator(
-            progress = progress,
-            modifier = modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-            color = color,
-            trackColor = trackColor,
-            strokeCap = StrokeCap.Round,
-        )
+        StudioProgressBar(progress(), modifier = modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), color = color, track = trackColor)
     } else {
-        LinearProgressIndicator(
-            modifier = modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
-            color = color,
-            trackColor = trackColor,
-            strokeCap = StrokeCap.Round,
-        )
+        StudioProgressBar(null, modifier = modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), color = color, track = trackColor)
     }
 }
 
