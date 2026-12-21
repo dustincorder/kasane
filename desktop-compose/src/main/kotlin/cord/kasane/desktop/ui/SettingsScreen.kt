@@ -1,4 +1,8 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.ui.settings.SettingsIndex
+import cord.kasane.ui.settings.SettingsPlatform
+import cord.kasane.ui.settings.SettingsTopic
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -80,14 +84,20 @@ private fun formatCachePreset(mb: Int): String =
  * summaries, each opening a sub-screen with its own back row (SubScreenHeader). Every
  * setting keeps the exact control it had in the flat layout — structure only, no new visuals.
  */
-internal enum class SettingsGroup(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    GENERAL("General", KasaneIcons.Tune),
-    APPEARANCE("Appearance", KasaneIcons.Palette),
-    PLAYBACK("Playback & Automix", KasaneIcons.CompareArrows),
-    STORAGE("Library & storage", KasaneIcons.DownloadDone),
-    SCROBBLING("Scrobbling", KasaneIcons.Ear),
-    PRIVACY("Privacy & diagnostics", KasaneIcons.Lock),
-    ABOUT("About", KasaneIcons.Info),
+internal typealias SettingsGroup = SettingsTopic
+
+internal fun SettingsTopic.icon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
+    SettingsTopic.Account -> KasaneIcons.Person
+    SettingsTopic.Appearance -> KasaneIcons.Palette
+    SettingsTopic.Playback -> KasaneIcons.CompareArrows
+    SettingsTopic.Sound -> KasaneIcons.GraphicEq
+    SettingsTopic.Personalization -> KasaneIcons.SparklesMotion
+    SettingsTopic.Storage -> KasaneIcons.DownloadDone
+    SettingsTopic.Devices -> KasaneIcons.Devices
+    SettingsTopic.Integrations -> KasaneIcons.Ear
+    SettingsTopic.Privacy -> KasaneIcons.Lock
+    SettingsTopic.Network -> KasaneIcons.Globe
+    SettingsTopic.About -> KasaneIcons.Info
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -118,7 +128,7 @@ fun SettingsScreen(
                         style = LegacyTheme.typography.headlineSmall,
                         modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
                     )
-                    SettingsGroup.entries.forEach { destination ->
+                    SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.forEach { destination ->
                         val active = group == destination
                         Surface(
                             color = if (active) LegacyTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
@@ -134,7 +144,7 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Icon(
-                                    destination.icon,
+                                    destination.icon(),
                                     contentDescription = null,
                                     modifier = Modifier.size(19.dp),
                                     tint = if (active) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
@@ -154,7 +164,7 @@ fun SettingsScreen(
             }
             Box(Modifier.weight(1f)) {
     when (group) {
-        SettingsGroup.GENERAL -> SettingsSubScreen(SettingsGroup.GENERAL, { group = null }, showBack = !wide) {
+        SettingsTopic.Account -> SettingsSubScreen(SettingsGroup.Account, { group = null }, showBack = !wide) {
             SettingsSection("Account") {
                 val signedIn = account as? AccountState.SignedIn
                 ListItem(
@@ -184,8 +194,10 @@ fun SettingsScreen(
                 )
             }
 
+        }
+
+        SettingsTopic.Devices -> SettingsSubScreen(SettingsGroup.Devices, { group = null }, showBack = !wide) {
             if (app.connect != null || app.connectError != null) {
-                SectionRule()
                 SettingsSection("Devices") {
                     ListItem(
                         headlineContent = { Text("Kasane Connect", style = LegacyTheme.typography.titleSmall) },
@@ -215,7 +227,9 @@ fun SettingsScreen(
                     )
                 }
             }
-            SectionRule()
+        }
+
+        SettingsTopic.Network -> SettingsSubScreen(SettingsGroup.Network, { group = null }, showBack = !wide) {
             SettingsSection("Network & proxy") {
                 cord.kasane.ui.screens.ProxySection(
                     config = prefs.proxy,
@@ -233,7 +247,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.APPEARANCE -> SettingsSubScreen(SettingsGroup.APPEARANCE, { group = null }, showBack = !wide) {
+        SettingsTopic.Appearance -> SettingsSubScreen(SettingsGroup.Appearance, { group = null }, showBack = !wide) {
             val isNightly = cord.kasane.desktop.BuildInfo.isNightly
             val brandName = if (isNightly) "Nightly Blue" else "Teto Red"
             val wallpaperLabel = LocalMatugenWallpaperLabel.current
@@ -266,14 +280,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsGroup.PLAYBACK -> SettingsSubScreen(SettingsGroup.PLAYBACK, { group = null }, showBack = !wide) {
-            SettingsSection("Playback") {
-                SettingSwitch(
-                    title = "Offline Only",
-                    supporting = "Block network requests and play only saved and cached music",
-                    checked = prefs.offlineOnly,
-                ) { app.settings.update { it.copy(offlineOnly = !prefs.offlineOnly) } }
-            }
+        SettingsTopic.Playback -> SettingsSubScreen(SettingsGroup.Playback, { group = null }, showBack = !wide) {
             SettingsSection("Automix & transitions") {
                 AutomixSection(
                     settings = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs),
@@ -282,15 +289,30 @@ fun SettingsScreen(
                 cord.kasane.ui.components.KasaneSettingsSwitch("Skip non-music sections", "Use SponsorBlock music-video markers; saved markers work offline", prefs.skipNonMusic) {
                     app.settings.update { p -> p.copy(skipNonMusic = it) }
                 }
+            }
+        }
+
+        SettingsTopic.Sound -> SettingsSubScreen(SettingsGroup.Sound, { group = null }, showBack = !wide) {
+            SettingsSection("Sound") {
                 cord.kasane.ui.components.KasaneSettingsSwitch("Skip silence", "Automatically pass analyzed silent sections", prefs.skipSilence) {
                     app.settings.update { p -> p.copy(skipSilence = it) }
                 }
                 EqualizerSettingsSection(app.settings)
             }
+        }
+
+        SettingsTopic.Personalization -> SettingsSubScreen(SettingsGroup.Personalization, { group = null }, showBack = !wide) {
             cord.kasane.ui.components.NeuralSettings(app.neural, prefs.offlineOnly)
         }
 
-        SettingsGroup.STORAGE -> SettingsSubScreen(SettingsGroup.STORAGE, { group = null }, showBack = !wide) {
+        SettingsTopic.Storage -> SettingsSubScreen(SettingsGroup.Storage, { group = null }, showBack = !wide) {
+            SettingsSection("Offline") {
+                SettingSwitch(
+                    title = "Offline Only",
+                    supporting = "Block network requests and play only saved and cached music",
+                    checked = prefs.offlineOnly,
+                ) { app.settings.update { it.copy(offlineOnly = !prefs.offlineOnly) } }
+            }
             SettingsSection("Library & storage") {
                 val fmt = DesktopOffline::formatBytes
                 ListItem(
@@ -381,7 +403,7 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.SCROBBLING -> SettingsSubScreen(SettingsGroup.SCROBBLING, { group = null }, showBack = !wide) {
+        SettingsTopic.Integrations -> SettingsSubScreen(SettingsGroup.Integrations, { group = null }, showBack = !wide) {
             SettingsSection("Scrobbling") {
                 val scrobbleConfig = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs)
                 var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }
@@ -444,13 +466,13 @@ fun SettingsScreen(
             }
         }
 
-        SettingsGroup.PRIVACY -> SettingsSubScreen(SettingsGroup.PRIVACY, { group = null }, showBack = !wide) {
+        SettingsTopic.Privacy -> SettingsSubScreen(SettingsGroup.Privacy, { group = null }, showBack = !wide) {
             SettingsSection("Diagnostics") {
                 DiagnosticsSection(app)
             }
         }
 
-        SettingsGroup.ABOUT -> SettingsSubScreen(SettingsGroup.ABOUT, { group = null }, showBack = !wide) {
+        SettingsTopic.About -> SettingsSubScreen(SettingsGroup.About, { group = null }, showBack = !wide) {
             SettingsSection("Kasane") {
                 val updateState by app.updates.state.collectAsState()
                 ListItem(
@@ -491,8 +513,8 @@ private fun SettingsRootList(
 ) {
     val signedIn = account as? AccountState.SignedIn
     val summaries = mapOf(
-        SettingsGroup.GENERAL to (signedIn?.identity?.name ?: "Guest"),
-        SettingsGroup.APPEARANCE to run {
+        SettingsTopic.Account to (signedIn?.identity?.name ?: "Guest"),
+        SettingsTopic.Appearance to run {
             val mode = prefs.theme.name.lowercase().replaceFirstChar { it.uppercase() }
             val accent = when (prefs.accentSource) {
                 AccentSource.BRAND -> if (cord.kasane.desktop.BuildInfo.isNightly) "Nightly Blue" else "Teto Red"
@@ -501,9 +523,12 @@ private fun SettingsRootList(
             }
             "$mode · $accent · ${prefs.monetStyle.label}"
         },
-        SettingsGroup.PLAYBACK to automixSummary(cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)),
-        SettingsGroup.STORAGE to "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
-        SettingsGroup.SCROBBLING to run {
+        SettingsTopic.Playback to automixSummary(cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)),
+        SettingsTopic.Sound to "Equalizer and silence skipping",
+        SettingsTopic.Personalization to "Music analysis",
+        SettingsTopic.Storage to "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
+        SettingsTopic.Devices to "Kasane Connect",
+        SettingsTopic.Integrations to run {
             val cfg = cord.kasane.desktop.DesktopSettings.scrobbleConfigOf(prefs)
             val name = when (cfg.service) {
                 cord.kasane.music.scrobble.ScrobbleService.LASTFM -> "Last.fm"
@@ -517,9 +542,12 @@ private fun SettingsRootList(
                 else -> name
             }
         },
-        SettingsGroup.PRIVACY to "Crash reports and diagnostics",
-        SettingsGroup.ABOUT to cord.kasane.desktop.BuildInfo.version,
+        SettingsTopic.Privacy to "Crash reports and diagnostics",
+        SettingsTopic.Network to if (prefs.proxy.mode.name == "OFF") "No proxy" else "Proxy on",
+        SettingsTopic.About to cord.kasane.desktop.BuildInfo.version,
     )
+    var query by remember { mutableStateOf("") }
+    val results = remember(query) { SettingsIndex.search(query, SettingsPlatform.Desktop) }
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -536,7 +564,12 @@ private fun SettingsRootList(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-            Surface(
+            cord.kasane.studio.components.StudioSearchField(query, { query = it }, "Search settings", Modifier.padding(bottom = 12.dp), clearLabel = "Clear search")
+            if (query.isNotBlank() && results.isEmpty()) Text("No settings match \"${query.trim()}\"", Modifier.padding(8.dp), style = LegacyTheme.typography.bodyMediumMuted)
+            val rows: List<Pair<SettingsTopic, Pair<String, String>>> =
+                if (query.isNotBlank()) results.map { it.topic to (it.title to it.topic.title) }
+                else SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.map { it to (it.title to summaries.getValue(it)) }
+            if (rows.isNotEmpty()) Surface(
                 color = LegacyTheme.colorScheme.surfaceContainerLow,
                 shape = LegacyTheme.shapes.large,
                 modifier = Modifier
@@ -544,7 +577,7 @@ private fun SettingsRootList(
                     .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
             ) {
                 Column(Modifier.padding(vertical = 4.dp)) {
-                    SettingsGroup.entries.forEachIndexed { idx, dest ->
+                    rows.forEachIndexed { idx, (dest, texts) ->
                         if (idx > 0) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -552,16 +585,16 @@ private fun SettingsRootList(
                             )
                         }
                         ListItem(
-                            headlineContent = { Text(dest.title, style = LegacyTheme.typography.titleSmall) },
+                            headlineContent = { Text(texts.first, style = LegacyTheme.typography.titleSmall) },
                             supportingContent = {
                                 Text(
-                                    summaries.getValue(dest),
+                                    texts.second,
                                     style = LegacyTheme.typography.bodySmall,
                                     color = LegacyTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                             leadingContent = {
-                                Icon(dest.icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Icon(dest.icon(), null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                             },
                             trailingContent = {
                                 Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)

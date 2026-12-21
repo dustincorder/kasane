@@ -73,13 +73,29 @@ class ScreensSmokeTest {
         compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = LegacyTheme.colorScheme.background) {
             SettingsRoot(null, "Dark · automatic accent", "21 songs saved · 340 MB", {}, { opened = it })
         } } }
-        listOf("General", "Appearance", "Playback", "Downloads & storage", "Data & privacy", "About").forEach {
+        listOf("Account", "Appearance", "Playback", "Sound", "Personalization", "Downloads & storage", "Devices", "Integrations", "Data & privacy", "Network", "About").forEach {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("Guest").assertExists()
         compose.onNodeWithText("Appearance").performClick()
         compose.waitForIdle()
-        org.junit.Assert.assertEquals(SettingsDestination.APPEARANCE, opened)
+        org.junit.Assert.assertEquals(SettingsDestination.Appearance, opened)
+    }
+
+    @Test fun settingsSearchFindsASettingAndOpensItsTopic() {
+        var opened: SettingsDestination? = null
+        compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = LegacyTheme.colorScheme.background) {
+            SettingsRoot(null, "Dark", "0 songs", {}, { opened = it })
+        } } }
+        compose.onNodeWithText("Search settings").performTextInput("equal")
+        compose.waitForIdle()
+        compose.onNodeWithText("Equalizer").assertExists()
+        compose.onNodeWithText("Appearance").assertDoesNotExist()
+        compose.onNodeWithText("Equalizer").performClick()
+        org.junit.Assert.assertEquals(SettingsDestination.Sound, opened)
+        compose.onNodeWithText("Search settings").performTextInput(" zzzz")
+        compose.waitForIdle()
+        compose.onNodeWithText("No settings match", substring = true).assertExists()
     }
 
     @Test fun onboardingShowsGuestPath() {

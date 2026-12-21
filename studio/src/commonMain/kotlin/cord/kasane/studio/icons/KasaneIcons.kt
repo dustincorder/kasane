@@ -217,4 +217,5 @@ object KasaneIcons {
     val Waves by lazy { stroke("Waves", "M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0 2 1.5 2 1.5", "M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0", "M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0") }
     val Grid by lazy { stroke("Grid", "M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z") }
     val ArrowUpDown by lazy { stroke("ArrowUpDown", "M21 16l-4 4-4-4", "M17 20V4", "M3 8l4-4 4 4", "M7 4v16") }
+    val Globe by lazy { stroke("Globe", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M2 12h20", "M12 2a15.3 15.3 0 0 1 4 10a15.3 15.3 0 0 1-4 10a15.3 15.3 0 0 1-4-10a15.3 15.3 0 0 1 4-10z") }
 }

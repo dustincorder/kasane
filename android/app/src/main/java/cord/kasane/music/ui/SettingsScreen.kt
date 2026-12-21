@@ -1,4 +1,9 @@
 package cord.kasane.music.ui
+
+import cord.kasane.ui.settings.SettingsIndex
+import cord.kasane.ui.settings.SettingsPlatform
+import cord.kasane.ui.settings.SettingsTopic
+import androidx.compose.runtime.saveable.rememberSaveable
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -38,13 +43,20 @@ fun SettingsSwitchRow(title: String, summary: String, checked: Boolean, enabled:
     cord.kasane.ui.components.KasaneSettingsSwitch(title, summary, checked, enabled, onChange)
 }
 
-internal enum class SettingsDestination(val title: String, val icon: ImageVector) {
-    GENERAL("General", KasaneIcons.Tune),
-    APPEARANCE("Appearance", KasaneIcons.Palette),
-    PLAYBACK("Playback", KasaneIcons.PlayCircle),
-    STORAGE("Downloads & storage", KasaneIcons.Download),
-    PRIVACY("Data & privacy", KasaneIcons.Lock),
-    ABOUT("About", KasaneIcons.Info),
+internal typealias SettingsDestination = SettingsTopic
+
+internal fun SettingsTopic.icon(): ImageVector = when (this) {
+    SettingsTopic.Account -> KasaneIcons.Person
+    SettingsTopic.Appearance -> KasaneIcons.Palette
+    SettingsTopic.Playback -> KasaneIcons.PlayCircle
+    SettingsTopic.Sound -> KasaneIcons.GraphicEq
+    SettingsTopic.Personalization -> KasaneIcons.SparklesMotion
+    SettingsTopic.Storage -> KasaneIcons.Download
+    SettingsTopic.Devices -> KasaneIcons.Devices
+    SettingsTopic.Integrations -> KasaneIcons.Share
+    SettingsTopic.Privacy -> KasaneIcons.Lock
+    SettingsTopic.Network -> KasaneIcons.Globe
+    SettingsTopic.About -> KasaneIcons.Info
 }
 
 @Composable
@@ -79,39 +91,10 @@ fun SettingsScreen(
     androidx.activity.compose.BackHandler(enabled = destination != null) { destination = null }
     val scope = rememberCoroutineScope()
     when (destination) {
-        SettingsDestination.GENERAL -> SettingsSubScreen("General", { destination = null }) {
+        SettingsTopic.Account -> SettingsSubScreen("Account", { destination = null }) {
             SettingsSection("Account") { AccountBlock(state, onSignIn, onSignOut, onRetry, onCancel) }
-            HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
-            SettingsSection("Devices") {
-                val connectOn by app.settings.connectEnabled.collectAsState()
-                ListItem(
-                    headlineContent = { Text("Kasane Connect", style = LegacyTheme.typography.titleSmall) },
-                    supportingContent = { Text(if (connectOn) "On" else "Off", style = LegacyTheme.typography.bodySmallMuted) },
-                    leadingContent = { Icon(KasaneIcons.Devices, null) },
-                    trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable(onClickLabel = "Open devices", onClick = onOpenConnect),
-                )
-            }
-            HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
-            SettingsSection("Network & proxy") {
-                val proxyCfg by app.settings.proxyConfig.collectAsState()
-                cord.kasane.ui.screens.ProxySection(
-                    config = proxyCfg,
-                    onSave = app.settings::setProxyConfig,
-                    onTest = { cfg ->
-                        cord.kasane.music.network.testProxyConnection(
-                            baseClient = app.httpClient,
-                            config = cfg,
-                            singBoxPort = app.singBox.state.value.activePort,
-                        ).summary
-                    },
-                    singBox = app.singBox,
-                    showCustomBinaryPath = false,
-                )
-            }
         }
-        SettingsDestination.APPEARANCE -> SettingsSubScreen("Appearance", { destination = null }) {
+        SettingsTopic.Appearance -> SettingsSubScreen("Appearance", { destination = null }) {
             val mode by app.settings.themeMode.collectAsState()
             val source by app.settings.accentSource.collectAsState()
             val accent by app.settings.accentColor.collectAsState()
@@ -135,7 +118,7 @@ fun SettingsScreen(
                 showSectionHeader = false,
             )
         }
-        SettingsDestination.PLAYBACK -> SettingsSubScreen("Playback", { destination = null }) {
+        SettingsTopic.Playback -> SettingsSubScreen("Playback", { destination = null }) {
             val autoplay by app.settings.autoplayFlow.collectAsState()
             SettingsSection("Playback") {
                 SettingsSwitchRow("Autoplay", "Build radio for single songs and continue after collections.", autoplay) {
@@ -143,12 +126,47 @@ fun SettingsScreen(
                 }
                 AutomixSettingsRows(app)
                 val skipNonMusic by app.settings.skipNonMusic.collectAsState()
-                val skipSilence by app.settings.skipSilence.collectAsState()
                 SettingsSwitchRow("Skip non-music sections", "Use SponsorBlock music-video markers; saved markers work offline", skipNonMusic, onChange = app.settings::setSkipNonMusic)
+            }
+        }
+        SettingsTopic.Sound -> SettingsSubScreen("Sound", { destination = null }) {
+            SettingsSection("Sound") {
+                val skipSilence by app.settings.skipSilence.collectAsState()
                 SettingsSwitchRow("Skip silence", "Automatically pass silent sections", skipSilence, onChange = app.settings::setSkipSilence)
                 cord.kasane.music.ui.components.EqualizerSettingsSection(app.settings)
             }
+        }
+        SettingsTopic.Personalization -> SettingsSubScreen("Personalization", { destination = null }) {
             cord.kasane.ui.components.NeuralSettings(app.neural, app.settings.offlineOnly.collectAsState().value)
+            val signedIn = state is AccountState.SignedIn
+            SettingsSection("Personalization") {
+                val historyOn by (if (signedIn) app.settings.saveListeningHistory else app.settings.guestSaveHistory).collectAsState()
+                SettingsSwitchRow(
+                    title = "Save listening history",
+                    summary = if (signedIn) "Feeds History and Home picks" else "Off for guests by default",
+                    checked = historyOn,
+                ) {
+                    if (signedIn) app.settings.setSaveListeningHistory(it) else app.settings.setGuestSaveHistory(it)
+                }
+            }
+        }
+        SettingsTopic.Storage -> SettingsSubScreen("Downloads & storage", { destination = null }) {
+            StorageSection(app, onManageSaved)
+        }
+        SettingsTopic.Devices -> SettingsSubScreen("Devices", { destination = null }) {
+            SettingsSection("Devices") {
+                val connectOn by app.settings.connectEnabled.collectAsState()
+                ListItem(
+                    headlineContent = { Text("Kasane Connect", style = LegacyTheme.typography.titleSmall) },
+                    supportingContent = { Text(if (connectOn) "On" else "Off", style = LegacyTheme.typography.bodySmallMuted) },
+                    leadingContent = { Icon(KasaneIcons.Devices, null) },
+                    trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
+                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.clickable(onClickLabel = "Open devices", onClick = onOpenConnect),
+                )
+            }
+        }
+        SettingsTopic.Integrations -> SettingsSubScreen("Integrations", { destination = null }) {
             SettingsSection("Scrobbling") {
                 val scrobbleConfig by app.settings.scrobbleConfig.collectAsState()
                 var pending by remember(scrobbleConfig) { mutableIntStateOf(app.scrobbler.pendingCount()) }
@@ -210,22 +228,8 @@ fun SettingsScreen(
                     })
             }
         }
-        SettingsDestination.STORAGE -> SettingsSubScreen("Downloads & storage", { destination = null }) {
-            StorageSection(app, onManageSaved)
-        }
-        SettingsDestination.PRIVACY -> SettingsSubScreen("Data & privacy", { destination = null }) {
+        SettingsTopic.Privacy -> SettingsSubScreen("Data & privacy", { destination = null }) {
             var confirmClear by remember { mutableStateOf(false) }
-            val signedIn = state is AccountState.SignedIn
-            SettingsSection("Personalization") {
-                val historyOn by (if (signedIn) app.settings.saveListeningHistory else app.settings.guestSaveHistory).collectAsState()
-                SettingsSwitchRow(
-                    title = "Save listening history",
-                    summary = if (signedIn) "Feeds History and Home picks" else "Off for guests by default",
-                    checked = historyOn,
-                ) {
-                    if (signedIn) app.settings.setSaveListeningHistory(it) else app.settings.setGuestSaveHistory(it)
-                }
-            }
             SettingsSection("Local data") {
                 ListItem(
                     headlineContent = { Text("Export local data", style = LegacyTheme.typography.titleSmall) },
@@ -254,7 +258,25 @@ fun SettingsScreen(
                 DiagnosticsSection(app)
             }
         }
-        SettingsDestination.ABOUT -> SettingsSubScreen("About", { destination = null }) {
+        SettingsTopic.Network -> SettingsSubScreen("Network", { destination = null }) {
+            SettingsSection("Network & proxy") {
+                val proxyCfg by app.settings.proxyConfig.collectAsState()
+                cord.kasane.ui.screens.ProxySection(
+                    config = proxyCfg,
+                    onSave = app.settings::setProxyConfig,
+                    onTest = { cfg ->
+                        cord.kasane.music.network.testProxyConnection(
+                            baseClient = app.httpClient,
+                            config = cfg,
+                            singBoxPort = app.singBox.state.value.activePort,
+                        ).summary
+                    },
+                    singBox = app.singBox,
+                    showCustomBinaryPath = false,
+                )
+            }
+        }
+        SettingsTopic.About -> SettingsSubScreen("About", { destination = null }) {
             SettingsSection("Kasane") { UpdateSection(app.updates) }
         }
         null -> SettingsRoot(
@@ -288,22 +310,43 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = LegacyTheme.colorScheme.background))
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            val summaries = mapOf(
-                SettingsDestination.GENERAL to (account?.name ?: "Guest"),
-                SettingsDestination.APPEARANCE to appearanceSummary,
-                SettingsDestination.PLAYBACK to "Autoplay and radio",
-                SettingsDestination.STORAGE to storageSummary,
-                SettingsDestination.PRIVACY to "Export data and listening history",
-                SettingsDestination.ABOUT to cord.kasane.music.BuildConfig.VERSION_NAME)
-            SettingsDestination.entries.forEach { dest ->
-                val summary = summaries.getValue(dest)
-                ListItem(
-                    headlineContent = { Text(dest.title, style = LegacyTheme.typography.titleSmall) },
-                    supportingContent = if (summary.isNotBlank()) ({ Text(summary, style = LegacyTheme.typography.bodySmallMuted) }) else null,
-                    leadingContent = { Icon(dest.icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
-                    trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) })
+            var query by rememberSaveable { mutableStateOf("") }
+            cord.kasane.studio.components.StudioSearchField(query, { query = it }, "Search settings", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), clearLabel = "Clear search")
+            val results = remember(query) { SettingsIndex.search(query, SettingsPlatform.Android) }
+            if (query.isNotBlank()) {
+                if (results.isEmpty()) Text("No settings match \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 16.dp), style = LegacyTheme.typography.bodyMediumMuted)
+                results.forEach { e ->
+                    ListItem(
+                        headlineContent = { Text(e.title, style = LegacyTheme.typography.titleSmall) },
+                        supportingContent = { Text(e.topic.title, style = LegacyTheme.typography.bodySmallMuted) },
+                        leadingContent = { Icon(e.topic.icon(), null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${e.topic.title}") { onOpen(e.topic) })
+                }
+            } else {
+                val summaries = mapOf(
+                    SettingsTopic.Account to (account?.name ?: "Guest"),
+                    SettingsTopic.Appearance to appearanceSummary,
+                    SettingsTopic.Playback to "Autoplay, crossfade and Automix",
+                    SettingsTopic.Sound to "Equalizer and silence skipping",
+                    SettingsTopic.Personalization to "Listening history and music analysis",
+                    SettingsTopic.Storage to storageSummary,
+                    SettingsTopic.Devices to "Kasane Connect",
+                    SettingsTopic.Integrations to "Scrobbling",
+                    SettingsTopic.Privacy to "Export data, history and diagnostics",
+                    SettingsTopic.Network to "Proxy",
+                    SettingsTopic.About to cord.kasane.music.BuildConfig.VERSION_NAME)
+                SettingsTopic.entries.filter { SettingsPlatform.Android in it.platforms }.forEach { dest ->
+                    val summary = summaries.getValue(dest)
+                    ListItem(
+                        headlineContent = { Text(dest.title, style = LegacyTheme.typography.titleSmall) },
+                        supportingContent = if (summary.isNotBlank()) ({ Text(summary, style = LegacyTheme.typography.bodySmallMuted) }) else null,
+                        leadingContent = { Icon(dest.icon(), null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) })
+                }
             }
         }
     }
