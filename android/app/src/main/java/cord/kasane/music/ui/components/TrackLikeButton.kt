@@ -1,4 +1,6 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import cord.kasane.studio.compat.*
@@ -33,12 +35,12 @@ fun TrackLikeButton(track: Track, localFavorite: Boolean, onLocalToggle: () -> U
         else if (liked) "Remove YouTube Music like" else "Like on YouTube Music"
     IconButton(modifier = Modifier.semantics { contentDescription = label; stateDescription = if (cloud == null) "Unavailable" else state.name },
         enabled = cloud != null && track.id !in pending, onClick = { if (cloud != null) cloud.toggle(track.id) else onLocalToggle() }) {
-        if (cloud != null && state == CloudLikeState.LOADING) CircularProgressIndicator(Modifier.size(20.dp), color = LegacyTheme.colorScheme.primary, strokeWidth = 2.dp)
+        if (cloud != null && state == CloudLikeState.LOADING) CircularProgressIndicator(Modifier.size(20.dp), color = Studio.colors.sung, strokeWidth = 2.dp)
         else Icon(
             if (unknown) KasaneIcons.QuestionMark else if (cloud != null && state == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled
             else if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
             contentDescription = null,
-            tint = if (liked) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
+            tint = if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
         )
     }
 }

@@ -1,10 +1,12 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
+
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,12 +32,12 @@ fun TrackCard(track: Track, width: Dp, onClick: () -> Unit, modifier: Modifier =
     val entries = rememberTrackMenuEntries(track, onPlay = onClick, onLocalFavorite = onLocalFavorite, localFavorite = localFavorite)
     val source = remember { MutableInteractionSource() }
     Box(modifier.width(width)) {
-        Column(Modifier.fillMaxWidth().pressScale(source).clip(LegacyTheme.shapes.medium)
+        Column(Modifier.fillMaxWidth().pressScale(source).clip(StudioShapes.round12)
             .trackGestures(entries, "Play ${track.title}", onClick, { expanded = true }, source)) {
-            TrackArtwork(track.thumbnailUri, Modifier.size(width), shape = LegacyTheme.shapes.medium)
+            TrackArtwork(track.thumbnailUri, Modifier.size(width), shape = StudioShapes.round12)
             Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = LegacyTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
-            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LegacyTheme.typography.bodySmallMuted,
+                style = Studio.type.title, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
+            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                 modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 2.dp))
         }
         TrackContextMenu(track, expanded, { expanded = false }, onClick, onLocalFavorite = onLocalFavorite, localFavorite = localFavorite)

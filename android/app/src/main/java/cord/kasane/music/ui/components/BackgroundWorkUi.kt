@@ -1,4 +1,6 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.ModalBottomSheet
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
@@ -37,13 +38,13 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     if (state.idle) return
     var details by remember { mutableStateOf(false) }
     TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(KasaneIcons.GraphicEq, null, Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.GraphicEq, null, Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
         Spacer(Modifier.width(6.dp))
         Text(
             formatBackgroundWorkSummary(state),
             maxLines = 1,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
-            style = LegacyTheme.typography.labelMedium,
+            color = Studio.colors.inkSecondary,
+            style = Studio.type.label,
         )
     }
     if (details) BackgroundWorkSheet(state) { details = false }
@@ -53,7 +54,7 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
 internal fun BackgroundWorkSheet(state: BackgroundWorkState, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
+        containerColor = Studio.colors.raised,
     ) {
         Column(
             Modifier
@@ -63,7 +64,7 @@ internal fun BackgroundWorkSheet(state: BackgroundWorkState, onDismiss: () -> Un
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Text("Background activity", style = LegacyTheme.typography.titleLarge)
+            Text("Background activity", style = Studio.type.h2)
             Spacer(Modifier.height(12.dp))
             BackgroundWorkContent(
                 state = state,

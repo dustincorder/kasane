@@ -1,5 +1,8 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
+
 import cord.kasane.ui.settings.SettingsIndex
 import cord.kasane.ui.settings.SettingsPlatform
 import cord.kasane.ui.settings.SettingsTopic
@@ -37,7 +40,6 @@ import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
@@ -125,13 +127,13 @@ fun SettingsScreen(
                 ) {
                     Text(
                         "Settings",
-                        style = LegacyTheme.typography.headlineSmall,
+                        style = Studio.type.h2,
                         modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
                     )
                     SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.forEach { destination ->
                         val active = group == destination
                         Surface(
-                            color = if (active) LegacyTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                            color = if (active) Studio.colors.track else Color.Transparent,
                             shape = RoundedCornerShape(6.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -147,12 +149,12 @@ fun SettingsScreen(
                                     destination.icon(),
                                     contentDescription = null,
                                     modifier = Modifier.size(19.dp),
-                                    tint = if (active) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (active) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
                                 )
                                 Text(
                                     destination.title,
-                                    style = if (active) LegacyTheme.typography.labelLargeEmphasized else LegacyTheme.typography.labelLarge,
-                                    color = if (active) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
+                                    style = if (active) Studio.type.label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else Studio.type.label,
+                                    color = if (active) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
@@ -160,7 +162,7 @@ fun SettingsScreen(
                         }
                     }
                 }
-                cord.kasane.studio.compat.VerticalDivider(color = LegacyTheme.colorScheme.outlineVariant)
+                cord.kasane.studio.compat.VerticalDivider(color = Studio.colors.line)
             }
             Box(Modifier.weight(1f)) {
     when (group) {
@@ -171,14 +173,14 @@ fun SettingsScreen(
                     headlineContent = {
                         Text(
                             signedIn?.identity?.name ?: "Listening as a guest",
-                            style = LegacyTheme.typography.titleSmall,
+                            style = Studio.type.title,
                         )
                     },
                     supportingContent = {
                         Text(
                             if (signedIn != null) "YouTube Music channel connected" else "Sign in to sync your liked songs, playlists, and history",
-                            style = LegacyTheme.typography.bodySmall,
-                            color = LegacyTheme.colorScheme.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = Studio.colors.inkSecondary,
                         )
                     },
                     leadingContent = { AccountAvatar(account, 40.dp) },
@@ -186,11 +188,11 @@ fun SettingsScreen(
                         Icon(
                             KasaneIcons.ChevronRight,
                             contentDescription = null,
-                            tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                            tint = Studio.colors.inkSecondary,
                         )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clip(LegacyTheme.shapes.small).clickable(onClick = onAccount),
+                    modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onAccount),
                 )
             }
 
@@ -200,7 +202,7 @@ fun SettingsScreen(
             if (app.connect != null || app.connectError != null) {
                 SettingsSection("Devices") {
                     ListItem(
-                        headlineContent = { Text("Kasane Connect", style = LegacyTheme.typography.titleSmall) },
+                        headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
                         supportingContent = {
                             Text(
                                 when {
@@ -208,22 +210,22 @@ fun SettingsScreen(
                                     prefs.connectEnabled -> "On · ${app.connect.identity.deviceName}"
                                     else -> "Off"
                                 },
-                                style = LegacyTheme.typography.bodySmall,
-                                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                                style = Studio.type.small,
+                                color = Studio.colors.inkSecondary,
                             )
                         },
                         leadingContent = {
-                            Icon(KasaneIcons.Devices, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Devices, null, tint = Studio.colors.inkSecondary)
                         },
                         trailingContent = {
                             Icon(
                                 KasaneIcons.ChevronRight,
                                 contentDescription = null,
-                                tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                                tint = Studio.colors.inkSecondary,
                             )
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clip(LegacyTheme.shapes.small).clickable(onClick = onConnect),
+                        modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onConnect),
                     )
                 }
             }
@@ -316,23 +318,23 @@ fun SettingsScreen(
             SettingsSection("Library & storage") {
                 val fmt = DesktopOffline::formatBytes
                 ListItem(
-                    headlineContent = { Text("Saved music", style = LegacyTheme.typography.titleSmall) },
+                    headlineContent = { Text("Saved music", style = Studio.type.title) },
                     supportingContent = {
                         Text(
                             buildString {
                                 append("${usage.savedCount} saved · ${fmt(usage.savedBytes)}")
                                 if (activeDownloads > 0) append(" · $activeDownloads downloading")
                             },
-                            style = LegacyTheme.typography.bodySmall,
-                            color = LegacyTheme.colorScheme.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = Studio.colors.inkSecondary,
                         )
                     },
                     leadingContent = {
-                        Icon(KasaneIcons.DownloadDone, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.DownloadDone, null, tint = Studio.colors.inkSecondary)
                     },
                     trailingContent = if (onManageSaved != null) {
                         {
-                            FilledTonalButton(onClick = onManageSaved, shape = LegacyTheme.shapes.small) {
+                            FilledTonalButton(onClick = onManageSaved, shape = StudioShapes.round8) {
                                 Text("Manage")
                             }
                         }
@@ -357,11 +359,11 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Temporary cache", style = LegacyTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
                         Text(
                             "${fmt(usage.tempBytes)} of ${fmt(usage.tempLimitBytes)}",
-                            style = LegacyTheme.typography.bodySmall,
-                            color = LegacyTheme.colorScheme.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = Studio.colors.inkSecondary,
                         )
                     }
                     cord.kasane.ui.components.KasaneWavyProgressIndicator(
@@ -371,8 +373,8 @@ fun SettingsScreen(
                     if (prefs.cacheEnabled) {
                         Text(
                             "Maximum cache size",
-                            style = LegacyTheme.typography.labelLarge,
-                            color = LegacyTheme.colorScheme.onSurfaceVariant,
+                            style = Studio.type.label,
+                            color = Studio.colors.inkSecondary,
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -390,12 +392,12 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() },
-                            shape = LegacyTheme.shapes.small,
+                            shape = StudioShapes.round8,
                         ) { Text("Clear cache") }
                         if (activeDownloads > 0) {
                             OutlinedButton(
                                 onClick = { app.offline.cancelAll() },
-                                shape = LegacyTheme.shapes.small,
+                                shape = StudioShapes.round8,
                             ) { Text("Cancel downloads") }
                         }
                     }
@@ -476,17 +478,17 @@ fun SettingsScreen(
             SettingsSection("Kasane") {
                 val updateState by app.updates.state.collectAsState()
                 ListItem(
-                    headlineContent = { Text(cord.kasane.desktop.BuildInfo.appName, style = LegacyTheme.typography.titleSmall) },
+                    headlineContent = { Text(cord.kasane.desktop.BuildInfo.appName, style = Studio.type.title) },
                     supportingContent = {
                         Text(
                             "${cord.kasane.desktop.BuildInfo.version} · Desktop" +
                                 if (cord.kasane.desktop.BuildInfo.isNightly) " · Nightly" else "",
-                            style = LegacyTheme.typography.bodySmall,
-                            color = LegacyTheme.colorScheme.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = Studio.colors.inkSecondary,
                         )
                     },
                     leadingContent = {
-                        Icon(KasaneIcons.Info, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.Info, null, tint = Studio.colors.inkSecondary)
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
@@ -555,7 +557,7 @@ private fun SettingsRootList(
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
             Text(
                 "Settings",
-                style = LegacyTheme.typography.headlineSmall,
+                style = Studio.type.h2,
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
@@ -565,39 +567,39 @@ private fun SettingsRootList(
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             cord.kasane.studio.components.StudioSearchField(query, { query = it }, "Search settings", Modifier.padding(bottom = 12.dp), clearLabel = "Clear search")
-            if (query.isNotBlank() && results.isEmpty()) Text("No settings match \"${query.trim()}\"", Modifier.padding(8.dp), style = LegacyTheme.typography.bodyMediumMuted)
+            if (query.isNotBlank() && results.isEmpty()) Text("No settings match \"${query.trim()}\"", Modifier.padding(8.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
             val rows: List<Pair<SettingsTopic, Pair<String, String>>> =
                 if (query.isNotBlank()) results.map { it.topic to (it.title to it.topic.title) }
                 else SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.map { it to (it.title to summaries.getValue(it)) }
             if (rows.isNotEmpty()) Surface(
-                color = LegacyTheme.colorScheme.surfaceContainerLow,
-                shape = LegacyTheme.shapes.large,
+                color = Studio.colors.raised,
+                shape = StudioShapes.round16,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
             ) {
                 Column(Modifier.padding(vertical = 4.dp)) {
                     rows.forEachIndexed { idx, (dest, texts) ->
                         if (idx > 0) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
-                                color = LegacyTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                color = Studio.colors.line.copy(alpha = 0.6f),
                             )
                         }
                         ListItem(
-                            headlineContent = { Text(texts.first, style = LegacyTheme.typography.titleSmall) },
+                            headlineContent = { Text(texts.first, style = Studio.type.title) },
                             supportingContent = {
                                 Text(
                                     texts.second,
-                                    style = LegacyTheme.typography.bodySmall,
-                                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                                    style = Studio.type.small,
+                                    color = Studio.colors.inkSecondary,
                                 )
                             },
                             leadingContent = {
-                                Icon(dest.icon(), null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Icon(dest.icon(), null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                             },
                             trailingContent = {
-                                Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier
@@ -628,7 +630,7 @@ private fun SettingsSubScreen(
             SubScreenHeader(group.title, onBack)
         } else {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
-                Text(group.title, style = LegacyTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
+                Text(group.title, style = Studio.type.h2, modifier = Modifier.padding(start = 4.dp))
             }
         }
         Column(
@@ -636,13 +638,13 @@ private fun SettingsSubScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Surface(
-                color = LegacyTheme.colorScheme.surfaceContainerLow,
-                shape = LegacyTheme.shapes.large,
+                color = Studio.colors.raised,
+                shape = StudioShapes.round16,
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp)
-                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
             ) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
             }
@@ -655,7 +657,7 @@ private fun SettingsSubScreen(
 private fun SectionRule() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        color = LegacyTheme.colorScheme.outlineVariant,
+        color = Studio.colors.line,
     )
 }
 
@@ -677,16 +679,16 @@ internal fun DiagnosticsSection(app: DesktopApp) {
 
     if (diag.pendingCrashes > 0) {
         ListItem(
-            headlineContent = { Text("Kasane quit unexpectedly last time", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Kasane quit unexpectedly last time", style = Studio.type.title) },
             supportingContent = {
                 Text(
                     "A crash report is saved on this device — send it or include it in an export.",
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.Warning, null, tint = LegacyTheme.colorScheme.error)
+                Icon(KasaneIcons.Warning, null, tint = Studio.colors.error)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
@@ -713,19 +715,19 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     ) { app.diagnostics.setAnalyticsEnabled(!diag.analyticsEnabled) }
 
     ListItem(
-        headlineContent = { Text("Export diagnostics", style = LegacyTheme.typography.titleSmall) },
+        headlineContent = { Text("Export diagnostics", style = Studio.type.title) },
         supportingContent = {
             Text(
                 "Logs, crash reports and settings as a zip — personal data is removed",
-                style = LegacyTheme.typography.bodySmall,
-                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.small,
+                color = Studio.colors.inkSecondary,
             )
         },
         leadingContent = {
-            Icon(KasaneIcons.Download, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.Download, null, tint = Studio.colors.inkSecondary)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(LegacyTheme.shapes.small).clickable {
+        modifier = Modifier.clip(StudioShapes.round8).clickable {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 val xdgDownload = runCatching {
                     ProcessBuilder("xdg-user-dir", "DOWNLOAD").start()
@@ -745,36 +747,36 @@ internal fun DiagnosticsSection(app: DesktopApp) {
 
     if (diag.diagnosticsEnabled && diag.dsnConfigured) {
         ListItem(
-            headlineContent = { Text("Send diagnostics", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Send diagnostics", style = Studio.type.title) },
             supportingContent = {
                 Text(
                     "Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.Upload, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.Upload, null, tint = Studio.colors.inkSecondary)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clip(LegacyTheme.shapes.small).clickable {
+            modifier = Modifier.clip(StudioShapes.round8).clickable {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
             },
         )
         ListItem(
-            headlineContent = { Text("Send logs to GlitchTip", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Send logs to GlitchTip", style = Studio.type.title) },
             supportingContent = {
                 Text(
                     "Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.Upload, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.Upload, null, tint = Studio.colors.inkSecondary)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clip(LegacyTheme.shapes.small).clickable {
+            modifier = Modifier.clip(StudioShapes.round8).clickable {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     app.diagnostics.sendLogs()
                     app.diagnostics.uiState.value.lastSendResult?.let { app.player.notify(it) }
@@ -784,47 +786,47 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     } else if (diag.diagnosticsEnabled) {
         Text(
             "Direct crash upload is not configured in this build — use Export diagnostics above to save a redacted .zip bundle.",
-            style = LegacyTheme.typography.bodySmall,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
+            style = Studio.type.small,
+            color = Studio.colors.inkSecondary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }
 
     if (cord.kasane.desktop.BuildInfo.isNightly) {
         ListItem(
-            headlineContent = { Text("Preview bundle contents", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Preview bundle contents", style = Studio.type.title) },
             supportingContent = {
                 Text(
                     "See exactly what an exported bundle contains — sensitive data already removed",
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.FileSearch, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.FileSearch, null, tint = Studio.colors.inkSecondary)
             },
             trailingContent = {
-                Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clip(LegacyTheme.shapes.small).clickable { previewOpen = true },
+            modifier = Modifier.clip(StudioShapes.round8).clickable { previewOpen = true },
         )
     }
 
     ListItem(
-        headlineContent = { Text("Delete local diagnostics", style = LegacyTheme.typography.titleSmall) },
+        headlineContent = { Text("Delete local diagnostics", style = Studio.type.title) },
         supportingContent = {
             Text(
                 "Remove every log and crash report stored on this device",
-                style = LegacyTheme.typography.bodySmall,
-                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.small,
+                color = Studio.colors.inkSecondary,
             )
         },
         leadingContent = {
-            Icon(KasaneIcons.Delete, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.Delete, null, tint = Studio.colors.inkSecondary)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(LegacyTheme.shapes.small).clickable {
+        modifier = Modifier.clip(StudioShapes.round8).clickable {
             app.diagnostics.deleteAll()
             app.player.notify("Local diagnostics deleted")
         },
@@ -847,23 +849,23 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
             Column(Modifier.height(320.dp).width(420.dp)) {
                 Text(
                     "Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                 )
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.fillMaxWidth()) {
                     items(files) { f ->
                         ListItem(
-                            headlineContent = { Text(f.name, style = LegacyTheme.typography.bodyMedium) },
+                            headlineContent = { Text(f.name, style = Studio.type.body) },
                             supportingContent = {
                                 Text(
                                     if (f.sizeBytes >= 0) DesktopOffline.formatBytes(f.sizeBytes) else "generated at export",
-                                    style = LegacyTheme.typography.bodySmall,
-                                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                                    style = Studio.type.small,
+                                    color = Studio.colors.inkSecondary,
                                 )
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clip(LegacyTheme.shapes.small)
+                            modifier = Modifier.clip(StudioShapes.round8)
                                 .clickable { entry = f.name },
                         )
                     }
@@ -875,11 +877,11 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
     entry?.let { name ->
         AlertDialog(
             onDismissRequest = { entry = null },
-            title = { Text(name, style = LegacyTheme.typography.titleSmall) },
+            title = { Text(name, style = Studio.type.title) },
             text = {
                 Text(
                     app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
-                    style = LegacyTheme.typography.bodySmall,
+                    style = Studio.type.small,
                     modifier = Modifier.height(320.dp).width(420.dp).verticalScroll(rememberScrollState()),
                 )
             },
@@ -894,11 +896,11 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
     var value by remember(scale) { mutableStateOf(scale) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Interface scale", style = LegacyTheme.typography.titleSmall)
+            Text("Interface scale", style = Studio.type.title)
             Text(
                 "Ctrl + / Ctrl − to adjust · Ctrl + 0 to reset",
-                style = LegacyTheme.typography.bodySmall,
-                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.small,
+                color = Studio.colors.inkSecondary,
             )
         }
         Row(
@@ -915,7 +917,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
             )
             Text(
                 "${(value * 100).roundToInt()}%",
-                style = LegacyTheme.typography.labelLarge,
+                style = Studio.type.label,
                 textAlign = TextAlign.End,
                 modifier = Modifier.width(48.dp),
             )
@@ -947,11 +949,11 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
         }
     }
     ListItem(
-        headlineContent = { Text("Updates", style = LegacyTheme.typography.titleSmall) },
+        headlineContent = { Text("Updates", style = Studio.type.title) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(supporting, style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant)
+                Text(supporting, style = Studio.type.small,
+                    color = Studio.colors.inkSecondary)
                 if (state is cord.kasane.desktop.update.DesktopUpdates.State.Downloading && state.totalBytes > 0)
                     LinearProgressIndicator(
                         progress = { state.doneBytes.toFloat() / state.totalBytes },
@@ -965,7 +967,7 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
                     TextButton(
                         shape = KasaneButtonShape,
                         onClick = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) } },
-                        colors = ButtonDefaults.textButtonColors(contentColor = LegacyTheme.colorScheme.onSurfaceVariant),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Studio.colors.inkSecondary),
                     ) { Text("View on GitHub") }
                 }
             }

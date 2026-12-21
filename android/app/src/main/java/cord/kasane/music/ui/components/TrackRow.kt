@@ -1,4 +1,7 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -48,14 +51,14 @@ fun TrackRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val offline = LocalOfflineBadges.current[track.id]
     val entries = rememberTrackMenuEntries(track, onClick, onPlayNext, onAddToQueue, onToggleFavorite, isFavorite, extraMenu)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(if (menuExpanded) colors.surfaceContainerHighest else Color.Transparent)
+            .background(if (menuExpanded) colors.track else Color.Transparent)
             .trackGestures(entries, "Play ${track.title}", onClick, { menuExpanded = true })
             .padding(start = if (leading == null) 16.dp else 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -64,24 +67,24 @@ fun TrackRow(
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             TrackArtwork(track.thumbnailUri, Modifier.fillMaxSize())
             if (isLoading || isPlaying) Box(
-                Modifier.fillMaxSize().clip(LegacyTheme.shapes.small).background(Color.Black.copy(alpha = 0.55f)),
+                Modifier.fillMaxSize().clip(StudioShapes.round8).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center
             ) {
-                if (isLoading) CircularProgressIndicator(color = colors.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(22.dp))
+                if (isLoading) CircularProgressIndicator(color = colors.sung, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                else Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.sung, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = LegacyTheme.typography.titleSmall,
-                color = if (isPlaying || isLoading) colors.primary else colors.onBackground,
+            Text(track.title, style = Studio.type.title,
+                color = if (isPlaying || isLoading) colors.sung else colors.inkPrimary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (offline != null) OfflineBadgeIcon(offline)
                 Text(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() },
                         track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
-                    style = LegacyTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    style = Studio.type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (showLike && (onToggleFavorite != null || LocalCloudLikes.current != null)) {
@@ -90,7 +93,7 @@ fun TrackRow(
         if (showMenuButton) Box {
             // A 20dp glyph inside the standard 48dp touch target: compact to look at, comfortable to hit.
             IconButton(onClick = { menuExpanded = true }) {
-                Icon(KasaneIcons.MoreVert, "More options for ${track.title}", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Icon(KasaneIcons.MoreVert, "More options for ${track.title}", tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
             }
             TrackContextMenu(track, menuExpanded, { menuExpanded = false }, onClick,
                 onPlayNext, onAddToQueue, onToggleFavorite, isFavorite, extraMenu)

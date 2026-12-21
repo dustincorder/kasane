@@ -1,8 +1,9 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.ModalBottomSheet
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.rememberModalBottomSheetState
@@ -26,7 +27,7 @@ fun QueueSheet(
     onDismiss: () -> Unit,
     trackMood: ((String) -> MoodVector?)? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LegacyTheme.colorScheme.surface,
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Studio.colors.ground,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         QueueContent(state, onPlayIndex, onMove, onRemove, trackMood = trackMood)
     }
@@ -51,7 +52,7 @@ fun QueueContent(
 @Composable
 fun QueuePreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.surface) {
+        Surface(color = Studio.colors.ground) {
             val tracks = listOf("Intro", "Midnight City Lights", "Subway Melancholy with a very long title that has to truncate", "Synthetic Dawn", "Neon Drift", "Echoes").mapIndexed { i, t -> Track("track$i", t, "Artist $i", durationSeconds = 180.0 + i * 7) }
             QueueContent(PlaybackUiState(currentTrack = tracks[2], queue = tracks, queueIndex = 2, isPlaying = true, upcomingOrder = listOf(3, 4, 5)), {}, { _, _ -> }, {})
         }

@@ -1,5 +1,8 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
+
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -16,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
@@ -61,12 +63,12 @@ fun ConnectDevicesContent(
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Surface(
-                color = if (enabled) LegacyTheme.colorScheme.secondaryContainer else LegacyTheme.colorScheme.surfaceContainerHigh,
-                shape = LegacyTheme.shapes.medium,
+                color = if (enabled) Studio.colors.control else Studio.colors.control,
+                shape = StudioShapes.round12,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .clip(LegacyTheme.shapes.medium)
+                    .clip(StudioShapes.round12)
                     .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange),
             ) {
                 Row(
@@ -77,13 +79,13 @@ fun ConnectDevicesContent(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             "Use Kasane Connect",
-                            style = LegacyTheme.typography.titleMedium,
-                            color = if (enabled) LegacyTheme.colorScheme.onSecondaryContainer else LegacyTheme.colorScheme.onSurface,
+                            style = Studio.type.title,
+                            color = if (enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary,
                         )
                         Text(
                             "Control and move playback on the same network · This device: ${actions.localName}",
-                            style = LegacyTheme.typography.bodySmall,
-                            color = if (enabled) LegacyTheme.colorScheme.onSecondaryContainer else LegacyTheme.colorScheme.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = if (enabled) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
                         )
                     }
                     cord.kasane.ui.components.KasaneSwitch(checked = enabled, onCheckedChange = null)
@@ -96,7 +98,7 @@ fun ConnectDevicesContent(
             items(paired, key = { "p:" + it.id }) { d ->
                 DeviceRow(d, modifier = Modifier.padding(horizontal = 4.dp), trailing = { TextButton(shape = KasaneButtonShape, onClick = { forgetting = d }) { Text("Forget") } })
             }
-            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = LegacyTheme.colorScheme.outlineVariant) }
+            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Studio.colors.line) }
             item { Header("Available on this network") }
             if (nearby.isEmpty()) item { Hint("Open Kasane on the other device and keep it on the same network.") }
             items(nearby, key = { "n:" + (it.id ?: it.addr ?: it.name) }) { d ->
@@ -105,11 +107,11 @@ fun ConnectDevicesContent(
                         enabled = d.state == DeviceState.AVAILABLE) { Text(if (d.state == DeviceState.PAIRING) "Pairing…" else "Pair") }
                 })
             }
-            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = LegacyTheme.colorScheme.outlineVariant) }
+            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Studio.colors.line) }
             item { Header("Pair manually") }
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Enter another device's IP address if multicast discovery is blocked on your network.", style = LegacyTheme.typography.bodySmallMuted)
+                    Text("Enter another device's IP address if multicast discovery is blocked on your network.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                     Row(
                         Modifier.widthIn(max = 420.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -120,13 +122,13 @@ fun ConnectDevicesContent(
                             onValueChange = { manual = it },
                             placeholder = { Text("10.0.0.5") },
                             singleLine = true,
-                            shape = LegacyTheme.shapes.small,
+                            shape = StudioShapes.round8,
                             modifier = Modifier.weight(1f),
                         )
                         FilledTonalButton(
                             onClick = { actions.pair(manual.trim()); manual = "" },
                             enabled = manual.isNotBlank(),
-                            shape = LegacyTheme.shapes.small,
+                            shape = StudioShapes.round8,
                         ) { Text("Pair") }
                     }
                 }
@@ -141,7 +143,7 @@ fun ConnectDevicesContent(
     }
 }
 
-@Composable private fun Header(text: String) = Text(text, style = LegacyTheme.typography.labelLarge,
-    color = LegacyTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
-@Composable private fun Hint(text: String) = Text(text, style = LegacyTheme.typography.bodySmallMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+@Composable private fun Header(text: String) = Text(text, style = Studio.type.label,
+    color = Studio.colors.sung, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
+@Composable private fun Hint(text: String) = Text(text, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
 

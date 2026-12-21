@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.theme.Studio
+
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +13,6 @@ import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
@@ -32,17 +33,17 @@ fun UpdateSection(updates: AndroidUpdates) {
     val state by updates.state.collectAsState()
     Column {
         ListItem(
-            headlineContent = { Text("Version", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Version", style = Studio.type.title) },
             supportingContent = {
                 val buildBadge = if (cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER > 0)
                     " #${cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER}" else ""
                 Text(
                     "${cord.kasane.music.BuildConfig.VERSION_NAME}$buildBadge · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
-                    style = LegacyTheme.typography.bodySmallMuted)
+                    style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         ListItem(
-            headlineContent = { Text("Check for updates", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Check for updates", style = Studio.type.title) },
             supportingContent = { Text(when (val s = state) {
                 AndroidUpdates.State.Idle -> "GitHub releases"
                 AndroidUpdates.State.Checking -> "Checking…"
@@ -52,7 +53,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                 is AndroidUpdates.State.Downloading ->
                     if (s.totalBytes > 0) "Downloading… ${(s.doneBytes * 100 / s.totalBytes).toInt()}%" else "Downloading…"
                 is AndroidUpdates.State.ReadyToInstall -> "Ready to install: ${s.release.name}"
-            }, style = LegacyTheme.typography.bodySmallMuted) },
+            }, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
             trailingContent = {
                 when (val s = state) {
                     is AndroidUpdates.State.Downloading ->
@@ -84,7 +85,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                 }
                 if (available.asset == null)
                     Text("No Android package attached to this release.",
-                        style = LegacyTheme.typography.bodySmallMuted)
+                        style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                 TextButton(shape = KasaneButtonShape, onClick = { runCatching { uriHandler.openUri(available.release.htmlUrl) } }) { Text("View on GitHub") }
             }
         },

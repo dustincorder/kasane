@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.theme.Studio
+
 import cord.kasane.ui.components.KasaneButton as Button
 
 import androidx.compose.foundation.horizontalScroll
@@ -140,8 +142,8 @@ private fun ColumnScope.WelcomeStepActions(
                         cord.kasane.music.auth.SignInPhase.VALIDATING -> "Checking your YouTube Music account…"
                         else -> "Finish sign-in in the YouTube Music window…"
                     },
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
@@ -163,7 +165,7 @@ private fun ColumnScope.WelcomeStepActions(
                 }
                 Text(
                     "You can connect or switch accounts anytime in Profile.",
-                    style = LegacyTheme.typography.bodySmallMuted,
+                    style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }

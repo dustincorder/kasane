@@ -1,4 +1,7 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -22,7 +25,6 @@ import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Slider
 import cord.kasane.studio.compat.Surface
@@ -62,13 +64,13 @@ fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
     Box {
         IconButton(onClick = { open = true }) {
             Icon(KasaneIcons.Devices, if (name != null) "Playing on $name" else "Connect to a device",
-                tint = if (name != null) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant)
+                tint = if (name != null) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
         }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            shape = LegacyTheme.shapes.medium,
-            containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+            shape = StudioShapes.round12,
+            containerColor = Studio.colors.control,
         ) {
             ConnectPanel(app, remote, onAddDevice = { open = false; onAddDevice() }, onPicked = { open = false })
         }
@@ -87,16 +89,16 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
     val online = devices.filter { it.trusted && it.id != null && it.id in states }
     val current = target?.let { id -> online.firstOrNull { it.id == id } }
     Column(Modifier.width(340.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Text("Connect", style = LegacyTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
-        Surface(shape = LegacyTheme.shapes.large, color = LegacyTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+        Text("Connect", style = Studio.type.title, modifier = Modifier.padding(bottom = 8.dp))
+        Surface(shape = StudioShapes.round16, color = Studio.colors.track, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(current?.name ?: "${remote.manager.localDeviceName} (this computer)", style = LegacyTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(current?.name ?: "${remote.manager.localDeviceName} (this computer)", style = Studio.type.title, fontWeight = FontWeight.SemiBold)
                         val line = if (current != null) states[current.id]?.track?.let { "${it.title} — ${it.artist}" } else local.current?.let { "${it.title} — ${it.artist}" }
-                        Text(line ?: "Ready", style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(line ?: "Ready", style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(deviceIcon(current?.platform ?: "linux"), null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
+                    Icon(deviceIcon(current?.platform ?: "linux"), null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(28.dp))
                 }
                 var dragged by remember(target) { mutableStateOf<Float?>(null) }
                 // Remote volume applies live during the drag — coalesced so the wire is not flooded.
@@ -104,7 +106,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                 val volume = dragged ?: if (current != null) states[current.id]?.volume ?: 1f else local.volume
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -112,8 +114,8 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                         onValueChangeFinished = { if (current != null) dragged?.let(remote::setVolume); dragged = null },
                         modifier = Modifier.weight(1f),
                     )
-                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
-                    Text("${(volume * 100).toInt()}%", style = LegacyTheme.typography.labelLarge, modifier = Modifier.width(42.dp))
+                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
+                    Text("${(volume * 100).toInt()}%", style = Studio.type.label, modifier = Modifier.width(42.dp))
                 }
             }
         }
@@ -125,8 +127,8 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                 onForget = { app.scope.launchCatching { d.id?.let { remote.manager.unpair(it) } } }) { remote.transferTo(d.id); onPicked() }
         }
         if (online.isEmpty()) Text("No other devices are online. Open Kasane on a paired phone, tablet or computer on this network.",
-            style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
-        error?.let { Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error) }
+            style = Studio.type.small, color = Studio.colors.inkSecondary, modifier = Modifier.padding(vertical = 8.dp))
+        error?.let { Text(it, style = Studio.type.small, color = Studio.colors.error) }
         TextButton(shape = KasaneButtonShape, onClick = onAddDevice) { Text("Add a device…") }
     }
 }
@@ -135,14 +137,14 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
 private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: Boolean,
     onDisconnect: (() -> Unit)? = null, onForget: (() -> Unit)? = null, onClick: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clip(LegacyTheme.shapes.medium).clickable(enabled = !busy, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().clip(StudioShapes.round12).clickable(enabled = !busy, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(deviceIcon(platform), null)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, style = LegacyTheme.typography.bodyMedium)
+            Text(name, style = Studio.type.body)
             val line = if (busy) "Moving playback…" else subtitle
-            if (line != null) Text(line, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (line != null) Text(line, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onDisconnect != null || onForget != null) Box {
             IconButton(onClick = { menu = true }) { Icon(KasaneIcons.MoreVert, "Device options") }
@@ -160,7 +162,7 @@ fun ConnectSettings(app: DesktopApp) {
     val connect = app.connect
     val prefs by app.settings.prefs.collectAsState()
     if (connect == null) {
-        Text("Kasane Connect could not start: ${app.connectError}", color = LegacyTheme.colorScheme.error, style = LegacyTheme.typography.bodyMedium)
+        Text("Kasane Connect could not start: ${app.connectError}", color = Studio.colors.error, style = Studio.type.body)
         return
     }
     val devices by connect.manager.devices.collectAsState()
@@ -175,7 +177,7 @@ fun ConnectSettings(app: DesktopApp) {
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
         // The list scrolls with the settings page, so it gets a fixed viewport instead of an unbounded height.
         ConnectDevicesContent(devices, prefs.connectEnabled, { app.setConnectEnabled(it) }, actions, Modifier.weight(1f))
-        error?.let { Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error) }
+        error?.let { Text(it, style = Studio.type.small, color = Studio.colors.error) }
     }
 }
 

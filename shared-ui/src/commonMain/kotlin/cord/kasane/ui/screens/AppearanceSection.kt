@@ -1,4 +1,6 @@
 package cord.kasane.ui.screens
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
@@ -26,7 +28,6 @@ import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.SegmentedButton
 import cord.kasane.studio.compat.SegmentedButtonDefaults
 import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
@@ -63,8 +64,8 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
     Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
         Text(
             title,
-            style = LegacyTheme.typography.labelLarge,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
+            style = Studio.type.label,
+            color = Studio.colors.inkSecondary,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
         )
         content()
@@ -99,7 +100,7 @@ fun AppearanceSection(
     val body: @Composable ColumnScope.() -> Unit = {
         val isPresetMatch = source == AccentSource.MANUAL && AccentPresets.any { it.second.toArgbInt() == accent.toArgbInt() }
         var customOpen by remember { mutableStateOf(source == AccentSource.MANUAL && !isPresetMatch) }
-        val colors = LegacyTheme.colorScheme
+        val colors = Studio.colors
 
         Column(
             Modifier
@@ -117,14 +118,14 @@ fun AppearanceSection(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Theme", style = LegacyTheme.typography.titleSmall)
-                            Text("Follow system appearance or stay in light or dark mode.", style = LegacyTheme.typography.bodySmallMuted)
+                            Text("Theme", style = Studio.type.title)
+                            Text("Follow system appearance or stay in light or dark mode.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                         }
                         ThemeSegmentedControl(mode, onMode, Modifier.width(276.dp))
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Theme", style = LegacyTheme.typography.titleSmall)
+                        Text("Theme", style = Studio.type.title)
                         ThemeSegmentedControl(mode, onMode, Modifier.widthIn(max = 340.dp).fillMaxWidth())
                     }
                 }
@@ -138,13 +139,13 @@ fun AppearanceSection(
                 )
             }
 
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Accent color", style = LegacyTheme.typography.titleSmall)
+                    Text("Accent color", style = Studio.type.title)
                     if (automaticHint.isNotBlank()) {
-                        Text(automaticHint, style = LegacyTheme.typography.bodySmallMuted)
+                        Text(automaticHint, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                     }
                 }
 
@@ -196,8 +197,8 @@ fun AppearanceSection(
                             Modifier
                                 .size(38.dp)
                                 .then(
-                                    if (selected) Modifier.border(2.dp, colors.onSurface, CircleShape).padding(3.dp)
-                                    else Modifier.border(1.dp, colors.outlineVariant, CircleShape)
+                                    if (selected) Modifier.border(2.dp, colors.inkPrimary, CircleShape).padding(3.dp)
+                                    else Modifier.border(1.dp, colors.line, CircleShape)
                                 )
                                 .clip(CircleShape)
                                 .background(color)
@@ -237,9 +238,9 @@ fun AppearanceSection(
                                     .size(28.dp)
                                     .clip(CircleShape)
                                     .background(customPreview)
-                                    .border(1.dp, colors.outlineVariant, CircleShape),
+                                    .border(1.dp, colors.line, CircleShape),
                             )
-                            Text("Hue", style = LegacyTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                            Text("Hue", style = Studio.type.label, color = colors.inkSecondary, modifier = Modifier.width(56.dp))
                             KasaneSlider(
                                 value = hue,
                                 onValueChange = {
@@ -256,7 +257,7 @@ fun AppearanceSection(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Spacer(Modifier.size(28.dp))
-                            Text("Chroma", style = LegacyTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                            Text("Chroma", style = Studio.type.label, color = colors.inkSecondary, modifier = Modifier.width(56.dp))
                             KasaneSlider(
                                 value = sat,
                                 onValueChange = {
@@ -273,7 +274,7 @@ fun AppearanceSection(
             }
 
             if (onMonetStyle != null) {
-                HorizontalDivider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.line)
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -282,18 +283,18 @@ fun AppearanceSection(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Monet palette style", style = LegacyTheme.typography.titleSmall)
-                            Text(monetStyle.summary, style = LegacyTheme.typography.bodySmallMuted)
+                            Text("Monet palette style", style = Studio.type.title)
+                            Text(monetStyle.summary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                         }
                         // Live active palette swatch pill
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, colors.outlineVariant, RoundedCornerShape(10.dp))
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
                                 .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            listOf(colors.primary, colors.primaryContainer, colors.secondaryContainer, colors.tertiaryContainer).forEach { swatch ->
+                            listOf(colors.sung, colors.wipeTint, colors.control, colors.voice2.copy(alpha = 0.18f)).forEach { swatch ->
                                 Box(Modifier.size(16.dp).clip(RoundedCornerShape(5.dp)).background(swatch))
                             }
                         }
@@ -324,7 +325,7 @@ fun AppearanceSection(
             }
 
             if (extra != null) {
-                HorizontalDivider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.line)
                 extra.invoke(this)
             }
         }

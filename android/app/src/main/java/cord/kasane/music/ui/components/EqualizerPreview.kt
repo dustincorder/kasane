@@ -1,10 +1,11 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -20,9 +21,9 @@ import cord.kasane.ui.screens.EqualizerSection
 fun EqualizerPreview() {
     KasaneTheme(dynamicColor = false) {
         var settings by remember { mutableStateOf(EqualizerSettings(true, EqualizerPreset.BASS.gains)) }
-        Column(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.background)
+        Column(Modifier.fillMaxSize().background(Studio.colors.ground)
             .verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text("Sound", style = LegacyTheme.typography.headlineSmall, color = LegacyTheme.colorScheme.onSurface)
+            Text("Sound", style = Studio.type.h2, color = Studio.colors.inkPrimary)
             var presets by remember { mutableStateOf(listOf(cord.kasane.music.audio.SavedEqualizerPreset("Headphones", settings))) }
             EqualizerSection(settings, { settings = it }, presets, { presets = it }, onImport = {}, onExport = {})
         }

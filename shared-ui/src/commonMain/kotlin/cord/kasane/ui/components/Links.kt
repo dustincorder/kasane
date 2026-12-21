@@ -1,6 +1,7 @@
 package cord.kasane.ui.components
 
-import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -9,7 +10,7 @@ import androidx.compose.ui.text.style.TextDecoration
 /** Link look from the design system: plain at rest, `onSurface` (underlined where hover exists) on hover, focus and press. */
 @Composable
 fun kasaneLinkStyles(): TextLinkStyles {
-    val onSurface = LegacyTheme.colorScheme.onSurface
+    val onSurface = Studio.colors.inkPrimary
     val active = SpanStyle(color = onSurface, textDecoration = TextDecoration.Underline)
     return TextLinkStyles(
         style = SpanStyle(textDecoration = TextDecoration.None),

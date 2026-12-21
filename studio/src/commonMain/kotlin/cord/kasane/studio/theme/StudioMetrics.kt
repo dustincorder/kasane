@@ -17,6 +17,11 @@ object StudioShapes {
     val menu = 14.dp
     val sheetTop = 24.dp
     val segmented = 12.dp
+    val round4 = RoundedCornerShape(4.dp)
+    val round8 = RoundedCornerShape(8.dp)
+    val round12 = RoundedCornerShape(12.dp)
+    val round16 = RoundedCornerShape(16.dp)
+    val round24 = RoundedCornerShape(24.dp)
     val capsule = RoundedCornerShape(percent = 50)
     val circle = CircleShape
     /** Button radius scales with height: 14 dp at 44 dp. */

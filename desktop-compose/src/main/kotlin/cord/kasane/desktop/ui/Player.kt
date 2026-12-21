@@ -1,4 +1,7 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -53,7 +56,6 @@ import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.LocalMinimumInteractiveComponentSize
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Text
@@ -110,7 +112,7 @@ private fun SeekBar(
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val duration = state.durationSec.coerceAtLeast(0.0)
-    val textStyle = if (compact) LegacyTheme.typography.labelSmall else LegacyTheme.typography.labelMedium
+    val textStyle = if (compact) Studio.type.tiny else Studio.type.label
     val timeWidth = if (compact) 40.dp else 44.dp
     Row(
         modifier = modifier,
@@ -120,7 +122,7 @@ private fun SeekBar(
         Text(
             formatTime(dragging?.toDouble() ?: state.positionSec),
             style = textStyle,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
+            color = Studio.colors.inkSecondary,
             textAlign = TextAlign.End,
             modifier = Modifier.width(timeWidth),
         )
@@ -137,7 +139,7 @@ private fun SeekBar(
         Text(
             formatTime(duration),
             style = textStyle,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
+            color = Studio.colors.inkSecondary,
             textAlign = TextAlign.Start,
             modifier = Modifier.width(timeWidth),
         )
@@ -168,7 +170,7 @@ private fun TransportButtons(
                     KasaneIcons.Shuffle,
                     if (state.shuffle) "Shuffle on" else "Shuffle off",
                     modifier = Modifier.size(sideIconSize),
-                    tint = if (state.shuffle) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
+                    tint = if (state.shuffle) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
                 )
             }
         }
@@ -197,7 +199,7 @@ private fun TransportButtons(
                     if (state.repeat == RepeatMode.ONE) KasaneIcons.RepeatOne else KasaneIcons.Repeat,
                     "Repeat ${state.repeat.name.lowercase()}",
                     modifier = Modifier.size(sideIconSize),
-                    tint = if (state.repeat != RepeatMode.OFF) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
+                    tint = if (state.repeat != RepeatMode.OFF) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
                 )
             }
         }
@@ -222,9 +224,9 @@ fun PlayerBar(
     automixChip: @Composable () -> Unit = {},
 ) {
     var preMuteVolume by remember { mutableFloatStateOf(0.8f) }
-    Surface(color = LegacyTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+    Surface(color = Studio.colors.raised, tonalElevation = 0.dp) {
         Column {
-            HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = Studio.colors.line)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val barWidth = maxWidth
                 val track = state.current
@@ -242,8 +244,8 @@ fun PlayerBar(
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.fillMaxWidth().height(2.dp),
-                            color = LegacyTheme.colorScheme.primary,
-                            trackColor = LegacyTheme.colorScheme.outlineVariant,
+                            color = Studio.colors.sung,
+                            trackColor = Studio.colors.line,
                             gapSize = 0.dp,
                             drawStopIndicator = {},
                         )
@@ -255,20 +257,20 @@ fun PlayerBar(
                             Row(
                                 Modifier
                                     .weight(1f)
-                                    .clip(LegacyTheme.shapes.small)
+                                    .clip(StudioShapes.round8)
                                     .clickable(enabled = track != null, onClick = onExpand)
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (track != null) {
-                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), LegacyTheme.shapes.small)
+                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), StudioShapes.round8)
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(track.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(track.artist, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.artist, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 } else {
-                                    Text("Nothing playing", style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             if (barWidth >= 380.dp) {
@@ -293,11 +295,11 @@ fun PlayerBar(
                                 }
                             } else {
                                 IconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
-                                    Icon(KasaneIcons.QueueMusic, "Open queue", modifier = Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.QueueMusic, "Open queue", modifier = Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
                                 }
                             }
                             IconButton(onClick = onExpand, enabled = track != null, modifier = Modifier.size(32.dp)) {
-                                Icon(KasaneIcons.Expand, "Expand Now Playing", modifier = Modifier.size(17.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.Expand, "Expand Now Playing", modifier = Modifier.size(17.dp), tint = Studio.colors.inkSecondary)
                             }
                         }
                     }
@@ -322,24 +324,24 @@ fun PlayerBar(
                                 val links = actions.linksFor(track.id)
                                 Row(
                                     Modifier
-                                        .clip(LegacyTheme.shapes.small)
+                                        .clip(StudioShapes.round8)
                                         .hoverable(hover)
                                         .clickable(onClick = onExpand)
                                         .padding(4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(46.dp), LegacyTheme.shapes.small)
+                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(46.dp), StudioShapes.round8)
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(track.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        TrackByline(track.artist, null, links, LegacyTheme.typography.bodySmall, actions::open)
+                                        Text(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        TrackByline(track.artist, null, links, Studio.type.small, actions::open)
                                     }
                                 }
                                 }
                                 }
                                 LikeButton(track, actions)
                             } else {
-                                Text("Nothing playing", style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                                Text("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary)
                             }
                         }
 
@@ -373,14 +375,14 @@ fun PlayerBar(
                                 }
                                 if (deviceLabel != null && barWidth >= 1480.dp) {
                                     Surface(
-                                        color = LegacyTheme.colorScheme.surfaceContainerHigh,
-                                        shape = LegacyTheme.shapes.small,
+                                        color = Studio.colors.control,
+                                        shape = StudioShapes.round8,
                                         modifier = Modifier.padding(end = 4.dp),
                                     ) {
                                         Text(
                                             deviceLabel,
-                                            style = LegacyTheme.typography.labelMedium,
-                                            color = LegacyTheme.colorScheme.onSurfaceVariant,
+                                            style = Studio.type.label,
+                                            color = Studio.colors.inkSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.widthIn(max = 72.dp).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -402,7 +404,7 @@ fun PlayerBar(
                                             KasaneIcons.Lyrics,
                                             "Show lyrics",
                                             modifier = Modifier.size(19.dp),
-                                            tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                                            tint = Studio.colors.inkSecondary,
                                         )
                                     }
                                 }
@@ -416,7 +418,7 @@ fun PlayerBar(
                                             KasaneIcons.QueueMusic,
                                             "Open queue",
                                             modifier = Modifier.size(19.dp),
-                                            tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                                            tint = Studio.colors.inkSecondary,
                                         )
                                     }
                                 }
@@ -460,7 +462,7 @@ fun PlayerBar(
                                                 },
                                                 if (currentVol <= 0.01f) "Unmute" else "Mute",
                                                 modifier = Modifier.size(19.dp),
-                                                tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                                                tint = Studio.colors.inkSecondary,
                                             )
                                         }
                                         KasaneSlider(
@@ -482,7 +484,7 @@ fun PlayerBar(
                                         KasaneIcons.Expand,
                                         "Expand Now Playing",
                                         modifier = Modifier.size(18.dp),
-                                        tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                                        tint = Studio.colors.inkSecondary,
                                     )
                                 }
                             }
@@ -498,8 +500,8 @@ fun PlayerBar(
                 ) {
                     Text(
                         "Can't play this song.",
-                        color = LegacyTheme.colorScheme.error,
-                        style = LegacyTheme.typography.bodySmall,
+                        color = Studio.colors.error,
+                        style = Studio.type.small,
                     )
                     TextButton(shape = KasaneButtonShape, onClick = { controls.playIndex(state.index) }) { Text("Retry") }
                 }
@@ -523,7 +525,7 @@ private fun LikeButton(track: Track, actions: Actions) {
             if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
             if (liked) "Remove YouTube Music like" else "Like on YouTube Music",
             modifier = Modifier.size(20.dp),
-            tint = if (liked) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant,
+            tint = if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
         )
     }
 }
@@ -555,11 +557,11 @@ fun QueueList(
                 .padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Queue", style = LegacyTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
             Text(
                 if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
-                style = LegacyTheme.typography.labelMedium,
-                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.label,
+                color = Studio.colors.inkSecondary,
                 modifier = Modifier.padding(end = if (headerTrailing != null) 4.dp else 0.dp),
             )
             headerTrailing?.invoke()
@@ -567,8 +569,8 @@ fun QueueList(
         if (state.queue.isEmpty()) {
             Text(
                 "Nothing is queued. Play a song and Kasane builds a radio from it.",
-                style = LegacyTheme.typography.bodyMedium,
-                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.body,
+                color = Studio.colors.inkSecondary,
                 modifier = Modifier.padding(16.dp),
             )
             return@Column
@@ -577,8 +579,8 @@ fun QueueList(
             item(key = "h-now") {
                 Text(
                     "Now playing",
-                    style = LegacyTheme.typography.labelLarge,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.label,
+                    color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -601,8 +603,8 @@ fun QueueList(
             item(key = "h-up") {
                 Text(
                     if (sections.upNext.isEmpty()) "Up next · nothing yet" else "Up next",
-                    style = LegacyTheme.typography.labelLarge,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.label,
+                    color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -633,7 +635,7 @@ fun QueueList(
                         Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Played · ${sections.played.size}", style = LegacyTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
                         Icon(
                             if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown,
                             if (showPlayed) "Hide played" else "Show played",
@@ -699,7 +701,7 @@ fun NowPlaying(
     onResetMood: (() -> Unit)? = null,
 ) {
     val track = state.current
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     LaunchedEffect(track?.id) {
         if (track != null) actions.loadLinks(track)
     }
@@ -732,7 +734,7 @@ fun NowPlaying(
     }
 
     Surface(
-        color = colors.background,
+        color = colors.ground,
         modifier = Modifier
             .fillMaxSize()
             .offset { androidx.compose.ui.unit.IntOffset(0, dismissOffset.value.toInt()) }
@@ -764,7 +766,7 @@ fun NowPlaying(
                                 .width(36.dp)
                                 .height(4.dp)
                                 .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(colors.outlineVariant),
+                                .background(colors.line),
                         )
                     }
                     Row(
@@ -778,7 +780,7 @@ fun NowPlaying(
                         if (npWidth >= 420.dp) {
                             Text(
                                 "Now playing",
-                                style = LegacyTheme.typography.titleMedium,
+                                style = Studio.type.title,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -791,13 +793,13 @@ fun NowPlaying(
                         ) {
                             if (deviceLabel != null && !compactTopBar) {
                                 Surface(
-                                    color = colors.surfaceContainerHigh,
-                                    shape = LegacyTheme.shapes.small,
+                                    color = colors.control,
+                                    shape = StudioShapes.round8,
                                 ) {
                                     Text(
                                         deviceLabel,
-                                        style = LegacyTheme.typography.labelMedium,
-                                        color = colors.onSurfaceVariant,
+                                        style = Studio.type.label,
+                                        color = colors.inkSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.widthIn(max = 160.dp).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -890,9 +892,9 @@ fun NowPlaying(
                                     horizontalArrangement = Arrangement.spacedBy(if (stageW < 680.dp) 18.dp else 32.dp, Alignment.CenterHorizontally),
                                 ) {
                                     Box(
-                                        Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), LegacyTheme.shapes.large),
+                                        Modifier.border(1.dp, colors.line.copy(alpha = 0.6f), StudioShapes.round16),
                                     ) {
-                                        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), LegacyTheme.shapes.large)
+                                        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), StudioShapes.round16)
                                     }
                                     NowPlayingControlDeck(
                                         track = track,
@@ -922,9 +924,9 @@ fun NowPlaying(
                                 ) {
                                     if (showArt) {
                                         Box(
-                                            Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), LegacyTheme.shapes.large),
+                                            Modifier.border(1.dp, colors.line.copy(alpha = 0.6f), StudioShapes.round16),
                                         ) {
-                                            cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), LegacyTheme.shapes.large)
+                                            cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), StudioShapes.round16)
                                         }
                                     }
                                     NowPlayingControlDeck(
@@ -949,13 +951,13 @@ fun NowPlaying(
                             Row(Modifier.fillMaxHeight()) {
                                 Spacer(Modifier.width(20.dp))
                                 Surface(
-                                    color = colors.surfaceContainerLow,
-                                    shape = LegacyTheme.shapes.large,
+                                    color = colors.raised,
+                                    shape = StudioShapes.round16,
                                     modifier = Modifier
                                         .width(sidePaneWidth)
                                         .fillMaxHeight()
-                                        .border(1.dp, colors.outlineVariant, LegacyTheme.shapes.large)
-                                        .clip(LegacyTheme.shapes.large),
+                                        .border(1.dp, colors.line, StudioShapes.round16)
+                                        .clip(StudioShapes.round16),
                                 ) {
                                     paneContent()
                                 }
@@ -970,12 +972,12 @@ fun NowPlaying(
                         exit = fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
                         Surface(
-                            color = colors.surfaceContainerLow,
-                            shape = LegacyTheme.shapes.large,
+                            color = colors.raised,
+                            shape = StudioShapes.round16,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .border(1.dp, colors.outlineVariant, LegacyTheme.shapes.large)
-                                .clip(LegacyTheme.shapes.large),
+                                .border(1.dp, colors.line, StudioShapes.round16)
+                                .clip(StudioShapes.round16),
                         ) {
                             paneContent()
                         }
@@ -1001,31 +1003,31 @@ private fun NowPlayingPaneToggle(
             }
         } else {
             IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
-                Icon(icon, contentDescription, modifier = Modifier.size(19.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(icon, contentDescription, modifier = Modifier.size(19.dp), tint = Studio.colors.inkSecondary)
             }
         }
     } else if (active) {
         FilledTonalButton(
             onClick = onClick,
-            shape = LegacyTheme.shapes.small,
+            shape = StudioShapes.round8,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier.height(36.dp),
         ) {
             Icon(icon, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, style = LegacyTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+            Text(label, style = Studio.type.label, maxLines = 1, softWrap = false)
         }
     } else {
         OutlinedButton(
             onClick = onClick,
-            shape = LegacyTheme.shapes.small,
-            border = BorderStroke(1.dp, LegacyTheme.colorScheme.outlineVariant),
+            shape = StudioShapes.round8,
+            border = BorderStroke(1.dp, Studio.colors.line),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier.height(36.dp),
         ) {
-            Icon(icon, null, modifier = Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+            Icon(icon, null, modifier = Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
             Spacer(Modifier.width(6.dp))
-            Text(label, style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+            Text(label, style = Studio.type.label, color = Studio.colors.inkPrimary, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -1041,7 +1043,7 @@ private fun NowPlayingControlDeck(
     compactVertical: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val links = actions.linksFor(track.id)
     val currentMood = remember(track.id, actions) { actions.trackMood(track.id) }
 
@@ -1073,9 +1075,9 @@ private fun NowPlayingControlDeck(
                     }
                     Text(
                         track.title,
-                        style = if (compactVertical) LegacyTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                        else LegacyTheme.typography.displaySmallEmphasized,
-                        color = colors.onSurface,
+                        style = if (compactVertical) Studio.type.h2.copy(fontWeight = FontWeight.Bold)
+                        else Studio.type.hero,
+                        color = colors.inkPrimary,
                         maxLines = if (compactVertical) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1087,7 +1089,7 @@ private fun NowPlayingControlDeck(
                         artist = artistName,
                         album = albumName?.takeIf { artistName.isNotBlank() },
                         links = links,
-                        style = if (compactVertical) LegacyTheme.typography.bodyMedium else LegacyTheme.typography.titleMedium,
+                        style = if (compactVertical) Studio.type.body else Studio.type.title,
                         onOpen = onCloseAndOpen,
                     )
                 }
@@ -1101,7 +1103,7 @@ private fun NowPlayingControlDeck(
                                 KasaneIcons.MoreVert,
                                 "More options for ${track.title}",
                                 modifier = Modifier.size(22.dp),
-                                tint = colors.onSurfaceVariant,
+                                tint = colors.inkSecondary,
                             )
                         }
                         TrackDropdownMenu(
@@ -1116,8 +1118,8 @@ private fun NowPlayingControlDeck(
 
         state.error?.let {
             Surface(
-                color = colors.errorContainer.copy(alpha = 0.45f),
-                shape = LegacyTheme.shapes.small,
+                color = colors.error.copy(alpha = 0.16f).copy(alpha = 0.45f),
+                shape = StudioShapes.round8,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -1127,7 +1129,7 @@ private fun NowPlayingControlDeck(
                     Text(
                         "Can't play this song.",
                         color = colors.error,
-                        style = LegacyTheme.typography.bodyMedium,
+                        style = Studio.type.body,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(shape = KasaneButtonShape, onClick = { controls.playIndex(state.index) }) { Text("Retry") }
@@ -1152,8 +1154,8 @@ private fun NowPlayingControlDeck(
         }
 
         Surface(
-            color = colors.background,
-            shape = LegacyTheme.shapes.medium,
+            color = colors.ground,
+            shape = StudioShapes.round12,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .widthIn(max = 280.dp)
@@ -1188,7 +1190,7 @@ private fun NowPlayingControlDeck(
                         },
                         if (npVol <= 0.01f) "Unmute" else "Mute",
                         modifier = Modifier.size(20.dp),
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.inkSecondary,
                     )
                 }
                 KasaneSlider(
@@ -1200,8 +1202,8 @@ private fun NowPlayingControlDeck(
                 )
                 Text(
                     "${(npVol * 100f).roundToInt()}%",
-                    style = LegacyTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.label,
+                    color = colors.inkSecondary,
                     textAlign = TextAlign.End,
                     modifier = Modifier.width(38.dp).padding(end = 4.dp),
                 )

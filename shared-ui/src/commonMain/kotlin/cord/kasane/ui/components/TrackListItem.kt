@@ -1,4 +1,7 @@
 package cord.kasane.ui.components
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
@@ -25,7 +28,6 @@ import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.ripple
 import androidx.compose.runtime.Composable
@@ -84,7 +86,7 @@ fun TrackListItem(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -96,8 +98,8 @@ fun TrackListItem(
             .clip(rowShape)
             .background(
                 when {
-                    menuOpen -> colors.surfaceContainerHighest
-                    hovered -> colors.surfaceContainerHigh
+                    menuOpen -> colors.track
+                    hovered -> colors.control
                     else -> Color.Transparent
                 },
             )
@@ -114,7 +116,7 @@ fun TrackListItem(
             Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(6.dp)),
+                .border(1.dp, colors.line, RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) {
             TrackArtwork(track.thumbnailUri, Modifier.fillMaxSize(), shape = RoundedCornerShape(6.dp))
@@ -122,19 +124,19 @@ fun TrackListItem(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isLoading) CircularProgressIndicator(color = colors.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(22.dp))
+                if (isLoading) CircularProgressIndicator(color = colors.sung, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                else Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.sung, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = LegacyTheme.typography.titleSmall,
-                color = if (isPlaying || isLoading) colors.primary else colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.title, style = Studio.type.title,
+                color = if (isPlaying || isLoading) colors.sung else colors.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() }, track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
-                    style = LegacyTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = colors.inkSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -149,20 +151,20 @@ fun TrackListItem(
         }
         if (menu.isNotEmpty()) Box {
             IconButton(onClick = { menuOpen = true }) {
-                Icon(KasaneIcons.MoreVert, "More options for ${track.title}", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Icon(KasaneIcons.MoreVert, "More options for ${track.title}", tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
             }
             DropdownMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-                shape = LegacyTheme.shapes.medium,
-                containerColor = colors.surfaceContainerHigh,
-                border = BorderStroke(1.dp, colors.outlineVariant),
+                shape = StudioShapes.round12,
+                containerColor = colors.control,
+                border = BorderStroke(1.dp, colors.line),
             ) {
                 menu.forEach { e ->
                     DropdownMenuItem(
-                        text = { Text(e.label, style = LegacyTheme.typography.bodyMedium) },
+                        text = { Text(e.label, style = Studio.type.body) },
                         leadingIcon = e.icon?.let { icon ->
-                            { Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+                            { Icon(icon, null, Modifier.size(20.dp), tint = colors.inkSecondary) }
                         },
                         enabled = e.enabled,
                         onClick = { menuOpen = false; e.action() },

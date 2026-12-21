@@ -1,7 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.theme.Studio
+
 import android.os.Build
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -61,7 +62,7 @@ fun AppearanceSection(
 @Composable
 fun AppearancePreview() {
     KasaneTheme(ThemeMode.DARK, AccentSource.BRAND, AccentPresets[0].second) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             AppearanceSection(ThemeMode.DARK, AccentSource.BRAND, AccentPresets[0].second, {}, {}, {}, onBrand = {}, onMonetStyle = {}, onTintSurfaces = {}, onPureBlack = {})
         }
     }

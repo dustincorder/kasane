@@ -1,4 +1,6 @@
 package cord.kasane.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,7 +48,7 @@ fun BackgroundWorkContent(
     pauseHint: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val a = state.analysis
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -58,11 +59,11 @@ fun BackgroundWorkContent(
                         KasaneIcons.GraphicEq,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.inkSecondary,
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Music analysis", style = LegacyTheme.typography.titleSmall)
+                        Text("Music analysis", style = Studio.type.title)
                         val countLine = buildString {
                             append("${a.completed} of ${a.total} tracks")
                             if (a.failed > 0) append(" · ${a.failed} skipped")
@@ -70,8 +71,8 @@ fun BackgroundWorkContent(
                         }
                         Text(
                             text = countLine,
-                            style = LegacyTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = colors.inkSecondary,
                         )
                         val activeDetail = when {
                             a.paused -> pauseHint
@@ -82,8 +83,8 @@ fun BackgroundWorkContent(
                         if (activeDetail != null) {
                             Text(
                                 text = activeDetail,
-                                style = LegacyTheme.typography.labelMedium,
-                                color = if (a.paused || a.currentTrackLabel() == null) colors.onSurfaceVariant else colors.onSurface,
+                                style = Studio.type.label,
+                                color = if (a.paused || a.currentTrackLabel() == null) colors.inkSecondary else colors.inkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -91,7 +92,7 @@ fun BackgroundWorkContent(
                     }
                     if (!a.paused && a.currentTrackId != null) {
                         Spacer(Modifier.width(8.dp))
-                        KasaneLoadingIndicator(size = 24.dp, contained = false, color = colors.primary)
+                        KasaneLoadingIndicator(size = 24.dp, contained = false, color = colors.sung)
                     }
                 }
                 if (a.total > 0) {
@@ -105,8 +106,8 @@ fun BackgroundWorkContent(
                         LinearProgressIndicator(
                             progress = { frac },
                             modifier = Modifier.fillMaxWidth().height(4.dp),
-                            color = colors.primary,
-                            trackColor = colors.surfaceContainerHighest,
+                            color = colors.sung,
+                            trackColor = colors.track,
                         )
                     }
                 }
@@ -114,12 +115,12 @@ fun BackgroundWorkContent(
         }
 
         if (a.active && state.downloads.isNotEmpty()) {
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
         }
 
         if (state.downloads.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Saving for offline", style = LegacyTheme.typography.titleSmall)
+                Text("Saving for offline", style = Studio.type.title)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.downloads.take(8).forEach { d ->
                         val frac = d.fraction
@@ -128,7 +129,7 @@ fun BackgroundWorkContent(
                                 KasaneIcons.CloudDownload,
                                 contentDescription = null,
                                 modifier = Modifier.size(19.dp),
-                                tint = colors.onSurfaceVariant,
+                                tint = colors.inkSecondary,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -140,20 +141,20 @@ fun BackgroundWorkContent(
                                     text = label,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = LegacyTheme.typography.bodySmall,
+                                    style = Studio.type.small,
                                 )
                                 if (frac != null) {
                                     LinearProgressIndicator(
                                         progress = { frac },
                                         modifier = Modifier.fillMaxWidth().height(4.dp),
-                                        color = colors.primary,
-                                        trackColor = colors.surfaceContainerHighest,
+                                        color = colors.sung,
+                                        trackColor = colors.track,
                                     )
                                 } else {
                                     LinearProgressIndicator(
                                         modifier = Modifier.fillMaxWidth().height(4.dp),
-                                        color = colors.primary,
-                                        trackColor = colors.surfaceContainerHighest,
+                                        color = colors.sung,
+                                        trackColor = colors.track,
                                     )
                                 }
                             }
@@ -161,8 +162,8 @@ fun BackgroundWorkContent(
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     "${(it * 100).toInt()}%",
-                                    style = LegacyTheme.typography.labelSmall,
-                                    color = colors.onSurfaceVariant,
+                                    style = Studio.type.tiny,
+                                    color = colors.inkSecondary,
                                 )
                             }
                         }
@@ -174,8 +175,8 @@ fun BackgroundWorkContent(
         if (!a.active && state.downloads.isEmpty()) {
             Text(
                 "All background tasks finished.",
-                style = LegacyTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
+                style = Studio.type.body,
+                color = colors.inkSecondary,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
         }

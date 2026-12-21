@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,10 +47,10 @@ fun KasaneSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val interaction = remember { MutableInteractionSource() }
     val trackColor by animateColorAsState(
-        targetValue = if (checked) colors.primary else colors.surfaceContainerHighest,
+        targetValue = if (checked) colors.sung else colors.track,
         animationSpec = KasaneMotion.effectsFast(),
         label = "switchTrack",
     )
@@ -82,7 +83,7 @@ fun KasaneSwitch(
             .background(trackColor)
             .border(
                 width = 1.dp,
-                color = if (checked) Color.Transparent else colors.outline,
+                color = if (checked) Color.Transparent else colors.lineStrong,
                 shape = CircleShape,
             ),
         contentAlignment = Alignment.CenterStart,
@@ -92,7 +93,7 @@ fun KasaneSwitch(
                 .offset(x = thumbOffset)
                 .size(16.dp)
                 .clip(CircleShape)
-                .background(if (checked) colors.onPrimary else colors.onSurfaceVariant),
+                .background(if (checked) colors.ground else colors.inkSecondary),
         )
     }
 }
@@ -110,7 +111,7 @@ fun KasaneSettingsSwitch(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
@@ -119,7 +120,7 @@ fun KasaneSettingsSwitch(
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(
-                if (hovered && enabled) colors.surfaceContainerHigh.copy(alpha = 0.55f) else Color.Transparent,
+                if (hovered && enabled) colors.control.copy(alpha = 0.55f) else Color.Transparent,
             )
             .hoverable(interaction, enabled = enabled)
             .toggleable(
@@ -137,14 +138,14 @@ fun KasaneSettingsSwitch(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                style = LegacyTheme.typography.titleSmall,
-                color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                style = Studio.type.title,
+                color = if (enabled) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
             )
             if (summary.isNotBlank()) {
                 Text(
                     text = summary,
-                    style = LegacyTheme.typography.bodySmall,
-                    color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.38f),
+                    style = Studio.type.small,
+                    color = if (enabled) colors.inkSecondary else colors.inkSecondary.copy(alpha = 0.38f),
                 )
             }
         }

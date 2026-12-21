@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.theme.Studio
+
 import android.graphics.BitmapFactory
 import cord.kasane.music.home.HomeSection
 import androidx.compose.foundation.layout.*
@@ -47,7 +49,7 @@ private fun WithRealArtwork(content: @Composable () -> Unit) {
     }
     CompositionLocalProvider(LocalInspectionMode provides false) {
         KasaneTheme(dynamicColor = false) {
-            Surface(color = LegacyTheme.colorScheme.background, content = content)
+            Surface(color = Studio.colors.ground, content = content)
         }
     }
 }
@@ -64,7 +66,7 @@ fun HomeRealArtworkPreview() = WithRealArtwork {
 @Composable
 fun SearchRealArtworkPreview() = WithRealArtwork {
     Column {
-        Text("Search · Songs", style = LegacyTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
+        Text("Search · Songs", style = Studio.type.h2, modifier = Modifier.padding(16.dp))
         TrackRow(searchTrack, onClick = {})
         TrackRow(homeTrack, onClick = {})
     }

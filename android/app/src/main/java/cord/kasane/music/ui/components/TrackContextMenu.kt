@@ -1,4 +1,6 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import cord.kasane.studio.compat.*
@@ -109,7 +111,7 @@ fun CollectionContextMenu(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
+        containerColor = Studio.colors.raised,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -119,22 +121,22 @@ fun CollectionContextMenu(
                     TrackArtwork(item.artwork, Modifier.size(52.dp))
                 }
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(item.title, style = LegacyTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(item.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val sub = item.displaySubtitle
                     if (sub.isNotBlank()) {
-                        Text(sub, style = LegacyTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sub, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = LegacyTheme.colorScheme.outlineVariant)
+                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Studio.colors.line)
                 group.forEach { entry ->
                     ListItem(
-                        headlineContent = { Text(entry.label, style = LegacyTheme.typography.bodyLarge) },
-                        leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) } },
+                        headlineContent = { Text(entry.label, style = Studio.type.body) },
+                        leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = Studio.colors.inkSecondary) } },
                         colors = ListItemDefaults.colors(
                             containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            headlineColor = if (entry.enabled) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            headlineColor = if (entry.enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary.copy(alpha = 0.38f),
                         ),
                         modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() },
                     )
@@ -219,7 +221,7 @@ fun TrackContextMenu(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
+        containerColor = Studio.colors.raised,
     ) {
         TrackActions(track, entries, onDismiss)
     }
@@ -231,18 +233,18 @@ fun TrackActions(track: Track, entries: List<MenuEntry>, onDismiss: () -> Unit) 
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TrackArtwork(track.thumbnailUri, Modifier.size(52.dp))
             Column(Modifier.padding(start = 14.dp)) {
-                Text(track.title, style = LegacyTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = LegacyTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = LegacyTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Studio.colors.line)
             group.forEach { entry ->
                 ListItem(
-                    headlineContent = { Text(entry.label, style = LegacyTheme.typography.bodyLarge) },
-                    leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) } },
+                    headlineContent = { Text(entry.label, style = Studio.type.body) },
+                    leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = Studio.colors.inkSecondary) } },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        headlineColor = if (entry.enabled) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurface.copy(alpha = 0.38f)),
+                        headlineColor = if (entry.enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() })
             }
         }
@@ -286,7 +288,7 @@ fun TrackContextMenuPreview() {
 @Composable
 fun TrackActionsPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = Studio.colors.raised) {
             val t = Track("wzpAehzNCU8", "A long track title that must wrap safely inside the sheet header", "Preview artist")
             TrackActions(t, listOf(
                 MenuEntry("Play next", icon = KasaneIcons.SkipNext, group = MenuEntry.GROUP_PLAYBACK) {},

@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,24 +39,24 @@ fun ReleaseNotesView(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val linkStyles = kasaneLinkStyles()
-    val typography = LegacyTheme.typography
+    val typography = Studio.type
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         blocks.forEachIndexed { index, block ->
             when (block) {
                 is Block.Heading -> Text(
-                    text = spansToText(block.spans, colors.onSurface, colors.onSurface, colors.surfaceContainerHigh, linkStyles, onOpenUrl),
-                    style = typography.titleSmall,
-                    color = colors.onSurface,
+                    text = spansToText(block.spans, colors.inkPrimary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
+                    style = typography.title,
+                    color = colors.inkPrimary,
                     modifier = Modifier.padding(top = if (index == 0) 0.dp else 8.dp),
                 )
                 is Block.Bullet -> Row(Modifier.padding(start = (block.depth * 12).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.padding(top = 7.dp).size(4.dp).clip(CircleShape).background(colors.onSurfaceVariant.copy(alpha = 0.6f)))
+                    Box(Modifier.padding(top = 7.dp).size(4.dp).clip(CircleShape).background(colors.inkSecondary.copy(alpha = 0.6f)))
                     Text(
-                        text = spansToText(block.spans, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainerHigh, linkStyles, onOpenUrl),
-                        style = typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        text = spansToText(block.spans, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
+                        style = typography.small,
+                        color = colors.inkSecondary,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -64,32 +65,32 @@ fun ReleaseNotesView(
                         listOf(Span.Link(block.shortSha, block.url))
                     }
                     Text(
-                        text = spansToText(sha, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainerHigh, linkStyles, onOpenUrl),
-                        style = typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = colors.onSurfaceVariant,
+                        text = spansToText(sha, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
+                        style = typography.tiny.copy(fontFeatureSettings = "tnum"),
+                        color = colors.inkSecondary,
                         maxLines = 1,
                         softWrap = false,
                     )
                     Text(
                         text = block.subject,
-                        style = typography.bodySmall,
-                        color = colors.onSurface,
+                        style = typography.small,
+                        color = colors.inkPrimary,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 is Block.Quote -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.width(2.dp).fillMaxHeight().background(colors.outlineVariant))
+                    Box(Modifier.width(2.dp).fillMaxHeight().background(colors.line))
                     Text(
-                        text = spansToText(block.spans, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainerHigh, linkStyles, onOpenUrl),
-                        style = typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        text = spansToText(block.spans, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
+                        style = typography.small,
+                        color = colors.inkSecondary,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 is Block.Paragraph -> Text(
-                    text = spansToText(block.spans, colors.onSurfaceVariant, colors.onSurface, colors.surfaceContainerHigh, linkStyles, onOpenUrl),
-                    style = typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    text = spansToText(block.spans, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
+                    style = typography.small,
+                    color = colors.inkSecondary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }

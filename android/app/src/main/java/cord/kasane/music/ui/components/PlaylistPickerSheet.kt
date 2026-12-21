@@ -1,4 +1,6 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -33,7 +35,7 @@ fun PlaylistPickerHost() {
     LaunchedEffect(picker) { picker?.messages?.collect { notice(it) } }
     if (state.visible && picker != null) {
         ModalBottomSheet(onDismissRequest = picker::dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = LegacyTheme.colorScheme.surfaceContainerLow, contentColor = LegacyTheme.colorScheme.onSurface) {
+            containerColor = Studio.colors.raised, contentColor = Studio.colors.inkPrimary) {
             // Material3's modal handles system insets. Do not double-pad navigation bars.
             PlaylistPickerContent(state, picker::dismiss, picker::refresh, picker::add)
         }
@@ -44,24 +46,24 @@ fun PlaylistPickerHost() {
 fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRefresh: () -> Unit, onAdd: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Add to playlist", style = LegacyTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Add to playlist", style = Studio.type.h2, modifier = Modifier.weight(1f))
             IconButton(onClick = onClose) { Icon(KasaneIcons.Close, "Close playlist picker") }
         }
         state.track?.let { track ->
-            Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = LegacyTheme.typography.bodyLarge,
+            Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Studio.type.body,
                 modifier = Modifier.padding(horizontal = 20.dp))
-            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = LegacyTheme.colorScheme.onSurfaceVariant,
-                style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
+            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkSecondary,
+                style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
         }
-        HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LegacyTheme.colorScheme.primary)
+        HorizontalDivider(color = Studio.colors.line)
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Studio.colors.sung)
         state.error?.let { message ->
-            Text(message, style = LegacyTheme.typography.bodyMediumMuted, color = LegacyTheme.colorScheme.error,
+            Text(message, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), color = Studio.colors.error,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         }
         if (!state.loading && state.error == null && state.options.isEmpty()) {
             Text("No editable playlists were returned. Create a playlist in YouTube Music, then refresh this list.",
-                color = LegacyTheme.colorScheme.onSurfaceVariant, style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(20.dp))
+                color = Studio.colors.inkSecondary, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(20.dp))
         }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
             items(state.options, key = { it.id }) { playlist ->
@@ -71,26 +73,26 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
                     .heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (playlist.artwork != null) TrackArtwork(playlist.artwork, Modifier.size(44.dp))
-                    else Icon(KasaneIcons.PlaylistPlay, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp))
+                    else Icon(KasaneIcons.PlaylistPlay, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(44.dp).padding(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(playlist.title, style = LegacyTheme.typography.bodyLarge, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, color = if (playlist.alreadyAdded) LegacyTheme.colorScheme.onSurfaceVariant else LegacyTheme.colorScheme.onSurface)
+                        Text(playlist.title, style = Studio.type.body, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, color = if (playlist.alreadyAdded) Studio.colors.inkSecondary else Studio.colors.inkPrimary)
                         Text(when {
                             busy -> "Adding…"
                             playlist.alreadyAdded -> "Already added"
                             playlist.privacy == "PRIVATE" -> "Private · YouTube Music"
                             playlist.privacy == "UNLISTED" -> "Unlisted · YouTube Music"
                             else -> "YouTube Music"
-                        }, style = LegacyTheme.typography.labelMediumMuted, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                        }, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), color = Studio.colors.inkSecondary)
                     }
-                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = LegacyTheme.colorScheme.primary, strokeWidth = 2.dp)
-                    else if (playlist.alreadyAdded) Icon(KasaneIcons.Check, "Already in playlist", tint = LegacyTheme.colorScheme.primary)
+                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Studio.colors.sung, strokeWidth = 2.dp)
+                    else if (playlist.alreadyAdded) Icon(KasaneIcons.Check, "Already in playlist", tint = Studio.colors.sung)
                 }
             }
         }
         TextButton(shape = KasaneButtonShape, onClick = onRefresh, enabled = !state.loading && state.pendingPlaylist == null,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp)) {
-            Text(if (state.loading) "Loading playlists…" else "Refresh playlists", color = if (state.loading || state.pendingPlaylist != null) LegacyTheme.colorScheme.onSurfaceVariant else LegacyTheme.colorScheme.primary)
+            Text(if (state.loading) "Loading playlists…" else "Refresh playlists", color = if (state.loading || state.pendingPlaylist != null) Studio.colors.inkSecondary else Studio.colors.sung)
         }
     }
 }
@@ -99,7 +101,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
 @Composable
 fun PlaylistPickerPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = Studio.colors.raised) {
             PlaylistPickerContent(PlaylistPickerState(visible = true,
                 track = Track("preview0001", "A track title with enough words to wrap naturally", "Preview artist"),
                 options = listOf(
@@ -114,7 +116,7 @@ fun PlaylistPickerPreview() {
 @Composable
 fun PlaylistPickerErrorPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = Studio.colors.raised) {
             PlaylistPickerContent(PlaylistPickerState(visible = true, track = Track("preview0001", "Track title", "Preview artist"),
                 error = "Could not confirm the addition. Refresh the list before trying again.", refreshRequired = true), {}, {}, {})
         }
@@ -125,7 +127,7 @@ fun PlaylistPickerErrorPreview() {
 @Composable
 fun PlaylistPickerLoadingPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = Studio.colors.raised) {
             PlaylistPickerContent(PlaylistPickerState(visible = true, loading = true,
                 track = Track("preview0001", "A track", "Preview artist")), {}, {}, {})
         }

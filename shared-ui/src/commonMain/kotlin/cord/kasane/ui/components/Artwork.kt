@@ -1,4 +1,6 @@
 package cord.kasane.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.Image
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -38,7 +39,7 @@ val LocalArtworkLoader = staticCompositionLocalOf<ArtworkLoader?> { null }
  */
 @Composable
 fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp), minPixels: Int = 0) {
-    BoxWithConstraints(modifier.clip(shape).background(LegacyTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.clip(shape).background(Studio.colors.track), contentAlignment = Alignment.Center) {
         val loader = LocalArtworkLoader.current
         val measured = maxOf(if (constraints.hasBoundedWidth) constraints.maxWidth else 0, if (constraints.hasBoundedHeight) constraints.maxHeight else 0)
         val pixels = maxOf(measured, minPixels).takeIf { it > 0 } ?: 360
@@ -47,7 +48,7 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
         val image = bitmap
         if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(KasaneIcons.MusicNote, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.MusicNote, null, tint = Studio.colors.inkSecondary)
         }
     }
 }
@@ -74,8 +75,8 @@ val cord.kasane.music.model.CatalogItem.displaySubtitle: String
  */
 @Composable
 fun LikedSongsArtwork(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp)) {
-    Box(modifier.clip(shape).background(LegacyTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        Icon(KasaneIcons.FavoriteFilled, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxSize(0.42f))
+    Box(modifier.clip(shape).background(Studio.colors.control), contentAlignment = Alignment.Center) {
+        Icon(KasaneIcons.FavoriteFilled, null, tint = Studio.colors.inkSecondary, modifier = Modifier.fillMaxSize(0.42f))
     }
 }
 

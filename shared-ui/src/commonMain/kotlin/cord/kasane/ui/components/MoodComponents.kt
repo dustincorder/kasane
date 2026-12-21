@@ -1,4 +1,7 @@
 package cord.kasane.ui.components
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -27,7 +30,6 @@ import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
@@ -189,13 +191,13 @@ fun SessionMoodChip(
     onResetToAuto: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val summary = remember(session) { MoodPresentation.summarize(session) }
     val manual = summary.mode == MoodMode.MANUAL
-    val container = if (manual) colors.surfaceContainerHighest else colors.surfaceContainerHigh
-    val border = if (manual) colors.outline else colors.outlineVariant
-    val contentColor = colors.onSurface
-    val iconTint = if (manual) colors.onSurface else colors.onSurfaceVariant
+    val container = if (manual) colors.track else colors.control
+    val border = if (manual) colors.lineStrong else colors.line
+    val contentColor = colors.inkPrimary
+    val iconTint = if (manual) colors.inkPrimary else colors.inkSecondary
     val leadIcon = when {
         manual && summary.isMixed -> KasaneIcons.Tune
         summary.components.size == 1 -> summary.components.first().mood.icon
@@ -205,11 +207,11 @@ fun SessionMoodChip(
 
     Surface(
         color = container,
-        shape = LegacyTheme.shapes.small,
+        shape = StudioShapes.round8,
         modifier = modifier
             .height(34.dp)
-            .border(1.dp, border, LegacyTheme.shapes.small)
-            .clip(LegacyTheme.shapes.small)
+            .border(1.dp, border, StudioShapes.round8)
+            .clip(StudioShapes.round8)
             .clickable(onClickLabel = "Listening mood", onClick = onClick)
             .semantics { contentDescription = "Listening mood: ${summary.chipLabel}" },
     ) {
@@ -229,7 +231,7 @@ fun SessionMoodChip(
             )
             Text(
                 text = summary.chipLabel,
-                style = LegacyTheme.typography.labelMedium.copy(
+                style = Studio.type.label.copy(
                     fontWeight = if (manual) FontWeight.SemiBold else FontWeight.Medium,
                 ),
                 color = contentColor,
@@ -271,10 +273,10 @@ fun TrackMoodTag(
     val allMoods = remember(vector) { MoodPresentation.trackMoods(vector) }
     if (allMoods.isEmpty()) return
     val moods = if (compact && singleLabelWhenCompact) allMoods.take(1) else allMoods
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val label = moods.joinToString(" · ") { it.displayName }
     Surface(
-        color = colors.surfaceContainerHighest,
+        color = colors.track,
         shape = RoundedCornerShape(6.dp),
         modifier = modifier,
     ) {
@@ -289,13 +291,13 @@ fun TrackMoodTag(
             Icon(
                 imageVector = moods.first().icon,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant,
+                tint = colors.inkSecondary,
                 modifier = Modifier.size(if (compact) 12.dp else 14.dp),
             )
             Text(
                 text = label,
-                style = LegacyTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
+                style = Studio.type.tiny,
+                color = colors.inkSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -318,7 +320,7 @@ fun MoodSelectorContent(
     onResetToAuto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val summary = remember(session) { MoodPresentation.summarize(session) }
     val manual = session.mode == MoodMode.MANUAL
 
@@ -364,14 +366,14 @@ fun MoodSelectorContent(
     ) {
         // Current state summary + Auto reset
         Surface(
-            color = if (manual) colors.surfaceContainerHigh else colors.surfaceContainer,
-            shape = LegacyTheme.shapes.medium,
+            color = if (manual) colors.control else colors.raised,
+            shape = StudioShapes.round12,
             modifier = Modifier
                 .fillMaxWidth()
                 .border(
                     1.dp,
-                    if (manual) colors.outline else colors.outlineVariant,
-                    LegacyTheme.shapes.medium,
+                    if (manual) colors.lineStrong else colors.line,
+                    StudioShapes.round12,
                 ),
         ) {
             Column(
@@ -385,31 +387,31 @@ fun MoodSelectorContent(
                     Icon(
                         imageVector = if (manual) KasaneIcons.Tune else KasaneIcons.GraphicEq,
                         contentDescription = null,
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.inkSecondary,
                         modifier = Modifier.size(20.dp),
                     )
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = if (manual) "Manual mood override" else "Automatic session mood",
-                            style = LegacyTheme.typography.titleSmall,
-                            color = colors.onSurface,
+                            style = Studio.type.title,
+                            color = colors.inkPrimary,
                         )
                         Text(
                             text = summary.detailLabel,
-                            style = LegacyTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = colors.inkSecondary,
                         )
                     }
                     if (manual) {
                         FilledTonalButton(
                             onClick = onResetToAuto,
-                            shape = LegacyTheme.shapes.small,
+                            shape = StudioShapes.round8,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(34.dp),
                         ) {
                             Icon(KasaneIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Auto", style = LegacyTheme.typography.labelMedium)
+                            Text("Auto", style = Studio.type.label)
                         }
                     }
                 }
@@ -421,7 +423,7 @@ fun MoodSelectorContent(
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(CircleShape)
-                            .background(colors.surfaceContainerHighest),
+                            .background(colors.track),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         summary.components.forEachIndexed { idx, share ->
@@ -430,7 +432,7 @@ fun MoodSelectorContent(
                                 modifier = Modifier
                                     .weight(share.weight.coerceAtLeast(0.05f))
                                     .fillMaxHeight()
-                                    .background(colors.onSurfaceVariant.copy(alpha = alpha)),
+                                    .background(colors.inkSecondary.copy(alpha = alpha)),
                             )
                         }
                     }
@@ -441,8 +443,8 @@ fun MoodSelectorContent(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "Choose a mood or blend up to 3",
-                style = LegacyTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant,
+                style = Studio.type.label,
+                color = colors.inkSecondary,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -464,12 +466,12 @@ fun MoodSelectorContent(
 
         // Mix balance controls when 2+ manual categories are blended
         if (manual && selectedWeights.size >= 2) {
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Mix balance",
-                    style = LegacyTheme.typography.labelLarge,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.label,
+                    color = colors.inkSecondary,
                 )
                 val total = selectedWeights.values.sum().coerceAtLeast(0.001f)
                 selectedWeights.entries.forEach { (mood, rawW) ->
@@ -482,12 +484,12 @@ fun MoodSelectorContent(
                         Icon(
                             mood.icon,
                             contentDescription = null,
-                            tint = colors.onSurfaceVariant,
+                            tint = colors.inkSecondary,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
                             mood.displayName,
-                            style = LegacyTheme.typography.bodySmall,
+                            style = Studio.type.small,
                             modifier = Modifier.width(96.dp),
                         )
                         KasaneSlider(
@@ -499,8 +501,8 @@ fun MoodSelectorContent(
                         )
                         Text(
                             "$pct%",
-                            style = LegacyTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant,
+                            style = Studio.type.tiny,
+                            color = colors.inkSecondary,
                             modifier = Modifier.width(36.dp),
                         )
                     }
@@ -510,8 +512,8 @@ fun MoodSelectorContent(
 
         Text(
             text = "Musical mood reflects listening direction — computed locally on this device from audio features and completed plays.",
-            style = LegacyTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
+            style = Studio.type.small,
+            color = colors.inkSecondary,
         )
     }
 }
@@ -523,26 +525,26 @@ private fun MoodCategoryTile(
     inferredHighlight: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val bg = when {
-        selected -> colors.surfaceContainerHighest
-        inferredHighlight -> colors.surfaceContainerHigh
-        else -> colors.surfaceContainer
+        selected -> colors.track
+        inferredHighlight -> colors.control
+        else -> colors.raised
     }
     val border = when {
-        selected -> colors.outline
-        inferredHighlight -> colors.outlineVariant
-        else -> colors.outlineVariant
+        selected -> colors.lineStrong
+        inferredHighlight -> colors.line
+        else -> colors.line
     }
-    val titleColor = colors.onSurface
-    val iconTint = if (selected) colors.onSurface else colors.onSurfaceVariant
+    val titleColor = colors.inkPrimary
+    val iconTint = if (selected) colors.inkPrimary else colors.inkSecondary
 
     Surface(
         color = bg,
-        shape = LegacyTheme.shapes.small,
+        shape = StudioShapes.round8,
         modifier = Modifier
-            .border(1.dp, border, LegacyTheme.shapes.small)
-            .clip(LegacyTheme.shapes.small)
+            .border(1.dp, border, StudioShapes.round8)
+            .clip(StudioShapes.round8)
             .clickable(onClickLabel = "Select ${mood.displayName}", onClick = onClick),
     ) {
         Row(
@@ -554,15 +556,15 @@ private fun MoodCategoryTile(
             Column {
                 Text(
                     text = mood.displayName,
-                    style = LegacyTheme.typography.labelLarge.copy(
+                    style = Studio.type.label.copy(
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                     color = titleColor,
                 )
                 Text(
                     text = mood.shortDescription,
-                    style = LegacyTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.tiny,
+                    color = colors.inkSecondary,
                     maxLines = 1,
                 )
             }

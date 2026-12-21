@@ -1,4 +1,7 @@
 package cord.kasane.ui.screens
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -17,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.SwipeToDismissBox
 import cord.kasane.studio.compat.SwipeToDismissBoxValue
 import cord.kasane.studio.compat.Text
@@ -96,15 +98,15 @@ fun QueueContent(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Queue", style = LegacyTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
             Text(
                 if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
-                style = LegacyTheme.typography.labelMediumMuted,
+                style = Studio.type.label.copy(color = Studio.colors.inkSecondary),
             )
             headerTrailing?.invoke()
         }
         if (state.queue.isEmpty()) {
-            Text("Nothing is queued. Play a song and Kasane builds a radio from it.", style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
+            Text("Nothing is queued. Play a song and Kasane builds a radio from it.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
             return@Column
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -120,7 +122,7 @@ fun QueueContent(
                         mood = trackMood?.invoke(current.id),
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
-                            .clip(LegacyTheme.shapes.small),
+                            .clip(StudioShapes.round8),
                     )
                 }
             }
@@ -137,8 +139,8 @@ fun QueueContent(
                         if (value == SwipeToDismissBoxValue.EndToStart) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onRemove(queueIndex); true } else false
                     })
                     SwipeToDismissBox(dismiss, enableDismissFromStartToEnd = false, backgroundContent = {
-                        Box(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.errorContainer).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
-                            Text("Remove", style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onErrorContainer)
+                        Box(Modifier.fillMaxSize().background(Studio.colors.error.copy(alpha = 0.16f)).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("Remove", style = Studio.type.label, color = Studio.colors.error)
                         }
                     }) {
                         val rowTransition = state.transitionInfo[queueIndex]
@@ -158,9 +160,9 @@ fun QueueContent(
                                     )
                                 }
                             },
-                            modifier = Modifier.background(if (dragging) LegacyTheme.colorScheme.surfaceContainerHighest else LegacyTheme.colorScheme.surface),
+                            modifier = Modifier.background(if (dragging) Studio.colors.track else Studio.colors.ground),
                             trailing = if (reorderable) ({
-                                Icon(KasaneIcons.DragHandle, "Reorder ${track.title}", tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                                Icon(KasaneIcons.DragHandle, "Reorder ${track.title}", tint = Studio.colors.inkSecondary,
                                     modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
                                         onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                         onDragStopped = {
@@ -176,7 +178,7 @@ fun QueueContent(
             if (sections.played.isNotEmpty()) {
                 item(key = "h-played") {
                     Row(Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Played · ${sections.played.size}", style = LegacyTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
                         Icon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, if (showPlayed) "Hide played" else "Show played")
                     }
                 }
@@ -192,5 +194,5 @@ fun QueueContent(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+    Text(text, style = Studio.type.label, color = Studio.colors.inkSecondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
 }

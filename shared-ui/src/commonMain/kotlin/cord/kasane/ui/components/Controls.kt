@@ -1,4 +1,6 @@
 package cord.kasane.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.animation.core.animateDpAsState
@@ -26,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.LocalMinimumInteractiveComponentSize
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Slider
 import cord.kasane.studio.compat.SliderDefaults
 import cord.kasane.studio.compat.Surface
@@ -62,8 +63,8 @@ fun KasaneSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
-    activeColor: Color = LegacyTheme.colorScheme.primary,
-    inactiveColor: Color = LegacyTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+    activeColor: Color = Studio.colors.sung,
+    inactiveColor: Color = Studio.colors.inkSecondary.copy(alpha = 0.28f),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val hovered by interactionSource.collectIsHoveredAsState()
@@ -106,19 +107,19 @@ fun KasaneChoiceChip(
 ) {
     val src = interactionSource ?: remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val containerColor = when {
         !enabled -> Color.Transparent
-        selected -> colors.surfaceContainerHighest
-        hovered -> colors.surfaceContainerHigh
+        selected -> colors.track
+        hovered -> colors.control
         else -> Color.Transparent
     }
     val contentColor = when {
-        !enabled -> colors.outline
-        selected -> colors.onSurface
-        else -> colors.onSurfaceVariant
+        !enabled -> colors.lineStrong
+        selected -> colors.inkPrimary
+        else -> colors.inkSecondary
     }
-    val borderColor = if (selected) colors.outline else colors.outlineVariant
+    val borderColor = if (selected) colors.lineStrong else colors.line
 
     Surface(
         onClick = onClick,
@@ -144,7 +145,7 @@ fun KasaneChoiceChip(
             }
             Text(
                 text = label,
-                style = LegacyTheme.typography.labelLarge,
+                style = Studio.type.label,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
         }
@@ -160,7 +161,7 @@ fun SharedAccountAvatar(
     modifier: Modifier = Modifier,
 ) {
     val ringModifier = if (selected) {
-        modifier.border(2.dp, LegacyTheme.colorScheme.onSurface, CircleShape)
+        modifier.border(2.dp, Studio.colors.inkPrimary, CircleShape)
     } else {
         modifier
     }
@@ -169,14 +170,14 @@ fun SharedAccountAvatar(
     } else {
         Surface(
             shape = CircleShape,
-            color = LegacyTheme.colorScheme.surfaceContainerHigh,
+            color = Studio.colors.control,
             modifier = ringModifier.size(size),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = KasaneIcons.Person,
                     contentDescription = null,
-                    tint = LegacyTheme.colorScheme.onSurfaceVariant,
+                    tint = Studio.colors.inkSecondary,
                     modifier = Modifier.size(size * 0.56f),
                 )
             }

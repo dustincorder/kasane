@@ -1,4 +1,7 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -30,7 +33,6 @@ import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.MenuDefaults
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.Surface
@@ -65,9 +67,9 @@ internal fun AccountAvatar(state: AccountState, size: Dp, selected: Boolean = fa
 
 @Composable
 private fun ProfileMenuItem(label: String, icon: ImageVector, onClick: () -> Unit) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     DropdownMenuItem(
-        text = { Text(label, style = LegacyTheme.typography.bodyMedium) },
+        text = { Text(label, style = Studio.type.body) },
         leadingIcon = {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -75,8 +77,8 @@ private fun ProfileMenuItem(label: String, icon: ImageVector, onClick: () -> Uni
         },
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         colors = MenuDefaults.itemColors(
-            textColor = colors.onSurface,
-            leadingIconColor = colors.onSurfaceVariant,
+            textColor = colors.inkPrimary,
+            leadingIconColor = colors.inkSecondary,
         ),
         onClick = onClick,
     )
@@ -113,8 +115,8 @@ fun ProfileMenu(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { open = false },
-            shape = LegacyTheme.shapes.medium,
-            containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+            shape = StudioShapes.round12,
+            containerColor = Studio.colors.control,
             tonalElevation = 3.dp,
             modifier = Modifier.width(252.dp),
         ) {
@@ -134,25 +136,25 @@ fun ProfileMenu(
                 Column(Modifier.weight(1f)) {
                     Text(
                         name,
-                        style = LegacyTheme.typography.titleSmall,
+                        style = Studio.type.title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         subtitle,
-                        style = LegacyTheme.typography.bodySmall,
-                        color = LegacyTheme.colorScheme.onSurfaceVariant,
+                        style = Studio.type.small,
+                        color = Studio.colors.inkSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = LegacyTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Studio.colors.line)
             ProfileMenuItem("Account", KasaneIcons.AccountCircle) { open = false; onAccount() }
             ProfileMenuItem("History", KasaneIcons.History) { open = false; onHistory() }
             ProfileMenuItem("Downloads", KasaneIcons.Download) { open = false; onDownloads() }
             if (app.connect != null) ProfileMenuItem("Kasane Connect", KasaneIcons.Devices) { open = false; onConnect() }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = LegacyTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Studio.colors.line)
             ProfileMenuItem("Settings", KasaneIcons.Settings) { open = false; onSettings() }
         }
     }
@@ -183,7 +185,7 @@ fun ProfileScreen(
             } else {
                 Spacer(Modifier.width(12.dp))
             }
-            Text("Account", style = LegacyTheme.typography.headlineSmall)
+            Text("Account", style = Studio.type.h2)
         }
 
         Column(
@@ -191,11 +193,11 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Surface(
-                color = LegacyTheme.colorScheme.surfaceContainerLow,
-                shape = LegacyTheme.shapes.large,
+                color = Studio.colors.raised,
+                shape = StudioShapes.round16,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +207,7 @@ fun ProfileScreen(
                             Text(
                                 (state as? AccountState.SignedIn)?.identity?.name
                                     ?: if (app.account.session() != null) "Account" else "Listening as a guest",
-                                style = LegacyTheme.typography.titleLarge,
+                                style = Studio.type.h2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -221,9 +223,9 @@ fun ProfileScreen(
                             }
                             Text(
                                 detail,
-                                style = LegacyTheme.typography.bodyMedium,
-                                color = if (state is AccountState.Expired) LegacyTheme.colorScheme.error
-                                else LegacyTheme.colorScheme.onSurfaceVariant,
+                                style = Studio.type.body,
+                                color = if (state is AccountState.Expired) Studio.colors.error
+                                else Studio.colors.inkSecondary,
                             )
                         }
                     }
@@ -231,22 +233,22 @@ fun ProfileScreen(
                     when (state) {
                         AccountState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Verifying session…", style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                            Text("Verifying session…", style = Studio.type.small, color = Studio.colors.inkSecondary)
                         }
                         AccountState.SigningIn -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             TextButton(shape = KasaneButtonShape, onClick = app.account::cancelSignIn) { Text("Cancel") }
                         }
                         is AccountState.SignedIn -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilledTonalButton(onClick = { app.account.signIn() }, shape = LegacyTheme.shapes.small) {
+                            FilledTonalButton(onClick = { app.account.signIn() }, shape = StudioShapes.round8) {
                                 Text("Switch account")
                             }
-                            OutlinedButton(onClick = { app.scope.launch { app.account.signOut() } }, shape = LegacyTheme.shapes.small) {
+                            OutlinedButton(onClick = { app.scope.launch { app.account.signOut() } }, shape = StudioShapes.round8) {
                                 Text("Sign out")
                             }
                         }
                         else -> Row {
-                            Button(onClick = { app.account.signIn() }, shape = LegacyTheme.shapes.small) {
+                            Button(onClick = { app.account.signIn() }, shape = StudioShapes.round8) {
                                 Text(if (state is AccountState.Expired) "Sign in again" else "Sign in to YouTube Music")
                             }
                         }
@@ -271,18 +273,18 @@ fun ProfileScreen(
             }
             if (quickRows.isNotEmpty()) {
                 Surface(
-                    color = LegacyTheme.colorScheme.surfaceContainerLow,
-                    shape = LegacyTheme.shapes.large,
+                    color = Studio.colors.raised,
+                    shape = StudioShapes.round16,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
+                        .border(1.dp, Studio.colors.line, StudioShapes.round16),
                 ) {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         quickRows.forEachIndexed { idx, (title, supporting, iconAndAction) ->
                             if (idx > 0) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = LegacyTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    color = Studio.colors.line.copy(alpha = 0.6f),
                                 )
                             }
                             ProfileQuickRow(title, supporting, iconAndAction.first, iconAndAction.second)
@@ -298,12 +300,12 @@ fun ProfileScreen(
 @Composable
 private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title, style = LegacyTheme.typography.titleSmall) },
-        supportingContent = { Text(supporting, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant) },
+        headlineContent = { Text(title, style = Studio.type.title) },
+        supportingContent = { Text(supporting, style = Studio.type.small, color = Studio.colors.inkSecondary) },
         leadingContent = {
-            Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(icon, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
         },
-        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )

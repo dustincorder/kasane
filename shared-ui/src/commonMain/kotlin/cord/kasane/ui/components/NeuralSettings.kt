@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,10 +21,10 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
 
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Neural audio analysis", style = LegacyTheme.typography.titleMedium)
+        Text("Neural audio analysis", style = Studio.type.title)
         Text(
             "Optional local ONNX models for mood, Smart Mix and vocal-aware Automix transitions. YouTube Music shelves stay unchanged.",
-            style = LegacyTheme.typography.bodyMedium,
+            style = Studio.type.body,
         )
 
         ModelPackCard(
@@ -34,7 +36,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
             onDelete = { deletingPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET },
         )
 
-        HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = Studio.colors.line)
 
         ModelPackCard(
             name = "FireRedVAD AED (vocals)",
@@ -61,7 +63,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                     } else {
                         Text("${activePack.version}\n${activePack.totalBytes} bytes\n${activePack.license}\n${activePack.licenseNote}\n${activePack.licenseUrl}")
                         if (offline) Text("Turn off Offline Only to download. Installed models work offline.")
-                        activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = LegacyTheme.typography.bodySmall) }
+                        activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = Studio.type.small) }
                     }
                 }
             },
@@ -102,13 +104,13 @@ private fun ModelPackCard(
             KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
             TextButton(onClick = onDelete, shape = KasaneButtonShape, enabled = !state.busy) { Text("Delete pack") }
         } else {
-            Text("$name · $summary", style = LegacyTheme.typography.labelLarge)
+            Text("$name · $summary", style = Studio.type.label)
             Button(onClick = onView, shape = KasaneButtonShape, enabled = !state.busy) { Text("View pack") }
         }
         if (state.busy) {
             val progress = state.progress
             if (progress == null) KasaneWavyProgressIndicator() else KasaneWavyProgressIndicator(progress = { progress })
         }
-        state.error?.let { Text(it, color = LegacyTheme.colorScheme.error, style = LegacyTheme.typography.bodySmall) }
+        state.error?.let { Text(it, color = Studio.colors.error, style = Studio.type.small) }
     }
 }

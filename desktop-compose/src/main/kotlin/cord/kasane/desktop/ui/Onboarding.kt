@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.theme.Studio
+
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.ui.components.KasaneButton as Button
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
@@ -136,8 +137,8 @@ private fun ColumnScope.WelcomeActions(
                         cord.kasane.music.auth.SignInPhase.VALIDATING -> "Checking your YouTube Music account…"
                         else -> "Finish sign-in in the YouTube Music window…"
                     },
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 TextButton(shape = KasaneButtonShape, onClick = onCancelSignIn, modifier = Modifier.padding(top = 4.dp)) {
@@ -162,14 +163,14 @@ private fun ColumnScope.WelcomeActions(
                 }
                 Text(
                     "You can connect or switch accounts anytime in Profile.",
-                    style = LegacyTheme.typography.bodySmallMuted,
+                    style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 if (state is AccountState.Unavailable) {
                     Text(
                         state.message,
-                        style = LegacyTheme.typography.bodySmall,
-                        color = LegacyTheme.colorScheme.error,
+                        style = Studio.type.small,
+                        color = Studio.colors.error,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }

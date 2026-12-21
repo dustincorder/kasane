@@ -1,4 +1,7 @@
 package cord.kasane.music.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -25,9 +28,9 @@ import cord.kasane.ui.theme.*
 @Composable
 fun AccountAvatar(avatar: String?, size: androidx.compose.ui.unit.Dp) {
     if (avatar != null) TrackArtwork(avatar, Modifier.size(size), shape = CircleShape)
-    else Surface(shape = CircleShape, color = LegacyTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(size)) {
+    else Surface(shape = CircleShape, color = Studio.colors.control, modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(KasaneIcons.Person, null, tint = LegacyTheme.colorScheme.onSurfaceVariant,
+            Icon(KasaneIcons.Person, null, tint = Studio.colors.inkSecondary,
                 modifier = Modifier.size(size * 0.58f))
         }
     }
@@ -42,9 +45,9 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         AccountAvatar(account?.avatar, avatarSize)
         Column {
-            Text(account?.name ?: "Listening as a guest", style = LegacyTheme.typography.titleMedium)
+            Text(account?.name ?: "Listening as a guest", style = Studio.type.title)
             Text(if (account == null) "Search, explore and play without an account." else "YouTube Music channel connected",
-                style = LegacyTheme.typography.bodySmall)
+                style = Studio.type.small)
         }
     }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,23 +55,23 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
             AccountState.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
             AccountState.SigningIn -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text("Finish sign-in in the YouTube Music window…", style = LegacyTheme.typography.bodySmall)
+                Text("Finish sign-in in the YouTube Music window…", style = Studio.type.small)
                 TextButton(shape = KasaneButtonShape, onClick = onCancel) { Text("Cancel") }
             }
             AccountState.Expired -> Text("Your YouTube Music session expired. Sign in again to reconnect this channel.",
-                color = LegacyTheme.colorScheme.error, style = LegacyTheme.typography.bodyMedium)
+                color = Studio.colors.error, style = Studio.type.body)
             is AccountState.Unavailable -> {
-                Text(state.message, style = LegacyTheme.typography.bodyMedium)
+                Text(state.message, style = Studio.type.body)
                 TextButton(shape = KasaneButtonShape, onClick = onRetry) { Text("Check saved session") }
             }
             else -> Unit
         }
         if (account == null) {
             if (state != AccountState.SigningIn) Button(onClick = onSignIn,
-                shape = LegacyTheme.shapes.small) { Text("Sign in to YouTube Music") }
+                shape = StudioShapes.round8) { Text("Sign in to YouTube Music") }
         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = onSignIn, shape = LegacyTheme.shapes.small) { Text("Switch account") }
-            OutlinedButton(onClick = onSignOut, shape = LegacyTheme.shapes.small) { Text("Sign out") }
+            FilledTonalButton(onClick = onSignIn, shape = StudioShapes.round8) { Text("Switch account") }
+            OutlinedButton(onClick = onSignOut, shape = StudioShapes.round8) { Text("Sign out") }
         }
     }
 }
@@ -91,27 +94,27 @@ fun ProfileScreen(
         TopAppBar(
             title = { Text("Profile") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = LegacyTheme.colorScheme.background))
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             AccountBlock(state, onSignIn, onSignOut, onRetry, onCancel, avatarSize = 64.dp)
-            HorizontalDivider(Modifier.padding(top = 16.dp), color = LegacyTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(top = 16.dp), color = Studio.colors.line)
             val row: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
                 { label, icon, open ->
                     ListItem(
-                        headlineContent = { Text(label, style = LegacyTheme.typography.titleSmall) },
-                        leadingContent = { Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
-                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+                        headlineContent = { Text(label, style = Studio.type.title) },
+                        leadingContent = { Icon(icon, null, tint = Studio.colors.inkSecondary) },
+                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $label", onClick = open))
                 }
             row("Downloaded music", KasaneIcons.DownloadDone, onOpenDownloads)
             row("History", KasaneIcons.History, onOpenHistory)
             ListItem(
-                headlineContent = { Text("Kasane Connect", style = LegacyTheme.typography.titleSmall) },
-                supportingContent = { Text(if (connectOn) "On" else "Off", style = LegacyTheme.typography.bodySmallMuted) },
-                leadingContent = { Icon(KasaneIcons.Devices, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
-                trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
+                headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
+                supportingContent = { Text(if (connectOn) "On" else "Off", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+                leadingContent = { Icon(KasaneIcons.Devices, null, tint = Studio.colors.inkSecondary) },
+                trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open devices", onClick = onOpenConnect))
             row("Settings", KasaneIcons.Settings, onOpenSettings)
@@ -123,7 +126,7 @@ fun ProfileScreen(
 @Composable
 fun ProfileGuestPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             ProfileScreen(AccountState.Guest, false, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
@@ -133,7 +136,7 @@ fun ProfileGuestPreview() {
 @Composable
 fun ProfileSignedInPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             ProfileScreen(AccountState.SignedIn(AccountIdentity("Kasane Listener", null, "UCpreview")), true, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }

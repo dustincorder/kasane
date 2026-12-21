@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
+
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
@@ -47,48 +50,48 @@ fun StorageContent(
     var help by remember { mutableStateOf(false) }
     SettingsSection("Storage") {
         ListItem(
-            headlineContent = { Text("Saved music", style = LegacyTheme.typography.titleSmall) },
+            headlineContent = { Text("Saved music", style = Studio.type.title) },
             supportingContent = { Text("${plural(usage.savedCount, "song")} · ${OfflinePolicy.formatBytes(usage.savedBytes)}\nSongs you chose to keep. They stay until you remove them.") },
-            trailingContent = { FilledTonalButton(onClick = onManageSaved, shape = LegacyTheme.shapes.small) { Text("Manage") } },
+            trailingContent = { FilledTonalButton(onClick = onManageSaved, shape = StudioShapes.round8) { Text("Manage") } },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("Temporary cache", style = LegacyTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text("${OfflinePolicy.formatBytes(usage.tempBytes)} of ${OfflinePolicy.limitLabel(limitMb)}", style = LegacyTheme.typography.bodySmallMuted)
+                Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
+                Text("${OfflinePolicy.formatBytes(usage.tempBytes)} of ${OfflinePolicy.limitLabel(limitMb)}", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             }
             Text("Audio kept automatically from songs you streamed, so they replay without data. " +
                 (if (usage.replayableCount == 0) "No complete song is cached yet; partly played songs only replay once fully heard. "
                 else "${plural(usage.replayableCount, "song")} can replay offline now. ") +
                 "These are not in Saved music and are removed oldest-first when the cache is full.",
-                style = LegacyTheme.typography.bodySmallMuted)
+                style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             cord.kasane.ui.components.KasaneWavyProgressIndicator(progress = { if (usage.tempLimitBytes > 0) (usage.tempBytes.toFloat() / usage.tempLimitBytes).coerceIn(0f, 1f) else 0f },
                 modifier = Modifier.fillMaxWidth())
-            Text("Maximum size", style = LegacyTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+            Text("Maximum size", style = Studio.type.label, modifier = Modifier.padding(top = 6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OfflinePolicy.CACHE_PRESETS_MB.forEach { mb -> KasaneChoiceChip(OfflinePolicy.limitLabel(mb), limitMb == mb, { onLimit(mb) }, enabled = cacheOn) }
                 val isCustom = limitMb !in OfflinePolicy.CACHE_PRESETS_MB
                 KasaneChoiceChip(if (isCustom) "Custom · ${OfflinePolicy.limitLabel(limitMb)}" else "Custom…", isCustom, { custom = true }, enabled = cacheOn)
             }
-            OutlinedButton(onClick = { confirmClear = true }, shape = LegacyTheme.shapes.small, modifier = Modifier.padding(top = 4.dp)) { Text("Clear temporary cache") }
+            OutlinedButton(onClick = { confirmClear = true }, shape = StudioShapes.round8, modifier = Modifier.padding(top = 4.dp)) { Text("Clear temporary cache") }
         }
         SettingsSwitchRow("Cache streamed songs", "Replay recent songs without the network", cacheOn, onChange = onCacheOn)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Cache location", style = LegacyTheme.typography.titleSmall)
+            Text("Cache location", style = Studio.type.title)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(location == StorageLocation.INTERNAL, { onLocation(StorageLocation.INTERNAL) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Internal") }
                 SegmentedButton(location == StorageLocation.EXTERNAL, { onLocation(StorageLocation.EXTERNAL) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("External app storage") }
             }
-            if (!locationApplied) Text("Applies the next time Kasane starts.", style = LegacyTheme.typography.bodySmallMuted)
+            if (!locationApplied) Text("Applies the next time Kasane starts.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
         }
     }
-    HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
+    HorizontalDivider(color = Studio.colors.line)
     SettingsSection("Offline") {
         SettingsSwitchRow("Offline Only", "Play only saved and cached music", offlineOnly, onChange = onOfflineOnly)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Download network", style = LegacyTheme.typography.titleSmall)
+            Text("Download network", style = Studio.type.title)
             Text(
                 if (wifiOnly) "Downloads wait for Wi-Fi" else "Downloads can use mobile data and Wi-Fi",
-                style = LegacyTheme.typography.bodySmallMuted,
+                style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(wifiOnly, { onWifiOnly(true) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Wi-Fi only") }
@@ -100,7 +103,7 @@ fun StorageContent(
             Text("Saved music is what you chose to keep. It stays until you remove it, and only tracks YouTube delivers as a plain audio file can be saved. " +
                 "The temporary cache holds songs you streamed and removes the least recently played first when it is full; clearing it never touches saved music. " +
                 "Saved music always lives in Kasane's private internal storage. You can also import your own audio files from Library → Local files.",
-                style = LegacyTheme.typography.bodySmallMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+                style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
     }
     if (confirmClear) AlertDialog(
@@ -139,7 +142,7 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
 @Composable
 fun StoragePreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             Column {
                 StorageContent(false, true, true, 2048, StorageLocation.INTERNAL, true, StorageUsage(84_000_000, 312_000_000, 2L shl 30, 21),
                     {}, {}, {}, {}, {}, {}, {})

@@ -1,11 +1,12 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,7 +29,7 @@ import cord.kasane.music.provider.ArtworkSizing
  */
 @Composable
 fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(8.dp), minPixels: Int = 0) {
-    BoxWithConstraints(modifier.clip(shape).background(LegacyTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.clip(shape).background(Studio.colors.track), contentAlignment = Alignment.Center) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val measured = with(density) { maxOf(if (constraints.hasBoundedWidth) constraints.maxWidth else 0,
             if (constraints.hasBoundedHeight) constraints.maxHeight else 0) }
@@ -57,6 +58,6 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
 @Composable
 private fun ArtworkUnavailable() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Icon(KasaneIcons.MusicNote, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.MusicNote, null, tint = Studio.colors.inkSecondary)
     }
 }

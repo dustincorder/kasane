@@ -1,5 +1,8 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
+
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import cord.kasane.studio.compat.Button
 import cord.kasane.studio.compat.FilterChip
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.SegmentedButton
@@ -110,8 +112,8 @@ fun ProxySection(
     ) {
         Text(
             "Route Kasane traffic through HTTP, SOCKS5 (e.g. Xray, Mihomo, qWDTT) or built-in sing-box (VLESS, Hysteria2, TUIC, custom JSON).",
-            style = LegacyTheme.typography.bodySmall,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
+            style = Studio.type.small,
+            color = Studio.colors.inkSecondary,
         )
 
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -239,12 +241,12 @@ fun ProxySection(
                 )
             }
         } else if (mode == ProxyMode.SING_BOX) {
-            val shape = LegacyTheme.shapes.medium
+            val shape = StudioShapes.round12
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(LegacyTheme.colorScheme.surfaceContainerLow)
+                    .background(Studio.colors.raised)
                     .kasaneBorder(shape)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -257,16 +259,16 @@ fun ProxySection(
                     sbState.supported -> "Core not installed (v${sbState.version ?: "1.14.9"})"
                     else -> "Core unavailable on this build"
                 }
-                Text(headline, style = LegacyTheme.typography.titleSmall)
+                Text(headline, style = Studio.type.title)
 
                 sbState.outboundSummary?.let { summary ->
-                    Text(summary, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    Text(summary, style = Studio.type.small, color = Studio.colors.inkSecondary)
                 }
                 sbState.error?.let { err ->
-                    Text(err, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error)
+                    Text(err, style = Studio.type.small, color = Studio.colors.error)
                 }
                 sbState.unsupportedReason?.takeIf { !sbState.installed && !sbState.supported }?.let { reason ->
-                    Text(reason, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    Text(reason, style = Studio.type.small, color = Studio.colors.inkSecondary)
                 }
 
                 if (sbState.busy && sbState.progress != null) {
@@ -315,13 +317,13 @@ fun ProxySection(
                 onValueChange = { singBoxProfile = it; status = null },
                 label = { Text("Share URI or sing-box JSON") },
                 placeholder = { Text("vless://... | hy2://... | tuic://... | trojan://... | ss://... | anytls://... | { ... }") },
-                textStyle = LegacyTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                textStyle = Studio.type.small.copy(fontFamily = FontFamily.Monospace),
                 minLines = 3,
                 maxLines = 6,
                 supportingText = {
                     when (preview) {
                         is SingBoxBuildResult.Success -> Text(preview.outboundSummary)
-                        is SingBoxBuildResult.Error -> Text(preview.message, color = LegacyTheme.colorScheme.error)
+                        is SingBoxBuildResult.Error -> Text(preview.message, color = Studio.colors.error)
                         null -> Text("Supports VLESS (Reality/WS/gRPC), Hysteria2, TUIC, Trojan, Shadowsocks, VMess, AnyTLS, or JSON.")
                     }
                 },
@@ -351,7 +353,7 @@ fun ProxySection(
         }
 
         if (mode != ProxyMode.DIRECT) {
-            Text("Routing scope", style = LegacyTheme.typography.labelLarge)
+            Text("Routing scope", style = Studio.type.label)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ProxyScope.entries.forEachIndexed { idx, entry ->
                     SegmentedButton(
@@ -375,8 +377,8 @@ fun ProxySection(
                     ProxyScope.YOUTUBE_ONLY -> "Proxies YouTube Music & googlevideo.com; keeps lyrics, MusicBrainz and GitHub direct."
                     ProxyScope.API_ONLY -> "Proxies catalog & player API only; keeps googlevideo.com audio streams direct."
                 },
-                style = LegacyTheme.typography.bodySmall,
-                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.small,
+                color = Studio.colors.inkSecondary,
             )
 
             OutlinedTextField(
@@ -443,7 +445,7 @@ fun ProxySection(
         }
 
         status?.let {
-            Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+            Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
         }
     }
 }

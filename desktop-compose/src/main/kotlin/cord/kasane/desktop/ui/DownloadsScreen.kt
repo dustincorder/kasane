@@ -1,4 +1,7 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -28,7 +31,6 @@ import cord.kasane.studio.compat.FilledTonalIconButton
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Surface
@@ -113,28 +115,28 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
     ) {
         item {
             Surface(
-                color = LegacyTheme.colorScheme.surfaceContainerLow,
-                shape = LegacyTheme.shapes.large,
+                color = Studio.colors.raised,
+                shape = StudioShapes.round16,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = compactPad, vertical = 6.dp)
-                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(KasaneIcons.DownloadDone, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        Icon(KasaneIcons.DownloadDone, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
-                                style = LegacyTheme.typography.titleSmall,
+                                style = Studio.type.title,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 "Temporary cache ${DesktopOffline.formatBytes(usage.tempBytes)} of ${DesktopOffline.formatBytes(usage.tempLimitBytes)}" +
                                     if (usage.replayableCount > 0) " · ${usage.replayableCount} songs replay offline" else "",
-                                style = LegacyTheme.typography.bodySmall,
-                                color = LegacyTheme.colorScheme.onSurfaceVariant,
+                                style = Studio.type.small,
+                                color = Studio.colors.inkSecondary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 2.dp),
@@ -147,24 +149,24 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (saved.isNotEmpty()) {
-                                Button(onClick = { actions.playList(savedTracks) }, shape = LegacyTheme.shapes.small) {
+                                Button(onClick = { actions.playList(savedTracks) }, shape = StudioShapes.round8) {
                                     Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Play saved", maxLines = 1, softWrap = false)
                                 }
-                                OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = LegacyTheme.shapes.small) {
+                                OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = StudioShapes.round8) {
                                     Icon(KasaneIcons.Shuffle, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Shuffle", maxLines = 1, softWrap = false)
                                 }
                             }
                             if (busy.isNotEmpty()) {
-                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = LegacyTheme.shapes.small) {
+                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = StudioShapes.round8) {
                                     Text("Cancel all", maxLines = 1, softWrap = false)
                                 }
                             }
                             if (usage.tempBytes > 0) {
-                                OutlinedButton(onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, shape = LegacyTheme.shapes.small) {
+                                OutlinedButton(onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, shape = StudioShapes.round8) {
                                     Text("Clear cache", maxLines = 1, softWrap = false)
                                 }
                             }
@@ -174,9 +176,9 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                         val cacheFraction = (usage.tempBytes.toFloat() / usage.tempLimitBytes.toFloat()).coerceIn(0f, 1f)
                         LinearProgressIndicator(
                             progress = { cacheFraction },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(LegacyTheme.shapes.extraSmall),
-                            color = LegacyTheme.colorScheme.primary,
-                            trackColor = LegacyTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(StudioShapes.round4),
+                            color = Studio.colors.sung,
+                            trackColor = Studio.colors.track,
                         )
                     }
                     if (records.isNotEmpty()) {
@@ -359,12 +361,12 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-            Icon(KasaneIcons.ArrowBack, "Back", Modifier.size(20.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.ArrowBack, "Back", Modifier.size(20.dp), tint = Studio.colors.inkSecondary)
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(title, style = LegacyTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
         }
         onPlayAll?.let {
@@ -381,24 +383,24 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .clip(LegacyTheme.shapes.small)
+            .clip(StudioShapes.round8)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(LegacyTheme.shapes.small), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).clip(StudioShapes.round8), contentAlignment = Alignment.Center) {
             if (artwork != null) {
-                Artwork(artwork, 44.dp, LegacyTheme.shapes.small)
+                Artwork(artwork, 44.dp, StudioShapes.round8)
             } else {
-                Icon(icon, null, Modifier.size(22.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(icon, null, Modifier.size(22.dp), tint = Studio.colors.inkSecondary)
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
     }
 }
 
@@ -406,8 +408,8 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
 private fun SectionLabel(text: String) {
     Text(
         text,
-        style = LegacyTheme.typography.labelLarge,
-        color = LegacyTheme.colorScheme.onSurfaceVariant,
+        style = Studio.type.label,
+        color = Studio.colors.inkSecondary,
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
     )
 }
@@ -425,15 +427,15 @@ private fun DownloadRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .clip(LegacyTheme.shapes.small)
+            .clip(StudioShapes.round8)
             .then(if (onPlay != null) Modifier.clickable(onClick = onPlay) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(artwork, 44.dp, LegacyTheme.shapes.small)
+        Artwork(artwork, 44.dp, StudioShapes.round8)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(track?.title ?: row.videoId, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.title ?: row.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when (row.state) {
                     "downloading" -> "Downloading · ${((progress?.fraction ?: 0f) * 100).toInt()}%"
@@ -441,8 +443,8 @@ private fun DownloadRow(
                     "failed" -> row.failure ?: "Download failed"
                     else -> track?.artist.orEmpty()
                 },
-                style = LegacyTheme.typography.bodySmall,
-                color = if (row.state == "failed") LegacyTheme.colorScheme.error else LegacyTheme.colorScheme.onSurfaceVariant,
+                style = Studio.type.small,
+                color = if (row.state == "failed") Studio.colors.error else Studio.colors.inkSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -465,7 +467,7 @@ private fun DownloadRow(
                 }
             }
             else -> IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                Icon(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
             }
         }
     }

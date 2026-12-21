@@ -1,4 +1,7 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.kasaneLinkStyles
 import cord.kasane.studio.icons.KasaneIcons
@@ -49,7 +52,6 @@ import cord.kasane.studio.compat.FilledIconButton
 import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.MenuDefaults
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.Text
@@ -311,7 +313,7 @@ fun TrackDropdownMenu(
     onDismiss: () -> Unit,
 ) {
     if (!expanded || entries.isEmpty()) return
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
     val marginPx = with(density) { 8.dp.roundToPx() }
@@ -332,10 +334,10 @@ fun TrackDropdownMenu(
         properties = PopupProperties(focusable = true),
     ) {
         cord.kasane.studio.compat.Surface(
-            color = colors.surfaceContainerHigh,
-            shape = LegacyTheme.shapes.medium,
+            color = colors.control,
+            shape = StudioShapes.round12,
             shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, colors.outlineVariant),
+            border = BorderStroke(1.dp, colors.line),
             modifier = Modifier
                 .widthIn(min = minOf(228.dp, maxMenuWidth), max = maxMenuWidth)
                 .heightIn(max = maxMenuHeight),
@@ -357,7 +359,7 @@ fun TrackDropdownMenu(
                         if (groupIdx > 0) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                color = colors.outlineVariant.copy(alpha = 0.65f),
+                                color = colors.line.copy(alpha = 0.65f),
                             )
                         }
                         group.forEach { item ->
@@ -367,9 +369,9 @@ fun TrackDropdownMenu(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 36.dp)
-                                    .clip(LegacyTheme.shapes.small)
+                                    .clip(StudioShapes.round8)
                                     .background(
-                                        if (hovered && item.enabled) colors.surfaceContainerHighest
+                                        if (hovered && item.enabled) colors.track
                                         else Color.Transparent,
                                     )
                                     .hoverable(rowHover)
@@ -386,13 +388,13 @@ fun TrackDropdownMenu(
                                         imageVector = item.icon!!,
                                         contentDescription = null,
                                         modifier = Modifier.size(19.dp),
-                                        tint = if (item.enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
+                                        tint = if (item.enabled) colors.inkSecondary else colors.inkPrimary.copy(alpha = 0.38f),
                                     )
                                 }
                                 Text(
                                     text = item.label,
-                                    style = LegacyTheme.typography.bodyMedium,
-                                    color = if (item.enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                                    style = Studio.type.body,
+                                    color = if (item.enabled) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
@@ -406,8 +408,8 @@ fun TrackDropdownMenu(
                     VerticalScrollbar(
                         adapter = rememberScrollbarAdapter(scrollState),
                         style = androidx.compose.foundation.defaultScrollbarStyle().copy(
-                            unhoverColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
-                            hoverColor = colors.onSurface.copy(alpha = 0.85f),
+                            unhoverColor = colors.inkSecondary.copy(alpha = 0.45f),
+                            hoverColor = colors.inkPrimary.copy(alpha = 0.85f),
                         ),
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
@@ -422,7 +424,7 @@ fun TrackDropdownMenu(
                                 .height(20.dp)
                                 .background(
                                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        listOf(colors.surfaceContainerHigh, Color.Transparent),
+                                        listOf(colors.control, Color.Transparent),
                                     ),
                                 ),
                             contentAlignment = Alignment.TopCenter,
@@ -431,7 +433,7 @@ fun TrackDropdownMenu(
                                 KasaneIcons.ChevronUp,
                                 contentDescription = "More items above",
                                 modifier = Modifier.size(14.dp),
-                                tint = colors.onSurfaceVariant,
+                                tint = colors.inkSecondary,
                             )
                         }
                     }
@@ -443,7 +445,7 @@ fun TrackDropdownMenu(
                                 .height(20.dp)
                                 .background(
                                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        listOf(Color.Transparent, colors.surfaceContainerHigh),
+                                        listOf(Color.Transparent, colors.control),
                                     ),
                                 ),
                             contentAlignment = Alignment.BottomCenter,
@@ -452,7 +454,7 @@ fun TrackDropdownMenu(
                                 KasaneIcons.ChevronDown,
                                 contentDescription = "Scroll for more items",
                                 modifier = Modifier.size(14.dp),
-                                tint = colors.onSurfaceVariant,
+                                tint = colors.inkSecondary,
                             )
                         }
                     }
@@ -525,16 +527,16 @@ fun TrackRow(
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     TrackMenu(track, actions, menuExtras) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(LegacyTheme.shapes.small)
+                .clip(StudioShapes.round8)
                 .background(
                     when {
-                        LocalTrackMenuOpen.current -> colors.surfaceContainerHighest
-                        hovered -> colors.surfaceContainerHigh
+                        LocalTrackMenuOpen.current -> colors.track
+                        hovered -> colors.control
                         else -> Color.Transparent
                     }
                 )
@@ -546,24 +548,24 @@ fun TrackRow(
             if (index != null) {
                 Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
                     when {
-                        current -> Icon(KasaneIcons.GraphicEq, "Playing", Modifier.size(18.dp), tint = colors.primary)
-                        hovered -> Icon(KasaneIcons.Play, "Play", Modifier.size(18.dp), tint = colors.onSurface)
-                        else -> Text("${index + 1}", style = LegacyTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        current -> Icon(KasaneIcons.GraphicEq, "Playing", Modifier.size(18.dp), tint = colors.sung)
+                        hovered -> Icon(KasaneIcons.Play, "Play", Modifier.size(18.dp), tint = colors.inkPrimary)
+                        else -> Text("${index + 1}", style = Studio.type.small, color = colors.inkSecondary)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
             }
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                Artwork(track.thumbnailUri, 44.dp, LegacyTheme.shapes.small)
+                Artwork(track.thumbnailUri, 44.dp, StudioShapes.round8)
                 if (current && index == null) {
                     Box(
                         Modifier
                             .size(44.dp)
-                            .clip(LegacyTheme.shapes.small)
+                            .clip(StudioShapes.round8)
                             .background(Color.Black.copy(alpha = 0.5f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.primary, modifier = Modifier.size(20.dp))
+                        Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.sung, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -571,10 +573,10 @@ fun TrackRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     track.title,
-                    style = LegacyTheme.typography.titleSmall,
+                    style = Studio.type.title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = if (current) colors.primary else colors.onSurface,
+                    color = if (current) colors.sung else colors.inkPrimary,
                 )
                 // Artist/album become page links once the row is hovered and [loadLinks] resolves;
                 // at rest they stay neutral onSurfaceVariant, highlighting with underline on hover.
@@ -588,7 +590,7 @@ fun TrackRow(
                         artist = track.artist,
                         album = track.album,
                         links = links,
-                        style = LegacyTheme.typography.bodySmall,
+                        style = Studio.type.small,
                         onOpen = actions::open,
                         modifier = Modifier.weight(1f, fill = false),
                     )
@@ -620,7 +622,7 @@ fun TrackRow(
                     Icon(
                         if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
                         if (liked) "Unlike" else "Like",
-                        tint = if (liked) colors.onSurface else colors.onSurfaceVariant,
+                        tint = if (liked) colors.inkPrimary else colors.inkSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -628,8 +630,8 @@ fun TrackRow(
             if (track.durationSeconds > 0) {
                 Text(
                     formatTime(track.durationSeconds),
-                    style = LegacyTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.label,
+                    color = colors.inkSecondary,
                     textAlign = TextAlign.End,
                     modifier = Modifier.widthIn(min = 42.dp).padding(horizontal = 4.dp),
                 )
@@ -642,7 +644,7 @@ fun TrackRow(
                         KasaneIcons.MoreVert,
                         "More options for ${track.title}",
                         Modifier.size(18.dp),
-                        tint = colors.onSurfaceVariant,
+                        tint = colors.inkSecondary,
                     )
                 }
                 TrackDropdownMenu(
@@ -657,20 +659,20 @@ fun TrackRow(
 
 @Composable
 private fun BylineSegment(name: String, link: CatalogItem?, style: TextStyle, onOpen: (CatalogItem) -> Unit) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     if (link == null) {
-        Text(name, style = style, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = style, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else {
         val segHover = remember { MutableInteractionSource() }
         val segHovered by segHover.collectIsHoveredAsState()
         Text(
             name,
             style = style.copy(textDecoration = if (segHovered) TextDecoration.Underline else null),
-            color = if (segHovered) colors.onSurface else colors.onSurfaceVariant,
+            color = if (segHovered) colors.inkPrimary else colors.inkSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .clip(LegacyTheme.shapes.extraSmall)
+                .clip(StudioShapes.round4)
                 .hoverable(segHover)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable { onOpen(link) },
@@ -712,7 +714,7 @@ fun TrackByline(
                 if (albumLink != null) pop()
             }
         }
-        Text(line, modifier, style = style, color = LegacyTheme.colorScheme.onSurfaceVariant,
+        Text(line, modifier, style = style, color = Studio.colors.inkSecondary,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         return
     }
@@ -724,7 +726,7 @@ fun TrackByline(
             modifier = modifier,
             content = {
                 BylineSegment(cleanArtist, links?.artist, style, onOpen)
-                Text(" · ", style = style, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                Text(" · ", style = style, color = Studio.colors.inkSecondary, maxLines = 1, softWrap = false)
                 BylineSegment(cleanAlbum, links?.album, style, onOpen)
             },
         ) { measurables, constraints ->
@@ -822,8 +824,8 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
         Column(
             Modifier
                 .width(width)
-                .clip(LegacyTheme.shapes.medium)
-                .background(if (hovered) LegacyTheme.colorScheme.surfaceContainerLow else Color.Transparent)
+                .clip(StudioShapes.round12)
+                .background(if (hovered) Studio.colors.raised else Color.Transparent)
                 .hoverable(hover)
                 .clickable { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.open(item) }
                 .padding(8.dp),
@@ -831,18 +833,18 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
         ) {
             Box {
                 if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
-                    LikedSongsArtwork(Modifier.size(width - 16.dp), LegacyTheme.shapes.medium)
+                    LikedSongsArtwork(Modifier.size(width - 16.dp), StudioShapes.round12)
                 } else {
                     Artwork(
                         item.artwork,
                         width - 16.dp,
-                        if (isArtist) CircleShape else LegacyTheme.shapes.medium,
+                        if (isArtist) CircleShape else StudioShapes.round12,
                     )
                 }
                 if (hovered && !isArtist) {
                     Box(
                         Modifier.matchParentSize()
-                            .clip(if (isArtist) CircleShape else LegacyTheme.shapes.medium)
+                            .clip(if (isArtist) CircleShape else StudioShapes.round12)
                             .background(Color.Black.copy(alpha = 0.35f)),
                     )
                     FilledIconButton(
@@ -874,7 +876,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
             Spacer(Modifier.height(8.dp))
             Text(
                 item.title,
-                style = LegacyTheme.typography.titleSmall,
+                style = Studio.type.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
@@ -882,8 +884,8 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
             if (item.subtitle.isNotBlank()) {
                 Text(
                     item.displaySubtitle,
-                    style = LegacyTheme.typography.bodySmall,
-                    color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = Studio.colors.inkSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
@@ -912,7 +914,7 @@ fun DesktopShelfHeader(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val canBack = listState.canScrollBackward
     val canFwd = listState.canScrollForward
     val showArrows = canBack || canFwd
@@ -934,7 +936,7 @@ fun DesktopShelfHeader(
     ) {
         Text(
             title,
-            style = LegacyTheme.typography.titleLarge,
+            style = Studio.type.h2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -944,10 +946,10 @@ fun DesktopShelfHeader(
                 onClick = onAction,
                 shape = KasaneButtonShape,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                border = BorderStroke(1.dp, colors.outlineVariant),
+                border = BorderStroke(1.dp, colors.line),
                 modifier = Modifier.height(32.dp),
             ) {
-                Text(actionLabel, style = LegacyTheme.typography.labelLarge, color = colors.onSurface)
+                Text(actionLabel, style = Studio.type.label, color = colors.inkPrimary)
             }
         }
         if (showArrows) {
@@ -974,7 +976,7 @@ private fun CarouselStepButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     Box(
@@ -984,13 +986,13 @@ private fun CarouselStepButton(
             .background(
                 when {
                     !enabled -> Color.Transparent
-                    hovered -> colors.surfaceContainerHigh
-                    else -> colors.surfaceContainerLow
+                    hovered -> colors.control
+                    else -> colors.raised
                 }
             )
             .border(
                 1.dp,
-                if (enabled) colors.outlineVariant else colors.outlineVariant.copy(alpha = 0.38f),
+                if (enabled) colors.line else colors.line.copy(alpha = 0.38f),
                 RoundedCornerShape(6.dp),
             )
             .hoverable(hover)
@@ -1000,7 +1002,7 @@ private fun CarouselStepButton(
         Icon(
             icon,
             contentDescription = contentDescription,
-            tint = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.35f),
+            tint = if (enabled) colors.inkPrimary else colors.inkSecondary.copy(alpha = 0.35f),
             modifier = Modifier.size(18.dp),
         )
     }
@@ -1075,10 +1077,10 @@ private fun QuickPickCoverTile(
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val track = item.track()
     val tileSize = 168.dp
-    val shape = LegacyTheme.shapes.medium
+    val shape = StudioShapes.round12
 
     val tileBody: @Composable () -> Unit = {
         Box(
@@ -1086,8 +1088,8 @@ private fun QuickPickCoverTile(
                 .size(tileSize)
                 .clip(shape)
                 .then(
-                    if (playing) Modifier.border(2.dp, colors.primary, shape)
-                    else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), shape)
+                    if (playing) Modifier.border(2.dp, colors.sung, shape)
+                    else Modifier.border(1.dp, colors.line.copy(alpha = 0.45f), shape)
                 )
                 .hoverable(hover)
                 .pointerHoverIcon(PointerIcon.Hand)
@@ -1114,7 +1116,7 @@ private fun QuickPickCoverTile(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         item.title,
-                        style = LegacyTheme.typography.titleSmall,
+                        style = Studio.type.title,
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1132,7 +1134,7 @@ private fun QuickPickCoverTile(
                 if (item.subtitle.isNotBlank()) {
                     Text(
                         item.displaySubtitle,
-                        style = LegacyTheme.typography.labelSmall,
+                        style = Studio.type.tiny,
                         color = Color.White.copy(alpha = 0.74f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1177,11 +1179,11 @@ private fun QuickPickCoverTile(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text, style = LegacyTheme.typography.headlineSmall, modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+    Text(text, style = Studio.type.h2, modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp))
 
 @Composable
 fun Message(text: String, modifier: Modifier = Modifier) =
-    Text(text, style = LegacyTheme.typography.bodyLarge, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = modifier.padding(24.dp))
+    Text(text, style = Studio.type.body, color = Studio.colors.inkSecondary, modifier = modifier.padding(24.dp))
 
 /**
  * The service's cover grid on Home ("Speed dial"): two rows of square artwork tiles with carousel paging. Every item keeps its

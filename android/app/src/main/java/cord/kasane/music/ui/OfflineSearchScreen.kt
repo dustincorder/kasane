@@ -1,4 +1,7 @@
 package cord.kasane.music.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.*
@@ -24,12 +27,12 @@ fun OfflineSearchScreen(trackDao: TrackDao, currentTrackId: String?, onPlay: (Tr
     var query by rememberSaveable { mutableStateOf("") }
     val results by remember(query) { trackDao.searchSaved(likePattern(query)) }.collectAsState(initial = emptyList())
     Column(Modifier.fillMaxSize()) {
-        TextField(query, { query = it }, singleLine = true, shape = LegacyTheme.shapes.medium,
+        TextField(query, { query = it }, singleLine = true, shape = StudioShapes.round12,
             placeholder = { Text("Search saved music") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
             trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = Studio.colors.control,
+                unfocusedContainerColor = Studio.colors.control,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         if (query.isBlank()) {

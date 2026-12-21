@@ -1,4 +1,7 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -17,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.CircularProgressIndicator
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
@@ -39,10 +41,10 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
         onDismissRequest = { picker.dismiss() },
         title = {
             Column {
-                Text("Add to playlist", style = LegacyTheme.typography.titleLarge)
+                Text("Add to playlist", style = Studio.type.h2)
                 state.track?.let {
-                    Text(it.title, style = LegacyTheme.typography.bodySmall,
-                        color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it.title, style = Studio.type.small,
+                        color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
@@ -53,32 +55,32 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                         Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(12.dp))
-                            Text("Loading your playlists…", style = LegacyTheme.typography.bodyMedium)
+                            Text("Loading your playlists…", style = Studio.type.body)
                         }
                     state.options.isEmpty() && state.error == null ->
-                        Text("You have no editable playlists.", style = LegacyTheme.typography.bodyMedium,
-                            color = LegacyTheme.colorScheme.onSurfaceVariant)
+                        Text("You have no editable playlists.", style = Studio.type.body,
+                            color = Studio.colors.inkSecondary)
                     else -> LazyColumn {
                         items(state.options, key = { it.id }) { option ->
                             val pending = state.pendingPlaylist == option.id
                             Row(
-                                Modifier.fillMaxWidth().clip(LegacyTheme.shapes.small)
+                                Modifier.fillMaxWidth().clip(StudioShapes.round8)
                                     .clickable(enabled = !option.alreadyAdded && !pending && state.pendingPlaylist == null) { picker.add(option.id) }
                                     .padding(horizontal = 4.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Artwork(option.artwork, 40.dp, LegacyTheme.shapes.extraSmall)
+                                Artwork(option.artwork, 40.dp, StudioShapes.round4)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(option.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        color = if (option.alreadyAdded) LegacyTheme.colorScheme.onSurfaceVariant else LegacyTheme.colorScheme.onSurface)
+                                    Text(option.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        color = if (option.alreadyAdded) Studio.colors.inkSecondary else Studio.colors.inkPrimary)
                                     if (option.privacy.isNotBlank()) Text(option.privacy.lowercase().replaceFirstChar { it.uppercase() },
-                                        style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                                        style = Studio.type.small, color = Studio.colors.inkSecondary)
                                 }
                                 when {
                                     pending -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                     option.alreadyAdded -> Icon(KasaneIcons.Check, "Already in ${option.title}",
-                                        tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        tint = Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -86,7 +88,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                 }
                 state.error?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error)
+                    Text(it, style = Studio.type.small, color = Studio.colors.error)
                 }
             }
         },

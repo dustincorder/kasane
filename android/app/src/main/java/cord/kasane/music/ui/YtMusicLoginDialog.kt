@@ -1,4 +1,6 @@
 package cord.kasane.music.ui
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -32,7 +34,6 @@ import cord.kasane.studio.compat.CircularProgressIndicator
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.RadioButton
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Text
@@ -109,27 +110,27 @@ fun YtMusicLoginDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(KasaneIcons.Close, "Close sign in", tint = LegacyTheme.colorScheme.onSurface) }
+                    IconButton(onClick = onDismiss) { Icon(KasaneIcons.Close, "Close sign in", tint = Studio.colors.inkPrimary) }
                     Column(Modifier.weight(1f)) {
-                        Text("Sign in to YouTube Music", color = LegacyTheme.colorScheme.onSurface, style = LegacyTheme.typography.titleMedium)
-                        Text("Google sign in stays inside this temporary secure web view.", color = LegacyTheme.colorScheme.onSurfaceVariant, style = LegacyTheme.typography.bodySmall)
+                        Text("Sign in to YouTube Music", color = Studio.colors.inkPrimary, style = Studio.type.title)
+                        Text("Google sign in stays inside this temporary secure web view.", color = Studio.colors.inkSecondary, style = Studio.type.small)
                     }
                 }
                 if (channels == null && sessionCaptured) {
-                    Text("YouTube Music session detected. Checking your channel…", color = LegacyTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp), style = LegacyTheme.typography.bodyMedium)
-                    if (isCheckingChannels) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LegacyTheme.colorScheme.primary)
-                    errorMessage?.let { Text(it, color = LegacyTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 20.dp)) }
+                    Text("YouTube Music session detected. Checking your channel…", color = Studio.colors.inkSecondary,
+                        modifier = Modifier.padding(20.dp), style = Studio.type.body)
+                    if (isCheckingChannels) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Studio.colors.sung)
+                    errorMessage?.let { Text(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 20.dp)) }
                     if (!isCheckingChannels && errorMessage != null) {
                         TextButton(shape = KasaneButtonShape, onClick = onRetryChannels, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Retry channel check") }
                     }
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 } else if (channels == null) {
-                    if (progress) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LegacyTheme.colorScheme.primary)
-                    (pageError ?: errorMessage)?.let { Text(it, color = LegacyTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    if (progress) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Studio.colors.sung)
+                    (pageError ?: errorMessage)?.let { Text(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     AndroidView(factory = { ctx ->
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
@@ -273,7 +274,7 @@ fun YtMusicLoginDialog(
                         }
                     }, modifier = Modifier.weight(1f).fillMaxWidth(), update = { _: WebView -> })
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Continue on the official Google and YouTube pages. Kasane never asks for your password.", color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), style = LegacyTheme.typography.bodySmall)
+                        Text("Continue on the official Google and YouTube pages. Kasane never asks for your password.", color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f), style = Studio.type.small)
                         if (pageError != null) TextButton(shape = KasaneButtonShape, onClick = {
                             pageError = null
                             progress = true
@@ -302,27 +303,27 @@ fun YtMusicLoginDialog(
                 } else {
                     Text(
                         if (channels.size == 1) "Connecting account…" else "Choose the YouTube channel Kasane should use",
-                        color = LegacyTheme.colorScheme.onSurface, modifier = Modifier.padding(16.dp), style = LegacyTheme.typography.titleMedium)
+                        color = Studio.colors.inkPrimary, modifier = Modifier.padding(16.dp), style = Studio.type.title)
                     if (channels.size == 1) {
                         Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            if (isCheckingChannels) CircularProgressIndicator(color = LegacyTheme.colorScheme.primary)
-                            errorMessage?.let { Text(it, color = LegacyTheme.colorScheme.error, modifier = Modifier.padding(vertical = 12.dp)) }
+                            if (isCheckingChannels) CircularProgressIndicator(color = Studio.colors.sung)
+                            errorMessage?.let { Text(it, color = Studio.colors.error, modifier = Modifier.padding(vertical = 12.dp)) }
                             if (!isCheckingChannels && errorMessage != null) {
                                 Button(shape = KasaneButtonShape, onClick = { currentOnConfirmChannel(channels.single()) }) { Text("Retry") }
                             }
                         }
                     } else if (isCheckingChannels) Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator(color = LegacyTheme.colorScheme.primary); Text("Checking your YouTube session…", color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+                        CircularProgressIndicator(color = Studio.colors.sung); Text("Checking your YouTube session…", color = Studio.colors.inkSecondary, modifier = Modifier.padding(12.dp))
                     } else {
-                        errorMessage?.let { Text(it, color = LegacyTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
+                        errorMessage?.let { Text(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 16.dp)) }
                         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                             items(channels, key = { channel -> channel.pageId ?: channel.dataSyncId ?: channel.title }) { channel ->
                                 val key = channel.pageId ?: channel.dataSyncId ?: channel.title
                                 Row(Modifier.fillMaxWidth().clickable { selectedKey = key }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = selectedKey == key, onClick = { selectedKey = key })
                                     Column(Modifier.padding(start = 8.dp)) {
-                                        Text(channel.title, color = LegacyTheme.colorScheme.onSurface)
-                                        channel.subtitle?.let { Text(it, color = LegacyTheme.colorScheme.onSurfaceVariant, style = LegacyTheme.typography.bodySmall) }
+                                        Text(channel.title, color = Studio.colors.inkPrimary)
+                                        channel.subtitle?.let { Text(it, color = Studio.colors.inkSecondary, style = Studio.type.small) }
                                     }
                                 }
                             }
@@ -333,7 +334,7 @@ fun YtMusicLoginDialog(
                             TextButton(shape = KasaneButtonShape, onClick = onRetryChannels, enabled = !isCheckingChannels) { Text("Retry") }
                             Button(shape = KasaneButtonShape, 
                                 enabled = !isCheckingChannels && selectedKey != null,
-                                colors = ButtonDefaults.buttonColors(disabledContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh, disabledContentColor = LegacyTheme.colorScheme.onSurfaceVariant),
+                                colors = ButtonDefaults.buttonColors(disabledContainerColor = Studio.colors.control, disabledContentColor = Studio.colors.inkSecondary),
                                 onClick = {
                                     channels.firstOrNull { (it.pageId ?: it.dataSyncId ?: it.title) == selectedKey }?.let(onConfirmChannel)
                                 }) { Text("Confirm channel") }
@@ -356,7 +357,7 @@ fun clearYtMusicWebSession(onComplete: (() -> Unit)? = null) {
 @Composable
 private fun LoginDialogPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             YtMusicLoginDialog(
                 channels = listOf(
                     AccountChannel("Kasane Preview", "YouTube channel", "UCpreview", "preview||user", null, false),
@@ -377,7 +378,7 @@ private fun LoginDialogPreview() {
 @Composable
 private fun SingleChannelLoginPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             YtMusicLoginDialog(
                 channels = listOf(AccountChannel("Kasane Preview", "YouTube channel", "UCpreview", "preview||user", null, true)),
                 isCheckingChannels = true,

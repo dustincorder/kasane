@@ -1,8 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
-import cord.kasane.studio.compat.LegacyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -66,6 +67,6 @@ fun Artwork(url: String?, size: Dp, shape: Shape, modifier: Modifier = Modifier)
         url,
         modifier
             .size(size)
-            .border(1.dp, LegacyTheme.colorScheme.outlineVariant.copy(alpha = 0.38f), shape),
+            .border(1.dp, Studio.colors.line.copy(alpha = 0.38f), shape),
         shape,
     )

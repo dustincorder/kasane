@@ -1,4 +1,7 @@
 package cord.kasane.ui.screens
+
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -24,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.RadioButton
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
@@ -166,7 +168,7 @@ fun AutomixSection(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     var rememberedActiveMode by remember {
         mutableStateOf(settings.mode.takeIf { it != MixMode.OFF } ?: MixMode.AUTOMIX)
     }
@@ -186,7 +188,7 @@ fun AutomixSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(LegacyTheme.shapes.small)
+                .clip(StudioShapes.round8)
                 .clickable(role = Role.Switch) {
                     val nextMode = if (isEnabled) MixMode.OFF else rememberedActiveMode
                     onChange(settings.copy(mode = nextMode))
@@ -196,12 +198,12 @@ fun AutomixSection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Seamless transitions", style = LegacyTheme.typography.titleSmall)
+                Text("Seamless transitions", style = Studio.type.title)
                 Text(
                     if (isEnabled) "Active: ${automixSummary(settings)}"
                     else "Turn on to blend tracks without gaps or pauses",
-                    style = LegacyTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = colors.inkSecondary,
                 )
             }
             cord.kasane.ui.components.KasaneSwitch(
@@ -213,14 +215,14 @@ fun AutomixSection(
             )
         }
 
-        HorizontalDivider(color = colors.outlineVariant)
+        HorizontalDivider(color = colors.line)
 
         // 5-mode picker with plain-English 1-line explanations
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 "Transition mode",
-                style = LegacyTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant,
+                style = Studio.type.label,
+                color = colors.inkSecondary,
                 modifier = Modifier.padding(bottom = 2.dp),
             )
             MixMode.entries.forEach { mode ->
@@ -228,7 +230,7 @@ fun AutomixSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(LegacyTheme.shapes.small)
+                        .clip(StudioShapes.round8)
                         .clickable(role = Role.RadioButton) { onChange(settings.copy(mode = mode)) }
                         .padding(horizontal = 4.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.Top,
@@ -242,13 +244,13 @@ fun AutomixSection(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             mode.displayTitle,
-                            style = LegacyTheme.typography.titleSmall,
-                            color = colors.onSurface,
+                            style = Studio.type.title,
+                            color = colors.inkPrimary,
                         )
                         Text(
                             mode.plainDescription,
-                            style = LegacyTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = colors.inkSecondary,
                         )
                     }
                 }
@@ -256,7 +258,7 @@ fun AutomixSection(
         }
 
         if (usesFade) {
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -264,18 +266,18 @@ fun AutomixSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Crossfade length", style = LegacyTheme.typography.titleSmall)
+                        Text("Crossfade length", style = Studio.type.title)
                         Text(
                             if (settings.mode == MixMode.CROSSFADE) "Fixed overlap time between consecutive songs"
                             else "Target overlap window when blending song intros and outros",
-                            style = LegacyTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
+                            style = Studio.type.small,
+                            color = colors.inkSecondary,
                         )
                     }
                     Text(
                         "$displaySec s",
-                        style = LegacyTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.onSurface,
+                        style = Studio.type.title.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.inkPrimary,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
@@ -297,9 +299,9 @@ fun AutomixSection(
         }
 
         if (settings.mode == MixMode.SMART_MIX) {
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mix vibe", style = LegacyTheme.typography.titleSmall)
+                Text("Mix vibe", style = Studio.type.title)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -314,14 +316,14 @@ fun AutomixSection(
                 }
                 Text(
                     settings.vibe.plainDescription,
-                    style = LegacyTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = colors.inkSecondary,
                 )
             }
 
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Matching style", style = LegacyTheme.typography.titleSmall)
+                Text("Matching style", style = Studio.type.title)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,15 +338,15 @@ fun AutomixSection(
                 }
                 Text(
                     settings.aggression.plainDescription,
-                    style = LegacyTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.small,
+                    color = colors.inkSecondary,
                 )
             }
 
             if (!compact) {
-                HorizontalDivider(color = colors.outlineVariant)
+                HorizontalDivider(color = colors.line)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Manual mood strength", style = LegacyTheme.typography.titleSmall)
+                    Text("Manual mood strength", style = Studio.type.title)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -359,18 +361,18 @@ fun AutomixSection(
                     }
                     Text(
                         settings.moodStrictness.plainDescription,
-                        style = LegacyTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        style = Studio.type.small,
+                        color = colors.inkSecondary,
                     )
                 }
             }
 
-            HorizontalDivider(color = colors.outlineVariant)
+            HorizontalDivider(color = colors.line)
             val offlineOnly = !settings.onlineCandidates
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(LegacyTheme.shapes.small)
+                    .clip(StudioShapes.round8)
                     .clickable(role = Role.Switch) {
                         onChange(settings.copy(onlineCandidates = offlineOnly))
                     }
@@ -379,12 +381,12 @@ fun AutomixSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Offline library only", style = LegacyTheme.typography.titleSmall)
+                    Text("Offline library only", style = Studio.type.title)
                     Text(
                         if (offlineOnly) "Picks strictly from downloaded and imported local tracks — works offline"
                         else "Uses downloaded, local, and YouTube Music radio tracks",
-                        style = LegacyTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        style = Studio.type.small,
+                        color = colors.inkSecondary,
                     )
                 }
                 cord.kasane.ui.components.KasaneSwitch(
@@ -411,13 +413,13 @@ fun AutomixStatusPill(
 ) {
     val active = settings.mode != MixMode.OFF
     if (!active && !showWhenOff) return
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val shape = RoundedCornerShape(10.dp)
     Surface(
         onClick = onClick,
         shape = shape,
-        color = if (active) colors.surfaceContainerHighest else colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, if (active) colors.outline else colors.outlineVariant),
+        color = if (active) colors.track else colors.raised,
+        border = BorderStroke(1.dp, if (active) colors.lineStrong else colors.line),
         modifier = modifier.height(32.dp),
     ) {
         Row(
@@ -429,12 +431,12 @@ fun AutomixStatusPill(
                 KasaneIcons.CompareArrows,
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
-                tint = if (active) colors.onSurface else colors.onSurfaceVariant,
+                tint = if (active) colors.inkPrimary else colors.inkSecondary,
             )
             Text(
                 if (active) automixSummary(settings) else "Mix · Off",
-                style = LegacyTheme.typography.labelMedium,
-                color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                style = Studio.type.label,
+                color = if (active) colors.inkPrimary else colors.inkSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -468,7 +470,7 @@ fun AutomixQuickDialog(
         confirmButton = {
             TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Done") }
         },
-        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
+        containerColor = Studio.colors.raised,
     )
 }
 
@@ -647,7 +649,7 @@ fun QueueTransitionBadges(
     modifier: Modifier = Modifier,
 ) {
     if (info == null || !info.hasAnySignal) return
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val bpmValue = info.bpm?.takeIf { it > 0 }
     val pillText = formatTransitionPillText(info, compact)
     if (bpmValue == null && pillText == null) return
@@ -666,14 +668,14 @@ fun QueueTransitionBadges(
     ) {
         if (bpmValue != null) {
             Surface(
-                color = colors.surfaceContainerHigh,
+                color = colors.control,
                 shape = RoundedCornerShape(6.dp),
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)),
             ) {
                 Text(
                     "$bpmValue BPM",
-                    style = LegacyTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
+                    style = Studio.type.tiny,
+                    color = colors.inkSecondary,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
@@ -683,17 +685,17 @@ fun QueueTransitionBadges(
         if (pillText != null) {
             val pendingMuted = info.analysisPending && info.matchPercent == null && !info.autoAdded
             val bg = when {
-                pendingMuted -> colors.surfaceContainerHigh
-                else -> colors.surfaceContainerHighest
+                pendingMuted -> colors.control
+                else -> colors.track
             }
             val fg = when {
-                pendingMuted -> colors.onSurfaceVariant
-                else -> colors.onSurface
+                pendingMuted -> colors.inkSecondary
+                else -> colors.inkPrimary
             }
             Surface(
                 color = bg,
                 shape = RoundedCornerShape(6.dp),
-                border = if (pendingMuted) BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.6f)) else null,
+                border = if (pendingMuted) BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)) else null,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
@@ -708,7 +710,7 @@ fun QueueTransitionBadges(
                     )
                     Text(
                         pillText,
-                        style = LegacyTheme.typography.labelSmall,
+                        style = Studio.type.tiny,
                         color = fg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -736,22 +738,22 @@ fun QueueTransitionExplainDialog(
     onDismiss: () -> Unit,
 ) {
     val explanation = remember(info) { buildTransitionExplanation(info) }
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = trackTitle?.takeIf { it.isNotBlank() } ?: "Transition details",
-                    style = LegacyTheme.typography.titleMedium,
+                    style = Studio.type.title,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!trackArtist.isNullOrBlank()) {
                     Text(
                         text = trackArtist,
-                        style = LegacyTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        style = Studio.type.small,
+                        color = colors.inkSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -764,8 +766,8 @@ fun QueueTransitionExplainDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    color = if (info.analysisPending && info.matchPercent == null) colors.surfaceContainerHigh else colors.surfaceContainerHighest,
-                    shape = LegacyTheme.shapes.small,
+                    color = if (info.analysisPending && info.matchPercent == null) colors.control else colors.track,
+                    shape = StudioShapes.round8,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -776,12 +778,12 @@ fun QueueTransitionExplainDialog(
                             KasaneIcons.CompareArrows,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = colors.onSurfaceVariant,
+                            tint = colors.inkSecondary,
                         )
                         Text(
                             text = explanation.headline,
-                            style = LegacyTheme.typography.labelLarge,
-                            color = colors.onSurface,
+                            style = Studio.type.label,
+                            color = colors.inkPrimary,
                         )
                     }
                 }
@@ -790,14 +792,14 @@ fun QueueTransitionExplainDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = if (info.autoAdded) "Why this song" else "Musical fit",
-                            style = LegacyTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant,
+                            style = Studio.type.label,
+                            color = colors.inkSecondary,
                         )
                         explanation.whyLines.forEach { line ->
                             Text(
                                 text = "• $line",
-                                style = LegacyTheme.typography.bodySmall,
-                                color = colors.onSurface,
+                                style = Studio.type.small,
+                                color = colors.inkPrimary,
                             )
                         }
                     }
@@ -806,13 +808,13 @@ fun QueueTransitionExplainDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "How it mixes",
-                        style = LegacyTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
+                        style = Studio.type.label,
+                        color = colors.inkSecondary,
                     )
                     Text(
                         text = explanation.howLine,
-                        style = LegacyTheme.typography.bodySmall,
-                        color = colors.onSurface,
+                        style = Studio.type.small,
+                        color = colors.inkPrimary,
                     )
                 }
             }
@@ -820,7 +822,7 @@ fun QueueTransitionExplainDialog(
         confirmButton = {
             TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Got it") }
         },
-        containerColor = colors.surfaceContainerLow,
+        containerColor = colors.raised,
     )
 }
 

@@ -1,4 +1,6 @@
 package cord.kasane.music.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -39,7 +41,6 @@ import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.ModalBottomSheet
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Text
@@ -81,7 +82,7 @@ fun ConnectSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-            Text("Connect", style = LegacyTheme.typography.titleLarge)
+            Text("Connect", style = Studio.type.h2)
             Spacer(Modifier.height(12.dp))
             val frame = current?.let(states::get)
             CurrentDeviceCard(
@@ -105,7 +106,7 @@ fun ConnectSheet(
             }
             if (online.isEmpty()) {
                 Text("No other devices are online. Open Kasane on another paired device on this network.",
-                    style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant,
+                    style = Studio.type.body, color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(vertical = 12.dp))
             }
             TextButton(shape = KasaneButtonShape, onClick = { onDismiss(); onAddDevice() }) {
@@ -144,22 +145,22 @@ private fun CurrentDeviceCard(
                 (v * max).roundToInt().coerceIn(0, max), android.media.AudioManager.FLAG_SHOW_UI)
         }
     }
-    Surface(shape = RoundedCornerShape(20.dp), color = LegacyTheme.colorScheme.surfaceContainerHigh,
+    Surface(shape = RoundedCornerShape(20.dp), color = Studio.colors.control,
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = LegacyTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(name, style = Studio.type.title, fontWeight = FontWeight.SemiBold)
                     Text(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
-                        style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1)
                 }
-                Icon(deviceIcon(platform), null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                Icon(deviceIcon(platform), null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(32.dp))
             }
             val volume = if (local) localVolume else dragged ?: remoteVolume
             if (volume != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(20.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(20.dp), tint = Studio.colors.inkSecondary)
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -177,8 +178,8 @@ private fun CurrentDeviceCard(
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(20.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
-                    Text("${(volume * 100).roundToInt()}%", style = LegacyTheme.typography.labelLarge,
+                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(20.dp), tint = Studio.colors.inkSecondary)
+                    Text("${(volume * 100).roundToInt()}%", style = Studio.type.label,
                         modifier = Modifier.padding(start = 8.dp).width(44.dp))
                 }
             }
@@ -227,7 +228,7 @@ fun ConnectDevicesScreen(
         TopAppBar(
             title = { Text("Kasane Connect") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = LegacyTheme.colorScheme.background),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground),
         )
         val devices by (remote?.manager?.devices?.collectAsState() ?: remember { mutableStateOf(emptyList<ConnectDeviceView>()) })
         val actions = remember(remote, localName) {

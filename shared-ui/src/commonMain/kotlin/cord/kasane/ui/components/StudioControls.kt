@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.theme.Studio
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
@@ -48,12 +49,12 @@ fun KasaneBanner(
     onAction: (() -> Unit)? = null,
     maxLines: Int = 2,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     val shape = RoundedCornerShape(8.dp)
     Surface(
-        color = colors.surfaceContainerHigh,
+        color = colors.control,
         shape = shape,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        border = BorderStroke(1.dp, colors.line),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -61,11 +62,11 @@ fun KasaneBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(icon, null, Modifier.size(16.dp), tint = if (isError) colors.error else colors.onSurfaceVariant)
+            Icon(icon, null, Modifier.size(16.dp), tint = if (isError) colors.error else colors.inkSecondary)
             Text(
                 text,
-                style = LegacyTheme.typography.bodyMedium,
-                color = colors.onSurface,
+                style = Studio.type.body,
+                color = colors.inkPrimary,
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -75,8 +76,8 @@ fun KasaneBanner(
                     onClick = onAction,
                     shape = KasaneButtonShape,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
-                ) { Text(actionLabel, maxLines = 1, softWrap = false, style = LegacyTheme.typography.labelLarge) }
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.inkPrimary),
+                ) { Text(actionLabel, maxLines = 1, softWrap = false, style = Studio.type.label) }
             }
         }
     }
@@ -94,9 +95,9 @@ fun KasaneTabs(
     modifier: Modifier = Modifier,
     edgePadding: Dp = 16.dp,
 ) {
-    val colors = LegacyTheme.colorScheme
+    val colors = Studio.colors
     Box(modifier.fillMaxWidth()) {
-        HorizontalDivider(Modifier.align(Alignment.BottomStart), color = colors.outlineVariant)
+        HorizontalDivider(Modifier.align(Alignment.BottomStart), color = colors.line)
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = edgePadding),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -113,13 +114,13 @@ fun KasaneTabs(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Text(
                             label,
-                            style = LegacyTheme.typography.labelLarge,
-                            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                            style = Studio.type.label,
+                            color = if (selected) colors.inkPrimary else colors.inkSecondary,
                             maxLines = 1,
                             softWrap = false,
                         )
                     }
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) colors.onSurface else androidx.compose.ui.graphics.Color.Transparent))
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) colors.inkPrimary else androidx.compose.ui.graphics.Color.Transparent))
                 }
             }
         }
@@ -130,16 +131,16 @@ fun KasaneTabs(
 @Composable
 fun kasaneSecondaryIconColors(): IconButtonColors =
     IconButtonDefaults.outlinedIconButtonColors(
-        containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
-        contentColor = LegacyTheme.colorScheme.onSurface,
+        containerColor = Studio.colors.control,
+        contentColor = Studio.colors.inkPrimary,
     )
 
 @Composable
 fun kasaneSecondaryButtonColors(): ButtonColors =
     ButtonDefaults.filledTonalButtonColors(
-        containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
-        contentColor = LegacyTheme.colorScheme.onSurface,
+        containerColor = Studio.colors.control,
+        contentColor = Studio.colors.inkPrimary,
     )
 
 @Composable
-fun kasaneSecondaryBorder(): BorderStroke = BorderStroke(1.dp, LegacyTheme.colorScheme.outlineVariant)
+fun kasaneSecondaryBorder(): BorderStroke = BorderStroke(1.dp, Studio.colors.line)

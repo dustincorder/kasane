@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.theme.Studio
+
 import cord.kasane.ui.library.arranged
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,8 +92,8 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                 )
             }
         } else {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = LegacyTheme.colorScheme.primary)
-            error?.let { Text(it, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = Studio.colors.sung)
+            error?.let { Text(it, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
             // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.
             val entries = buildList {
@@ -109,7 +111,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
             val pinned = if (entries.firstOrNull()?.id == YtmLikedSongs.id) 1 else 0
             val shown = remember(entries, query, sort) { entries.arranged(query, sort, { it.title }, { it.displaySubtitle }, pinned) }
             if (entries.isNotEmpty()) cord.kasane.ui.library.LibraryToolbar(query, { query = it }, sort, { sortName = it.name }, layout, onLayout, "Search this list")
-            if (entries.isNotEmpty() && shown.isEmpty()) Text("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = LegacyTheme.typography.bodyMediumMuted)
+            if (entries.isNotEmpty() && shown.isEmpty()) Text("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
             if (layout == cord.kasane.ui.library.LibraryLayout.Grid) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 androidx.compose.foundation.lazy.grid.GridCells.Adaptive(148.dp), Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -146,21 +148,21 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                             ) {
                                 if (item.artwork.isNullOrBlank() && item.id == YtmLikedSongs.id) {
                                     cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
-                                } else Box(Modifier.size(52.dp).background(LegacyTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                } else Box(Modifier.size(52.dp).background(Studio.colors.control, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
-                                    else Icon(KasaneIcons.Library, contentDescription = null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                                    else Icon(KasaneIcons.Library, contentDescription = null, tint = Studio.colors.inkSecondary)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                    Text(item.title, style = LegacyTheme.typography.titleSmall, maxLines = 1)
+                                    Text(item.title, style = Studio.type.title, maxLines = 1)
                                     Text(item.displaySubtitle,
-                                        color = LegacyTheme.colorScheme.onSurfaceVariant, style = LegacyTheme.typography.bodySmallMuted, maxLines = 1)
+                                        color = Studio.colors.inkSecondary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1)
                                 }
                                 if (menuEntries.isNotEmpty()) {
                                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                                        Icon(KasaneIcons.MoreVert, contentDescription = "More options for ${item.title}", tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                                        Icon(KasaneIcons.MoreVert, contentDescription = "More options for ${item.title}", tint = Studio.colors.inkSecondary)
                                     }
                                 } else {
-                                    Icon(KasaneIcons.ChevronRight, contentDescription = null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.ChevronRight, contentDescription = null, tint = Studio.colors.inkSecondary)
                                 }
                             }
                             CollectionContextMenu(item, menuOpen, { menuOpen = false })
@@ -200,7 +202,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
 @Composable
 fun AccountLibraryGuestPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = LegacyTheme.colorScheme.background) {
+        Surface(color = Studio.colors.ground) {
             val previewProvider = remember { object : AccountLibraryProvider {
                 override suspend fun collection(collection: AccountCollection, continuation: String?) =
                     CatalogPage("", "", null, emptyList())

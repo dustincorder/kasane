@@ -1,4 +1,6 @@
 package cord.kasane.ui.components
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.animation.core.animateDpAsState
@@ -26,7 +28,6 @@ import cord.kasane.studio.compat.FilledTonalIconButton
 import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButtonDefaults
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,8 +49,8 @@ fun KasaneLoadingIndicator(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     contained: Boolean = true,
-    color: Color = LegacyTheme.colorScheme.primary,
-    containerColor: Color = LegacyTheme.colorScheme.surfaceContainerHigh,
+    color: Color = Studio.colors.sung,
+    containerColor: Color = Studio.colors.control,
 ) {
     if (contained) {
         Box(
@@ -57,7 +58,7 @@ fun KasaneLoadingIndicator(
                 .size(size)
                 .clip(RoundedCornerShape(8.dp))
                 .background(containerColor)
-                .border(1.dp, LegacyTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
+                .border(1.dp, Studio.colors.line, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
             CircularProgressIndicator(
@@ -84,8 +85,8 @@ fun KasaneLoadingIndicator(
 fun KasaneWavyProgressIndicator(
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
-    color: Color = LegacyTheme.colorScheme.primary,
-    trackColor: Color = LegacyTheme.colorScheme.surfaceContainerHighest,
+    color: Color = Studio.colors.sung,
+    trackColor: Color = Studio.colors.track,
     wavelength: Dp = 24.dp,
 ) {
     if (progress != null) {
@@ -134,8 +135,8 @@ fun KasaneMorphPlayButton(
         enabled = enabled,
         shape = shape,
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = LegacyTheme.colorScheme.primary,
-            contentColor = LegacyTheme.colorScheme.onPrimary,
+            containerColor = Studio.colors.sung,
+            contentColor = Studio.colors.ground,
         ),
         interactionSource = interaction,
         modifier = modifier
@@ -146,7 +147,7 @@ fun KasaneMorphPlayButton(
             KasaneLoadingIndicator(
                 size = size * 0.48f,
                 contained = false,
-                color = LegacyTheme.colorScheme.onPrimary,
+                color = Studio.colors.ground,
             )
         } else {
             Icon(
@@ -219,8 +220,8 @@ fun KasaneConnectedCollectionActions(
                 interactionSource = src,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = LegacyTheme.colorScheme.primary,
-                    contentColor = LegacyTheme.colorScheme.onPrimary,
+                    containerColor = Studio.colors.sung,
+                    contentColor = Studio.colors.ground,
                 ),
                 modifier = (if (expandPrimary) Modifier.weight(1f) else Modifier)
                     .height(height)
@@ -228,7 +229,7 @@ fun KasaneConnectedCollectionActions(
             ) {
                 Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Play", style = LegacyTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                Text("Play", style = Studio.type.label, maxLines = 1, softWrap = false)
             }
         }
         if (onShuffle != null) {
@@ -238,14 +239,14 @@ fun KasaneConnectedCollectionActions(
             FilledTonalIconButton(
                 onClick = onShuffle,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = LegacyTheme.colorScheme.onSurface,
+                    containerColor = Studio.colors.control,
+                    contentColor = Studio.colors.inkPrimary,
                 ),
                 shape = shape,
                 interactionSource = src,
                 modifier = Modifier
                     .size(height)
-                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, shape)
+                    .border(1.dp, Studio.colors.line, shape)
                     .expressivePress(src, 0.94f),
             ) {
                 Icon(
@@ -267,12 +268,12 @@ fun KasaneConnectedCollectionActions(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 modifier = (if (onPlay == null && expandPrimary) Modifier.weight(1f) else Modifier)
                     .height(height)
-                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, shape)
+                    .border(1.dp, Studio.colors.line, shape)
                     .expressivePress(src, 0.96f),
             ) {
                 Icon(radioIcon, null, Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(radioLabel, style = LegacyTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                Text(radioLabel, style = Studio.type.label, maxLines = 1, softWrap = false)
             }
         }
     }

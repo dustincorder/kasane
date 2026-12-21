@@ -1,5 +1,7 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.theme.Studio
+
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.SegmentedButton
 import cord.kasane.studio.compat.SegmentedButtonDefaults
@@ -69,14 +70,14 @@ fun ScrobblingSection(
                         ScrobbleService.LASTFM -> "Last.fm"
                         ScrobbleService.LISTENBRAINZ -> "ListenBrainz"
                         ScrobbleService.CUSTOM -> "Custom"
-                    }, style = LegacyTheme.typography.labelMedium)
+                    }, style = Studio.type.label)
                 }
             }
         }
 
         when (config.service) {
             ScrobbleService.OFF -> Text("Plays are not reported anywhere.",
-                style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                style = Studio.type.small, color = Studio.colors.inkSecondary)
             ScrobbleService.LASTFM -> if (config.lastfmReady) {
                 ConnectedActions(config, onToggleEnabled, onTestConnection, onDisconnect,
                     serviceName = "Last.fm", scope, busy, { busy = it })
@@ -86,7 +87,7 @@ fun ScrobblingSection(
                 var username by remember { mutableStateOf("") }
                 var password by remember { mutableStateOf("") }
                 Text("Enter your own Last.fm API account (last.fm/api/account/create) and sign in.",
-                    style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("API key") })
                 OutlinedTextField(apiSecret, { apiSecret = it }, Modifier.fillMaxWidth(), singleLine = true,
@@ -111,7 +112,7 @@ fun ScrobblingSection(
             } else {
                 var token by remember { mutableStateOf("") }
                 Text("Paste the user token from listenbrainz.org/profile.",
-                    style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("User token") }, visualTransformation = PasswordVisualTransformation())
                 Button(shape = KasaneButtonShape, enabled = !busy && token.isNotBlank(), onClick = {
@@ -127,14 +128,14 @@ fun ScrobblingSection(
                 var type by remember { mutableStateOf(config.customType) }
                 var token by remember { mutableStateOf(config.customToken) }
                 Text("Self-hosted server: ListenBrainz-compatible covers Maloja and other LB-API servers; Last.fm-compatible uses your Last.fm credentials above against the custom host; webhook POSTs a simple JSON document per event.",
-                    style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Server URL (https://host or https://host/apis/listenbrainz)") })
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("listenbrainz" to "ListenBrainz API", "lastfm" to "Last.fm API", "webhook" to "Webhook").forEachIndexed { i, (key, label) ->
                         SegmentedButton(selected = type == key, onClick = { type = key },
                             shape = SegmentedButtonDefaults.itemShape(index = i, count = 3)) {
-                            Text(label, style = LegacyTheme.typography.labelSmall)
+                            Text(label, style = Studio.type.tiny)
                         }
                     }
                 }
@@ -143,13 +144,13 @@ fun ScrobblingSection(
                     visualTransformation = PasswordVisualTransformation())
                 Button(shape = KasaneButtonShape, enabled = url.isNotBlank(), onClick = { onSaveCustom(url.trim(), type, token.trim()) }) { Text("Save") }
                 if (config.customReady) Text("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",
-                    style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
         }
 
-        error?.let { Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error) }
+        error?.let { Text(it, style = Studio.type.small, color = Studio.colors.error) }
         if (pendingCount > 0) Text("$pendingCount scrobbles queued — will send when the network is back.",
-            style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+            style = Studio.type.small, color = Studio.colors.inkSecondary)
     }
 }
 
@@ -170,7 +171,7 @@ private fun ConnectedActions(
     Text(
         if (config.enabled) "Connected to $serviceName — scrobbles go out after half the track or 4 minutes."
         else "Connected to $serviceName — scrobbling is paused.",
-        style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
+        style = Studio.type.small, color = Studio.colors.inkSecondary)
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         cord.kasane.ui.components.KasaneSwitch(
             checked = config.enabled,
@@ -178,7 +179,7 @@ private fun ConnectedActions(
         )
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
         Text(if (config.enabled) "Scrobbling on" else "Scrobbling off",
-            style = LegacyTheme.typography.bodyMedium)
+            style = Studio.type.body)
     }
     androidx.compose.foundation.layout.Row {
         if (onTestConnection != null) {
@@ -192,5 +193,5 @@ private fun ConnectedActions(
         }
         TextButton(shape = KasaneButtonShape, onClick = onDisconnect) { Text("Disconnect") }
     }
-    testResult?.let { Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant) }
+    testResult?.let { Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary) }
 }

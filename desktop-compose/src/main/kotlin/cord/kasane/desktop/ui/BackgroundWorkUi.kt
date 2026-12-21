@@ -1,4 +1,6 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -13,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.LegacyTheme
 import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
@@ -46,14 +47,14 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
             }
         }
     } else TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
-        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = Studio.colors.inkSecondary)
         Spacer(Modifier.width(6.dp))
         Text(
             workSummary(state),
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
-            color = LegacyTheme.colorScheme.onSurfaceVariant,
-            style = LegacyTheme.typography.labelMedium,
+            color = Studio.colors.inkSecondary,
+            style = Studio.type.label,
         )
     }
     }
@@ -67,7 +68,7 @@ internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
-        title = { Text("Background activity", style = LegacyTheme.typography.titleLarge) },
+        title = { Text("Background activity", style = Studio.type.h2) },
         text = {
             BackgroundWorkContent(
                 state = state,
@@ -75,6 +76,6 @@ internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> U
                 modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             )
         },
-        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
+        containerColor = Studio.colors.raised,
     )
 }
