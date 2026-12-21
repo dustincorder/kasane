@@ -204,6 +204,22 @@ fun runRender(out: File, scale: Double = 1.0): Int {
         nav.connectOpen = false
         nav.tab = Tab.PROFILE
         shot("profile", 800)
+        // Studio 2.0 panels: every preference state, the compact tooltip, and the width animation.
+        nav.tab = Tab.HOME
+        fun layout(sidebar: cord.kasane.studio.layout.SidebarPref, panel: cord.kasane.studio.layout.NowPlayingPref) =
+            app.settings.setLayout(cord.kasane.studio.layout.LayoutPrefs(sidebar, panel))
+        layout(cord.kasane.studio.layout.SidebarPref.Expanded, cord.kasane.studio.layout.NowPlayingPref.Hidden); shot("panels-1-expanded", 1200)
+        layout(cord.kasane.studio.layout.SidebarPref.Compact, cord.kasane.studio.layout.NowPlayingPref.Hidden); shot("panels-2-compact", 1200)
+        scene.sendPointerEvent(PointerEventType.Move, position = Offset(36f, 118f))
+        shot("panels-3-compact-tooltip", 1500)
+        scene.sendPointerEvent(PointerEventType.Move, position = Offset(700f, 400f))
+        layout(cord.kasane.studio.layout.SidebarPref.Hidden, cord.kasane.studio.layout.NowPlayingPref.Hidden); shot("panels-4-sidebar-hidden", 1200)
+        layout(cord.kasane.studio.layout.SidebarPref.Expanded, cord.kasane.studio.layout.NowPlayingPref.Shown); shot("panels-5-both", 1500)
+        layout(cord.kasane.studio.layout.SidebarPref.Hidden, cord.kasane.studio.layout.NowPlayingPref.Shown); shot("panels-6-panel-only", 1200)
+        layout(cord.kasane.studio.layout.SidebarPref.Expanded, cord.kasane.studio.layout.NowPlayingPref.Hidden)
+        settle(800)
+        frames("panels-width") { layout(cord.kasane.studio.layout.SidebarPref.Compact, cord.kasane.studio.layout.NowPlayingPref.Shown) }
+        layout(cord.kasane.studio.layout.SidebarPref.Expanded, cord.kasane.studio.layout.NowPlayingPref.Hidden)
         scene.close()
         return@use 0
     }

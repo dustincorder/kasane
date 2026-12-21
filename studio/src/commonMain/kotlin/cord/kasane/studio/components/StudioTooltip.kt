@@ -57,12 +57,21 @@ private object SideOfAnchor : PopupPositionProvider {
     }
 }
 
+/** Places the tooltip below the anchor, horizontally centred, clamped inside the window (toolbar buttons). */
+private object BelowAnchor : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val x = anchorBounds.center.x - popupContentSize.width / 2
+        val y = anchorBounds.bottom + 6
+        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)))
+    }
+}
+
 /**
  * Shows [label] (and [key]) beside this element after [delayMs] of hover or on keyboard focus (docs/design-system.md §10).
  * Only for pointer and keyboard input; on touch and remote it does nothing.
  */
 @Composable
-fun StudioTooltipBox(label: String, modifier: Modifier = Modifier, key: String? = null, delayMs: Long = 500, content: @Composable () -> Unit) {
+fun StudioTooltipBox(label: String, modifier: Modifier = Modifier, key: String? = null, delayMs: Long = 500, below: Boolean = false, content: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
@@ -73,6 +82,6 @@ fun StudioTooltipBox(label: String, modifier: Modifier = Modifier, key: String? 
     }
     Box(modifier.hoverable(source).onFocusChanged { focused = it.hasFocus }) {
         content()
-        if (show) Popup(popupPositionProvider = SideOfAnchor) { StudioTooltipBubble(label, key) }
+        if (show) Popup(popupPositionProvider = if (below) BelowAnchor else SideOfAnchor) { StudioTooltipBubble(label, key) }
     }
 }

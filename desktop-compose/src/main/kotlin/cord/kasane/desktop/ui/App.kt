@@ -49,6 +49,18 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import cord.kasane.studio.components.StudioDestination
+import cord.kasane.studio.layout.NowPlayingMode
+import cord.kasane.studio.layout.NowPlayingPref
+import cord.kasane.studio.layout.PanelMetrics
+import cord.kasane.studio.layout.SidebarMode
+import cord.kasane.studio.layout.adaptPanels
+import cord.kasane.studio.layout.reset
+import cord.kasane.studio.layout.toggleNowPlaying
+import cord.kasane.studio.layout.toggleSidebarHidden
+import cord.kasane.studio.layout.toggleSidebarWidth
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +126,13 @@ class Nav {
     val searchFocus = FocusRequester()
     /** The routed controls of the window (this computer or the current Connect device). */
     var controls: PlayerControls? = null
+    /** Closes the Now Playing drawer when one is open; true when it handled the key. Set by the shell. */
+    var closeDrawer: (() -> Boolean)? = null
+    /** Toggles the Now Playing panel (Ctrl+J and the toolbar button). Set by the shell. */
+    var toggleNowPlayingPanel: (() -> Unit)? = null
+    /** Whether the Now Playing panel is drawn (inline or as a drawer) and how to close it. Set by the shell. */
+    var panelVisible by mutableStateOf(false)
+    var closePanelFn: (() -> Unit)? = null
 
     fun openProfile() {
         if (tab != Tab.PROFILE) returnTab = tab
@@ -165,6 +184,10 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                 e.isCtrlPressed && (e.key == Key.Equals || e.key == Key.Plus) -> { app.settings.update { it.copy(uiScale = stepScale(it.uiScale, +1)) }; true }
                 e.isCtrlPressed && e.key == Key.Minus -> { app.settings.update { it.copy(uiScale = stepScale(it.uiScale, -1)) }; true }
                 e.isCtrlPressed && e.key == Key.Zero -> { app.settings.update { it.copy(uiScale = 1f) }; true }
+                e.isCtrlPressed && e.isShiftPressed && e.key == Key.B -> { app.settings.setLayout(app.settings.prefs.value.layout.toggleSidebarHidden()); true }
+                e.isCtrlPressed && e.key == Key.B -> { app.settings.setLayout(app.settings.prefs.value.layout.toggleSidebarWidth()); true }
+                e.isCtrlPressed && e.key == Key.J -> { nav.toggleNowPlayingPanel?.invoke(); true }
+                e.key == Key.Escape && nav.closeDrawer?.invoke() == true -> true
                 e.key == Key.Escape || (e.isAltPressed && e.key == Key.DirectionLeft) -> nav.back()
                 else -> false
             }
@@ -459,98 +482,81 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             }
             var lastSidePane by remember { mutableStateOf(SidePane.QUEUE) }
             if (activeSidePane != null) lastSidePane = activeSidePane
+            val panelTab: (SidePane) -> Unit = {
+                lastSidePane = it
+                if (activeSidePane != null) { nav.queueOpen = it == SidePane.QUEUE; nav.lyricsOpen = it == SidePane.LYRICS; if (it == SidePane.QUEUE) nav.lyricsTrack = null }
+            }
 
             Column(Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val winWidth = maxWidth
                 val winHeight = maxHeight
-                val compactNav = winWidth < 600.dp
-                val overlaySidePane = winWidth < 840.dp
+                val layout = prefs.layout
+                // A request from the player bar or a track menu (queue, lyrics) shows the panel for now without changing the preference.
+                val requestedLayout = if (activeSidePane != null) layout.copy(nowPlayingPanel = NowPlayingPref.Shown) else layout
+                val hasQueue = state.queue.isNotEmpty()
+                val eff = adaptPanels(winWidth.value.toInt(), if (hasQueue) requestedLayout else requestedLayout.copy(nowPlayingPanel = NowPlayingPref.Hidden))
+                val compactNav = eff.useBottomNavigation
+                val overlaySidePane = eff.nowPlaying == NowPlayingMode.Drawer
+                val inlinePanel = eff.nowPlaying == NowPlayingMode.Inline
+                val panelVisible = eff.nowPlaying != NowPlayingMode.Off
                 val shortRail = winHeight < 480.dp
-                val sidePaneWidth = if (overlaySidePane) {
-                    (winWidth - 16.dp).coerceIn(180.dp, 360.dp).coerceAtLeast(1.dp)
-                } else {
-                    (winWidth * 0.32f).coerceIn(268.dp, 388.dp)
+                val sidePaneWidth = if (overlaySidePane) (winWidth - 16.dp).coerceIn(180.dp, 380.dp).coerceAtLeast(1.dp) else PanelMetrics.NOW_PLAYING.dp
+                val closePanel: () -> Unit = {
+                    nav.queueOpen = false; nav.lyricsOpen = false; nav.lyricsTrack = null
+                    if (layout.nowPlayingPanel == NowPlayingPref.Shown) app.settings.setLayout(layout.toggleNowPlaying())
                 }
+                val togglePanel: () -> Unit = { if (panelVisible) closePanel() else app.settings.setLayout(layout.toggleNowPlaying()) }
+                androidx.compose.runtime.SideEffect {
+                    nav.toggleNowPlayingPanel = if (hasQueue) togglePanel else null
+                    nav.closeDrawer = { if (overlaySidePane) { closePanel(); true } else false }
+                    nav.panelVisible = panelVisible; nav.closePanelFn = closePanel
+                }
+                val sidebarWidth by androidx.compose.animation.core.animateDpAsState(eff.sidebarWidthDp.dp, cord.kasane.studio.theme.StudioMotion.panel(false), label = "sidebarWidth")
+                var drawnSidebar by remember { mutableStateOf(eff.sidebar) }
+                if (eff.sidebar != SidebarMode.Hidden) drawnSidebar = eff.sidebar
+                var drawnSidebarWidth by remember { mutableStateOf(eff.sidebarWidthDp.coerceAtLeast(PanelMetrics.SIDEBAR_COMPACT)) }
+                if (eff.sidebarWidthDp > 0) drawnSidebarWidth = eff.sidebarWidthDp
 
                 Box(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxSize()) {
-                    if (!compactNav) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.width(if (shortRail) 64.dp else 80.dp).fillMaxHeight(),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
-                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                            ) {
-                                ProfileMenu(
-                                    app = app,
-                                    selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
-                                    onAccount = { nav.openProfile() },
-                                    onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 0; nav.tab = Tab.LIBRARY },
-                                    onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
-                                    onConnect = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = true },
-                                    onSettings = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = false },
-                                )
-                                if (!shortRail) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.width(32.dp).padding(vertical = 8.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant,
+                Column(Modifier.fillMaxSize()) {
+                if (!compactNav) ShellTopBar(
+                    sidebarPref = layout.sidebar, sidebarMode = eff.sidebar, showSidebarToggle = true,
+                    onToggleSidebar = { app.settings.setLayout(layout.toggleSidebarWidth()) },
+                    onSelectSidebar = { app.settings.setLayout(layout.copy(sidebar = it)) },
+                    onResetLayout = { app.settings.setLayout(layout.reset()) },
+                    panelVisible = panelVisible, canTogglePanel = hasQueue, onTogglePanel = togglePanel,
+                )
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    if (!compactNav && sidebarWidth > 0.5.dp) {
+                        Box(Modifier.width(sidebarWidth).fillMaxHeight().clipToBounds()) {
+                            ShellSidebar(
+                                mode = drawnSidebar,
+                                targetWidth = if (drawnSidebar == SidebarMode.Compact) PanelMetrics.SIDEBAR_COMPACT.dp else drawnSidebarWidth.dp,
+                                destinations = listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY).map { t ->
+                                    when (t) {
+                                        Tab.SEARCH -> StudioDestination(t.name, t.label, KasaneIcons.Search, KasaneIcons.SearchFilled)
+                                        Tab.LIBRARY -> StudioDestination(t.name, t.label, KasaneIcons.Library, KasaneIcons.LibraryFilled)
+                                        else -> StudioDestination(t.name, t.label, KasaneIcons.Home, KasaneIcons.HomeFilled)
+                                    }
+                                },
+                                selected = nav.tab.name,
+                                onSelect = { key -> nav.tab = Tab.valueOf(key); nav.stack = emptyList(); nav.connectOpen = false },
+                                profile = {
+                                    ProfileMenu(
+                                        app = app,
+                                        selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
+                                        onAccount = { nav.openProfile() },
+                                        onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 0; nav.tab = Tab.LIBRARY },
+                                        onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
+                                        onConnect = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = true },
+                                        onSettings = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = false },
                                     )
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 8.dp),
-                                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    listOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARY).forEach { t ->
-                                        val selected = nav.tab == t
-                                        StudioRailItem(
-                                            label = t.label,
-                                            icon = when (t) {
-                                                Tab.HOME -> if (selected) KasaneIcons.HomeFilled else KasaneIcons.Home
-                                                Tab.SEARCH -> if (selected) KasaneIcons.SearchFilled else KasaneIcons.Search
-                                                Tab.LIBRARY -> if (selected) KasaneIcons.LibraryFilled else KasaneIcons.Library
-                                                else -> KasaneIcons.Home
-                                            },
-                                            selected = selected,
-                                            showLabel = !shortRail,
-                                            onClick = { nav.tab = t; nav.stack = emptyList(); nav.connectOpen = false },
-                                        )
-                                    }
-                                    if (shortRail) {
-                                        val settingsSelected = nav.tab == Tab.SETTINGS
-                                        StudioRailItem(
-                                            label = Tab.SETTINGS.label,
-                                            icon = if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
-                                            selected = settingsSelected,
-                                            showLabel = false,
-                                            onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
-                                        )
-                                    }
-                                }
-                                if (!shortRail) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.width(32.dp).padding(vertical = 8.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                    )
-                                    val settingsSelected = nav.tab == Tab.SETTINGS
-                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                        StudioRailItem(
-                                            label = Tab.SETTINGS.label,
-                                            icon = if (settingsSelected) KasaneIcons.SettingsFilled else KasaneIcons.Settings,
-                                            selected = settingsSelected,
-                                            showLabel = true,
-                                            onClick = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
-                                        )
-                                    }
-                                }
-                            }
+                                },
+                                footer = StudioDestination(Tab.SETTINGS.name, Tab.SETTINGS.label, KasaneIcons.Settings, KasaneIcons.SettingsFilled),
+                                footerSelected = nav.tab == Tab.SETTINGS,
+                                onFooter = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
+                            )
                         }
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
@@ -648,7 +654,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     }
                     // Inline side-panel on ≥840 dp windows; on narrower windows it renders as an overlay drawer below
                     AnimatedVisibility(
-                        visible = activeSidePane != null && !overlaySidePane,
+                        visible = inlinePanel,
                         enter = expandHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), expandFrom = androidx.compose.ui.Alignment.Start) + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                         exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
@@ -658,39 +664,26 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
-                                AnimatedContent(
-                                    targetState = lastSidePane,
-                                    transitionSpec = {
-                                        fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()) togetherWith fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault())
-                                    },
-                                    label = "sidePane",
-                                ) { pane ->
-                                    when (pane) {
-                                        SidePane.QUEUE -> QueuePanel(state, controls, actions) { nav.queueOpen = false }
-                                        SidePane.LYRICS -> LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
-                                            nav.lyricsOpen = false
-                                            nav.lyricsTrack = null
-                                        }
-                                    }
-                                }
+                                PanelBody(lastSidePane, panelTab, state, controls, actions, app, nav.lyricsTrack, closePanel)
                             }
                         }
                     }
                 }
-                if (overlaySidePane && activeSidePane != null) {
+                }
+                if (overlaySidePane) {
                     Box(
                         Modifier
-                            .fillMaxSize()
+                            .fillMaxSize().padding(top = if (compactNav) 0.dp else ShellTopBarHeight)
                             .background(Color.Black.copy(alpha = 0.45f))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                            ) { nav.queueOpen = false; nav.lyricsOpen = false; nav.lyricsTrack = null },
+                            ) { closePanel() },
                     )
                 }
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = overlaySidePane && activeSidePane != null,
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
+                    visible = overlaySidePane,
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd).padding(top = if (compactNav) 0.dp else ShellTopBarHeight),
                     enter = slideInHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it } + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     exit = slideOutHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it } + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                 ) {
@@ -700,24 +693,18 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            when (lastSidePane) {
-                                SidePane.QUEUE -> QueuePanel(state, controls, actions) { nav.queueOpen = false }
-                                SidePane.LYRICS -> LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
-                                    nav.lyricsOpen = false
-                                    nav.lyricsTrack = null
-                                }
-                            }
+                            PanelBody(lastSidePane, panelTab, state, controls, actions, app, nav.lyricsTrack, closePanel)
                         }
                     }
                 }
                 }
                 }
                 val automixCfg = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
-                if (state.queue.isNotEmpty()) PlayerBar(state, controls, actions, activeSidePane == SidePane.QUEUE,
-                    onToggleQueue = { nav.queueOpen = !nav.queueOpen; if (nav.queueOpen) nav.lyricsOpen = false },
+                if (state.queue.isNotEmpty()) PlayerBar(state, controls, actions, nav.panelVisible && lastSidePane == SidePane.QUEUE,
+                    onToggleQueue = { if (nav.panelVisible && lastSidePane == SidePane.QUEUE) nav.closePanelFn?.invoke() else { lastSidePane = SidePane.QUEUE; nav.queueOpen = true; nav.lyricsOpen = false } },
                     onExpand = { if (state.current != null) nav.nowPlaying = true },
                     deviceButton = { DeviceButton(app, openSettings) }, deviceLabel = remoteName?.let { "Playing on $it" },
-                    lyricsOpen = activeSidePane == SidePane.LYRICS, onToggleLyrics = { nav.lyricsOpen = !nav.lyricsOpen; nav.lyricsTrack = null; if (nav.lyricsOpen) nav.queueOpen = false },
+                    lyricsOpen = nav.panelVisible && lastSidePane == SidePane.LYRICS, onToggleLyrics = { if (nav.panelVisible && lastSidePane == SidePane.LYRICS) nav.closePanelFn?.invoke() else { lastSidePane = SidePane.LYRICS; nav.lyricsTrack = null; nav.lyricsOpen = true; nav.queueOpen = false } },
                     workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
                     automixChip = {
                         cord.kasane.ui.screens.AutomixStatusPill(
@@ -728,7 +715,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     })
                 // Compact Studio bottom bar when window width < 600 dp (tiling column / phone-width)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth < 600.dp) {
+                    if (maxWidth < PanelMetrics.BOTTOM_NAV_BELOW.dp) {
                         val showLabels = maxWidth >= 380.dp && maxHeight >= 300.dp
                         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                             Column {
@@ -983,5 +970,24 @@ internal fun SubScreenHeader(title: String, onBack: () -> Unit) {
         }
         Spacer(Modifier.width(4.dp))
         Text(title, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+/** The Now Playing panel body: a two-tab header (Up next, Lyrics) above the existing queue and lyrics panels. */
+@Composable
+private fun PanelBody(
+    tab: SidePane, onTab: (SidePane) -> Unit, state: cord.kasane.desktop.playback.PlayerState, controls: PlayerControls,
+    actions: Actions, app: cord.kasane.desktop.DesktopApp, lyricsTrack: Track?, onClose: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(cord.kasane.studio.theme.Studio.colors.ground)) {
+        Box(Modifier.padding(12.dp)) {
+            cord.kasane.studio.components.StudioSegmented(listOf("Up next", "Lyrics"), tab.ordinal, { onTab(SidePane.entries[it]) })
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                SidePane.QUEUE -> QueuePanel(state, controls, actions) { onClose() }
+                SidePane.LYRICS -> LyricsPanel(app, state, controls, track = lyricsTrack) { onClose() }
+            }
+        }
     }
 }

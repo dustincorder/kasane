@@ -70,3 +70,15 @@ fun adaptPanels(windowWidthDp: Int, prefs: LayoutPrefs): EffectiveLayout {
         contentWidthDp = windowWidthDp - sidebarWidth - panelWidth,
     )
 }
+
+/** `Ctrl+B`: Expanded and Compact swap; from Hidden the sidebar returns Expanded. Acts on the preference, not on the drawn state. */
+fun LayoutPrefs.toggleSidebarWidth(): LayoutPrefs = copy(sidebar = if (sidebar == SidebarPref.Expanded) SidebarPref.Compact else SidebarPref.Expanded)
+
+/** `Ctrl+Shift+B`: hides the sidebar, or restores it (Expanded). */
+fun LayoutPrefs.toggleSidebarHidden(): LayoutPrefs = copy(sidebar = if (sidebar == SidebarPref.Hidden) SidebarPref.Expanded else SidebarPref.Hidden)
+
+/** `Ctrl+J` and the toolbar button: the Now Playing panel, independently of the sidebar. */
+fun LayoutPrefs.toggleNowPlaying(): LayoutPrefs =
+    copy(nowPlayingPanel = if (nowPlayingPanel == NowPlayingPref.Shown) NowPlayingPref.Hidden else NowPlayingPref.Shown)
+
+fun LayoutPrefs.reset(): LayoutPrefs = LayoutPrefs()

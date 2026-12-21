@@ -1,6 +1,12 @@
 # Kasane Studio 2.0 — migration plan
 
-**Status: plan approved for preparation 2026-12-21; no implementation has started.** Target design: `design-system.md`,
+**Status (2026-12-21): plan approved; implementation under way.** Done: Stage 0 (`:studio` with themes, type, motion, icons, 25+
+components, goldens, Material-import ban, contrast and token-drift gates), Stage 1 (shared `HomeComposer`, shared track and
+collection menu model), Stage 2 (`PlayerUiState` with Android and Desktop adapters, `NavState`/`Route`, `TrackFacts`,
+`LayoutPrefs` persistence, `adaptPanels`), the paging part of Stage 3 (`ShelfPager` used by both clients). Started: Android
+shell (navigation bar and mini-player behind `AppSettings.studio2Shell`) and the Desktop panel system (sidebar and Now Playing
+panel, persisted, animated). Presenters for the individual screens are written together with the screen that uses them (Stage 4 and
+5) instead of up front, so old code that is about to be deleted is not refactored twice. Everything else below is still planned. Target design: `design-system.md`,
 `UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Evidence base: the redesign survey (screens, states, UI-to-logic bindings,
 rewrite boundaries) and the approved prototypes (`design/studio-2.0/README.md`).
 

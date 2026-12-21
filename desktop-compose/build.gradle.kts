@@ -29,6 +29,7 @@ dependencies {
     // System WebKitGTK for playback verification, called directly (no bundled browser).
     implementation("net.java.dev.jna:jna:5.14.0")
     testImplementation(kotlin("test"))
+    testImplementation(compose.desktop.uiTestJUnit4)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

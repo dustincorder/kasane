@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import cord.kasane.ui.components.ArtworkLoader
@@ -120,7 +121,15 @@ fun KasaneTheme(
         LocalContextMenuRepresentation provides contextMenu,
         LocalMatugenWallpaperLabel provides matugenAccents?.wallpaperLabel,
     ) {
-        KasaneMaterialTheme(scheme, content)
+        // Studio 2.0 theme beside the Material one: migrated surfaces read Studio, the rest keep the Material scheme.
+        val studioMode = if (!dark) cord.kasane.studio.theme.StudioThemeMode.Light else if (pureBlack) cord.kasane.studio.theme.StudioThemeMode.Amoled else cord.kasane.studio.theme.StudioThemeMode.Dark
+        val brandSeed = cord.kasane.ui.theme.channelDefaultSeed(cord.kasane.desktop.BuildInfo.isNightly)
+        val studioAccent = remember(studioMode, seed, brandSeed, matugenAccents, scheme) {
+            if (seed == brandSeed && matugenAccents == null) {
+                if (cord.kasane.desktop.BuildInfo.isNightly) cord.kasane.studio.theme.StudioAccents.nightlyBlue(studioMode) else cord.kasane.studio.theme.StudioAccents.tetoRed(studioMode)
+            } else cord.kasane.studio.theme.accentFromSeed(scheme.primary.toArgb(), studioMode)
+        }
+        cord.kasane.studio.theme.StudioTheme(studioMode, studioAccent, input = cord.kasane.studio.theme.StudioInput.Pointer) { KasaneMaterialTheme(scheme, content) }
     }
 }
 

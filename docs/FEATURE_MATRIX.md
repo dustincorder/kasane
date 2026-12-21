@@ -155,13 +155,13 @@ Normative design: `design-system.md`, `UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Migr
 
 | Area | Android phone / tablet | Android TV | Compose Desktop | Status |
 |---|---|---|---|---|
-| Design system on Compose Foundation (`:studio`), no Material 3 | planned | planned | planned | PLANNED (prototype: approved renders) |
-| Themes Dark / Light / AMOLED | planned (AMOLED exists as OLED today) | planned | planned (Light/Dark exist today) | PLANNED |
-| Clean artwork, state marks, the wipe, play morph | planned | planned | planned | PLANNED |
+| Design system on Compose Foundation (`:studio`), no Material 3 | module, theme, components, goldens: UNIT-TESTED | planned | module, theme, components: UNIT-TESTED | IN PROGRESS: `:studio` exists and both clients provide its theme; screens still use Material 3 |
+| Themes Dark / Light / AMOLED | Studio theme follows the existing theme and pure-black settings: IMPLEMENTED | planned | same: IMPLEMENTED | IN PROGRESS (contrast of every role pair is tested) |
+| Clean artwork, state marks, the wipe, play morph | wipe mini-player and bottom navigation behind `AppSettings.studio2Shell` (off by default): LIVE-VERIFIED on KasaneDev API 34, guest | planned | planned | IN PROGRESS |
 | Track details (BPM, key) | planned | planned | planned | PLANNED |
 | Tablet layouts (rail, Now Playing panel) | planned | — | — | PLANNED |
 | Android TV client (D-pad, focus, TV shell in `:app`) | — | planned | — | PLANNED, new platform |
-| Desktop collapsible sidebar and Now Playing panel, remembered between launches, `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+J`, tooltips | — | — | planned | PLANNED |
+| Desktop collapsible sidebar and Now Playing panel, remembered between launches, `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+J`, tooltips | — | — | IMPLEMENTED: toolbar toggles, three-state menu (right-click), animated width, compact tooltips, drawer on narrow windows, preference persisted; UNIT-TESTED (adaptation, toggles, persistence, toolbar and sidebar semantics); frames verified in the `--render` harness at 1366×768 and 1000×700. NOT verified in a live window or with the real key chords | IN PROGRESS |
 | Right-to-left layout and localized strings audit | planned | planned | planned | PLANNED |
 
 ## Material 3 Expressive redesign — 2026-12-06 (superseded by Studio 2.0; describes the current code)

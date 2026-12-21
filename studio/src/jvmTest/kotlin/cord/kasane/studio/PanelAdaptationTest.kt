@@ -6,6 +6,10 @@ import cord.kasane.studio.layout.NowPlayingPref
 import cord.kasane.studio.layout.SidebarMode
 import cord.kasane.studio.layout.SidebarPref
 import cord.kasane.studio.layout.adaptPanels
+import cord.kasane.studio.layout.reset
+import cord.kasane.studio.layout.toggleNowPlaying
+import cord.kasane.studio.layout.toggleSidebarHidden
+import cord.kasane.studio.layout.toggleSidebarWidth
 import cord.kasane.studio.layout.WindowWidthClass
 import cord.kasane.studio.layout.windowWidthClass
 import kotlin.test.Test
@@ -87,5 +91,37 @@ class PanelAdaptationTest {
         assertEquals(WindowWidthClass.Medium, windowWidthClass(600)); assertEquals(WindowWidthClass.Medium, windowWidthClass(839))
         assertEquals(WindowWidthClass.Expanded, windowWidthClass(840)); assertEquals(WindowWidthClass.Expanded, windowWidthClass(1199))
         assertEquals(WindowWidthClass.Large, windowWidthClass(1200))
+    }
+}
+
+class PanelTogglesTest {
+    private fun p(s: SidebarPref, n: NowPlayingPref = NowPlayingPref.Hidden) = LayoutPrefs(s, n)
+
+    @Test fun ctrlBSwitchesExpandedAndCompactAndRestoresFromHidden() {
+        assertEquals(SidebarPref.Compact, p(SidebarPref.Expanded).toggleSidebarWidth().sidebar)
+        assertEquals(SidebarPref.Expanded, p(SidebarPref.Compact).toggleSidebarWidth().sidebar)
+        assertEquals(SidebarPref.Expanded, p(SidebarPref.Hidden).toggleSidebarWidth().sidebar)
+    }
+
+    @Test fun ctrlShiftBHidesAndRestores() {
+        assertEquals(SidebarPref.Hidden, p(SidebarPref.Expanded).toggleSidebarHidden().sidebar)
+        assertEquals(SidebarPref.Hidden, p(SidebarPref.Compact).toggleSidebarHidden().sidebar)
+        assertEquals(SidebarPref.Expanded, p(SidebarPref.Hidden).toggleSidebarHidden().sidebar)
+    }
+
+    @Test fun ctrlJTogglesOnlyTheNowPlayingPanel() {
+        val a = p(SidebarPref.Compact, NowPlayingPref.Hidden).toggleNowPlaying()
+        assertEquals(LayoutPrefs(SidebarPref.Compact, NowPlayingPref.Shown), a)
+        assertEquals(NowPlayingPref.Hidden, a.toggleNowPlaying().nowPlayingPanel)
+    }
+
+    @Test fun theTwoPanelsAreIndependent() {
+        val all = LayoutPrefs(SidebarPref.Expanded, NowPlayingPref.Shown)
+        assertEquals(NowPlayingPref.Shown, all.toggleSidebarHidden().nowPlayingPanel)
+        assertEquals(SidebarPref.Expanded, all.toggleNowPlaying().sidebar)
+    }
+
+    @Test fun resetRestoresTheDefaults() {
+        assertEquals(LayoutPrefs(), LayoutPrefs(SidebarPref.Hidden, NowPlayingPref.Shown).reset())
     }
 }
