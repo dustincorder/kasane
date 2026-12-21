@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import android.graphics.BitmapFactory
@@ -66,7 +68,7 @@ fun HomeRealArtworkPreview() = WithRealArtwork {
 @Composable
 fun SearchRealArtworkPreview() = WithRealArtwork {
     Column {
-        Text("Search · Songs", style = Studio.type.h2, modifier = Modifier.padding(16.dp))
+        StudioText("Search · Songs", style = Studio.type.h2, modifier = Modifier.padding(16.dp))
         TrackRow(searchTrack, onClick = {})
         TrackRow(homeTrack, onClick = {})
     }

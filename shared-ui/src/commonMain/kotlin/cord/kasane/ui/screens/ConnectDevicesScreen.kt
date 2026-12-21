@@ -10,7 +10,6 @@ import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 
@@ -128,7 +127,7 @@ fun ConnectDevicesContent(
                         OutlinedTextField(
                             value = manual,
                             onValueChange = { manual = it },
-                            placeholder = { Text("10.0.0.5") },
+                            placeholder = { StudioText("10.0.0.5") },
                             singleLine = true,
                             shape = StudioShapes.round8,
                             modifier = Modifier.weight(1f),
@@ -140,7 +139,7 @@ fun ConnectDevicesContent(
         }
     }
     forgetting?.let { d ->
-        StudioDialog(title = "Forget ${d.name}?", onDismiss = { forgetting = null }, confirm = StudioDialogAction("Forget", { forgetting = null; d.id?.let(actions::forget) }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { forgetting = null }, StudioButtonKind.Quiet)) { Text("It will have to be paired again with a code before it can control or play.") }
+        StudioDialog(title = "Forget ${d.name}?", onDismiss = { forgetting = null }, confirm = StudioDialogAction("Forget", { forgetting = null; d.id?.let(actions::forget) }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { forgetting = null }, StudioButtonKind.Quiet)) { StudioText("It will have to be paired again with a code before it can control or play.") }
     }
 }
 

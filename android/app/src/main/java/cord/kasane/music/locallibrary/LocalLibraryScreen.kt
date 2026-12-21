@@ -1,5 +1,7 @@
 package cord.kasane.music.locallibrary
 
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -127,9 +129,9 @@ fun LocalLibraryScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
                     placeholder = { Text("Search local files") },
-                    leadingIcon = { Icon(KasaneIcons.Search, null) },
+                    leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
+                        { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
                     } else null,
                 )
             }

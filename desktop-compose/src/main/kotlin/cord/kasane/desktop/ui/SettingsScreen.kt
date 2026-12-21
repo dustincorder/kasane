@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioRow
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -201,28 +203,13 @@ fun SettingsScreen(
         SettingsTopic.Devices -> SettingsSubScreen(SettingsGroup.Devices, { group = null }, showBack = !wide) {
             if (app.connect != null || app.connectError != null) {
                 SettingsSection("Devices") {
-                    ListItem(
-                        headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
-                        supportingContent = {
-                            StudioText(
-                                when {
+                    StudioRow("Kasane Connect", modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onConnect), summary = when {
                                     app.connect == null -> "Unavailable"
                                     prefs.connectEnabled -> "On · ${app.connect.identity.deviceName}"
                                     else -> "Off"
-                                },
-                                style = Studio.type.small,
-                                color = Studio.colors.inkSecondary,
-                            )
-                        },
-                        leadingContent = {
-                            StudioIcon(KasaneIcons.Devices, Studio.colors.inkSecondary)
-                        },
-                        trailingContent = {
+                                }, divider = false, leading = KasaneIcons.Devices) {
                             StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onConnect),
-                    )
+                        }
                 }
             }
         }
@@ -465,21 +452,8 @@ fun SettingsScreen(
         SettingsTopic.About -> SettingsSubScreen(SettingsGroup.About, { group = null }, showBack = !wide) {
             SettingsSection("Kasane") {
                 val updateState by app.updates.state.collectAsState()
-                ListItem(
-                    headlineContent = { Text(cord.kasane.desktop.BuildInfo.appName, style = Studio.type.title) },
-                    supportingContent = {
-                        StudioText(
-                            "${cord.kasane.desktop.BuildInfo.version} · Desktop" +
-                                if (cord.kasane.desktop.BuildInfo.isNightly) " · Nightly" else "",
-                            style = Studio.type.small,
-                            color = Studio.colors.inkSecondary,
-                        )
-                    },
-                    leadingContent = {
-                        StudioIcon(KasaneIcons.Info, Studio.colors.inkSecondary)
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                StudioRow(cord.kasane.desktop.BuildInfo.appName, summary = "${cord.kasane.desktop.BuildInfo.version} · Desktop" +
+                                if (cord.kasane.desktop.BuildInfo.isNightly) " · Nightly" else "", divider = false, leading = KasaneIcons.Info)
                 UpdateRow(app, updateState)
             }
         }
@@ -567,26 +541,11 @@ private fun SettingsRootList(
                         if (idx > 0) {
                             StudioDivider(Modifier.padding(horizontal = 16.dp))
                         }
-                        ListItem(
-                            headlineContent = { Text(texts.first, style = Studio.type.title) },
-                            supportingContent = {
-                                StudioText(
-                                    texts.second,
-                                    style = Studio.type.small,
-                                    color = Studio.colors.inkSecondary,
-                                )
-                            },
-                            leadingContent = {
-                                StudioIcon(dest.icon(), Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                            },
-                            trailingContent = {
-                                StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier
+                        StudioRow(texts.first, modifier = Modifier
                                 .heightIn(min = 60.dp)
-                                .clickable { onOpen(dest) },
-                        )
+                                .clickable { onOpen(dest) }, summary = texts.second, divider = false, leading = dest.icon()) {
+                                StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
+                            }
                     }
                 }
             }
@@ -652,20 +611,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     var previewOpen by remember { mutableStateOf(false) }
 
     if (diag.pendingCrashes > 0) {
-        ListItem(
-            headlineContent = { Text("Kasane quit unexpectedly last time", style = Studio.type.title) },
-            supportingContent = {
-                StudioText(
-                    "A crash report is saved on this device — send it or include it in an export.",
-                    style = Studio.type.small,
-                    color = Studio.colors.inkSecondary,
-                )
-            },
-            leadingContent = {
-                StudioIcon(KasaneIcons.Warning, Studio.colors.error)
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
+        StudioRow("Kasane quit unexpectedly last time", summary = "A crash report is saved on this device — send it or include it in an export.", divider = false, leading = KasaneIcons.Warning)
     }
 
     SettingSwitch(
@@ -688,20 +634,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
         checked = diag.analyticsEnabled,
     ) { app.diagnostics.setAnalyticsEnabled(!diag.analyticsEnabled) }
 
-    ListItem(
-        headlineContent = { Text("Export diagnostics", style = Studio.type.title) },
-        supportingContent = {
-            StudioText(
-                "Logs, crash reports and settings as a zip — personal data is removed",
-                style = Studio.type.small,
-                color = Studio.colors.inkSecondary,
-            )
-        },
-        leadingContent = {
-            StudioIcon(KasaneIcons.Download, Studio.colors.inkSecondary)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(StudioShapes.round8).clickable {
+    StudioRow("Export diagnostics", modifier = Modifier.clip(StudioShapes.round8).clickable {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 val xdgDownload = runCatching {
                     ProcessBuilder("xdg-user-dir", "DOWNLOAD").start()
@@ -716,47 +649,18 @@ internal fun DiagnosticsSection(app: DesktopApp) {
                 val zip = runCatching { app.diagnostics.exportBundle(dest) }.getOrNull()
                 app.player.notify(if (zip != null) "Diagnostics bundle saved: ${zip.absolutePath}" else "Could not export diagnostics")
             }
-        },
-    )
+        }, summary = "Logs, crash reports and settings as a zip — personal data is removed", divider = false, leading = KasaneIcons.Download)
 
     if (diag.diagnosticsEnabled && diag.dsnConfigured) {
-        ListItem(
-            headlineContent = { Text("Send diagnostics", style = Studio.type.title) },
-            supportingContent = {
-                StudioText(
-                    "Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
-                    style = Studio.type.small,
-                    color = Studio.colors.inkSecondary,
-                )
-            },
-            leadingContent = {
-                StudioIcon(KasaneIcons.Upload, Studio.colors.inkSecondary)
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clip(StudioShapes.round8).clickable {
+        StudioRow("Send diagnostics", modifier = Modifier.clip(StudioShapes.round8).clickable {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
-            },
-        )
-        ListItem(
-            headlineContent = { Text("Send logs to GlitchTip", style = Studio.type.title) },
-            supportingContent = {
-                StudioText(
-                    "Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
-                    style = Studio.type.small,
-                    color = Studio.colors.inkSecondary,
-                )
-            },
-            leadingContent = {
-                StudioIcon(KasaneIcons.Upload, Studio.colors.inkSecondary)
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clip(StudioShapes.round8).clickable {
+            }, summary = "Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""), divider = false, leading = KasaneIcons.Upload)
+        StudioRow("Send logs to GlitchTip", modifier = Modifier.clip(StudioShapes.round8).clickable {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     app.diagnostics.sendLogs()
                     app.diagnostics.uiState.value.lastSendResult?.let { app.player.notify(it) }
                 }
-            },
-        )
+            }, summary = "Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""), divider = false, leading = KasaneIcons.Upload)
     } else if (diag.diagnosticsEnabled) {
         StudioText(
             "Direct crash upload is not configured in this build — use Export diagnostics above to save a redacted .zip bundle.",
@@ -767,44 +671,15 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     }
 
     if (cord.kasane.desktop.BuildInfo.isNightly) {
-        ListItem(
-            headlineContent = { Text("Preview bundle contents", style = Studio.type.title) },
-            supportingContent = {
-                StudioText(
-                    "See exactly what an exported bundle contains — sensitive data already removed",
-                    style = Studio.type.small,
-                    color = Studio.colors.inkSecondary,
-                )
-            },
-            leadingContent = {
-                StudioIcon(KasaneIcons.FileSearch, Studio.colors.inkSecondary)
-            },
-            trailingContent = {
+        StudioRow("Preview bundle contents", modifier = Modifier.clip(StudioShapes.round8).clickable { previewOpen = true }, summary = "See exactly what an exported bundle contains — sensitive data already removed", divider = false, leading = KasaneIcons.FileSearch) {
                 StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier.clip(StudioShapes.round8).clickable { previewOpen = true },
-        )
+            }
     }
 
-    ListItem(
-        headlineContent = { Text("Delete local diagnostics", style = Studio.type.title) },
-        supportingContent = {
-            StudioText(
-                "Remove every log and crash report stored on this device",
-                style = Studio.type.small,
-                color = Studio.colors.inkSecondary,
-            )
-        },
-        leadingContent = {
-            StudioIcon(KasaneIcons.Delete, Studio.colors.inkSecondary)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clip(StudioShapes.round8).clickable {
+    StudioRow("Delete local diagnostics", modifier = Modifier.clip(StudioShapes.round8).clickable {
             app.diagnostics.deleteAll()
             app.player.notify("Local diagnostics deleted")
-        },
-    )
+        }, summary = "Remove every log and crash report stored on this device", divider = false, leading = KasaneIcons.Delete)
 
     if (previewOpen) {
         BundlePreviewDialog(app) { previewOpen = false }
@@ -826,19 +701,8 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.fillMaxWidth()) {
                     items(files) { f ->
-                        ListItem(
-                            headlineContent = { Text(f.name, style = Studio.type.body) },
-                            supportingContent = {
-                                StudioText(
-                                    if (f.sizeBytes >= 0) DesktopOffline.formatBytes(f.sizeBytes) else "generated at export",
-                                    style = Studio.type.small,
-                                    color = Studio.colors.inkSecondary,
-                                )
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clip(StudioShapes.round8)
-                                .clickable { entry = f.name },
-                        )
+                        StudioRow(f.name, modifier = Modifier.clip(StudioShapes.round8)
+                                .clickable { entry = f.name }, summary = if (f.sizeBytes >= 0) DesktopOffline.formatBytes(f.sizeBytes) else "generated at export", divider = false)
                     }
                 }
             }

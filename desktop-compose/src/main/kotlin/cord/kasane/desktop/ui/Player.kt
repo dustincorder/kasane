@@ -8,9 +8,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -180,25 +178,13 @@ private fun TransportButtons(
         if (!compact) {
             StudioIconButton(KasaneIcons.Shuffle, if (state.shuffle) "Shuffle on" else "Shuffle off", controls::toggleShuffle, modifier = Modifier.size(sideButtonSize), tint = if (state.shuffle) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
         }
-        IconButton(
-            onClick = controls::previous,
-            enabled = state.current != null,
-            modifier = Modifier.size(skipButtonSize),
-        ) {
-            Icon(KasaneIcons.SkipPrevious, "Previous", modifier = Modifier.size(skipIconSize))
-        }
+        StudioIconButton(KasaneIcons.SkipPrevious, "Previous", controls::previous, modifier = Modifier.size(skipButtonSize), tint = Studio.colors.inkSecondary, enabled = state.current != null)
         cord.kasane.ui.components.KasaneMorphPlayButton(
             isPlaying = state.isPlaying, isLoading = state.isLoading,
             onClick = controls::toggle, enabled = state.current != null,
             size = playSize, iconSize = playIconSize,
         )
-        IconButton(
-            onClick = controls::next,
-            enabled = state.canNext,
-            modifier = Modifier.size(skipButtonSize),
-        ) {
-            Icon(KasaneIcons.SkipNext, "Next", modifier = Modifier.size(skipIconSize))
-        }
+        StudioIconButton(KasaneIcons.SkipNext, "Next", controls::next, modifier = Modifier.size(skipButtonSize), tint = Studio.colors.inkSecondary, enabled = state.canNext)
         if (!compact) {
             StudioIconButton(if (state.repeat == RepeatMode.ONE) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat ${state.repeat.name.lowercase()}", controls::cycleRepeat, modifier = Modifier.size(sideButtonSize), tint = if (state.repeat != RepeatMode.OFF) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
         }
@@ -258,7 +244,7 @@ fun PlayerBar(
                                     cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), StudioShapes.round8)
                                     Spacer(Modifier.width(8.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         StudioText(track.artist, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 } else {
@@ -266,9 +252,7 @@ fun PlayerBar(
                                 }
                             }
                             if (barWidth >= 380.dp) {
-                                IconButton(onClick = controls::previous, enabled = track != null, modifier = Modifier.size(32.dp)) {
-                                    Icon(KasaneIcons.SkipPrevious, "Previous", Modifier.size(20.dp))
-                                }
+                                StudioIconButton(KasaneIcons.SkipPrevious, "Previous", controls::previous, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                             }
                             cord.kasane.ui.components.KasaneMorphPlayButton(
                                 isPlaying = state.isPlaying,
@@ -278,12 +262,10 @@ fun PlayerBar(
                                 size = 38.dp,
                                 iconSize = 20.dp,
                             )
-                            IconButton(onClick = controls::next, enabled = state.canNext, modifier = Modifier.size(32.dp)) {
-                                Icon(KasaneIcons.SkipNext, "Next", Modifier.size(20.dp))
-                            }
+                            StudioIconButton(KasaneIcons.SkipNext, "Next", controls::next, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = state.canNext)
                             if (queueOpen) {
                                 FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
-                                    Icon(KasaneIcons.QueueMusic, "Close queue", modifier = Modifier.size(18.dp))
+                                    StudioIcon(KasaneIcons.QueueMusic, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Close queue")
                                 }
                             } else {
                                 StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary)
@@ -321,7 +303,7 @@ fun PlayerBar(
                                     cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(46.dp), StudioShapes.round8)
                                     Spacer(Modifier.width(10.dp))
                                     Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         TrackByline(track.artist, null, links, Studio.type.small, actions::open)
                                     }
                                 }
@@ -380,14 +362,14 @@ fun PlayerBar(
                             ) {
                                 if (lyricsOpen) {
                                     FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
-                                        Icon(KasaneIcons.Lyrics, "Close lyrics", modifier = Modifier.size(19.dp))
+                                        StudioIcon(KasaneIcons.Lyrics, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Close lyrics")
                                     }
                                 } else {
                                     StudioIconButton(KasaneIcons.Lyrics, "Show lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                                 }
                                 if (queueOpen) {
                                     FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
-                                        Icon(KasaneIcons.QueueMusic, "Close queue", modifier = Modifier.size(19.dp))
+                                        StudioIcon(KasaneIcons.QueueMusic, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Close queue")
                                     }
                                 } else {
                                     StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
@@ -495,7 +477,7 @@ fun QueueList(
                 .padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
+            StudioText("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
             StudioText(
                 if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
                 style = Studio.type.label,
@@ -573,11 +555,8 @@ fun QueueList(
                         Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
-                        Icon(
-                            if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown,
-                            if (showPlayed) "Hide played" else "Show played",
-                        )
+                        StudioText("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
+                        StudioIcon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, Studio.colors.inkSecondary, contentDescription = if (showPlayed) "Hide played" else "Show played")
                     }
                 }
                 if (showPlayed) itemsIndexed(sections.played, key = { pos, qi -> "p:${state.queue[qi].id}#$pos" }) { _, queueIndex ->
@@ -603,9 +582,7 @@ fun QueuePanel(state: PlayerState, controls: PlayerControls, actions: Actions, o
         actions = actions,
         modifier = Modifier.fillMaxSize(),
         headerTrailing = {
-            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                Icon(KasaneIcons.Close, "Close queue", modifier = Modifier.size(20.dp))
-            }
+            StudioIconButton(KasaneIcons.Close, "Close queue", onClose, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
         },
     )
 }
@@ -709,11 +686,9 @@ fun NowPlaying(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.ChevronDown, "Minimize player")
-                        }
+                        StudioIconButton(KasaneIcons.ChevronDown, "Minimize player", onClose, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
                         if (npWidth >= 420.dp) {
-                            Text(
+                            StudioText(
                                 "Now playing",
                                 style = Studio.type.title,
                                 maxLines = 1,
@@ -934,7 +909,7 @@ private fun NowPlayingPaneToggle(
     if (label == null) {
         if (active) {
             FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
-                Icon(icon, contentDescription, modifier = Modifier.size(19.dp))
+                StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = contentDescription)
             }
         } else {
             StudioIconButton(icon, contentDescription, onClick, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
@@ -946,9 +921,9 @@ private fun NowPlayingPaneToggle(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
             modifier = Modifier.height(36.dp),
         ) {
-            Icon(icon, null, modifier = Modifier.size(18.dp))
+            StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, style = Studio.type.label, maxLines = 1, softWrap = false)
+            StudioText(label, style = Studio.type.label, maxLines = 1, softWrap = false)
         }
     } else {
         OutlinedButton(

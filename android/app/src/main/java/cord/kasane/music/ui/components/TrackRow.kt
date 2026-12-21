@@ -87,7 +87,7 @@ fun TrackRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (offline != null) OfflineBadgeIcon(offline)
-                Text(
+                StudioText(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() },
                         track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
                     style = Studio.type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -6,9 +6,7 @@ import cord.kasane.studio.components.StudioDialogAction
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -51,10 +49,10 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     BoxWithConstraints {
     if (maxWidth < 112.dp) {
         androidx.compose.foundation.TooltipArea(tooltip = {
-            cord.kasane.studio.compat.Surface { Text(workSummary(state)) }
+            cord.kasane.studio.compat.Surface { StudioText(workSummary(state)) }
         }) {
             cord.kasane.studio.compat.IconButton(onClick = { details = true }, modifier = Modifier.size(32.dp)) {
-                Icon(KasaneIcons.GraphicEq, workSummary(state), Modifier.size(16.dp))
+                StudioIcon(KasaneIcons.GraphicEq, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp), contentDescription = workSummary(state))
             }
         }
     } else TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {

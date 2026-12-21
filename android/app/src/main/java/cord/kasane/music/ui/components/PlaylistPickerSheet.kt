@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -57,11 +60,11 @@ fun PlaylistPickerHost() {
 fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRefresh: () -> Unit, onAdd: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Add to playlist", style = Studio.type.h2, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose) { Icon(KasaneIcons.Close, "Close playlist picker") }
+            StudioText("Add to playlist", style = Studio.type.h2, modifier = Modifier.weight(1f))
+            StudioIconButton(KasaneIcons.Close, "Close playlist picker", onClose, tint = Studio.colors.inkSecondary)
         }
         state.track?.let { track ->
-            Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Studio.type.body,
+            StudioText(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = Studio.type.body,
                 modifier = Modifier.padding(horizontal = 20.dp))
             StudioText(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkSecondary,
                 style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))

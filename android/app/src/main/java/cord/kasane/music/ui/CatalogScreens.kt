@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioRow
+
+import cord.kasane.studio.brand.StudioSpinner
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioProgressBar
@@ -145,8 +149,8 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
     }
     Column(Modifier.fillMaxSize().background(Studio.colors.ground)) {
         TextField(query, { query = it; submitted = false }, singleLine = true, shape = StudioShapes.round12,
-            placeholder = { Text("Search songs, albums, artists") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
+            placeholder = { Text("Search songs, albums, artists") }, leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
+            trailingIcon = { if (query.isNotEmpty()) StudioIconButton(KasaneIcons.Close, "Clear search", { query = "" }, tint = Studio.colors.inkSecondary) },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Studio.colors.control,
                 unfocusedContainerColor = Studio.colors.control,
@@ -171,20 +175,11 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                     StudioButton("Clear", onClearRecent, kind = StudioButtonKind.Quiet)
                 }
                 recentSearches.forEach { recent ->
-                    ListItem(
-                        headlineContent = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { StudioIcon(KasaneIcons.History, Studio.colors.inkSecondary) },
-                        trailingContent = { IconButton(onClick = { onRemoveRecent(recent) }) { Icon(KasaneIcons.Close, "Remove $recent from recent searches", Modifier.size(20.dp)) } },
-                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                        modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() })
+                    StudioRow(recent, modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() }, divider = false, leading = KasaneIcons.History) { StudioIconButton(KasaneIcons.Close, "Remove $recent from recent searches", { onRemoveRecent(recent) }, tint = Studio.colors.inkSecondary) }
                 }
             }
             showSuggestions -> suggestions.forEach { suggestion ->
-                ListItem(
-                    headlineContent = { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() })
+                StudioRow(suggestion, modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() }, divider = false, leading = KasaneIcons.Search)
             }
             loading && items.isEmpty() -> StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp))
             error != null -> {
@@ -547,7 +542,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
         val bannerArtist = item.kind == CatalogKind.ARTIST && isWideArtwork(page?.artwork ?: item.artwork)
         // Over a wide artist banner the back button sits on the image itself; the bar only appears once collapsed.
         if (!bannerArtist || heroGone) Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") }
+            StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
             Text(if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
                 style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -592,7 +587,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                             modifier = Modifier.weight(1f), height = 48.dp,
                         )
                         OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), onClick = { more = true }, modifier = Modifier.size(48.dp), shape = StudioShapes.round12) {
-                            Icon(KasaneIcons.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
+                            StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, contentDescription = "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
                         }
                     }
                     bulkStatus?.let { (message, busy) ->
@@ -656,9 +651,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                         val menuItem: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
                             { label, icon, onClick ->
-                                ListItem(headlineContent = { Text(label) }, leadingContent = { Icon(icon, null) },
-                                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                                    modifier = Modifier.heightIn(min = 56.dp).clickable { more = false; onClick() })
+                                StudioRow(label, modifier = Modifier.heightIn(min = 56.dp).clickable { more = false; onClick() }, divider = false, leading = icon)
                             }
                         if (onPlayNext != null) menuItem("Play next", KasaneIcons.Play, onPlayNext)
                         if (onAddAllToQueue != null) menuItem("Add to queue", KasaneIcons.QueueMusic, onAddAllToQueue)
@@ -703,7 +696,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                     placeholder = { Text("Find in this ${item.kind.label.removeSuffix("s").lowercase()}") },
                     textStyle = Studio.type.body,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                    trailingIcon = { IconButton(onClick = { findOpen = false; findQuery = "" }) { Icon(KasaneIcons.Close, "Close search") } })
+                    trailingIcon = { StudioIconButton(KasaneIcons.Close, "Close search", { findOpen = false; findQuery = "" }, tint = Studio.colors.inkSecondary) })
             }
             if (findActive || (sortable && sortMode != "default")) {
                 if (displayedTracks.isEmpty() && page != null) item {

@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioRow
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -52,9 +54,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
-        ListItem(
-            headlineContent = { Text("Check for updates", style = Studio.type.title) },
-            supportingContent = { StudioText(when (val s = state) {
+        StudioRow("Check for updates", modifier = Modifier.fillMaxWidth(), summary = when (val s = state) {
                 AndroidUpdates.State.Idle -> "GitHub releases"
                 AndroidUpdates.State.Checking -> "Checking…"
                 AndroidUpdates.State.UpToDate -> "Up to date"
@@ -63,8 +63,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                 is AndroidUpdates.State.Downloading ->
                     if (s.totalBytes > 0) "Downloading… ${(s.doneBytes * 100 / s.totalBytes).toInt()}%" else "Downloading…"
                 is AndroidUpdates.State.ReadyToInstall -> "Ready to install: ${s.release.name}"
-            }, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-            trailingContent = {
+            }, divider = false) {
                 when (val s = state) {
                     is AndroidUpdates.State.Downloading ->
                         StudioProgressBar(if (s.totalBytes > 0) s.doneBytes.toFloat() / s.totalBytes else 0f, modifier = Modifier.padding(start = 12.dp))
@@ -72,9 +71,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                         StudioButton("Install", { updates.installNow() }, kind = StudioButtonKind.Quiet)
                     else -> StudioButton(if (state is AndroidUpdates.State.Failed) "Dismiss" else "Check", { if (state is AndroidUpdates.State.Failed) updates.dismiss() else updates.checkNow() }, kind = StudioButtonKind.Quiet, enabled = state !is AndroidUpdates.State.Checking)
                 }
-            },
-            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            modifier = Modifier.fillMaxWidth())
+            }
     }
 
     val available = state as? AndroidUpdates.State.Available

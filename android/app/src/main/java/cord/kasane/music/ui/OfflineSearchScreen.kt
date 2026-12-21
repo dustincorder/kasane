@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioIconButton
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
@@ -28,8 +33,8 @@ fun OfflineSearchScreen(trackDao: TrackDao, currentTrackId: String?, onPlay: (Tr
     val results by remember(query) { trackDao.searchSaved(likePattern(query)) }.collectAsState(initial = emptyList())
     Column(Modifier.fillMaxSize()) {
         TextField(query, { query = it }, singleLine = true, shape = StudioShapes.round12,
-            placeholder = { Text("Search saved music") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
+            placeholder = { StudioText("Search saved music") }, leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
+            trailingIcon = { if (query.isNotEmpty()) StudioIconButton(KasaneIcons.Close, "Clear search", { query = "" }, tint = Studio.colors.inkSecondary) },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Studio.colors.control,
                 unfocusedContainerColor = Studio.colors.control,

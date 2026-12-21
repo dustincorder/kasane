@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioRow
+
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -101,7 +105,7 @@ fun ProfileScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Profile") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
+            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
@@ -109,22 +113,11 @@ fun ProfileScreen(
             StudioDivider(Modifier.padding(top = 16.dp))
             val row: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
                 { label, icon, open ->
-                    ListItem(
-                        headlineContent = { Text(label, style = Studio.type.title) },
-                        leadingContent = { StudioIcon(icon, Studio.colors.inkSecondary) },
-                        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
-                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $label", onClick = open))
+                    StudioRow(label, modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $label", onClick = open), divider = false, leading = icon) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
                 }
             row("Downloaded music", KasaneIcons.DownloadDone, onOpenDownloads)
             row("History", KasaneIcons.History, onOpenHistory)
-            ListItem(
-                headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
-                supportingContent = { StudioText(if (connectOn) "On" else "Off", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-                leadingContent = { StudioIcon(KasaneIcons.Devices, Studio.colors.inkSecondary) },
-                trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
-                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open devices", onClick = onOpenConnect))
+            StudioRow("Kasane Connect", modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open devices", onClick = onOpenConnect), summary = if (connectOn) "On" else "Off", divider = false, leading = KasaneIcons.Devices) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
             row("Settings", KasaneIcons.Settings, onOpenSettings)
         }
     }

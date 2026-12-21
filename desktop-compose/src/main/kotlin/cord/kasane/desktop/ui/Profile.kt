@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioRow
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.brand.StudioSpinner
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -7,9 +14,7 @@ import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -84,7 +89,7 @@ private fun ProfileMenuItem(label: String, icon: ImageVector, onClick: () -> Uni
         text = { Text(label, style = Studio.type.body) },
         leadingIcon = {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
             }
         },
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -190,9 +195,7 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(KasaneIcons.ArrowBack, "Back")
-                }
+                StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
                 Spacer(Modifier.width(4.dp))
             } else {
                 Spacer(Modifier.width(12.dp))
@@ -294,14 +297,5 @@ fun ProfileScreen(
 
 @Composable
 private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title, style = Studio.type.title) },
-        supportingContent = { StudioText(supporting, style = Studio.type.small, color = Studio.colors.inkSecondary) },
-        leadingContent = {
-            StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-        },
-        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
-    )
+    StudioRow(title, modifier = Modifier.clickable(onClick = onClick), summary = supporting, divider = false, leading = icon) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
 }

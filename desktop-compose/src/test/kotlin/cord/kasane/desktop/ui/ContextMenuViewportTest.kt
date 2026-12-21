@@ -1,6 +1,5 @@
 package cord.kasane.desktop.ui
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 
@@ -92,7 +91,7 @@ class ContextMenuViewportTest {
                     Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
                         Box(Modifier.fillMaxSize()) {
                             Column(Modifier.padding(24.dp)) {
-                                Text("Home · Song mixes ($name)", style = Studio.type.h2)
+                                StudioText("Home · Song mixes ($name)", style = Studio.type.h2)
                                 StudioText("Anchor at (${ax.value.toInt()}, ${ay.value.toInt()}) in ${w}x${h}", style = Studio.type.body, color = Studio.colors.inkSecondary)
                             }
                             Box(Modifier.offset(x = ax, y = ay).size(1.dp)) {

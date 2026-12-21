@@ -30,8 +30,8 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
 
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Neural audio analysis", style = Studio.type.title)
-        Text(
+        StudioText("Neural audio analysis", style = Studio.type.title)
+        StudioText(
             "Optional local ONNX models for mood, Smart Mix and vocal-aware Automix transitions. YouTube Music shelves stay unchanged.",
             style = Studio.type.body,
         )
@@ -73,11 +73,11 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                     }, StudioButtonKind.Quiet, !activeState.busy && (isDelete || !offline)), dismiss = StudioDialogAction("Cancel", { dialogPack = null; deletingPack = null }, StudioButtonKind.Quiet)) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isDelete) {
-                        Text("Removes the downloaded weights. Music and standard audio analysis are kept.")
+                        StudioText("Removes the downloaded weights. Music and standard audio analysis are kept.")
                     } else {
-                        Text("${activePack.version}\n${activePack.totalBytes} bytes\n${activePack.license}\n${activePack.licenseNote}\n${activePack.licenseUrl}")
-                        if (offline) Text("Turn off Offline Only to download. Installed models work offline.")
-                        activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = Studio.type.small) }
+                        StudioText("${activePack.version}\n${activePack.totalBytes} bytes\n${activePack.license}\n${activePack.licenseNote}\n${activePack.licenseUrl}")
+                        if (offline) StudioText("Turn off Offline Only to download. Installed models work offline.")
+                        activePack.files.forEach { StudioText("${it.url}\nSHA-256: ${it.sha256}", style = Studio.type.small) }
                     }
                 }
             }
@@ -98,7 +98,7 @@ private fun ModelPackCard(
             KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
             StudioButton("Delete pack", onDelete, kind = StudioButtonKind.Quiet, enabled = !state.busy)
         } else {
-            Text("$name · $summary", style = Studio.type.label)
+            StudioText("$name · $summary", style = Studio.type.label)
             StudioButton("View pack", onView, kind = StudioButtonKind.Paper, enabled = !state.busy)
         }
         if (state.busy) {

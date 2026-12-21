@@ -1,5 +1,7 @@
 package cord.kasane.music
 
+import cord.kasane.studio.components.StudioText
+
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
@@ -65,7 +67,7 @@ class PlaylistUiInstrumentation:Instrumentation() {
                         androidx.activity.compose.BackHandler{underlayBacks++}
                         CompositionLocalProvider(LocalPlaylistPicker provides if(signed.value)picker else null){
                             Surface(Modifier.fillMaxSize(),color=androidx.compose.ui.graphics.Color.Black){
-                                Column{Text("Player underneath");TrackRow(track,onClick={});PlaylistPickerHost()}
+                                Column{StudioText("Player underneath");TrackRow(track,onClick={});PlaylistPickerHost()}
                             }
                         }
                     }

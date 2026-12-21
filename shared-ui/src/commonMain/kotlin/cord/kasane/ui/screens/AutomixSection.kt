@@ -10,7 +10,6 @@ import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -211,7 +210,7 @@ fun AutomixSection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Seamless transitions", style = Studio.type.title)
+                StudioText("Seamless transitions", style = Studio.type.title)
                 StudioText(
                     if (isEnabled) "Active: ${automixSummary(settings)}"
                     else "Turn on to blend tracks without gaps or pauses",
@@ -279,7 +278,7 @@ fun AutomixSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Crossfade length", style = Studio.type.title)
+                        StudioText("Crossfade length", style = Studio.type.title)
                         StudioText(
                             if (settings.mode == MixMode.CROSSFADE) "Fixed overlap time between consecutive songs"
                             else "Target overlap window when blending song intros and outros",
@@ -314,7 +313,7 @@ fun AutomixSection(
         if (settings.mode == MixMode.SMART_MIX) {
             StudioDivider()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mix vibe", style = Studio.type.title)
+                StudioText("Mix vibe", style = Studio.type.title)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,7 +335,7 @@ fun AutomixSection(
 
             StudioDivider()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Matching style", style = Studio.type.title)
+                StudioText("Matching style", style = Studio.type.title)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -359,7 +358,7 @@ fun AutomixSection(
             if (!compact) {
                 StudioDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Manual mood strength", style = Studio.type.title)
+                    StudioText("Manual mood strength", style = Studio.type.title)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -394,7 +393,7 @@ fun AutomixSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Offline library only", style = Studio.type.title)
+                    StudioText("Offline library only", style = Studio.type.title)
                     StudioText(
                         if (offlineOnly) "Picks strictly from downloaded and imported local tracks — works offline"
                         else "Uses downloaded, local, and YouTube Music radio tracks",
@@ -730,7 +729,7 @@ fun QueueTransitionExplainDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
+                StudioText(
                     text = trackTitle?.takeIf { it.isNotBlank() } ?: "Transition details",
                     style = Studio.type.title,
                     maxLines = 2,

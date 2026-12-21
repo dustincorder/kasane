@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioIcon
+
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioProgressBar
@@ -85,7 +89,7 @@ fun DownloadsContent(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Saved music") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
+            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
             actions = { if (active > 0) StudioButton("Cancel all", onCancelAll, kind = StudioButtonKind.Quiet) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground),
         )
@@ -114,17 +118,17 @@ fun DownloadsContent(
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("Search saved music") },
-                    leadingIcon = { Icon(KasaneIcons.Search, null) },
+                    leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
+                        { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
                     } else null,
                 )
                 if (savedTracks.isNotEmpty()) {
                     OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = StudioShapes.round8, onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
-                        Icon(KasaneIcons.Play, "Play saved")
+                        StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, contentDescription = "Play saved")
                     }
                     OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = StudioShapes.round8, onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
-                        Icon(KasaneIcons.Shuffle, "Shuffle saved")
+                        StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, contentDescription = "Shuffle saved")
                     }
                 }
             }
@@ -191,11 +195,11 @@ fun DownloadRow(
         }
         when (state) {
             AudioState.FAILED -> {
-                IconButton(onClick = { onRetry(record.videoId) }) { Icon(KasaneIcons.Refresh, "Retry download") }
-                IconButton(onClick = { onRemove(record.videoId) }) { Icon(KasaneIcons.Delete, "Remove") }
+                StudioIconButton(KasaneIcons.Refresh, "Retry download", { onRetry(record.videoId) }, tint = Studio.colors.inkSecondary)
+                StudioIconButton(KasaneIcons.Delete, "Remove", { onRemove(record.videoId) }, tint = Studio.colors.inkSecondary)
             }
-            AudioState.QUEUED, AudioState.DOWNLOADING -> IconButton(onClick = { onRemove(record.videoId) }) { Icon(KasaneIcons.Close, "Cancel download") }
-            else -> IconButton(onClick = { onRemove(record.videoId) }) { Icon(KasaneIcons.Delete, "Remove from offline") }
+            AudioState.QUEUED, AudioState.DOWNLOADING -> StudioIconButton(KasaneIcons.Close, "Cancel download", { onRemove(record.videoId) }, tint = Studio.colors.inkSecondary)
+            else -> StudioIconButton(KasaneIcons.Delete, "Remove from offline", { onRemove(record.videoId) }, tint = Studio.colors.inkSecondary)
         }
     }
 }

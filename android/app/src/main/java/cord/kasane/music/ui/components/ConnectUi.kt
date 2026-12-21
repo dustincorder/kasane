@@ -1,5 +1,9 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -8,9 +12,7 @@ import cord.kasane.studio.components.studioSurface
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -123,7 +125,7 @@ fun ConnectSheet(
                     modifier = Modifier.padding(vertical = 12.dp))
             }
             TextButton(shape = KasaneButtonShape, onClick = { onDismiss(); onAddDevice() }) {
-                Icon(KasaneIcons.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add a device")
+                StudioIcon(KasaneIcons.Add, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add a device")
             }
         }
     }
@@ -209,10 +211,10 @@ private fun DeviceListRow(
     ListItem(
         headlineContent = { Text(name) },
         supportingContent = subtitle?.let { { Text(it, maxLines = 1) } },
-        leadingContent = { Icon(deviceIcon(platform), null) },
+        leadingContent = { StudioIcon(deviceIcon(platform), Studio.colors.inkSecondary) },
         trailingContent = if (onDisconnect != null || onForget != null) { {
             Box {
-                IconButton(onClick = { menu = true }) { Icon(KasaneIcons.MoreVert, "Device options") }
+                StudioIconButton(KasaneIcons.MoreVert, "Device options", { menu = true }, tint = Studio.colors.inkSecondary)
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     onDisconnect?.let { DropdownMenuItem(text = { Text("Disconnect") }, onClick = { menu = false; it() }) }
                     onForget?.let { DropdownMenuItem(text = { Text("Forget device") }, onClick = { menu = false; confirmForget = true }) }
@@ -235,7 +237,7 @@ fun ConnectDevicesScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Kasane Connect") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
+            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground),
         )
         val devices by (remote?.manager?.devices?.collectAsState() ?: remember { mutableStateOf(emptyList<ConnectDeviceView>()) })

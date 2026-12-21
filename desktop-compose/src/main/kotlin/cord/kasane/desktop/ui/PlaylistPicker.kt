@@ -4,7 +4,6 @@ import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -48,7 +47,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
         onDismissRequest = { picker.dismiss() },
         title = {
             Column {
-                Text("Add to playlist", style = Studio.type.h2)
+                StudioText("Add to playlist", style = Studio.type.h2)
                 state.track?.let {
                     StudioText(it.title, style = Studio.type.small,
                         color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -62,7 +61,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                         Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
                             Spacer(Modifier.width(12.dp))
-                            Text("Loading your playlists…", style = Studio.type.body)
+                            StudioText("Loading your playlists…", style = Studio.type.body)
                         }
                     state.options.isEmpty() && state.error == null ->
                         StudioText("You have no editable playlists.", style = Studio.type.body,

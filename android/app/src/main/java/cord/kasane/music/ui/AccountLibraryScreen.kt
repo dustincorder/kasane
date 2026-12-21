@@ -163,7 +163,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                                     else StudioIcon(KasaneIcons.Library, Studio.colors.inkSecondary)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                    Text(item.title, style = Studio.type.title, maxLines = 1)
+                                    StudioText(item.title, style = Studio.type.title, maxLines = 1)
                                     StudioText(item.displaySubtitle,
                                         color = Studio.colors.inkSecondary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1)
                                 }

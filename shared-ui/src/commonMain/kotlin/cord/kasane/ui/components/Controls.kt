@@ -1,8 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.components.studioSurface
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioIcon
 
@@ -147,7 +148,7 @@ fun KasaneChoiceChip(
                 leadingIcon()
                 Spacer(Modifier.width(6.dp))
             }
-            Text(
+            StudioText(
                 text = label,
                 style = Studio.type.label,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,

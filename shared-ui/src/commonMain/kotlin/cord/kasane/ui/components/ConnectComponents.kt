@@ -3,9 +3,7 @@ package cord.kasane.ui.components
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -60,11 +58,11 @@ fun deviceStateLabel(device: ConnectDeviceView): String = when (device.state) {
 fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject: () -> Unit) {
     AlertDialog(
         onDismissRequest = onReject,
-        icon = { Icon(KasaneIcons.Devices, null) },
-        title = { Text(if (prompt.incoming) "Pair with ${prompt.peerName}?" else "Confirm on ${prompt.peerName}") },
+        icon = { StudioIcon(KasaneIcons.Devices, Studio.colors.inkSecondary) },
+        title = { StudioText(if (prompt.incoming) "Pair with ${prompt.peerName}?" else "Confirm on ${prompt.peerName}") },
         text = {
             Column {
-                Text(if (prompt.incoming) "Check that this code matches the one on ${prompt.peerName}, then confirm."
+                StudioText(if (prompt.incoming) "Check that this code matches the one on ${prompt.peerName}, then confirm."
                     else "Waiting for ${prompt.peerName}. Confirm there if this code matches.")
                 Spacer(Modifier.height(12.dp))
                 StudioText(prompt.code.chunked(3).joinToString(" "), style = Studio.type.h1,
@@ -84,7 +82,7 @@ fun DeviceRow(device: ConnectDeviceView, modifier: Modifier = Modifier, trailing
         StudioIcon(deviceIcon(device.platform), Studio.colors.inkSecondary)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(device.name, style = Studio.type.body)
+            StudioText(device.name, style = Studio.type.body)
             StudioText(device.lastError ?: deviceStateLabel(device), style = Studio.type.small,
                 color = if (device.lastError != null) Studio.colors.error else Studio.colors.inkSecondary)
         }

@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioRow
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -60,11 +62,7 @@ fun StorageContent(
     var custom by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
     SettingsSection("Storage") {
-        ListItem(
-            headlineContent = { Text("Saved music", style = Studio.type.title) },
-            supportingContent = { Text("${plural(usage.savedCount, "song")} · ${OfflinePolicy.formatBytes(usage.savedBytes)}\nSongs you chose to keep. They stay until you remove them.") },
-            trailingContent = { StudioButton("Manage", onManageSaved, kind = StudioButtonKind.Quiet) },
-            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
+        StudioRow("Saved music", summary = "${plural(usage.savedCount, "song")} · ${OfflinePolicy.formatBytes(usage.savedBytes)}\nSongs you chose to keep. They stay until you remove them.", divider = false) { StudioButton("Manage", onManageSaved, kind = StudioButtonKind.Quiet) }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))

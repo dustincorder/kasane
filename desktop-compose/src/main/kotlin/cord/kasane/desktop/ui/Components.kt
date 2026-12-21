@@ -5,9 +5,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -825,7 +823,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                         onClick = { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.playItem(item) },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp),
                     ) {
-                        Icon(KasaneIcons.Play, "Play", Modifier.size(22.dp))
+                        StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(22.dp), contentDescription = "Play")
                     }
                 }
                 if (track != null || collectionEntries.isNotEmpty()) {
@@ -843,7 +841,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(
+            StudioText(
                 item.title,
                 style = Studio.type.title,
                 maxLines = 1,
@@ -903,7 +901,7 @@ fun DesktopShelfHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
+        StudioText(
             title,
             style = Studio.type.h2,
             maxLines = 1,
@@ -1097,7 +1095,7 @@ private fun QuickPickCoverTile(
                     onClick = { if (onPlayTrack != null) onPlayTrack() else actions.playItem(item) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
                 ) {
-                    Icon(KasaneIcons.Play, "Play", Modifier.size(20.dp))
+                    StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Play")
                 }
             }
             val collectionEntries = if (track == null && isCollectionMenuEligible(item)) collectionMenuItems(item, actions) else emptyList()
@@ -1125,7 +1123,7 @@ private fun QuickPickCoverTile(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text, style = Studio.type.h2, modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+    StudioText(text, style = Studio.type.h2, modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp))
 
 @Composable
 fun Message(text: String, modifier: Modifier = Modifier) =

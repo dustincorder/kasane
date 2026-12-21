@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.brand.StudioSpinner
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -126,7 +128,7 @@ fun LyricsSheet(
             ) {
                 Column(Modifier.weight(1f)) {
                     StudioText("Lyrics", style = Studio.type.label, color = Studio.colors.inkSecondary)
-                    Text(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (hasTranslations) {
                     StudioIconButton(KasaneIcons.Translate, "Show translations", { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp), tint = if (showTranslations) Studio.colors.inkPrimary
@@ -214,20 +216,18 @@ private fun SourcesView(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(
                     value = searchTitle, onValueChange = onTitleChange, singleLine = true,
-                    label = { Text("Title", style = Studio.type.small) },
+                    label = { StudioText("Title", style = Studio.type.small) },
                     textStyle = Studio.type.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = searchArtist, onValueChange = onArtistChange, singleLine = true,
-                    label = { Text("Artist", style = Studio.type.small) },
+                    label = { StudioText("Artist", style = Studio.type.small) },
                     textStyle = Studio.type.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            IconButton(onClick = onSearch, enabled = !loading, modifier = Modifier.size(36.dp)) {
-                Icon(KasaneIcons.Search, "Search lyrics sources", modifier = Modifier.size(20.dp))
-            }
+            StudioIconButton(KasaneIcons.Search, "Search lyrics sources", onSearch, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary, enabled = !loading)
         }
         if (loading) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -271,7 +271,7 @@ private fun SourceRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(candidate.providerLabel + candidate.mergedSources.size.let { if (it > 0) " (+$it)" else "" },
+                StudioText(candidate.providerLabel + candidate.mergedSources.size.let { if (it > 0) " (+$it)" else "" },
                     style = Studio.type.body)
                 StudioText(
                     listOfNotNull(

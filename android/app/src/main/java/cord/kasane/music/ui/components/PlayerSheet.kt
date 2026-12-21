@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioButton
@@ -358,12 +360,12 @@ private fun FullContent(
                     modifier = Modifier.align(Alignment.Center),
                 )
             } else {
-                Text("Now playing", Modifier.align(Alignment.Center),
+                StudioText("Now playing", Modifier.align(Alignment.Center),
                     style = Studio.type.label, textAlign = TextAlign.Center)
             }
             Row(Modifier.align(Alignment.CenterEnd)) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(KasaneIcons.MoreVert, "More options") }
+                    StudioIconButton(KasaneIcons.MoreVert, "More options", { menuOpen = true }, tint = Studio.colors.inkSecondary)
                     val playerExtras = if (appCtx != null) listOf(
                         MenuEntry(
                             label = "Automix · ${cord.kasane.ui.screens.automixSummary(automixCfg)}",

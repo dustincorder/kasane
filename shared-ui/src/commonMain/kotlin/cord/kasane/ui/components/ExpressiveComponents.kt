@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.brand.StudioSpinner
 
@@ -28,10 +31,8 @@ import cord.kasane.studio.compat.CircularProgressIndicator
 import cord.kasane.studio.compat.FilledIconButton
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.FilledTonalIconButton
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButtonDefaults
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -132,11 +133,7 @@ fun KasaneMorphPlayButton(
                 color = Studio.colors.ground,
             )
         } else {
-            Icon(
-                imageVector = if (isPlaying) KasaneIcons.Pause else KasaneIcons.Play,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                modifier = Modifier.size(iconSize),
-            )
+            StudioIcon(if (isPlaying) KasaneIcons.Pause else KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(iconSize), contentDescription = if (isPlaying) "Pause" else "Play")
         }
     }
 }
@@ -209,9 +206,9 @@ fun KasaneConnectedCollectionActions(
                     .height(height)
                     .expressivePress(src, 0.96f),
             ) {
-                Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
+                StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Play", style = Studio.type.label, maxLines = 1, softWrap = false)
+                StudioText("Play", style = Studio.type.label, maxLines = 1, softWrap = false)
             }
         }
         if (onShuffle != null) {
@@ -231,11 +228,7 @@ fun KasaneConnectedCollectionActions(
                     .border(1.dp, Studio.colors.line, shape)
                     .expressivePress(src, 0.94f),
             ) {
-                Icon(
-                    imageVector = KasaneIcons.Shuffle,
-                    contentDescription = "Shuffle play",
-                    modifier = Modifier.size(17.dp),
-                )
+                StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(17.dp), contentDescription = "Shuffle play")
             }
         }
         if (onRadio != null && radioLabel != null && radioIcon != null) {
@@ -253,9 +246,9 @@ fun KasaneConnectedCollectionActions(
                     .border(1.dp, Studio.colors.line, shape)
                     .expressivePress(src, 0.96f),
             ) {
-                Icon(radioIcon, null, Modifier.size(17.dp))
+                StudioIcon(radioIcon, Studio.colors.inkSecondary, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(radioLabel, style = Studio.type.label, maxLines = 1, softWrap = false)
+                StudioText(radioLabel, style = Studio.type.label, maxLines = 1, softWrap = false)
             }
         }
     }

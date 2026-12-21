@@ -7,9 +7,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -134,7 +132,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         StudioIcon(KasaneIcons.DownloadDone, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(
+                            StudioText(
                                 "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
                                 style = Studio.type.title,
                                 maxLines = 1,
@@ -158,14 +156,14 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                         ) {
                             if (saved.isNotEmpty()) {
                                 Button(onClick = { actions.playList(savedTracks) }, shape = StudioShapes.round8) {
-                                    Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
+                                    StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Play saved", maxLines = 1, softWrap = false)
+                                    StudioText("Play saved", maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = StudioShapes.round8) {
-                                    Icon(KasaneIcons.Shuffle, null, Modifier.size(18.dp))
+                                    StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Shuffle", maxLines = 1, softWrap = false)
+                                    StudioText("Shuffle", maxLines = 1, softWrap = false)
                                 }
                             }
                             if (busy.isNotEmpty()) {
@@ -185,10 +183,10 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             value = filterQuery,
                             onValueChange = { filterQuery = it },
                             singleLine = true,
-                            placeholder = { Text("Search saved music") },
-                            leadingIcon = { Icon(KasaneIcons.Search, null) },
+                            placeholder = { StudioText("Search saved music") },
+                            leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
                             trailingIcon = if (filterQuery.isNotEmpty()) {
-                                { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
+                                { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
                             } else null,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -361,15 +359,13 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
     ) {
         StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
                 StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
         }
         onPlayAll?.let {
-            IconButton(onClick = it, modifier = Modifier.size(34.dp)) {
-                Icon(KasaneIcons.Play, "Play all", Modifier.size(20.dp))
-            }
+            StudioIconButton(KasaneIcons.Play, "Play all", it, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
         }
     }
 }
@@ -394,7 +390,7 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             StudioText(subtitle, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
@@ -432,7 +428,7 @@ private fun DownloadRow(
         Artwork(artwork, 44.dp, StudioShapes.round8)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(track?.title ?: row.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(track?.title ?: row.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             StudioText(
                 when (row.state) {
                     "downloading" -> "Downloading · ${((progress?.fraction ?: 0f) * 100).toInt()}%"
@@ -451,12 +447,8 @@ private fun DownloadRow(
         }
         when (row.state) {
             "failed" -> {
-                IconButton(onClick = { app.offline.retry(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                    Icon(KasaneIcons.Refresh, "Retry download", Modifier.size(18.dp))
-                }
-                IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                    Icon(KasaneIcons.Delete, "Remove", Modifier.size(18.dp))
-                }
+                StudioIconButton(KasaneIcons.Refresh, "Retry download", { app.offline.retry(row.videoId) }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
+                StudioIconButton(KasaneIcons.Delete, "Remove", { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
             }
             else -> StudioIconButton(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
         }

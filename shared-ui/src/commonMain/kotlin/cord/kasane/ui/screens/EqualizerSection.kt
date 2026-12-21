@@ -51,10 +51,10 @@ fun EqualizerSection(
                 onPresetsChange?.invoke(next)
             }.onSuccess { saveDialog = false }.onFailure { error = it.message }
         }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { saveDialog = false }, StudioButtonKind.Quiet)) { Column {
-            OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null }, label = { Text("Name") }, singleLine = true)
+            OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null }, label = { StudioText("Name") }, singleLine = true)
             error?.let { StudioText(it, color = Studio.colors.error) }
         } }
-    remove?.let { p -> StudioDialog(title = "Delete ${p.name}?", onDismiss = { remove = null }, confirm = StudioDialogAction("Delete", { onPresetsChange?.invoke(presets - p); remove = null }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { remove = null }, StudioButtonKind.Quiet)) { Text("The current sound will stay unchanged.") } }
+    remove?.let { p -> StudioDialog(title = "Delete ${p.name}?", onDismiss = { remove = null }, confirm = StudioDialogAction("Delete", { onPresetsChange?.invoke(presets - p); remove = null }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { remove = null }, StudioButtonKind.Quiet)) { StudioText("The current sound will stay unchanged.") } }
 
     val s = settings.sanitized()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -10,9 +14,7 @@ import cord.kasane.studio.components.StudioVerticalDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -957,9 +959,7 @@ internal fun SubScreenHeader(title: String, onBack: () -> Unit) {
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(KasaneIcons.ArrowBack, "Back")
-        }
+        StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
         Spacer(Modifier.width(4.dp))
         Text(title, style = Studio.type.h2)
     }

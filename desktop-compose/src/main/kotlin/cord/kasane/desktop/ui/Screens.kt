@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.brand.StudioSpinner
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.brand.StudioSpinner
@@ -7,9 +11,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -386,12 +388,10 @@ fun SearchScreen(
                 placeholder = {
                     Text(if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists, playlists")
                 },
-                leadingIcon = { Icon(KasaneIcons.Search, null) },
+                leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
                 trailingIcon = {
                     if (text.isNotEmpty()) {
-                        IconButton(onClick = { setText(""); submitted = "" }) {
-                            Icon(KasaneIcons.Close, "Clear search", Modifier.size(18.dp))
-                        }
+                        StudioIconButton(KasaneIcons.Close, "Clear search", { setText(""); submitted = "" }, tint = Studio.colors.inkSecondary)
                     }
                 },
                 singleLine = true,
@@ -832,9 +832,9 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
                     onValueChange = { filterQuery = it },
                     singleLine = true,
                     placeholder = { Text("Search local files") },
-                    leadingIcon = { Icon(KasaneIcons.Search, null) },
+                    leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
                     trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear search") } }
+                        { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
                     } else null,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 )
@@ -1204,7 +1204,7 @@ private fun BrowseContent(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.weight(1f).height(36.dp),
                         ) {
-                            Icon(KasaneIcons.Download, null, Modifier.size(16.dp))
+                            StudioIcon(KasaneIcons.Download, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Save offline", style = Studio.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -1247,7 +1247,7 @@ private fun BrowseContent(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
                         ) {
-                            Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
+                            StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Play", maxLines = 1, softWrap = false)
                         }
@@ -1256,7 +1256,7 @@ private fun BrowseContent(
                             onClick = { actions.playList(displayedTracks, shuffle = true) },
                             shape = StudioShapes.round8,
                             modifier = Modifier.size(38.dp),
-                        ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(18.dp)) }
+                        ) { StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Shuffle") }
                     }
                     if (radioSeed != null) {
                         FilledTonalButton(
@@ -1266,7 +1266,7 @@ private fun BrowseContent(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
                         ) {
-                            Icon(KasaneIcons.Radio, null, Modifier.size(18.dp))
+                            StudioIcon(KasaneIcons.Radio, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
                         }
@@ -1305,9 +1305,7 @@ private fun BrowseContent(
                     onValueChange = { findQuery = it },
                     placeholder = { Text("Find in ${item.kind.label.removeSuffix("s").lowercase()}") },
                     trailingIcon = {
-                        IconButton(onClick = { findOpen = false; findQuery = "" }) {
-                            Icon(KasaneIcons.Close, "Close find", Modifier.size(18.dp))
-                        }
+                        StudioIconButton(KasaneIcons.Close, "Close find", { findOpen = false; findQuery = "" }, tint = Studio.colors.inkSecondary)
                     },
                     singleLine = true,
                     shape = StudioShapes.round8,
@@ -1458,7 +1456,7 @@ private fun BrowseContent(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier.height(32.dp),
                                 ) {
-                                    Icon(KasaneIcons.Play, null, Modifier.size(16.dp))
+                                    StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Play", maxLines = 1, softWrap = false)
                                 }
@@ -1467,7 +1465,7 @@ private fun BrowseContent(
                                     onClick = { actions.playList(displayedTracks, shuffle = true) },
                                     shape = StudioShapes.round8,
                                     modifier = Modifier.size(32.dp),
-                                ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(16.dp)) }
+                                ) { StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp), contentDescription = "Shuffle") }
                             }
                         }
                     } else {

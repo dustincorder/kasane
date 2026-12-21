@@ -1,6 +1,5 @@
 package cord.kasane.music.ui.components
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -67,7 +66,7 @@ internal fun BackgroundWorkSheet(state: BackgroundWorkState, onDismiss: () -> Un
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Text("Background activity", style = Studio.type.h2)
+            StudioText("Background activity", style = Studio.type.h2)
             Spacer(Modifier.height(12.dp))
             BackgroundWorkContent(
                 state = state,

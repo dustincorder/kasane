@@ -1,14 +1,14 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -147,7 +147,7 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clip(StudioShapes.round12).clickable(enabled = !busy, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(deviceIcon(platform), null)
+        StudioIcon(deviceIcon(platform), Studio.colors.inkSecondary)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = Studio.type.body)
@@ -155,7 +155,7 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
             if (line != null) StudioText(line, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onDisconnect != null || onForget != null) Box {
-            IconButton(onClick = { menu = true }) { Icon(KasaneIcons.MoreVert, "Device options") }
+            StudioIconButton(KasaneIcons.MoreVert, "Device options", { menu = true }, tint = Studio.colors.inkSecondary)
             DropdownMenu(menu, { menu = false }) {
                 onDisconnect?.let { DropdownMenuItem({ Text("Disconnect") }, { menu = false; it() }) }
                 onForget?.let { DropdownMenuItem({ Text("Forget device") }, { menu = false; it() }) }

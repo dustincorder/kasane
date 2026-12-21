@@ -4,9 +4,7 @@ import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -386,9 +384,9 @@ fun MoodSelectorContent(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(34.dp),
                         ) {
-                            Icon(KasaneIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            StudioIcon(KasaneIcons.Refresh, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Auto", style = Studio.type.label)
+                            StudioText("Auto", style = Studio.type.label)
                         }
                     }
                 }
@@ -459,7 +457,7 @@ fun MoodSelectorContent(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         StudioIcon(mood.icon, colors.inkSecondary, modifier = Modifier.size(16.dp))
-                        Text(
+                        StudioText(
                             mood.displayName,
                             style = Studio.type.small,
                             modifier = Modifier.width(96.dp),

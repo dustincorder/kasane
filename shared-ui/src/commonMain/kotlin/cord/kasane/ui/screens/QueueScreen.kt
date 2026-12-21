@@ -1,8 +1,6 @@
 package cord.kasane.ui.screens
 
-import cord.kasane.studio.compat.Icon
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -103,7 +101,7 @@ fun QueueContent(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
+            StudioText("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
             StudioText(
                 if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
                 style = Studio.type.label.copy(color = Studio.colors.inkSecondary),
@@ -182,8 +180,8 @@ fun QueueContent(
             if (sections.played.isNotEmpty()) {
                 item(key = "h-played") {
                     Row(Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
-                        Icon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, if (showPlayed) "Hide played" else "Show played")
+                        StudioText("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
+                        StudioIcon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, Studio.colors.inkSecondary, contentDescription = if (showPlayed) "Hide played" else "Show played")
                     }
                 }
                 if (showPlayed) itemsIndexed(sections.played, key = { _, i -> key("p:", i) }) { _, queueIndex ->
