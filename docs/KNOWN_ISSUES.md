@@ -1753,5 +1753,7 @@ None of these were verified with a signed-in account or a second Connect device.
   variadic. On x86-64 the callee then reads an unspecified vector-register count.
 - **Effect**: test runs are not reliable here; a retry usually passes. The desktop app has been started on this machine without
   the crash, so its frequency in normal use is unknown.
-- **Not fixed.** Next step: declare the variadic calls with JNA's `Function.USE_VARARGS`, with a test that creates the store a
-  few hundred times in a fresh JVM.
+- **Change**: `SecretServiceStore` now uses only libsecret's non-variadic `...v` entry points (`secret_schema_newv`,
+  `secret_password_lookupv_sync`, `..._storev_sync`, `..._clearv_sync`) with a GHashTable of attributes. The live round-trip
+  test in `SecretServiceStoreTest` covers the behaviour; whether the crash is gone is to be confirmed by the `Verify` workflow.
+  The same crash (exit value 134) was seen there on the first run on `dev`.
