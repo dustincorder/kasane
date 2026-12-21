@@ -87,13 +87,13 @@ class ScreensSmokeTest {
         compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = LegacyTheme.colorScheme.background) {
             SettingsRoot(null, "Dark", "0 songs", {}, { opened = it })
         } } }
-        compose.onNodeWithText("Search settings").performTextInput("equal")
+        compose.onNode(hasSetTextAction()).performTextInput("equal")
         compose.waitForIdle()
         compose.onNodeWithText("Equalizer").assertExists()
         compose.onNodeWithText("Appearance").assertDoesNotExist()
         compose.onNodeWithText("Equalizer").performClick()
         org.junit.Assert.assertEquals(SettingsDestination.Sound, opened)
-        compose.onNodeWithText("Search settings").performTextInput(" zzzz")
+        compose.onNode(hasSetTextAction()).performTextInput(" zzzz")
         compose.waitForIdle()
         compose.onNodeWithText("No settings match", substring = true).assertExists()
     }
