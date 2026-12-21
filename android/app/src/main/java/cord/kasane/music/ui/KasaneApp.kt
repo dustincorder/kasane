@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -963,11 +965,7 @@ private fun KasaneContent(app: KasaneApplication) {
             trackMood = app.profileManager::moodOf)
         }
         if (showMoodSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showMoodSheet = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = Studio.colors.raised,
-            ) {
+            StudioSheet(onDismiss = { showMoodSheet = false }, containerColor = Studio.colors.raised) {
                 Column(
                     Modifier
                         .fillMaxWidth()

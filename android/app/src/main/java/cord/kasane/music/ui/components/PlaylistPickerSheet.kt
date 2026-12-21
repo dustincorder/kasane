@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioIconButton
 
@@ -48,8 +50,7 @@ fun PlaylistPickerHost() {
     val notice = LocalAppNotice.current
     LaunchedEffect(picker) { picker?.messages?.collect { notice(it) } }
     if (state.visible && picker != null) {
-        ModalBottomSheet(onDismissRequest = picker::dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Studio.colors.raised, contentColor = Studio.colors.inkPrimary) {
+        StudioSheet(onDismiss = picker::dismiss, containerColor = Studio.colors.raised) {
             // Material3's modal handles system insets. Do not double-pad navigation bars.
             PlaylistPickerContent(state, picker::dismiss, picker::refresh, picker::add)
         }

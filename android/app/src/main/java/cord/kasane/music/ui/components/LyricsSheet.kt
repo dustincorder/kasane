@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.brand.StudioSpinner
 
 import cord.kasane.studio.components.studioSurface
@@ -114,12 +116,8 @@ fun LyricsSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        // Lyrics are a reading surface — open expanded, never collapsed halfway.
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Studio.colors.raised,
-    ) {
+    StudioSheet(onDismiss = onDismiss, // Lyrics are a reading surface — open expanded, never collapsed halfway.
+        containerColor = Studio.colors.raised) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 12.dp),

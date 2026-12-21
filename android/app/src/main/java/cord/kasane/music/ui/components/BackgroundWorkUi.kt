@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioSheet
+
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -54,10 +56,7 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
 
 @Composable
 internal fun BackgroundWorkSheet(state: BackgroundWorkState, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Studio.colors.raised,
-    ) {
+    StudioSheet(onDismiss = onDismiss, containerColor = Studio.colors.raised) {
         Column(
             Modifier
                 .fillMaxWidth()

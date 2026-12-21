@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -114,12 +116,7 @@ fun CollectionContextMenu(
 ) {
     val entries = rememberCollectionMenuEntries(item)
     if (!expanded || entries.isEmpty()) return
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Studio.colors.raised,
-    ) {
+    StudioSheet(onDismiss = onDismiss, containerColor = Studio.colors.raised) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (item.id == LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
@@ -224,12 +221,7 @@ fun TrackContextMenu(
 ) {
     val entries = rememberTrackMenuEntries(track, onPlay, onNext, onQueue, onLocalFavorite, localFavorite, extra, refreshRating = expanded)
     if (!expanded) return
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Studio.colors.raised,
-    ) {
+    StudioSheet(onDismiss = onDismiss, containerColor = Studio.colors.raised) {
         TrackActions(track, entries, onDismiss)
     }
 }

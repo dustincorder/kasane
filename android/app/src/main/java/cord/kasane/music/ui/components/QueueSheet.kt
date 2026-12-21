@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.components.studioSurface
 import androidx.compose.foundation.layout.Box
 
@@ -30,8 +32,7 @@ fun QueueSheet(
     onDismiss: () -> Unit,
     trackMood: ((String) -> MoodVector?)? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Studio.colors.ground,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    StudioSheet(onDismiss = onDismiss, containerColor = Studio.colors.ground) {
         QueueContent(state, onPlayIndex, onMove, onRemove, trackMood = trackMood)
     }
 }

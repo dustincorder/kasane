@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioSearchField
@@ -475,7 +477,7 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
         scope.launch { loadMorePage() }
     }
     destinationPick?.let { options ->
-        ModalBottomSheet(onDismissRequest = { destinationPick = null }, containerColor = Studio.colors.raised) {
+        StudioSheet(onDismiss = { destinationPick = null }, containerColor = Studio.colors.raised) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                 Text("Add all tracks to playlist", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 if (options.isEmpty()) StudioText("No editable playlists were returned.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary),
@@ -651,7 +653,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         }
                     }
                 }
-                if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = Studio.colors.raised) {
+                if (more) StudioSheet(onDismiss = { more = false }, containerColor = Studio.colors.raised) {
                     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                         val menuItem: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
                             { label, icon, onClick ->
@@ -667,7 +669,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         else if (offline != null) menuItem("Save shown tracks offline", KasaneIcons.Download) { offline.save(tracks) }
                     }
                 }
-                if (sortSheet) ModalBottomSheet(onDismissRequest = { sortSheet = false }, containerColor = Studio.colors.raised) {
+                if (sortSheet) StudioSheet(onDismiss = { sortSheet = false }, containerColor = Studio.colors.raised) {
                     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                         Text("Sort by", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                         listOf("default" to "Default order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->

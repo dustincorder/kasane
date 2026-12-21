@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioSheet
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioIconButton
@@ -94,7 +96,7 @@ fun ConnectSheet(
     val online = devices.filter { it.trusted && it.online && it.id != null && it.id in states }
     val currentDevice = current?.let { id -> online.firstOrNull { it.id == id } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    StudioSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
             Text("Connect", style = Studio.type.h2)
