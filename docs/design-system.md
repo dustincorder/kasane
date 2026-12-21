@@ -237,12 +237,14 @@ window width and never overwrites the preference.
 - **Persistence.** `ui.sidebar = expanded | compact | hidden` and `ui.nowPlayingPanel = shown | hidden` are stored in the
   desktop settings file and restored at launch. "Reset layout" in the menu and in Settings → Window layout restores
   Expanded / Hidden. Layout is not synchronised between devices.
-- **Width adaptation** (content minimum 640 dp, priority: content, then the Now Playing panel, then the sidebar):
-  1. Now Playing panel inline only if `window − sidebar − 380 ≥ 640`; otherwise it opens as a **drawer** over the content
-     with a scrim (closes on Esc, outside click, or the toggle).
-  2. Sidebar Expanded only if `window − 232 ≥ 640`; otherwise it renders Compact. Below 560 dp the compact sidebar is
-     replaced by the bottom navigation bar.
-  3. Hidden stays hidden. Growing the window restores the preferred state with the same animation.
+- **Width adaptation** (content minimum 640 dp; implemented by `adaptPanels` in `:studio`, a pure function of window
+  width and preference; priority: content, then the Now Playing panel, then the sidebar width):
+  1. The Now Playing panel is inline only if `window − icon sidebar (64, or 0 when hidden) − 380 ≥ 640`; otherwise it opens
+     as a **drawer** over the content with a scrim (closes on Esc, outside click, or the toggle).
+  2. The sidebar is Expanded only if `window − 232 (260 at ≥ 1700) − inline panel ≥ 640`; otherwise it renders Compact. A
+     Compact preference never grows to Expanded.
+  3. Hidden stays hidden. Below 560 dp navigation moves to the bottom bar (the sidebar is not drawn).
+  4. Growing the window restores the preferred state with the same animation.
 - **Animation.** Width changes use the panel spring (§9). Compact-mode transitions never reflow text mid-animation.
 - **Tooltips.** In Compact each navigation item and the toolbar toggles show a tooltip (label + shortcut) after 500 ms of
   hover or on keyboard focus.

@@ -315,9 +315,10 @@ form factor is fixed in `design-system.md` §8 and shown by the approved prototy
   sidebar button's menu lists Expanded / Icons only / Hidden and the panel, with key caps, plus Reset layout.
 - **Persistence:** `ui.sidebar` and `ui.nowPlayingPanel` are saved in the desktop settings and restored at launch. They hold
   the *preference*; width adaptation changes only the *effective* state and never rewrites the preference.
-- **Adaptation** (content minimum `640 dp`; priority content → Now Playing panel → sidebar): the panel is inline only if
-  `window − sidebar − 380 ≥ 640`, otherwise a drawer with a scrim (Esc or outside click closes); the sidebar is Expanded only if
-  `window − 232 ≥ 640`, otherwise Compact; Hidden stays hidden; growing the window restores the preferred state.
+- **Adaptation** (`adaptPanels`, pure; content minimum `640 dp`; priority content → Now Playing panel → sidebar width): the
+  panel is inline only if `window − icon sidebar − 380 ≥ 640`, otherwise a drawer with a scrim (Esc or outside click closes);
+  the sidebar is Expanded only if `window − 232 (260 at ≥ 1700) − inline panel ≥ 640`, otherwise Compact; Hidden stays hidden;
+  below `560 dp` navigation moves to the bottom bar; growing the window restores the preferred state.
 - **Animation:** width changes use the panel spring (220 ms); labels fade in a fixed-width inner layout; Reduce motion → cut.
 - **Accessibility:** toggles have labels and expose expanded/collapsed state; a hidden panel leaves the focus order.
 
