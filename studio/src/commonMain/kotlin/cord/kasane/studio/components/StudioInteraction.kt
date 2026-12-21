@@ -1,0 +1,68 @@
+package cord.kasane.studio.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioInput
+import cord.kasane.studio.theme.StudioMotion
+
+/**
+ * The one interaction wrapper of Studio: clickable + hover + keyboard focus ring + press compression + hover fill.
+ * Material ripple is not used; state is a fill change and a 2 % compression (docs/design-system.md §9, §12).
+ */
+@Composable
+fun Modifier.studioInteractive(
+    onClick: (() -> Unit)?,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    role: Role? = Role.Button,
+    label: String? = null,
+    hoverFill: Color? = null,
+    restFill: Color = Color.Transparent,
+    interaction: MutableInteractionSource = remember { MutableInteractionSource() },
+): Modifier {
+    val colors = Studio.colors
+    val input = Studio.metrics.input
+    val reduce = Studio.reduceMotion
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (pressed && enabled) 1f - StudioMotion.PRESS_COMPRESSION else 1f, StudioMotion.effects(reduce), label = "press")
+    val fill by animateColorAsState(
+        if (enabled && (hovered || pressed) && hoverFill != null) hoverFill else restFill, StudioMotion.effects(reduce), label = "hoverFill",
+    )
+    val showRing = focused && enabled && input != StudioInput.Touch
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.38f }
+        .clip(shape)
+        .background(fill, shape)
+        .then(if (showRing) Modifier.border(Studio.metrics.focusRing, if (input == StudioInput.Remote) colors.paper else colors.inkPrimary, shape) else Modifier)
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+        .hoverable(interaction, enabled)
+        .then(
+            if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
+            else Modifier.focusable(enabled, interaction),
+        )
+        .then(modifier)
+}
