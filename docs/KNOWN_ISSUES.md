@@ -1755,5 +1755,5 @@ None of these were verified with a signed-in account or a second Connect device.
   the crash, so its frequency in normal use is unknown.
 - **Change**: `SecretServiceStore` now uses only libsecret's non-variadic `...v` entry points (`secret_schema_newv`,
   `secret_password_lookupv_sync`, `..._storev_sync`, `..._clearv_sync`) with a GHashTable of attributes. The live round-trip
-  test in `SecretServiceStoreTest` covers the behaviour; whether the crash is gone is to be confirmed by the `Verify` workflow.
-  The same crash (exit value 134) was seen there on the first run on `dev`.
+  test in `SecretServiceStoreTest` covers the behaviour; the `Verify` workflow, which had crashed with exit value 134 on its first run on `dev`,
+  then passed all four test suites (`:shared`, `:studio`, `:desktop`, `:app`). **Closed by `6a39dd6`** (CI evidence; one run).
