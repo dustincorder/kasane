@@ -1741,3 +1741,17 @@ None of these were verified with a signed-in account or a second Connect device.
   works.
 - **Cause**: `KasaneApp.kt` renders `showConnectSettings` before `showSettings`, while `PredictiveBackHandler` clears
   `showSettings` first; the Settings sub-screen lives in `remember` inside `SettingsScreen` and is lost.
+
+## KI-128 — Desktop: the JVM crashes (SIGSEGV in libc) when `SecretServiceStore` is created, intermittently
+
+- **Confirmation**: LIVE on the developer machine (Debian 13, Temurin 17): five of nine `:desktop:test` runs after a reboot died
+  with exit value 134. The crash report's top Java frames are `com.sun.jna.Function.invokePointer` called from
+  `SecretServiceStore.<init>` (the `secret_schema_new` call), reached through `DesktopApp()` in any test that builds one
+  (`MiniPlayerBarTest`, `WindowResizeSurvivalTest`). It also happens on an isolated D-Bus session, so it is not caused by the
+  user's keyring.
+- **Cause (unconfirmed)**: `secret_schema_new` is a C variadic function and is called through JNA without declaring the call
+  variadic. On x86-64 the callee then reads an unspecified vector-register count.
+- **Effect**: test runs are not reliable here; a retry usually passes. The desktop app has been started on this machine without
+  the crash, so its frequency in normal use is unknown.
+- **Not fixed.** Next step: declare the variadic calls with JNA's `Function.USE_VARARGS`, with a test that creates the store a
+  few hundred times in a fresh JVM.
