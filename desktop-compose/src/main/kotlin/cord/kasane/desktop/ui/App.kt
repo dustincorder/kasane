@@ -119,7 +119,7 @@ class Nav {
     var nowPlaying by mutableStateOf(false)
     var moodOpen by mutableStateOf(false)
     var automixOpen by mutableStateOf(false)
-    var libraryTab by androidx.compose.runtime.mutableIntStateOf(0)
+    var libraryTab by mutableStateOf(cord.kasane.music.presentation.LibraryTab.All)
     var searchQuery by mutableStateOf("")
     /** A text field has focus: plain keys belong to it. */
     var typing by mutableStateOf(false)
@@ -547,8 +547,8 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                         app = app,
                                         selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
                                         onAccount = { nav.openProfile() },
-                                        onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 0; nav.tab = Tab.LIBRARY },
-                                        onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
+                                        onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.History; nav.tab = Tab.LIBRARY },
+                                        onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; nav.tab = Tab.LIBRARY },
                                         onConnect = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = true },
                                         onSettings = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = false },
                                     )
@@ -578,7 +578,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                             nav.nowPlaying = false
                             nav.stack = emptyList()
                             nav.connectOpen = false
-                            nav.libraryTab = 1
+                            nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved
                             nav.tab = Tab.LIBRARY
                         }
                         val top = nav.stack.lastOrNull()
@@ -625,11 +625,11 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     app = app,
                                     onBack = { nav.back() },
                                     onOpenLikes = {
-                                        nav.tab = Tab.LIBRARY; nav.libraryTab = 2
+                                        nav.tab = Tab.LIBRARY; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Playlists
                                         if (accountState is AccountState.SignedIn) nav.stack = listOf(YtmLikedSongs)
                                     },
-                                    onOpenHistory = { nav.libraryTab = 0; nav.tab = Tab.LIBRARY },
-                                    onOpenDownloads = { nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
+                                    onOpenHistory = { nav.libraryTab = cord.kasane.music.presentation.LibraryTab.History; nav.tab = Tab.LIBRARY },
+                                    onOpenDownloads = { nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; nav.tab = Tab.LIBRARY },
                                     onOpenConnect = { nav.tab = Tab.SETTINGS; nav.connectOpen = true },
                                     onOpenSettings = { nav.tab = Tab.SETTINGS; nav.connectOpen = false },
                                 )
@@ -645,7 +645,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     app = app,
                                     onConnect = { nav.connectOpen = true },
                                     onAccount = { nav.openProfile() },
-                                    onManageSaved = { nav.libraryTab = 1; nav.tab = Tab.LIBRARY },
+                                    onManageSaved = { nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; nav.tab = Tab.LIBRARY },
                                 )
                             }
                         }

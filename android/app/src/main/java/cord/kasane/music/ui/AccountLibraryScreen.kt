@@ -1,4 +1,8 @@
 package cord.kasane.music.ui
+
+import cord.kasane.ui.library.arranged
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.runtime.saveable.rememberSaveable
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -34,12 +38,17 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
     onOpen: (CatalogItem) -> Unit, onQueue: (Track) -> Unit, onExpired: () -> Unit,
     modifier: Modifier = Modifier, cachedCatalog: CachedCatalogRepository? = null,
     session: AccountSession? = null, onRefreshState: ((Boolean) -> Unit)? = null,
-    selected: AccountCollection = AccountCollection.PLAYLISTS, onRefresh: (() -> Unit)? = null) {
+    selected: AccountCollection = AccountCollection.PLAYLISTS, onRefresh: (() -> Unit)? = null,
+    layout: cord.kasane.ui.library.LibraryLayout = cord.kasane.ui.library.LibraryLayout.List,
+    onLayout: (cord.kasane.ui.library.LibraryLayout) -> Unit = {}) {
     var page by remember { mutableStateOf<CatalogPage?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var generation by remember { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sortName by rememberSaveable { mutableStateOf(cord.kasane.ui.library.LibrarySort.Added.name) }
+    val sort = cord.kasane.ui.library.LibrarySort.valueOf(sortName)
     var handledRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val scopeKey = remember(session, state) {
@@ -97,8 +106,28 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                     subtitle = "Collections you save on YouTube Music appear here.",
                 )
             }
-            LazyColumn(state = androidx.compose.foundation.lazy.rememberLazyListState(), modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items(entries, key = { "${it.kind}:${it.id}" }) { item ->
+            val pinned = if (entries.firstOrNull()?.id == YtmLikedSongs.id) 1 else 0
+            val shown = remember(entries, query, sort) { entries.arranged(query, sort, { it.title }, { it.displaySubtitle }, pinned) }
+            if (entries.isNotEmpty()) cord.kasane.ui.library.LibraryToolbar(query, { query = it }, sort, { sortName = it.name }, layout, onLayout, "Search this list")
+            if (entries.isNotEmpty() && shown.isEmpty()) Text("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = LegacyTheme.typography.bodyMediumMuted)
+            if (layout == cord.kasane.ui.library.LibraryLayout.Grid) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                androidx.compose.foundation.lazy.grid.GridCells.Adaptive(148.dp), Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                gridItems(shown, key = { "${it.kind}:${it.id}" }) { item ->
+                    var menuOpen by remember { mutableStateOf(false) }
+                    val track = item.track()
+                    cord.kasane.studio.brand.StudioShelfItem(
+                        item.title, item.displaySubtitle, 148.dp, { onOpen(item) }, onLongPress = { menuOpen = true },
+                        coverImage = {
+                            if (item.id == YtmLikedSongs.id && item.artwork.isNullOrBlank()) cord.kasane.ui.components.LikedSongsArtwork(Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape)
+                            else TrackArtwork(item.artwork, Modifier.fillMaxSize(), shape = androidx.compose.ui.graphics.RectangleShape, minPixels = 360)
+                        },
+                    )
+                    if (track == null) CollectionContextMenu(item, menuOpen, { menuOpen = false })
+                }
+            } else LazyColumn(state = androidx.compose.foundation.lazy.rememberLazyListState(), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                items(shown, key = { "${it.kind}:${it.id}" }) { item ->
                     val track = item.track()
                     if (track != null) TrackRow(track, onClick = { onOpen(item) },
                         onAddToQueue = { onQueue(track) }, isFavorite = false, onToggleFavorite = null)

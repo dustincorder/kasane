@@ -254,6 +254,7 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         var showQueue by remember { mutableStateOf(false) }
         var navBarHeightPx by remember { mutableIntStateOf(0) }
+        val libraryLayout by app.settings.libraryLayout.collectAsState()
 
         val screenState = rememberSaveableStateHolder()
         var libraryOnline by rememberSaveable { mutableStateOf(false) }
@@ -846,6 +847,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         historyCount = history.size,
                         savedCount = savedCount,
                         onOpenDownloads = { showDownloads = true },
+                        layout = libraryLayout, onLayout = app.settings::setLibraryLayout,
                         onOpenSettings = { showSettings = true },
                         onCatalogOpen = { entry -> entry.track()?.let { routePlayTrack(it) }
                             ?: run { setDetailStack(detailStack + entry) } },
@@ -1037,6 +1039,8 @@ fun LibraryScreen(
     onOpenSettings: () -> Unit = {},
     savedCount: Int = 0,
     onOpenDownloads: () -> Unit = {},
+    layout: cord.kasane.ui.library.LibraryLayout = cord.kasane.ui.library.LibraryLayout.List,
+    onLayout: (cord.kasane.ui.library.LibraryLayout) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1053,7 +1057,7 @@ fun LibraryScreen(
             "Local files" -> Box(Modifier.weight(1f)) { localContent() }
             "Playlists", "Albums", "Artists" -> AccountLibraryScreen(
                 accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
-                modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
+                modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session, layout = layout, onLayout = onLayout,
                 selected = when (filter) {
                     "Albums" -> cord.kasane.music.provider.AccountCollection.ALBUMS
                     "Artists" -> cord.kasane.music.provider.AccountCollection.ARTISTS
@@ -1074,7 +1078,7 @@ fun LibraryScreen(
                         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp))
                     AccountLibraryScreen(accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
                         modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
-                        selected = cord.kasane.music.provider.AccountCollection.PLAYLISTS)
+                        selected = cord.kasane.music.provider.AccountCollection.PLAYLISTS, layout = layout, onLayout = onLayout)
                 }
             }
         }

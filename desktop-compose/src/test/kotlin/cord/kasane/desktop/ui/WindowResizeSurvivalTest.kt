@@ -91,7 +91,7 @@ class WindowResizeSurvivalTest {
                 nav.queueOpen = sizeLabel == "niri-tile-queue-680x700"
                 verifyAndMaybeDump("1-saved-offline-home")
 
-                nav.tab = Tab.LIBRARY; nav.libraryTab = 1; nav.nowPlaying = false
+                nav.tab = Tab.LIBRARY; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; nav.nowPlaying = false
                 verifyAndMaybeDump("2-library-saved-downloads")
 
                 app.settings.update { it.copy(offlineOnly = false) }

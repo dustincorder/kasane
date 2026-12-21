@@ -1,5 +1,8 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.ui.library.arranged
+import cord.kasane.music.presentation.LibraryTab
+
 import cord.kasane.music.home.HomeComposer
 import cord.kasane.music.home.HomeSection
 import cord.kasane.music.home.cardItems
@@ -684,40 +687,61 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
 fun LibraryScreen(
     app: DesktopApp,
     actions: Actions,
-    tab: Int,
+    tab: LibraryTab,
     onOpenSearch: (() -> Unit)? = null,
     onOpenHome: (() -> Unit)? = null,
-    onTab: (Int) -> Unit,
+    onTab: (LibraryTab) -> Unit,
 ) {
     val usage by app.offline.usage.collectAsState()
     val current by app.player.state.collectAsState()
     val accountState by app.account.state.collectAsState()
+    val prefs by app.settings.prefs.collectAsState()
     val signedIn = accountState is AccountState.SignedIn
-    val selected = if (!signedIn && tab > 2) 0 else tab
-
-    // Liked songs is a pinned system playlist inside Playlists — not a standalone tab.
     val localCount by app.localLibrary.tracks.collectAsState()
-    val tabs = buildList {
-        add("History")
-        add(if (usage.savedCount > 0) "Saved · ${usage.savedCount}" else "Saved")
-        if (signedIn) {
-            add("Playlists")
-            add("Albums")
-            add("Artists")
-        }
-        add(if (localCount.isNotEmpty()) "Local · ${localCount.size}" else "Local")
+    // Tabs are addressed by name; a tab that needs an account falls back to the overview when signed out.
+    val labels = buildMap<LibraryTab, String> {
+        put(LibraryTab.All, "Overview")
+        put(LibraryTab.History, "History")
+        put(LibraryTab.Saved, if (usage.savedCount > 0) "Saved · ${usage.savedCount}" else "Saved")
+        if (signedIn) { put(LibraryTab.Playlists, "Playlists"); put(LibraryTab.Albums, "Albums"); put(LibraryTab.Artists, "Artists") }
+        put(LibraryTab.LocalFiles, if (localCount.isNotEmpty()) "Local · ${localCount.size}" else "Local")
     }
+    val tabs = labels.keys.toList()
+    val selected = if (tab in labels) tab else LibraryTab.All
+    val setLayout = { l: cord.kasane.ui.library.LibraryLayout -> app.settings.update { it.copy(libraryLayout = l) } }
 
     Column(Modifier.fillMaxSize()) {
         SectionTitle("Library")
-        KasaneTabs(tabs, selected.coerceIn(0, tabs.lastIndex), onTab, edgePadding = 24.dp)
-        val localTab = if (signedIn) 5 else 2
-        when {
-            selected == localTab -> LocalFilesTab(app, actions, current.current?.id)
-            signedIn && selected >= 2 -> AccountCollectionList(app, actions, AccountCollections[selected - 2], signedIn, current.current?.id, onOpenSearch)
-            selected == 0 -> HistoryTab(app, actions, signedIn, current.current?.id, onOpenSearch, onOpenHome)
-            else -> DownloadsScreen(app, actions, onOpenSearch = onOpenSearch)
+        KasaneTabs(labels.values.toList(), tabs.indexOf(selected), { onTab(tabs[it]) }, edgePadding = 24.dp)
+        when (selected) {
+            LibraryTab.All -> LibraryOverview(usage.savedCount, localCount.size, signedIn, onTab)
+            LibraryTab.LocalFiles -> LocalFilesTab(app, actions, current.current?.id)
+            LibraryTab.Playlists -> AccountCollectionList(app, actions, AccountCollection.PLAYLISTS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout)
+            LibraryTab.Albums -> AccountCollectionList(app, actions, AccountCollection.ALBUMS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout)
+            LibraryTab.Artists -> AccountCollectionList(app, actions, AccountCollection.ARTISTS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout)
+            LibraryTab.History -> HistoryTab(app, actions, signedIn, current.current?.id, onOpenSearch, onOpenHome)
+            LibraryTab.Saved -> DownloadsScreen(app, actions, onOpenSearch = onOpenSearch)
         }
+    }
+}
+
+/** What the Library holds, one row per place; each opens its tab. */
+@Composable
+private fun LibraryOverview(saved: Int, local: Int, signedIn: Boolean, onTab: (LibraryTab) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 12.dp)) {
+        cord.kasane.studio.components.StudioGroup(pad = 20.dp) {
+            @Composable fun row(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, to: LibraryTab, last: Boolean = false) =
+                cord.kasane.studio.components.StudioRow(title, summary = summary, leading = icon, onClick = { onTab(to) }, divider = !last) { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) }
+            row("Saved music", if (saved == 0) "Nothing saved yet" else "$saved ${if (saved == 1) "song" else "songs"} · available offline", KasaneIcons.DownloadDone, LibraryTab.Saved)
+            row("History", "Songs you played recently", KasaneIcons.History, LibraryTab.History)
+            if (signedIn) {
+                row("Playlists", "From YouTube Music", KasaneIcons.QueueMusic, LibraryTab.Playlists)
+                row("Albums", "From YouTube Music", KasaneIcons.Album, LibraryTab.Albums)
+                row("Artists", "From YouTube Music", KasaneIcons.Person, LibraryTab.Artists)
+            }
+            row("Local files", if (local == 0) "Import a folder, ZIP or audio files" else "$local ${if (local == 1) "track" else "tracks"} on this computer", KasaneIcons.Folder, LibraryTab.LocalFiles, last = true)
+        }
+        if (!signedIn) Text("Sign in to see your YouTube Music playlists, albums and artists here.", Modifier.padding(top = 16.dp, start = 28.dp), style = LegacyTheme.typography.bodyMediumMuted)
     }
 }
 
@@ -935,7 +959,6 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
     }
 }
 
-private val AccountCollections = listOf(AccountCollection.PLAYLISTS, AccountCollection.ALBUMS, AccountCollection.ARTISTS)
 
 /** One YouTube Music account collection rendered as an adaptive artwork grid. */
 @Composable
@@ -946,13 +969,19 @@ private fun AccountCollectionList(
     signedIn: Boolean,
     currentId: String?,
     onOpenSearch: (() -> Unit)? = null,
+    layout: cord.kasane.ui.library.LibraryLayout = cord.kasane.ui.library.LibraryLayout.List,
+    onLayout: (cord.kasane.ui.library.LibraryLayout) -> Unit = {},
 ) {
+    var query by remember(collection) { mutableStateOf("") }
+    var sort by remember(collection) { mutableStateOf(cord.kasane.ui.library.LibrarySort.Added) }
     val (load, retry) = rememberLoad(collection, signedIn) { app.catalog.collection(collection, null) }
     LoadContent(load, retry) { page ->
         val server = page.shelves.flatMap { it.items }
         val items = if (collection == AccountCollection.PLAYLISTS && server.none { it.kind == CatalogKind.PLAYLIST && it.id == YtmLikedSongs.id })
             listOf(YtmLikedSongs) + server else server
-        val tracks = items.mapNotNull { it.track() }
+        val pinned = if (items.firstOrNull()?.id == YtmLikedSongs.id) 1 else 0
+        val shown = remember(items, query, sort) { items.arranged(query, sort, { it.title }, { it.subtitle }, pinned) }
+        val tracks = shown.mapNotNull { it.track() }
         if (items.isEmpty()) {
             EmptyStateBlock(
                 icon = KasaneIcons.Library,
@@ -961,26 +990,50 @@ private fun AccountCollectionList(
                 actionLabel = if (onOpenSearch != null) "Search music" else null,
                 onAction = onOpenSearch,
             )
-        } else if (tracks.size == items.size) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                itemsIndexed(tracks, key = { i, it -> "$i:${it.id}" }) { i, track ->
-                    TrackRow(track, actions, index = i, current = currentId == track.id, onPlay = { actions.playList(tracks, i) })
+        } else Column(Modifier.fillMaxSize()) {
+            cord.kasane.ui.library.LibraryToolbar(query, { query = it }, sort, { sort = it }, layout, onLayout, "Search this list", pad = 24.dp)
+            if (shown.isEmpty()) Text("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 28.dp, vertical = 12.dp), style = LegacyTheme.typography.bodyMediumMuted)
+            else if (layout == cord.kasane.ui.library.LibraryLayout.List && tracks.size == shown.size) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    itemsIndexed(tracks, key = { i, it -> "$i:${it.id}" }) { i, track ->
+                        TrackRow(track, actions, index = i, current = currentId == track.id, onPlay = { actions.playList(tracks, i) })
+                    }
+                }
+            } else if (layout == cord.kasane.ui.library.LibraryLayout.List) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    items(shown, key = { it.kind.name + it.id }) { item -> CollectionListRow(item, actions) }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(shown, key = { it.kind.name + it.id }) { item ->
+                        CatalogCard(item, actions, width = 160.dp)
+                    }
                 }
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 160.dp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(items, key = { it.kind.name + it.id }) { item ->
-                    CatalogCard(item, actions, width = 160.dp)
-                }
+        }
+    }
+}
+
+@Composable
+private fun CollectionListRow(item: CatalogItem, actions: Actions) {
+    val track = item.track()
+    CollectionMenu(item, actions) {
+        Row(
+            Modifier.fillMaxWidth().clip(LegacyTheme.shapes.medium).clickable { if (track != null) actions.play(track) else actions.open(item) }.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) LikedSongsArtwork(Modifier.size(48.dp), LegacyTheme.shapes.small)
+            else Artwork(item.artwork, 48.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else LegacyTheme.shapes.small)
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(item.displaySubtitle, style = LegacyTheme.typography.bodySmallMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

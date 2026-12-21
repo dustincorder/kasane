@@ -179,7 +179,7 @@ fun runRender(out: File, scale: Double = 1.0): Int {
         nav.lyricsOpen = true
         shot("lyrics", 1000)
         nav.lyricsOpen = false
-        nav.libraryTab = 1
+        nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved
         shot("library-saved", 800)
         if (evidenceWidth >= 1000) {
             val barPoint = Offset(100f, evidenceHeight - 35f)
@@ -281,7 +281,7 @@ fun runRender(out: File, scale: Double = 1.0): Int {
         scene.sendPointerEvent(PointerEventType.Press, position = Offset(x * scale.toFloat(), y * scale.toFloat()), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
         scene.sendPointerEvent(PointerEventType.Release, position = Offset(x * scale.toFloat(), y * scale.toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
     }
-    nav.tab = Tab.LIBRARY; nav.libraryTab = 1; settle(800)
+    nav.tab = Tab.LIBRARY; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; settle(800)
     click(215f, 200f); shot("3e-saved-artists", 800)          // Artists chip
     click(250f, 405f); shot("3f-saved-artist", 800)           // first artist → albums + songs
     click(250f, 250f); shot("3g-saved-album", 800)            // first album → album tracks
@@ -292,7 +292,7 @@ fun runRender(out: File, scale: Double = 1.0): Int {
     click(250f, 405f); shot("3j-saved-genre", 800)            // first genre → genre tracks
     click(112f, 200f); settle(300)                            // back → genres root
     println("SAVED-BROWSE done")
-    nav.tab = Tab.HOME; nav.libraryTab = 0
+    nav.tab = Tab.HOME; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.All
 
     app.offline.records.value.forEach { app.offline.remove(it.videoId) }
     shot("1d-home-offline-empty", 1_500)
@@ -318,8 +318,8 @@ fun runRender(out: File, scale: Double = 1.0): Int {
     scene.sendPointerEvent(PointerEventType.Release, position = Offset((900 * scale).toFloat(), (40 * scale).toFloat()), buttons = PointerButtons(), button = PointerButton.Primary)
     settle(300)
 
-    nav.libraryTab = 1; shot("3b-library-downloads", 2_000)
-    nav.libraryTab = 2; shot("3d-library-playlists", 2_500); nav.libraryTab = 0
+    nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; shot("3b-library-downloads", 2_000)
+    nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Playlists; shot("3d-library-playlists", 2_500); nav.libraryTab = cord.kasane.music.presentation.LibraryTab.All
 
     val samplePlaylist = runBlocking {
         runCatching { app.catalog.search("Lofi Girl", CatalogKind.PLAYLIST, null).shelves.flatMap { it.items }.firstOrNull { it.kind == CatalogKind.PLAYLIST } }.getOrNull()

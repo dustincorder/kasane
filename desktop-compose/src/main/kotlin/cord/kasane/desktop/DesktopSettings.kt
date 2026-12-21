@@ -78,6 +78,8 @@ data class Preferences(
     val sidebar: cord.kasane.studio.layout.SidebarPref = cord.kasane.studio.layout.SidebarPref.Expanded,
     /** Studio 2.0 Now Playing side panel preference: Shown or Hidden. */
     val nowPlayingPanel: cord.kasane.studio.layout.NowPlayingPref = cord.kasane.studio.layout.NowPlayingPref.Hidden,
+    /** List or grid for the Library collections. */
+    val libraryLayout: cord.kasane.ui.library.LibraryLayout = cord.kasane.ui.library.LibraryLayout.List,
 ) {
     /** The two panel preferences as one value, as `adaptPanels` consumes it. */
     val layout: cord.kasane.studio.layout.LayoutPrefs get() = cord.kasane.studio.layout.LayoutPrefs(sidebar, nowPlayingPanel)
