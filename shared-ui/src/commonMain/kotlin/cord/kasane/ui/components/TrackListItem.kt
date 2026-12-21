@@ -20,14 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
+import cord.kasane.studio.compat.CircularProgressIndicator
+import cord.kasane.studio.compat.DropdownMenu
+import cord.kasane.studio.compat.DropdownMenuItem
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +84,7 @@ fun TrackListItem(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -128,12 +128,12 @@ fun TrackListItem(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = MaterialTheme.typography.titleSmall,
+            Text(track.title, style = LegacyTheme.typography.titleSmall,
                 color = if (isPlaying || isLoading) colors.primary else colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() }, track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = LegacyTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -154,13 +154,13 @@ fun TrackListItem(
             DropdownMenu(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false },
-                shape = MaterialTheme.shapes.medium,
+                shape = LegacyTheme.shapes.medium,
                 containerColor = colors.surfaceContainerHigh,
                 border = BorderStroke(1.dp, colors.outlineVariant),
             ) {
                 menu.forEach { e ->
                     DropdownMenuItem(
-                        text = { Text(e.label, style = MaterialTheme.typography.bodyMedium) },
+                        text = { Text(e.label, style = LegacyTheme.typography.bodyMedium) },
                         leadingIcon = e.icon?.let { icon ->
                             { Icon(icon, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
                         },

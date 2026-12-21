@@ -8,12 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cord.kasane.studio.compat.AlertDialog
+import cord.kasane.studio.compat.Button
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,13 +57,13 @@ fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject:
                 Text(if (prompt.incoming) "Check that this code matches the one on ${prompt.peerName}, then confirm."
                     else "Waiting for ${prompt.peerName}. Confirm there if this code matches.")
                 Spacer(Modifier.height(12.dp))
-                Text(prompt.code.chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(prompt.code.chunked(3).joinToString(" "), style = LegacyTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold, color = LegacyTheme.colorScheme.onSurface)
             }
         },
         confirmButton = { if (prompt.incoming) Button(shape = KasaneButtonShape, onClick = onConfirm) { Text("Confirm") } },
         dismissButton = { TextButton(shape = KasaneButtonShape, onClick = onReject) { Text(if (prompt.incoming) "Reject" else "Cancel") } },
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = LegacyTheme.shapes.extraLarge,
     )
 }
 
@@ -71,12 +71,12 @@ fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject:
 @Composable
 fun DeviceRow(device: ConnectDeviceView, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(deviceIcon(device.platform), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(deviceIcon(device.platform), null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(device.name, style = MaterialTheme.typography.bodyLarge)
-            Text(device.lastError ?: deviceStateLabel(device), style = MaterialTheme.typography.bodySmall,
-                color = if (device.lastError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(device.name, style = LegacyTheme.typography.bodyLarge)
+            Text(device.lastError ?: deviceStateLabel(device), style = LegacyTheme.typography.bodySmall,
+                color = if (device.lastError != null) LegacyTheme.colorScheme.error else LegacyTheme.colorScheme.onSurfaceVariant)
         }
         trailing?.invoke()
     }

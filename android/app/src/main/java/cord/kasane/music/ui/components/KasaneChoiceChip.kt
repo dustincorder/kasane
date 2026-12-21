@@ -3,7 +3,7 @@ package cord.kasane.music.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,7 +34,7 @@ fun KasaneChoiceChip(
 @Composable
 fun ChoiceStatesPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LegacyTheme.colorScheme.background) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 KasaneChoiceChip("Normal", false, {})
                 KasaneChoiceChip("Selected", true, {})

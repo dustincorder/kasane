@@ -17,16 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.IconButtonDefaults
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
+import cord.kasane.studio.compat.ButtonColors
+import cord.kasane.studio.compat.ButtonDefaults
+import cord.kasane.studio.compat.IconButtonColors
+import cord.kasane.studio.compat.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +48,7 @@ fun KasaneBanner(
     onAction: (() -> Unit)? = null,
     maxLines: Int = 2,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
     Surface(
         color = colors.surfaceContainerHigh,
@@ -64,7 +64,7 @@ fun KasaneBanner(
             Icon(icon, null, Modifier.size(16.dp), tint = if (isError) colors.error else colors.onSurfaceVariant)
             Text(
                 text,
-                style = MaterialTheme.typography.bodyMedium,
+                style = LegacyTheme.typography.bodyMedium,
                 color = colors.onSurface,
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
@@ -76,7 +76,7 @@ fun KasaneBanner(
                     shape = KasaneButtonShape,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurface),
-                ) { Text(actionLabel, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
+                ) { Text(actionLabel, maxLines = 1, softWrap = false, style = LegacyTheme.typography.labelLarge) }
             }
         }
     }
@@ -94,7 +94,7 @@ fun KasaneTabs(
     modifier: Modifier = Modifier,
     edgePadding: Dp = 16.dp,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     Box(modifier.fillMaxWidth()) {
         HorizontalDivider(Modifier.align(Alignment.BottomStart), color = colors.outlineVariant)
         Row(
@@ -113,7 +113,7 @@ fun KasaneTabs(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Text(
                             label,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = LegacyTheme.typography.labelLarge,
                             color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
@@ -130,16 +130,16 @@ fun KasaneTabs(
 @Composable
 fun kasaneSecondaryIconColors(): IconButtonColors =
     IconButtonDefaults.outlinedIconButtonColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+        contentColor = LegacyTheme.colorScheme.onSurface,
     )
 
 @Composable
 fun kasaneSecondaryButtonColors(): ButtonColors =
     ButtonDefaults.filledTonalButtonColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+        contentColor = LegacyTheme.colorScheme.onSurface,
     )
 
 @Composable
-fun kasaneSecondaryBorder(): BorderStroke = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+fun kasaneSecondaryBorder(): BorderStroke = BorderStroke(1.dp, LegacyTheme.colorScheme.outlineVariant)

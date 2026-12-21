@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -204,12 +204,10 @@ fun PlayerSheet(
     onOpenMood: (() -> Unit)? = null,
     onResetMood: (() -> Unit)? = null,
     trackMood: MoodVector? = null,
-    /** Studio 2.0 mini-player: the floating wipe strip instead of the Material strip. */
-    studio: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack ?: return
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -225,10 +223,10 @@ fun PlayerSheet(
         val drag = rememberDraggableState { delta -> scope.launch { sheet.dragTo(sheet.progress.value - delta / travel) } }
 
         Surface(
-            color = if (studio) lerpColor(Color.Transparent, colors.surface, p) else lerpColor(colors.surfaceContainerHigh, colors.surface, p),
-            shape = RoundedCornerShape(if (studio) lerp(18f, 0f, p).dp else g.corner),
-            border = if (!studio && p < 0.98f) BorderStroke(1.dp, colors.outlineVariant.copy(alpha = (1f - p).coerceIn(0f, 1f))) else null,
-            tonalElevation = 0.dp, shadowElevation = if (studio) 0.dp else lerp(3f, 0f, p).dp,
+            color = lerpColor(Color.Transparent, colors.surface, p),
+            shape = RoundedCornerShape(lerp(18f, 0f, p).dp),
+            border = null,
+            tonalElevation = 0.dp, shadowElevation = 0.dp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
                 .fillMaxWidth().height(g.sheetHeight)
                 .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> scope.launch { sheet.settle(-velocity / travel) } })
@@ -236,8 +234,7 @@ fun PlayerSheet(
             Box(Modifier.fillMaxSize()) {
                 if (p < 0.6f) {
                     val miniModifier = Modifier.height(miniHeight).graphicsLayer { alpha = (1f - p * 2.2f).coerceIn(0f, 1f) }
-                    if (studio) MiniContentStudio(state, track, actions, remoteName, miniModifier, onOpen = sheet::expand, onOpenDevices = onOpenDevices)
-                    else MiniContent(state, track, actions, remoteName, miniModifier, onOpen = sheet::expand, coverStart = 0.dp, onOpenDevices = onOpenDevices)
+                    MiniContentStudio(state, track, actions, remoteName, miniModifier, onOpen = sheet::expand, onOpenDevices = onOpenDevices)
                 }
                 if (p > 0.02f) FullContent(state, track, actions, isFavorite, remoteName, onOpenDevices, onCollapse = sheet::collapse,
                     topInset = statusTop, bottomInset = navBottom, coverSize = cover, gapTop = g.gapTop, gap = g.gap,
@@ -307,60 +304,6 @@ private fun MiniContentStudio(state: PlaybackUiState, track: Track, actions: Pla
     )
 }
 
-@Composable
-private fun MiniContent(state: PlaybackUiState, track: Track, actions: PlayerActions, remoteName: String?, modifier: Modifier, onOpen: () -> Unit, coverStart: Dp,
-    onOpenDevices: (() -> Unit)? = null) {
-    val haptics = LocalHapticFeedback.current
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    val swipeX = remember(track.id) { Animatable(0f) }
-    var rowWidth by remember(track.id) { mutableFloatStateOf(1f) }
-    Column(modifier.fillMaxSize().graphicsLayer { translationX = swipeX.value }) {
-        Row(
-            Modifier.weight(1f).fillMaxWidth()
-                .clickable(role = Role.Button, onClickLabel = "Open player", onClick = onOpen)
-                .onSizeChanged { rowWidth = it.width.toFloat().coerceAtLeast(1f) }
-                .swipeToSkip(enabled = true, canNext = state.canSkipNext, canPrev = state.canSkipPrevious,
-                    offsetX = swipeX,
-                    minDistancePx = (rowWidth * 0.3f).coerceAtLeast(with(density) { 88.dp.toPx() }),
-                    flingPxPerSec = with(density) { 400.dp.toPx() },
-                    haptics = haptics, scope = scope,
-                    onNext = actions.next, onPrevious = actions.previous)
-                .padding(start = 10.dp + 44.dp + 12.dp + coverStart, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    state.errorMessage ?: remoteName?.let { "$it · ${track.artist}" } ?: track.artist,
-                    style = MaterialTheme.typography.bodySmallMuted.let {
-                        if (state.errorMessage != null) it.copy(color = MaterialTheme.colorScheme.error)
-                        else if (remoteName != null) it.copy(color = MaterialTheme.colorScheme.onSurface) else it },
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            // Playing on another device: its icon sits here and opens Connect, like Spotify.
-            if (remoteName != null && onOpenDevices != null) {
-                IconButton(onClick = onOpenDevices) {
-                    Icon(KasaneIcons.Devices, "Playing on $remoteName", tint = MaterialTheme.colorScheme.onSurface)
-                }
-            }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                cord.kasane.ui.components.KasaneMorphPlayButton(
-                    isPlaying = state.isPlaying,
-                    isLoading = state.isLoading,
-                    onClick = actions.togglePlay,
-                    size = 40.dp,
-                    iconSize = 22.dp,
-                )
-            }
-            IconButton(onClick = actions.next, enabled = state.canSkipNext) { Icon(KasaneIcons.SkipNext, "Next track", Modifier.size(24.dp)) }
-        }
-        val progress = if (state.durationMs > 0) (state.currentPositionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp),
-            color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.outlineVariant, gapSize = 0.dp, drawStopIndicator = {})
-    }
-}
-
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FullContent(
@@ -371,7 +314,7 @@ private fun FullContent(
     trackMood: MoodVector? = null,
     modifier: Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
     var automixDialogOpen by remember { mutableStateOf(false) }
     val appCtx = LocalContext.current.applicationContext as? cord.kasane.music.KasaneApplication
@@ -412,7 +355,7 @@ private fun FullContent(
                 )
             } else {
                 Text("Now playing", Modifier.align(Alignment.Center),
-                    style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    style = LegacyTheme.typography.labelLarge, textAlign = TextAlign.Center)
             }
             Row(Modifier.align(Alignment.CenterEnd)) {
                 Box {
@@ -435,7 +378,7 @@ private fun FullContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(track.id, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "titles") { _ ->
                 Column {
-                    Text(track.title, style = MaterialTheme.typography.headlineLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = LegacyTheme.typography.headlineLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Real metadata only: the track's own names, completed by the linked names YouTube supplied. Nothing generic.
                     val artistLink = links?.artist
                     val artistName = track.artist.takeIf { it.isNotBlank() } ?: artistLink?.title
@@ -444,7 +387,7 @@ private fun FullContent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (artistName != null) PlayerLinkText(artistName, artistLink, "Open artist $artistName", navigation?.open, Modifier.weight(1f, fill = false))
                         if (albumName != null) {
-                            if (artistName != null) Text(" · ", style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurfaceVariant))
+                            if (artistName != null) Text(" · ", style = LegacyTheme.typography.bodyLarge.copy(color = colors.onSurfaceVariant))
                             PlayerLinkText(albumName, albumLink, "Open album $albumName", navigation?.open, Modifier.weight(1f, fill = false))
                         }
                         if (trackMood != null) {
@@ -456,9 +399,9 @@ private fun FullContent(
             }
             TrackLikeButton(track, isFavorite, actions.toggleFavorite, refreshOnEnter = true)
         }
-        if (state.errorMessage != null) Surface(color = colors.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        if (state.errorMessage != null) Surface(color = colors.errorContainer, shape = LegacyTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text(state.errorMessage, style = MaterialTheme.typography.bodyMedium, color = colors.onErrorContainer)
+                Text(state.errorMessage, style = LegacyTheme.typography.bodyMedium, color = colors.onErrorContainer)
                 Row { TextButton(shape = KasaneButtonShape, onClick = actions.retry) { Text("Retry") }; TextButton(shape = KasaneButtonShape, onClick = actions.dismissError) { Text("Dismiss") } }
             }
         } else state.noticeMessage?.let {
@@ -478,8 +421,8 @@ private fun FullContent(
         )
         val shown = scrub?.let { (it * duration).toLong() } ?: position
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration(shown / 1000.0), style = MaterialTheme.typography.labelMediumMuted)
-            Text(if (state.isLoading && duration == 0L) "Buffering…" else formatDuration(duration / 1000.0), style = MaterialTheme.typography.labelMediumMuted)
+            Text(formatDuration(shown / 1000.0), style = LegacyTheme.typography.labelMediumMuted)
+            Text(if (state.isLoading && duration == 0L) "Buffering…" else formatDuration(duration / 1000.0), style = LegacyTheme.typography.labelMediumMuted)
         }
         Spacer(Modifier.height(gap / 2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -543,7 +486,7 @@ private fun FullContent(
 fun PlayerSheetCollapsedPreview() {
     KasaneTheme(dynamicColor = false) {
         val sheet = rememberPlayerSheetState()
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.background)) {
             PlayerSheet(previewState(), sheet, previewActions(), false, dockedBottom = 80.dp)
         }
     }
@@ -557,7 +500,7 @@ fun PlayerSheetExpandedPreview() {
     KasaneTheme(dynamicColor = false) {
         val sheet = rememberPlayerSheetState()
         LaunchedEffect(Unit) { sheet.progress.snapTo(1f) }
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { PlayerSheet(previewState(), sheet, previewActions(), true, dockedBottom = 80.dp) }
+        Box(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.background)) { PlayerSheet(previewState(), sheet, previewActions(), true, dockedBottom = 80.dp) }
     }
 }
 
@@ -567,16 +510,16 @@ private fun previewActions() = PlayerActions({}, {}, {}, {}, {}, {}, {}, {}, {},
 
 @Composable
 private fun PlayerLinkText(text: String, link: CatalogItem?, clickLabel: String, onOpen: ((CatalogItem) -> Unit)?, modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Text(
         text,
-        style = MaterialTheme.typography.bodyLarge.copy(color = if (link != null && pressed) colors.onSurface else colors.onSurfaceVariant),
+        style = LegacyTheme.typography.bodyLarge.copy(color = if (link != null && pressed) colors.onSurface else colors.onSurfaceVariant),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.then(
-            if (link != null) Modifier.clip(MaterialTheme.shapes.extraSmall)
+            if (link != null) Modifier.clip(LegacyTheme.shapes.extraSmall)
                 .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClickLabel = clickLabel) { onOpen?.invoke(link) }
             else Modifier,
         ),

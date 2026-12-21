@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -72,7 +72,7 @@ import kotlinx.coroutines.withContext
 private fun remoteShows(remote: cord.kasane.music.connect.RemoteController): Boolean =
     remote.target.value?.let { remote.displayFrames.value[it] != null } == true
 
-@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
+@OptIn(FlowPreview::class)
 @Composable
 fun KasaneApp(app: KasaneApplication) {
     val account by app.accountRepository.state.collectAsState()
@@ -114,7 +114,7 @@ fun KasaneApp(app: KasaneApplication) {
             radio = { t -> app.remote.value?.takeIf { remoteShows(it) && !t.isLocal }?.playTrack(t) ?: app.playbackManager.startRadio(t) })) { KasaneContent(app) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
+@OptIn(FlowPreview::class)
 @Composable
 private fun KasaneContent(app: KasaneApplication) {
     val themeMode by app.settings.themeMode.collectAsState()
@@ -254,7 +254,6 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         var showQueue by remember { mutableStateOf(false) }
         var navBarHeightPx by remember { mutableIntStateOf(0) }
-        val studio2Shell by app.settings.studio2Shell.collectAsState()
 
         val screenState = rememberSaveableStateHolder()
         var libraryOnline by rememberSaveable { mutableStateOf(false) }
@@ -641,20 +640,20 @@ private fun KasaneContent(app: KasaneApplication) {
             modifier = Modifier.graphicsLayer {
                 translationX = size.width * predictiveBackProgress * 0.08f
             },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = LegacyTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = {
                 if (playbackState.errorMessage != null) {
                     Snackbar(
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        containerColor = LegacyTheme.colorScheme.inverseSurface,
+                        contentColor = LegacyTheme.colorScheme.inverseOnSurface,
                         action = {
                             Row {
                                 TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.retryPlayback() }) {
-                                    Text("Retry", color = MaterialTheme.colorScheme.inversePrimary)
+                                    Text("Retry", color = LegacyTheme.colorScheme.inversePrimary)
                                 }
                                 TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearError() }) {
-                                    Text("Dismiss", color = MaterialTheme.colorScheme.inversePrimary)
+                                    Text("Dismiss", color = LegacyTheme.colorScheme.inversePrimary)
                                 }
                             }
                         },
@@ -664,11 +663,11 @@ private fun KasaneContent(app: KasaneApplication) {
                     }
                 } else if (playbackState.noticeMessage != null) {
                     Snackbar(
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        containerColor = LegacyTheme.colorScheme.inverseSurface,
+                        contentColor = LegacyTheme.colorScheme.inverseOnSurface,
                         action = {
                             TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearNotice() }) {
-                                Text("Dismiss", color = MaterialTheme.colorScheme.inversePrimary)
+                                Text("Dismiss", color = LegacyTheme.colorScheme.inversePrimary)
                             }
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
@@ -677,11 +676,11 @@ private fun KasaneContent(app: KasaneApplication) {
                     }
                 } else appNotice?.let { message ->
                     Snackbar(
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        containerColor = LegacyTheme.colorScheme.inverseSurface,
+                        contentColor = LegacyTheme.colorScheme.inverseOnSurface,
                         action = {
                             TextButton(shape = KasaneButtonShape, onClick = { appNotice = null }) {
-                                Text("Dismiss", color = MaterialTheme.colorScheme.inversePrimary)
+                                Text("Dismiss", color = LegacyTheme.colorScheme.inversePrimary)
                             }
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
@@ -707,7 +706,6 @@ private fun KasaneContent(app: KasaneApplication) {
                     showConnectSettings = false
                     playerSheet.collapse()
                 }
-                if (studio2Shell) {
                     val destinations = remember {
                         listOf(
                             cord.kasane.studio.components.StudioDestination("0", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled),
@@ -722,76 +720,10 @@ private fun KasaneContent(app: KasaneApplication) {
                             bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                         )
                     }
-                } else
-                Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
-                    val colors = MaterialTheme.colorScheme
-                    Surface(
-                        color = colors.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.navigationBarsPadding()) {
-                            HorizontalDivider(color = colors.outlineVariant)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(64.dp)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                val navItems = listOf(
-                                    Triple(0, "Home", KasaneIcons.HomeFilled to KasaneIcons.Home),
-                                    Triple(1, "Search", KasaneIcons.SearchFilled to KasaneIcons.Search),
-                                    Triple(2, "Library", KasaneIcons.LibraryFilled to KasaneIcons.Library),
-                                )
-                                for ((tabIndex, label, icons) in navItems) {
-                                    val isSelected = selectedTab == tabIndex && !showSettings && !showProfile && !showDownloads
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable(
-                                                role = androidx.compose.ui.semantics.Role.Tab,
-                                                onClickLabel = label,
-                                                onClick = { selectTab(tabIndex) },
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(width = 56.dp, height = 30.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(if (isSelected) colors.surfaceContainerHighest else Color.Transparent),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (isSelected) icons.first else icons.second,
-                                                    contentDescription = null,
-                                                    tint = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         ) { innerPadding ->
           // consumeWindowInsets: the Scaffold already padded the status bar, so nested TopAppBars must not add it again.
-          Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).background(MaterialTheme.colorScheme.background)) {
+          Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).background(LegacyTheme.colorScheme.background)) {
             if (offlineOnly) KasaneBanner(
                 text = "Offline Only · playing saved and cached music",
                 icon = KasaneIcons.CloudOff,
@@ -873,8 +805,7 @@ private fun KasaneContent(app: KasaneApplication) {
                 } else Crossfade(selectedTab, animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(), label = "tabSwitch") { tab ->
                 screenState.SaveableStateProvider(tab) {
                 when (tab) {
-                    0 -> HomeEntry(
-                        studio = studio2Shell,
+                    0 -> HomeScreen(
                         playingFraction = { if (playbackState.durationMs > 0) (playbackState.currentPositionMs.toFloat() / playbackState.durationMs).coerceIn(0f, 1f) else 0f },
                         sections = homeSections, loading = if (selectedChip != null) chipLoading else isHomeLoading,
                         refreshing = isHomeRefreshing, error = if (selectedChip != null) chipError else homeError,
@@ -986,7 +917,6 @@ private fun KasaneContent(app: KasaneApplication) {
                 onOpenMood = { showMoodSheet = true },
                 onResetMood = app.profileManager::resetMoodToAuto,
                 trackMood = currentMood,
-                studio = studio2Shell,
                 actions = if (remoteActive) PlayerActions(
                     togglePlay = { remote!!.toggle() }, next = { remote!!.next() },
                     previous = { remote!!.previous() }, seekTo = { remote!!.seekTo(it) },
@@ -1032,7 +962,7 @@ private fun KasaneContent(app: KasaneApplication) {
             ModalBottomSheet(
                 onDismissRequest = { showMoodSheet = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
             ) {
                 Column(
                     Modifier
@@ -1042,7 +972,7 @@ private fun KasaneContent(app: KasaneApplication) {
                 ) {
                     Text(
                         "Listening mood",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = LegacyTheme.typography.titleLarge,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                     cord.kasane.ui.components.MoodSelectorContent(
@@ -1076,9 +1006,9 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         if (welcomeVisible && accountState is AccountState.Checking) {
             // A stored session is being validated — hold a neutral screen so onboarding never flashes for it.
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { OnboardingSplash() }
+            Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) { OnboardingSplash() }
         } else if (welcomeVisible && cord.kasane.music.auth.SessionPolicy.showsOnboarding(onboardingDone, accountState)) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) {
                 val signInPhase by app.accountRepository.signInPhase.collectAsState()
                 OnboardingScreen(accountState, app.settings, signInPhase,
                     onSignIn = startWebSessionLogin,
@@ -1110,8 +1040,8 @@ fun LibraryScreen(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Library", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) { Icon(KasaneIcons.Settings, "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text("Library", style = LegacyTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            IconButton(onClick = onOpenSettings) { Icon(KasaneIcons.Settings, "Settings", tint = LegacyTheme.colorScheme.onSurfaceVariant) }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("All", "History", "Local files", "Playlists", "Albums", "Artists")) { item ->
@@ -1139,8 +1069,8 @@ fun LibraryScreen(
                     LibraryCollectionRow("Local files", "Import OpenTune, ZIP or audio · Manage tracks", KasaneIcons.Folder) {
                         onFilter("Local files")
                     }
-                    HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Text("Your YouTube Music playlists", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    HorizontalDivider(Modifier.padding(top = 8.dp), color = LegacyTheme.colorScheme.outlineVariant)
+                    Text("Your YouTube Music playlists", style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp))
                     AccountLibraryScreen(accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
                         modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
@@ -1154,12 +1084,12 @@ fun LibraryScreen(
 @Composable
 private fun LibraryCollectionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            Text(title, style = LegacyTheme.typography.titleSmall)
+            Text(subtitle, style = LegacyTheme.typography.bodySmall)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1174,7 +1104,7 @@ fun SearchScreenPreview() {
 @Composable
 fun LibraryScreenPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LegacyTheme.colorScheme.background) {
             val provider = remember { object : cord.kasane.music.provider.AccountLibraryProvider {
                 override suspend fun collection(collection: cord.kasane.music.provider.AccountCollection, continuation: String?) = cord.kasane.music.model.CatalogPage("", "", null, emptyList())
                 override suspend fun playlist(playlistId: String, continuation: String?) = cord.kasane.music.model.CatalogPage("", "", null, emptyList())
@@ -1190,7 +1120,7 @@ fun LibraryScreenPreview() {
 @Composable
 fun LibraryOnlinePreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LegacyTheme.colorScheme.background) {
             val provider = remember { object : cord.kasane.music.provider.AccountLibraryProvider {
                 override suspend fun collection(collection: cord.kasane.music.provider.AccountCollection, continuation: String?) =
                     when (collection) {

@@ -24,13 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LocalMinimumInteractiveComponentSize
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Slider
+import cord.kasane.studio.compat.SliderDefaults
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -51,7 +51,6 @@ import cord.kasane.ui.theme.expressivePress
  * Native state-based Material 3 slider for media seek, volume, and settings.
  * Keeps native pointer, keyboard and accessibility behavior with density-aware dimensions.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KasaneSlider(
     value: Float,
@@ -63,8 +62,8 @@ fun KasaneSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
-    activeColor: Color = MaterialTheme.colorScheme.primary,
-    inactiveColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+    activeColor: Color = LegacyTheme.colorScheme.primary,
+    inactiveColor: Color = LegacyTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val hovered by interactionSource.collectIsHoveredAsState()
@@ -73,17 +72,6 @@ fun KasaneSlider(
     val focused by interactionSource.collectIsFocusedAsState()
     val active = enabled && (hovered || dragged || pressed || focused)
 
-    val state = remember(steps, valueRange) {
-        androidx.compose.material3.SliderState(value = value, steps = steps, trackRange = valueRange)
-    }
-    state.value = value
-    val m3Colors = androidx.compose.material3.SliderDefaults.colors(
-        thumbColor = activeColor, activeTrackColor = activeColor, inactiveTrackColor = inactiveColor,
-    )
-
-    val scheme = MaterialTheme.colorScheme
-    val resolvedActive = if (enabled) activeColor else scheme.onSurface.copy(alpha = 0.38f)
-    val resolvedInactive = if (enabled) inactiveColor else scheme.onSurface.copy(alpha = 0.14f)
     val trackHeight by animateDpAsState(
         targetValue = when {
             compact -> if (active) 6.dp else 4.5.dp
@@ -93,74 +81,13 @@ fun KasaneSlider(
         animationSpec = KasaneMotion.spatialFast(),
         label = "sliderTrackH",
     )
-    val thumbSize by animateDpAsState(
-        targetValue = when {
-            !enabled -> if (compact) 8.dp else 10.dp
-            dragged || pressed -> if (compact) 15.dp else 18.dp
-            hovered || focused -> if (compact) 13.dp else 15.dp
-            compact -> 11.dp
-            expressive -> 14.dp
-            else -> 13.dp
-        },
-        animationSpec = KasaneMotion.spatialFast(),
-        label = "sliderThumbSz",
+    Slider(
+        value = value, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished, enabled = enabled,
+        valueRange = valueRange, steps = steps,
+        colors = SliderDefaults.colors(thumbColor = activeColor, activeTrackColor = activeColor, inactiveTrackColor = inactiveColor),
+        interactionSource = interactionSource, trackHeight = trackHeight,
+        modifier = modifier.hoverable(interactionSource).height(if (compact) 24.dp else if (expressive) 38.dp else 34.dp),
     )
-    val minTouch = if (compact) 24.dp else 36.dp
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides minTouch) {
-        Slider(
-            state = state,
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
-            enabled = enabled,
-            colors = m3Colors,
-            interactionSource = interactionSource,
-            modifier = modifier
-                .hoverable(interactionSource)
-                .height(if (compact) 24.dp else if (expressive) 38.dp else 34.dp),
-            thumb = {
-                Box(
-                    modifier = Modifier.size(if (compact) 18.dp else 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (dragged || focused) {
-                        Surface(
-                            shape = CircleShape,
-                            color = resolvedActive.copy(alpha = 0.18f),
-                            modifier = Modifier.size(if (compact) 18.dp else 24.dp),
-                        ) {}
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = resolvedActive,
-                        modifier = Modifier.size(thumbSize),
-                    ) {}
-                }
-            },
-            track = { s ->
-                val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
-                val frac = ((s.value - valueRange.start) / span).coerceIn(0f, 1f)
-                Canvas(Modifier.fillMaxWidth().height(trackHeight)) {
-                    val h = size.height
-                    val r = CornerRadius(h / 2f, h / 2f)
-                    drawRoundRect(
-                        color = resolvedInactive,
-                        topLeft = Offset.Zero,
-                        size = Size(size.width, h),
-                        cornerRadius = r,
-                    )
-                    val activeW = size.width * frac
-                    if (activeW > 0.5f) {
-                        drawRoundRect(
-                            color = resolvedActive,
-                            topLeft = Offset.Zero,
-                            size = Size(activeW.coerceAtLeast(h.coerceAtMost(size.width)), h),
-                            cornerRadius = r,
-                        )
-                    }
-                }
-            },
-        )
-    }
 }
 
 /**
@@ -179,7 +106,7 @@ fun KasaneChoiceChip(
 ) {
     val src = interactionSource ?: remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val containerColor = when {
         !enabled -> Color.Transparent
         selected -> colors.surfaceContainerHighest
@@ -217,7 +144,7 @@ fun KasaneChoiceChip(
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = LegacyTheme.typography.labelLarge,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
         }
@@ -233,7 +160,7 @@ fun SharedAccountAvatar(
     modifier: Modifier = Modifier,
 ) {
     val ringModifier = if (selected) {
-        modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+        modifier.border(2.dp, LegacyTheme.colorScheme.onSurface, CircleShape)
     } else {
         modifier
     }
@@ -242,14 +169,14 @@ fun SharedAccountAvatar(
     } else {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = LegacyTheme.colorScheme.surfaceContainerHigh,
             modifier = ringModifier.size(size),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = KasaneIcons.Person,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = LegacyTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(size * 0.56f),
                 )
             }

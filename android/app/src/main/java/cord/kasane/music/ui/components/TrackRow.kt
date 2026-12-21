@@ -6,7 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +48,7 @@ fun TrackRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val offline = LocalOfflineBadges.current[track.id]
     val entries = rememberTrackMenuEntries(track, onClick, onPlayNext, onAddToQueue, onToggleFavorite, isFavorite, extraMenu)
 
@@ -64,7 +64,7 @@ fun TrackRow(
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             TrackArtwork(track.thumbnailUri, Modifier.fillMaxSize())
             if (isLoading || isPlaying) Box(
-                Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(Color.Black.copy(alpha = 0.55f)),
+                Modifier.fillMaxSize().clip(LegacyTheme.shapes.small).background(Color.Black.copy(alpha = 0.55f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) CircularProgressIndicator(color = colors.primary, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
@@ -73,7 +73,7 @@ fun TrackRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = MaterialTheme.typography.titleSmall,
+            Text(track.title, style = LegacyTheme.typography.titleSmall,
                 color = if (isPlaying || isLoading) colors.primary else colors.onBackground,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -81,7 +81,7 @@ fun TrackRow(
                 Text(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() },
                         track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    style = LegacyTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (showLike && (onToggleFavorite != null || LocalCloudLikes.current != null)) {

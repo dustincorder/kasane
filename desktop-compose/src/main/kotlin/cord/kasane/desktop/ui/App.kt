@@ -37,15 +37,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
+import cord.kasane.studio.compat.AlertDialog
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
+import cord.kasane.studio.compat.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -467,7 +467,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
 
     val prefs by app.settings.prefs.collectAsState()
     val accountState by app.account.state.collectAsState()
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.surface) {
         // A stored session being validated must not flash the first-run flow — hold a splash.
         if (!prefs.onboardingDone && accountState == AccountState.Checking) {
             OnboardingSplash()
@@ -558,7 +558,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 onFooter = { nav.tab = Tab.SETTINGS; nav.stack = emptyList(); nav.connectOpen = false },
                             )
                         }
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        VerticalDivider(color = LegacyTheme.colorScheme.outlineVariant)
                     }
                     Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
@@ -659,9 +659,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = androidx.compose.ui.Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
                         Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
-                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            VerticalDivider(color = LegacyTheme.colorScheme.outlineVariant)
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                color = LegacyTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 PanelBody(lastSidePane, panelTab, state, controls, actions, app, nav.lyricsTrack, closePanel)
@@ -688,9 +688,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     exit = slideOutHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault()) { it } + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                 ) {
                     Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        VerticalDivider(color = LegacyTheme.colorScheme.outlineVariant)
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = LegacyTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             PanelBody(lastSidePane, panelTab, state, controls, actions, app, nav.lyricsTrack, closePanel)
@@ -717,9 +717,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if (maxWidth < PanelMetrics.BOTTOM_NAV_BELOW.dp) {
                         val showLabels = maxWidth >= 380.dp && maxHeight >= 300.dp
-                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                             Column {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -835,15 +835,15 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     confirmButton = {
                         TextButton(shape = KasaneButtonShape, onClick = { nav.moodOpen = false }) { Text("Done") }
                     },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
                 )
             }
             PlaylistPickerDialog(playlistPicker)
             PairingPrompts(app)
             localState.notice?.let { notice ->
-                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.inverseSurface,
+                Surface(shape = LegacyTheme.shapes.medium, color = LegacyTheme.colorScheme.inverseSurface,
                     modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp)) {
-                    Text(notice, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                    Text(notice, color = LegacyTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
             }
         }
@@ -858,7 +858,7 @@ private fun StudioRailItem(
     showLabel: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Box(
@@ -896,7 +896,7 @@ private fun StudioRailItem(
             if (showLabel) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = LegacyTheme.typography.labelMedium,
                     color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -914,7 +914,7 @@ private fun StudioBottomNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Box(
@@ -950,7 +950,7 @@ private fun StudioBottomNavItem(
             if (showLabel) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = LegacyTheme.typography.labelMedium,
                     color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -969,7 +969,7 @@ internal fun SubScreenHeader(title: String, onBack: () -> Unit) {
             Icon(KasaneIcons.ArrowBack, "Back")
         }
         Spacer(Modifier.width(4.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, style = LegacyTheme.typography.titleLarge)
     }
 }
 

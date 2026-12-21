@@ -4,7 +4,7 @@ import cord.kasane.studio.icons.KasaneIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -24,12 +24,12 @@ fun OfflineSearchScreen(trackDao: TrackDao, currentTrackId: String?, onPlay: (Tr
     var query by rememberSaveable { mutableStateOf("") }
     val results by remember(query) { trackDao.searchSaved(likePattern(query)) }.collectAsState(initial = emptyList())
     Column(Modifier.fillMaxSize()) {
-        TextField(query, { query = it }, singleLine = true, shape = MaterialTheme.shapes.medium,
+        TextField(query, { query = it }, singleLine = true, shape = LegacyTheme.shapes.medium,
             placeholder = { Text("Search saved music") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
             trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
         if (query.isBlank()) {

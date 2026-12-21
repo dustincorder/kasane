@@ -10,16 +10,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.Button
+import cord.kasane.studio.compat.FilterChip
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.OutlinedButton
+import cord.kasane.studio.compat.OutlinedTextField
+import cord.kasane.studio.compat.SegmentedButton
+import cord.kasane.studio.compat.SegmentedButtonDefaults
+import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -110,8 +110,8 @@ fun ProxySection(
     ) {
         Text(
             "Route Kasane traffic through HTTP, SOCKS5 (e.g. Xray, Mihomo, qWDTT) or built-in sing-box (VLESS, Hysteria2, TUIC, custom JSON).",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = LegacyTheme.typography.bodySmall,
+            color = LegacyTheme.colorScheme.onSurfaceVariant,
         )
 
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -239,12 +239,12 @@ fun ProxySection(
                 )
             }
         } else if (mode == ProxyMode.SING_BOX) {
-            val shape = MaterialTheme.shapes.medium
+            val shape = LegacyTheme.shapes.medium
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .background(LegacyTheme.colorScheme.surfaceContainerLow)
                     .kasaneBorder(shape)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -257,16 +257,16 @@ fun ProxySection(
                     sbState.supported -> "Core not installed (v${sbState.version ?: "1.14.9"})"
                     else -> "Core unavailable on this build"
                 }
-                Text(headline, style = MaterialTheme.typography.titleSmall)
+                Text(headline, style = LegacyTheme.typography.titleSmall)
 
                 sbState.outboundSummary?.let { summary ->
-                    Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(summary, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                 }
                 sbState.error?.let { err ->
-                    Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(err, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error)
                 }
                 sbState.unsupportedReason?.takeIf { !sbState.installed && !sbState.supported }?.let { reason ->
-                    Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(reason, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                 }
 
                 if (sbState.busy && sbState.progress != null) {
@@ -315,13 +315,13 @@ fun ProxySection(
                 onValueChange = { singBoxProfile = it; status = null },
                 label = { Text("Share URI or sing-box JSON") },
                 placeholder = { Text("vless://... | hy2://... | tuic://... | trojan://... | ss://... | anytls://... | { ... }") },
-                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                textStyle = LegacyTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 minLines = 3,
                 maxLines = 6,
                 supportingText = {
                     when (preview) {
                         is SingBoxBuildResult.Success -> Text(preview.outboundSummary)
-                        is SingBoxBuildResult.Error -> Text(preview.message, color = MaterialTheme.colorScheme.error)
+                        is SingBoxBuildResult.Error -> Text(preview.message, color = LegacyTheme.colorScheme.error)
                         null -> Text("Supports VLESS (Reality/WS/gRPC), Hysteria2, TUIC, Trojan, Shadowsocks, VMess, AnyTLS, or JSON.")
                     }
                 },
@@ -351,7 +351,7 @@ fun ProxySection(
         }
 
         if (mode != ProxyMode.DIRECT) {
-            Text("Routing scope", style = MaterialTheme.typography.labelLarge)
+            Text("Routing scope", style = LegacyTheme.typography.labelLarge)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ProxyScope.entries.forEachIndexed { idx, entry ->
                     SegmentedButton(
@@ -375,8 +375,8 @@ fun ProxySection(
                     ProxyScope.YOUTUBE_ONLY -> "Proxies YouTube Music & googlevideo.com; keeps lyrics, MusicBrainz and GitHub direct."
                     ProxyScope.API_ONLY -> "Proxies catalog & player API only; keeps googlevideo.com audio streams direct."
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LegacyTheme.typography.bodySmall,
+                color = LegacyTheme.colorScheme.onSurfaceVariant,
             )
 
             OutlinedTextField(
@@ -443,7 +443,7 @@ fun ProxySection(
         }
 
         status?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

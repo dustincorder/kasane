@@ -1,6 +1,12 @@
 # Kasane Studio 2.0 — migration plan
 
-**Status (2026-12-21): plan approved; implementation under way.** Done: Stage 0 (`:studio` with themes, type, motion, icons, 25+
+**Status (2026-12-21): Material 3 is removed from the code and the build; screens are being restyled one by one.** Material 3,
+material-icons and material-kolor are gone from every module (a repository-wide test fails if they return). To get there in
+one step, screens written against Material names run on a transitional layer in `:studio` (`cord.kasane.studio.compat`:
+`LegacyTheme`, `Text`, `Button`, `Surface`, `TextField`, `ModalBottomSheet`, `DropdownMenu`, `AlertDialog`, ... implemented
+on Foundation with Studio tokens). Each screen leaves that layer when it is redesigned onto the Studio components, as Home
+already has; the layer is deleted when the last screen has moved. Earlier status follows.
+ Done: Stage 0 (`:studio` with themes, type, motion, icons, 25+
 components, goldens, Material-import ban, contrast and token-drift gates), Stage 1 (shared `HomeComposer`, shared track and
 collection menu model), Stage 2 (`PlayerUiState` with Android and Desktop adapters, `NavState`/`Route`, `TrackFacts`,
 `LayoutPrefs` persistence, `adaptPanels`), the paging part of Stage 3 (`ShelfPager` used by both clients). Started: Android

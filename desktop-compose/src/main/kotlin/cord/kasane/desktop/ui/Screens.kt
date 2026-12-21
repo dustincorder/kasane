@@ -51,25 +51,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.ui.components.KasaneButton as Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.OutlinedIconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import cord.kasane.studio.compat.CircularProgressIndicator
+import cord.kasane.studio.compat.DropdownMenu
+import cord.kasane.studio.compat.DropdownMenuItem
+import cord.kasane.studio.compat.FilledTonalButton
+import cord.kasane.studio.compat.OutlinedIconButton
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.OutlinedButton
+import cord.kasane.studio.compat.OutlinedTextField
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Tab
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
+import cord.kasane.studio.compat.TextField
+import cord.kasane.studio.compat.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -378,10 +378,10 @@ fun SearchScreen(
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = LegacyTheme.shapes.medium,
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
@@ -427,12 +427,12 @@ fun SearchScreen(
                 ) {
                     item(key = "starter-chips") {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = MaterialTheme.shapes.large,
+                            color = LegacyTheme.colorScheme.surfaceContainerLow,
+                            shape = LegacyTheme.shapes.large,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp, vertical = 8.dp)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                                .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
                         ) {
                             Column(
                                 Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
@@ -445,18 +445,18 @@ fun SearchScreen(
                                     Icon(
                                         KasaneIcons.Search,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = LegacyTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp),
                                     )
                                     Column {
                                         Text(
                                             "Explore YouTube Music",
-                                            style = MaterialTheme.typography.titleMedium,
+                                            style = LegacyTheme.typography.titleMedium,
                                         )
                                         Text(
                                             "Type an artist, song, or album above — or jump into a mood below.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = LegacyTheme.typography.bodySmall,
+                                            color = LegacyTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -479,7 +479,7 @@ fun SearchScreen(
                         item(key = "recent-header") {
                             Text(
                                 "Recently played",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = LegacyTheme.typography.titleMedium,
                                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
                             )
                         }
@@ -605,7 +605,7 @@ fun SearchScreen(
 @Composable
 private fun LoadMoreButton(loading: Boolean, onClick: () -> Unit) {
     Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        OutlinedButton(onClick = onClick, enabled = !loading, shape = MaterialTheme.shapes.small) {
+        OutlinedButton(onClick = onClick, enabled = !loading, shape = LegacyTheme.shapes.small) {
             Text(if (loading) "Loading…" else "Load more")
         }
     }
@@ -642,25 +642,25 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.small)
-                .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+                .clip(LegacyTheme.shapes.small)
+                .background(if (hovered) LegacyTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
                 .hoverable(hover)
                 .clickable { actions.open(item) }
                 .padding(start = 12.dp, end = if (entries.isNotEmpty()) 6.dp else 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
-                LikedSongsArtwork(Modifier.size(52.dp), MaterialTheme.shapes.small)
+                LikedSongsArtwork(Modifier.size(52.dp), LegacyTheme.shapes.small)
             } else {
-                Artwork(item.artwork, 52.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else MaterialTheme.shapes.small)
+                Artwork(item.artwork, 52.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else LegacyTheme.shapes.small)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     item.displaySubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LegacyTheme.typography.bodySmall,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -668,12 +668,12 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             if (entries.isNotEmpty()) {
                 Box {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
-                        Icon(KasaneIcons.MoreVert, "More options for ${item.title}", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(KasaneIcons.MoreVert, "More options for ${item.title}", Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
                     }
                     TrackDropdownMenu(entries = entries, expanded = menuOpen, onDismiss = { menuOpen = false })
                 }
             } else {
-                Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -781,19 +781,19 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { pick("files") }, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Files") }
-            FilledTonalButton(onClick = { pick("folder") }, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Folder") }
-            FilledTonalButton(onClick = { pick("zip") }, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Zip archive") }
+            FilledTonalButton(onClick = { pick("files") }, enabled = !busy, shape = LegacyTheme.shapes.small) { Text("Files") }
+            FilledTonalButton(onClick = { pick("folder") }, enabled = !busy, shape = LegacyTheme.shapes.small) { Text("Folder") }
+            FilledTonalButton(onClick = { pick("zip") }, enabled = !busy, shape = LegacyTheme.shapes.small) { Text("Zip archive") }
         }
         summary?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(it, style = LegacyTheme.typography.bodySmall,
+                color = LegacyTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp))
         }
         when {
             tracks.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No local music yet — import files, a folder or a zip archive.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant)
             }
             else -> {
                 val q = filterQuery.trim()
@@ -861,8 +861,8 @@ private fun HistoryTab(
                 item(key = "day|${section.label}") {
                     Text(
                         section.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = LegacyTheme.typography.labelLarge,
+                        color = LegacyTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     )
                 }
@@ -917,21 +917,21 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(if (hovered) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+            .clip(LegacyTheme.shapes.small)
+            .background(if (hovered) LegacyTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
             .hoverable(hover)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(artwork, 44.dp, MaterialTheme.shapes.small)
+        Artwork(artwork, 44.dp, LegacyTheme.shapes.small)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) Text(subtitle, style = LegacyTheme.typography.bodySmall,
+                color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1146,27 +1146,27 @@ private fun BrowseContent(
                     ) {
                         OutlinedButton(
                             onClick = { bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." } },
-                            shape = MaterialTheme.shapes.small,
+                            shape = LegacyTheme.shapes.small,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.weight(1f).height(36.dp),
                         ) {
                             Icon(KasaneIcons.Download, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Save offline", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Save offline", style = LegacyTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
                                     onDismissRequest = { sortMenu = false },
-                                    shape = MaterialTheme.shapes.medium,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = LegacyTheme.shapes.medium,
+                                    containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
                                 ) {
                                     listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
                                         DropdownMenuItem(
@@ -1179,7 +1179,7 @@ private fun BrowseContent(
                         }
                         Box {
                             IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1195,7 +1195,7 @@ private fun BrowseContent(
                     if (tracks.isNotEmpty()) {
                         Button(
                             onClick = { actions.playList(displayedTracks) },
-                            shape = MaterialTheme.shapes.small,
+                            shape = LegacyTheme.shapes.small,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
                         ) {
@@ -1206,7 +1206,7 @@ private fun BrowseContent(
                         OutlinedIconButton(
                             colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
                             onClick = { actions.playList(displayedTracks, shuffle = true) },
-                            shape = MaterialTheme.shapes.small,
+                            shape = LegacyTheme.shapes.small,
                             modifier = Modifier.size(38.dp),
                         ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(18.dp)) }
                     }
@@ -1214,7 +1214,7 @@ private fun BrowseContent(
                         FilledTonalButton(
                             colors = kasaneSecondaryButtonColors(), border = kasaneSecondaryBorder(),
                             onClick = { actions.startRadio(radioSeed) },
-                            shape = MaterialTheme.shapes.small,
+                            shape = LegacyTheme.shapes.small,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(38.dp),
                         ) {
@@ -1226,18 +1226,18 @@ private fun BrowseContent(
                     Spacer(Modifier.weight(1f))
                     if (tracks.isNotEmpty()) {
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant)
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurfaceVariant)
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
                                     onDismissRequest = { sortMenu = false },
-                                    shape = MaterialTheme.shapes.medium,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = LegacyTheme.shapes.medium,
+                                    containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
                                 ) {
                                     listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
                                         DropdownMenuItem(
@@ -1250,7 +1250,7 @@ private fun BrowseContent(
                         }
                         Box {
                             IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1268,14 +1268,14 @@ private fun BrowseContent(
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.small,
+                    shape = LegacyTheme.shapes.small,
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
                 )
             }
             bulkStatus?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -1285,27 +1285,27 @@ private fun BrowseContent(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 firstPage.title.ifBlank { item.title },
-                style = MaterialTheme.typography.headlineMedium,
+                style = LegacyTheme.typography.headlineMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (firstPage.creators.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     firstPage.creators.forEachIndexed { idx, creator ->
-                        if (idx > 0) Text("·", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (idx > 0) Text("·", style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant)
                         val link = creator.browseId?.let { CatalogItem(it, CatalogKind.ARTIST, creator.name, artwork = creator.avatar) }
                         val creatorHover = remember { MutableInteractionSource() }
                         val creatorHovered by creatorHover.collectIsHoveredAsState()
                         Text(
                             creator.name,
-                            style = MaterialTheme.typography.titleSmall.copy(
+                            style = LegacyTheme.typography.titleSmall.copy(
                                 textDecoration = if (link != null && creatorHovered) androidx.compose.ui.text.style.TextDecoration.Underline else null,
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = LegacyTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = if (link != null) {
-                                Modifier.clip(MaterialTheme.shapes.extraSmall).hoverable(creatorHover)
+                                Modifier.clip(LegacyTheme.shapes.extraSmall).hoverable(creatorHover)
                                     .pointerHoverIcon(androidx.compose.ui.input.pointer.PointerIcon.Hand)
                                     .clickable { actions.open(link) }
                             } else Modifier,
@@ -1313,21 +1313,21 @@ private fun BrowseContent(
                     }
                 }
             } else if (firstPage.subtitle.isNotBlank()) {
-                Text(firstPage.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(firstPage.subtitle, style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant)
             }
             val facts = listOf(firstPage.stats, firstPage.listeners).filter(String::isNotBlank).joinToString(" · ")
             if (facts.isNotBlank()) {
-                Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(facts, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
             }
             if (firstPage.description.isNotBlank()) {
                 var expanded by remember { mutableStateOf(false) }
                 var expandable by remember { mutableStateOf(false) }
                 Text(
                     firstPage.description,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = LegacyTheme.typography.bodySmall,
                     maxLines = if (expanded) Int.MAX_VALUE else 3,
                     overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant,
                     onTextLayout = { if (!expanded) expandable = it.hasVisualOverflow },
                     modifier = Modifier.padding(top = 4.dp).widthIn(max = 560.dp),
                 )
@@ -1349,12 +1349,12 @@ private fun BrowseContent(
             val artSize = (paneWidth - 68.dp).coerceIn(176.dp, 220.dp)
             Row(Modifier.fillMaxSize()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.large,
+                    color = LegacyTheme.colorScheme.surfaceContainerLow,
+                    shape = LegacyTheme.shapes.large,
                     modifier = Modifier
                         .width(paneWidth)
                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                        .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
                 ) {
                     Column(
                         Modifier
@@ -1363,8 +1363,8 @@ private fun BrowseContent(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        if (likedPlaceholder) LikedSongsArtwork(Modifier.size(artSize), MaterialTheme.shapes.large)
-                        else Artwork(firstPage.artwork ?: item.artwork, artSize, if (artist) CircleShape else MaterialTheme.shapes.large)
+                        if (likedPlaceholder) LikedSongsArtwork(Modifier.size(artSize), LegacyTheme.shapes.large)
+                        else Artwork(firstPage.artwork ?: item.artwork, artSize, if (artist) CircleShape else LegacyTheme.shapes.large)
                         metadataBlock()
                         HeaderActions(stacked = true)
                     }
@@ -1399,12 +1399,12 @@ private fun BrowseContent(
             val compactTile = maxWidth < 520.dp
             Column(Modifier.fillMaxSize()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.large,
+                    color = LegacyTheme.colorScheme.surfaceContainerLow,
+                    shape = LegacyTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = if (compactTile) 10.dp else 20.dp, vertical = if (shortTile) 4.dp else 8.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                        .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
                 ) {
                     if (shortTile) {
                         // Ultra-compact single-row pinned bar on short tiles (<420dp) so track list stays scrollable
@@ -1413,18 +1413,18 @@ private fun BrowseContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(44.dp), MaterialTheme.shapes.small)
-                            else Artwork(firstPage.artwork ?: item.artwork, 44.dp, if (artist) CircleShape else MaterialTheme.shapes.small)
+                            if (likedPlaceholder) LikedSongsArtwork(Modifier.size(44.dp), LegacyTheme.shapes.small)
+                            else Artwork(firstPage.artwork ?: item.artwork, 44.dp, if (artist) CircleShape else LegacyTheme.shapes.small)
                             Column(Modifier.weight(1f)) {
-                                Text(firstPage.title.ifBlank { item.title }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(firstPage.title.ifBlank { item.title }, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (firstPage.subtitle.isNotBlank()) {
-                                    Text(firstPage.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(firstPage.subtitle, style = LegacyTheme.typography.labelSmall, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             if (tracks.isNotEmpty()) {
                                 Button(
                                     onClick = { actions.playList(displayedTracks) },
-                                    shape = MaterialTheme.shapes.small,
+                                    shape = LegacyTheme.shapes.small,
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier.height(32.dp),
                                 ) {
@@ -1435,7 +1435,7 @@ private fun BrowseContent(
                                 OutlinedIconButton(
                                     colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
                                     onClick = { actions.playList(displayedTracks, shuffle = true) },
-                                    shape = MaterialTheme.shapes.small,
+                                    shape = LegacyTheme.shapes.small,
                                     modifier = Modifier.size(32.dp),
                                 ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(16.dp)) }
                             }
@@ -1444,8 +1444,8 @@ private fun BrowseContent(
                         val coverSz = if (compactTile) 76.dp else 104.dp
                         Column(Modifier.padding(if (compactTile) 12.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (likedPlaceholder) LikedSongsArtwork(Modifier.size(coverSz), MaterialTheme.shapes.medium)
-                                else Artwork(firstPage.artwork ?: item.artwork, coverSz, if (artist) CircleShape else MaterialTheme.shapes.medium)
+                                if (likedPlaceholder) LikedSongsArtwork(Modifier.size(coverSz), LegacyTheme.shapes.medium)
+                                else Artwork(firstPage.artwork ?: item.artwork, coverSz, if (artist) CircleShape else LegacyTheme.shapes.medium)
                                 Box(Modifier.weight(1f)) { metadataBlock() }
                             }
                             HeaderActions(stacked = compactTile)
@@ -1506,15 +1506,15 @@ private fun BrowseContent(
                     if (options.isEmpty()) item {
                         Text(
                             "No editable playlists were returned.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = LegacyTheme.typography.bodyMedium,
+                            color = LegacyTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     items(options, key = { it.id }) { destination ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
+                                .clip(LegacyTheme.shapes.small)
                                 .clickable(enabled = !destination.alreadyAdded) {
                                     bulkPlaylist = null
                                     bulk("add") { all ->
@@ -1526,12 +1526,12 @@ private fun BrowseContent(
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Artwork(destination.artwork, 40.dp, MaterialTheme.shapes.extraSmall)
+                            Artwork(destination.artwork, 40.dp, LegacyTheme.shapes.extraSmall)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(destination.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(destination.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (destination.alreadyAdded) {
-                                    Text("Some tracks already added", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Some tracks already added", style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

@@ -6,16 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import cord.kasane.studio.compat.TopAppBar
+import cord.kasane.studio.compat.TopAppBarDefaults
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import cord.kasane.studio.compat.DropdownMenu
+import cord.kasane.studio.compat.DropdownMenuItem
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.ListItemDefaults
+import cord.kasane.studio.compat.Slider
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Switch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -33,18 +33,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ExperimentalMaterial3Api
+import cord.kasane.studio.compat.AlertDialog
+import cord.kasane.studio.compat.Button
+import cord.kasane.studio.compat.FilledTonalButton
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.ListItem
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.ModalBottomSheet
+import cord.kasane.studio.compat.OutlinedTextField
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,7 +64,6 @@ import cord.kasane.ui.components.deviceIcon
  * Spotify-Connect-style sheet: the device that is playing at the top (track and
  * volume), then every other online paired device. One tap moves playback there.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConnectSheet(
     remote: RemoteController,
@@ -83,7 +81,7 @@ fun ConnectSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-            Text("Connect", style = MaterialTheme.typography.titleLarge)
+            Text("Connect", style = LegacyTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
             val frame = current?.let(states::get)
             CurrentDeviceCard(
@@ -107,7 +105,7 @@ fun ConnectSheet(
             }
             if (online.isEmpty()) {
                 Text("No other devices are online. Open Kasane on another paired device on this network.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp))
             }
             TextButton(shape = KasaneButtonShape, onClick = { onDismiss(); onAddDevice() }) {
@@ -146,22 +144,22 @@ private fun CurrentDeviceCard(
                 (v * max).roundToInt().coerceIn(0, max), android.media.AudioManager.FLAG_SHOW_UI)
         }
     }
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    Surface(shape = RoundedCornerShape(20.dp), color = LegacyTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(name, style = LegacyTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                Icon(deviceIcon(platform), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                Icon(deviceIcon(platform), null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
             }
             val volume = if (local) localVolume else dragged ?: remoteVolume
             if (volume != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(20.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -179,8 +177,8 @@ private fun CurrentDeviceCard(
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${(volume * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge,
+                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(20.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
+                    Text("${(volume * 100).roundToInt()}%", style = LegacyTheme.typography.labelLarge,
                         modifier = Modifier.padding(start = 8.dp).width(44.dp))
                 }
             }
@@ -220,7 +218,6 @@ private fun DeviceListRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConnectDevicesScreen(
     remote: RemoteController?, enabled: Boolean, onEnabledChange: (Boolean) -> Unit,
@@ -230,7 +227,7 @@ fun ConnectDevicesScreen(
         TopAppBar(
             title = { Text("Kasane Connect") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = LegacyTheme.colorScheme.background),
         )
         val devices by (remote?.manager?.devices?.collectAsState() ?: remember { mutableStateOf(emptyList<ConnectDeviceView>()) })
         val actions = remember(remote, localName) {

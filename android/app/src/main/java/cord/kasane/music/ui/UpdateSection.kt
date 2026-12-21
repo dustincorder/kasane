@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cord.kasane.studio.compat.AlertDialog
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.ListItem
+import cord.kasane.studio.compat.ListItemDefaults
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.update.AndroidUpdates
-import cord.kasane.ui.theme.bodySmallMuted
 
 /**
  * OTA surface inside Settings → About: version/channel, a manual check row and the
@@ -33,17 +32,17 @@ fun UpdateSection(updates: AndroidUpdates) {
     val state by updates.state.collectAsState()
     Column {
         ListItem(
-            headlineContent = { Text("Version", style = MaterialTheme.typography.titleSmall) },
+            headlineContent = { Text("Version", style = LegacyTheme.typography.titleSmall) },
             supportingContent = {
                 val buildBadge = if (cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER > 0)
                     " #${cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER}" else ""
                 Text(
                     "${cord.kasane.music.BuildConfig.VERSION_NAME}$buildBadge · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
-                    style = MaterialTheme.typography.bodySmallMuted)
+                    style = LegacyTheme.typography.bodySmallMuted)
             },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         ListItem(
-            headlineContent = { Text("Check for updates", style = MaterialTheme.typography.titleSmall) },
+            headlineContent = { Text("Check for updates", style = LegacyTheme.typography.titleSmall) },
             supportingContent = { Text(when (val s = state) {
                 AndroidUpdates.State.Idle -> "GitHub releases"
                 AndroidUpdates.State.Checking -> "Checking…"
@@ -53,7 +52,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                 is AndroidUpdates.State.Downloading ->
                     if (s.totalBytes > 0) "Downloading… ${(s.doneBytes * 100 / s.totalBytes).toInt()}%" else "Downloading…"
                 is AndroidUpdates.State.ReadyToInstall -> "Ready to install: ${s.release.name}"
-            }, style = MaterialTheme.typography.bodySmallMuted) },
+            }, style = LegacyTheme.typography.bodySmallMuted) },
             trailingContent = {
                 when (val s = state) {
                     is AndroidUpdates.State.Downloading ->
@@ -85,7 +84,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                 }
                 if (available.asset == null)
                     Text("No Android package attached to this release.",
-                        style = MaterialTheme.typography.bodySmallMuted)
+                        style = LegacyTheme.typography.bodySmallMuted)
                 TextButton(shape = KasaneButtonShape, onClick = { runCatching { uriHandler.openUri(available.release.htmlUrl) } }) { Text("View on GitHub") }
             }
         },

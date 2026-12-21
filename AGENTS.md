@@ -62,8 +62,8 @@ Kasane targets modest hardware (a 2018 tablet, a 4-core laptop) and battery use.
 Normative documents: `docs/UX_GUIDELINES.md`, `docs/SCREEN_SPEC.md`, `docs/design-system.md`. Read them before any UI change.
 
 - The design system is **Kasane Studio 2.0** (`docs/design-system.md`, approved 2026-12-21), built on Compose Foundation
-  without Material 3. Migration is staged (`docs/STUDIO_2_MIGRATION.md`): until a screen is migrated keep its current
-  components, but **do not add new Material 3 usage or new screens in the old style**. Use tokens, shape and motion from
+  without Material 3. Migration is staged (`docs/STUDIO_2_MIGRATION.md`): Material 3 no longer exists in the code. Screens not yet redesigned run on
+  the transitional `cord.kasane.studio.compat` layer; **new screens use the Studio components, never the compat layer**. Use tokens, shape and motion from
   the theme; do not hard-code colors, sizes or durations.
 - Layouts must adapt to phone, tablet, desktop and TV (including tiling resize); each form factor has its own composition,
   a phone layout is never stretched. Touch targets are at least 48 dp; desktop panels, keyboard and TV focus follow the

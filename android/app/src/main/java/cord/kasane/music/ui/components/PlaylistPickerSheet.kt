@@ -6,7 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.StateFlow
 val LocalPlaylistPicker = staticCompositionLocalOf<PlaylistPicker?> { null }
 private val EmptyPickerState: StateFlow<PlaylistPickerState> = MutableStateFlow(PlaylistPickerState())
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistPickerHost() {
     val picker = LocalPlaylistPicker.current
@@ -34,7 +33,7 @@ fun PlaylistPickerHost() {
     LaunchedEffect(picker) { picker?.messages?.collect { notice(it) } }
     if (state.visible && picker != null) {
         ModalBottomSheet(onDismissRequest = picker::dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow, contentColor = MaterialTheme.colorScheme.onSurface) {
+            containerColor = LegacyTheme.colorScheme.surfaceContainerLow, contentColor = LegacyTheme.colorScheme.onSurface) {
             // Material3's modal handles system insets. Do not double-pad navigation bars.
             PlaylistPickerContent(state, picker::dismiss, picker::refresh, picker::add)
         }
@@ -45,24 +44,24 @@ fun PlaylistPickerHost() {
 fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRefresh: () -> Unit, onAdd: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(max = 540.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Add to playlist", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Add to playlist", style = LegacyTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             IconButton(onClick = onClose) { Icon(KasaneIcons.Close, "Close playlist picker") }
         }
         state.track?.let { track ->
-            Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge,
+            Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = LegacyTheme.typography.bodyLarge,
                 modifier = Modifier.padding(horizontal = 20.dp))
-            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMediumMuted, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
+            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = LegacyTheme.colorScheme.onSurfaceVariant,
+                style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)
+        HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LegacyTheme.colorScheme.primary)
         state.error?.let { message ->
-            Text(message, style = MaterialTheme.typography.bodyMediumMuted, color = MaterialTheme.colorScheme.error,
+            Text(message, style = LegacyTheme.typography.bodyMediumMuted, color = LegacyTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         }
         if (!state.loading && state.error == null && state.options.isEmpty()) {
             Text("No editable playlists were returned. Create a playlist in YouTube Music, then refresh this list.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMediumMuted, modifier = Modifier.padding(20.dp))
+                color = LegacyTheme.colorScheme.onSurfaceVariant, style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(20.dp))
         }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
             items(state.options, key = { it.id }) { playlist ->
@@ -72,26 +71,26 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
                     .heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (playlist.artwork != null) TrackArtwork(playlist.artwork, Modifier.size(44.dp))
-                    else Icon(KasaneIcons.PlaylistPlay, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp))
+                    else Icon(KasaneIcons.PlaylistPlay, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(playlist.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis, color = if (playlist.alreadyAdded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        Text(playlist.title, style = LegacyTheme.typography.bodyLarge, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, color = if (playlist.alreadyAdded) LegacyTheme.colorScheme.onSurfaceVariant else LegacyTheme.colorScheme.onSurface)
                         Text(when {
                             busy -> "Adding…"
                             playlist.alreadyAdded -> "Already added"
                             playlist.privacy == "PRIVATE" -> "Private · YouTube Music"
                             playlist.privacy == "UNLISTED" -> "Unlisted · YouTube Music"
                             else -> "YouTube Music"
-                        }, style = MaterialTheme.typography.labelMediumMuted, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }, style = LegacyTheme.typography.labelMediumMuted, color = LegacyTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                    else if (playlist.alreadyAdded) Icon(KasaneIcons.Check, "Already in playlist", tint = MaterialTheme.colorScheme.primary)
+                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = LegacyTheme.colorScheme.primary, strokeWidth = 2.dp)
+                    else if (playlist.alreadyAdded) Icon(KasaneIcons.Check, "Already in playlist", tint = LegacyTheme.colorScheme.primary)
                 }
             }
         }
         TextButton(shape = KasaneButtonShape, onClick = onRefresh, enabled = !state.loading && state.pendingPlaylist == null,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).heightIn(min = 48.dp)) {
-            Text(if (state.loading) "Loading playlists…" else "Refresh playlists", color = if (state.loading || state.pendingPlaylist != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+            Text(if (state.loading) "Loading playlists…" else "Refresh playlists", color = if (state.loading || state.pendingPlaylist != null) LegacyTheme.colorScheme.onSurfaceVariant else LegacyTheme.colorScheme.primary)
         }
     }
 }
@@ -100,7 +99,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
 @Composable
 fun PlaylistPickerPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
             PlaylistPickerContent(PlaylistPickerState(visible = true,
                 track = Track("preview0001", "A track title with enough words to wrap naturally", "Preview artist"),
                 options = listOf(
@@ -115,7 +114,7 @@ fun PlaylistPickerPreview() {
 @Composable
 fun PlaylistPickerErrorPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
             PlaylistPickerContent(PlaylistPickerState(visible = true, track = Track("preview0001", "Track title", "Preview artist"),
                 error = "Could not confirm the addition. Refresh the list before trying again.", refreshRequired = true), {}, {}, {})
         }
@@ -126,7 +125,7 @@ fun PlaylistPickerErrorPreview() {
 @Composable
 fun PlaylistPickerLoadingPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
             PlaylistPickerContent(PlaylistPickerState(visible = true, loading = true,
                 track = Track("preview0001", "A track", "Preview artist")), {}, {}, {})
         }

@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +47,7 @@ fun BackgroundWorkContent(
     pauseHint: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val a = state.analysis
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -62,7 +62,7 @@ fun BackgroundWorkContent(
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Music analysis", style = MaterialTheme.typography.titleSmall)
+                        Text("Music analysis", style = LegacyTheme.typography.titleSmall)
                         val countLine = buildString {
                             append("${a.completed} of ${a.total} tracks")
                             if (a.failed > 0) append(" · ${a.failed} skipped")
@@ -70,7 +70,7 @@ fun BackgroundWorkContent(
                         }
                         Text(
                             text = countLine,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = LegacyTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant,
                         )
                         val activeDetail = when {
@@ -82,7 +82,7 @@ fun BackgroundWorkContent(
                         if (activeDetail != null) {
                             Text(
                                 text = activeDetail,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = LegacyTheme.typography.labelMedium,
                                 color = if (a.paused || a.currentTrackLabel() == null) colors.onSurfaceVariant else colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -119,7 +119,7 @@ fun BackgroundWorkContent(
 
         if (state.downloads.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Saving for offline", style = MaterialTheme.typography.titleSmall)
+                Text("Saving for offline", style = LegacyTheme.typography.titleSmall)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.downloads.take(8).forEach { d ->
                         val frac = d.fraction
@@ -140,7 +140,7 @@ fun BackgroundWorkContent(
                                     text = label,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = LegacyTheme.typography.bodySmall,
                                 )
                                 if (frac != null) {
                                     LinearProgressIndicator(
@@ -161,7 +161,7 @@ fun BackgroundWorkContent(
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     "${(it * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = LegacyTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant,
                                 )
                             }
@@ -174,7 +174,7 @@ fun BackgroundWorkContent(
         if (!a.active && state.downloads.isEmpty()) {
             Text(
                 "All background tasks finished.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = LegacyTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp),
             )

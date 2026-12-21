@@ -2,7 +2,7 @@ package cord.kasane.ui.screens
 
 import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import cord.kasane.music.audio.SavedEqualizerPreset
 import cord.kasane.music.audio.EqualizerPresets
@@ -37,7 +37,7 @@ fun EqualizerSection(
     if (saveDialog) AlertDialog(onDismissRequest = { saveDialog = false }, title = { Text("Save preset") },
         text = { Column {
             OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null }, label = { Text("Name") }, singleLine = true)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            error?.let { Text(it, color = LegacyTheme.colorScheme.error) }
         } }, confirmButton = { TextButton(shape = KasaneButtonShape, onClick = {
             runCatching {
                 require(presets.none { it.name.equals(name.trim(), true) }) { "This name is already in use." }
@@ -64,7 +64,7 @@ fun EqualizerSection(
                 }
             }
             if (presets.isNotEmpty()) {
-                Text("Your presets", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text("Your presets", style = LegacyTheme.typography.titleSmall, color = LegacyTheme.colorScheme.onSurface)
                 presets.forEach { preset ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(shape = KasaneButtonShape, onClick = { onChange(preset.settings.copy(enabled = true)) }, modifier = Modifier.weight(1f)) { Text(preset.name) }
@@ -77,8 +77,8 @@ fun EqualizerSection(
                 Column {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("${s.bandsDb[index].roundToInt()} dB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(label, style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurface)
+                        Text("${s.bandsDb[index].roundToInt()} dB", style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                     }
                     KasaneSlider(value = s.bandsDb[index], onValueChange = { value ->
                         onChange(s.copy(bandsDb = s.bandsDb.mapIndexed { i, old -> if (i == index) value else old }))
@@ -87,7 +87,7 @@ fun EqualizerSection(
                 }
             }
             Text("Headroom is adjusted automatically when bands are boosted.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(shape = KasaneButtonShape, onClick = { onChange(EqualizerSettings(enabled = true)) }) { Text("Reset") }
                 if (onPresetsChange != null) TextButton(shape = KasaneButtonShape, onClick = { name = ""; error = null; saveDialog = true }) { Text("Save preset") }
@@ -95,6 +95,6 @@ fun EqualizerSection(
             }
         }
         if (onImport != null) TextButton(shape = KasaneButtonShape, onClick = onImport) { Text("Import presets") }
-        message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        message?.let { Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant) }
     }
 }

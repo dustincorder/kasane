@@ -1,6 +1,6 @@
 package cord.kasane.music
 
-import androidx.compose.material3.Surface
+import cord.kasane.studio.compat.Surface
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.runtime.getValue

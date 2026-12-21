@@ -16,10 +16,8 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":ui"))
     implementation(compose.desktop.currentOs)
-    implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
     implementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
-    implementation("com.materialkolor:material-kolor:2.1.1")
     implementation("org.jmdns:jmdns:3.5.9")
     // MPRIS2 (media keys/headset controls) over the session D-Bus; native-unixsocket uses JNA,
     // already a dependency for the WebKitGTK verifier.

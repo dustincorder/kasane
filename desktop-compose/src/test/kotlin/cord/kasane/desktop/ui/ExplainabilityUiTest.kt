@@ -2,8 +2,8 @@ package cord.kasane.desktop.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -144,7 +144,7 @@ class ExplainabilityUiTest {
         )
         val bgScene = ImageComposeScene(680, 480, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) {
                     BackgroundWorkDialog(bgState, onDismiss = {})
                 }
             }
@@ -173,7 +173,7 @@ class ExplainabilityUiTest {
         )
         val expScene = ImageComposeScene(680, 500, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         QueueTransitionExplainDialog(
                             info = analyzed,
@@ -202,7 +202,7 @@ class ExplainabilityUiTest {
         )
         val pendingScene = ImageComposeScene(680, 440, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         QueueTransitionExplainDialog(
                             info = pending,

@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,7 +46,7 @@ fun KasaneSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val trackColor by animateColorAsState(
         targetValue = if (checked) colors.primary else colors.surfaceContainerHighest,
@@ -110,7 +110,7 @@ fun KasaneSettingsSwitch(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
@@ -137,13 +137,13 @@ fun KasaneSettingsSwitch(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = LegacyTheme.typography.titleSmall,
                 color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
             )
             if (summary.isNotBlank()) {
                 Text(
                     text = summary,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = LegacyTheme.typography.bodySmall,
                     color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.38f),
                 )
             }

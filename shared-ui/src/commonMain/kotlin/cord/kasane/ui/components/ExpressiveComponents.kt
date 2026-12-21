@@ -17,17 +17,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.Button
+import cord.kasane.studio.compat.ButtonDefaults
+import cord.kasane.studio.compat.CircularProgressIndicator
+import cord.kasane.studio.compat.FilledIconButton
+import cord.kasane.studio.compat.FilledTonalButton
+import cord.kasane.studio.compat.FilledTonalIconButton
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButtonDefaults
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -48,8 +48,8 @@ fun KasaneLoadingIndicator(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     contained: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.primary,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    color: Color = LegacyTheme.colorScheme.primary,
+    containerColor: Color = LegacyTheme.colorScheme.surfaceContainerHigh,
 ) {
     if (contained) {
         Box(
@@ -57,7 +57,7 @@ fun KasaneLoadingIndicator(
                 .size(size)
                 .clip(RoundedCornerShape(8.dp))
                 .background(containerColor)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
+                .border(1.dp, LegacyTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
             CircularProgressIndicator(
@@ -84,8 +84,8 @@ fun KasaneLoadingIndicator(
 fun KasaneWavyProgressIndicator(
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
-    color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    color: Color = LegacyTheme.colorScheme.primary,
+    trackColor: Color = LegacyTheme.colorScheme.surfaceContainerHighest,
     wavelength: Dp = 24.dp,
 ) {
     if (progress != null) {
@@ -134,8 +134,8 @@ fun KasaneMorphPlayButton(
         enabled = enabled,
         shape = shape,
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = LegacyTheme.colorScheme.primary,
+            contentColor = LegacyTheme.colorScheme.onPrimary,
         ),
         interactionSource = interaction,
         modifier = modifier
@@ -146,7 +146,7 @@ fun KasaneMorphPlayButton(
             KasaneLoadingIndicator(
                 size = size * 0.48f,
                 contained = false,
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = LegacyTheme.colorScheme.onPrimary,
             )
         } else {
             Icon(
@@ -219,8 +219,8 @@ fun KasaneConnectedCollectionActions(
                 interactionSource = src,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = LegacyTheme.colorScheme.primary,
+                    contentColor = LegacyTheme.colorScheme.onPrimary,
                 ),
                 modifier = (if (expandPrimary) Modifier.weight(1f) else Modifier)
                     .height(height)
@@ -228,7 +228,7 @@ fun KasaneConnectedCollectionActions(
             ) {
                 Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Play", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                Text("Play", style = LegacyTheme.typography.labelLarge, maxLines = 1, softWrap = false)
             }
         }
         if (onShuffle != null) {
@@ -238,14 +238,14 @@ fun KasaneConnectedCollectionActions(
             FilledTonalIconButton(
                 onClick = onShuffle,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = LegacyTheme.colorScheme.onSurface,
                 ),
                 shape = shape,
                 interactionSource = src,
                 modifier = Modifier
                     .size(height)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, shape)
                     .expressivePress(src, 0.94f),
             ) {
                 Icon(
@@ -267,12 +267,12 @@ fun KasaneConnectedCollectionActions(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                 modifier = (if (onPlay == null && expandPrimary) Modifier.weight(1f) else Modifier)
                     .height(height)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, shape)
                     .expressivePress(src, 0.96f),
             ) {
                 Icon(radioIcon, null, Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(radioLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                Text(radioLabel, style = LegacyTheme.typography.labelLarge, maxLines = 1, softWrap = false)
             }
         }
     }

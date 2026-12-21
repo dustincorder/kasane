@@ -6,7 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,8 +140,8 @@ private fun ColumnScope.WelcomeStepActions(
                         cord.kasane.music.auth.SignInPhase.VALIDATING -> "Checking your YouTube Music account…"
                         else -> "Finish sign-in in the YouTube Music window…"
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LegacyTheme.typography.bodySmall,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
@@ -163,7 +163,7 @@ private fun ColumnScope.WelcomeStepActions(
                 }
                 Text(
                     "You can connect or switch accounts anytime in Profile.",
-                    style = MaterialTheme.typography.bodySmallMuted,
+                    style = LegacyTheme.typography.bodySmallMuted,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }

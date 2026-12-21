@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.ui.components.KasaneButton as Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cord.kasane.studio.compat.FilledTonalButton
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,7 +36,6 @@ import cord.kasane.ui.components.KasaneBrandSplash
 import cord.kasane.ui.components.KasaneChoiceChip
 import cord.kasane.ui.components.KasaneOnboardingScaffold
 import cord.kasane.ui.components.KasaneOnboardingToggle
-import cord.kasane.ui.theme.bodySmallMuted
 
 /**
  * First-run flow: welcome (sign-in or guest, paired with channel-matched Kasane Teto art) →
@@ -137,8 +136,8 @@ private fun ColumnScope.WelcomeActions(
                         cord.kasane.music.auth.SignInPhase.VALIDATING -> "Checking your YouTube Music account…"
                         else -> "Finish sign-in in the YouTube Music window…"
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LegacyTheme.typography.bodySmall,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 TextButton(shape = KasaneButtonShape, onClick = onCancelSignIn, modifier = Modifier.padding(top = 4.dp)) {
@@ -163,14 +162,14 @@ private fun ColumnScope.WelcomeActions(
                 }
                 Text(
                     "You can connect or switch accounts anytime in Profile.",
-                    style = MaterialTheme.typography.bodySmallMuted,
+                    style = LegacyTheme.typography.bodySmallMuted,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 if (state is AccountState.Unavailable) {
                     Text(
                         state.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        style = LegacyTheme.typography.bodySmall,
+                        color = LegacyTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }

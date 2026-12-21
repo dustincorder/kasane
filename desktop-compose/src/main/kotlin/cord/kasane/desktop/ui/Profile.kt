@@ -21,21 +21,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.ui.components.KasaneButton as Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cord.kasane.studio.compat.CircularProgressIndicator
+import cord.kasane.studio.compat.DropdownMenu
+import cord.kasane.studio.compat.DropdownMenuItem
+import cord.kasane.studio.compat.FilledTonalButton
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.ListItem
+import cord.kasane.studio.compat.ListItemDefaults
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.MenuDefaults
+import cord.kasane.studio.compat.OutlinedButton
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,9 +65,9 @@ internal fun AccountAvatar(state: AccountState, size: Dp, selected: Boolean = fa
 
 @Composable
 private fun ProfileMenuItem(label: String, icon: ImageVector, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     DropdownMenuItem(
-        text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+        text = { Text(label, style = LegacyTheme.typography.bodyMedium) },
         leadingIcon = {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -113,8 +113,8 @@ fun ProfileMenu(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { open = false },
-            shape = MaterialTheme.shapes.medium,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = LegacyTheme.shapes.medium,
+            containerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
             modifier = Modifier.width(252.dp),
         ) {
@@ -134,25 +134,25 @@ fun ProfileMenu(
                 Column(Modifier.weight(1f)) {
                     Text(
                         name,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = LegacyTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = LegacyTheme.typography.bodySmall,
+                        color = LegacyTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = LegacyTheme.colorScheme.outlineVariant)
             ProfileMenuItem("Account", KasaneIcons.AccountCircle) { open = false; onAccount() }
             ProfileMenuItem("History", KasaneIcons.History) { open = false; onHistory() }
             ProfileMenuItem("Downloads", KasaneIcons.Download) { open = false; onDownloads() }
             if (app.connect != null) ProfileMenuItem("Kasane Connect", KasaneIcons.Devices) { open = false; onConnect() }
-            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = LegacyTheme.colorScheme.outlineVariant)
             ProfileMenuItem("Settings", KasaneIcons.Settings) { open = false; onSettings() }
         }
     }
@@ -183,7 +183,7 @@ fun ProfileScreen(
             } else {
                 Spacer(Modifier.width(12.dp))
             }
-            Text("Account", style = MaterialTheme.typography.headlineSmall)
+            Text("Account", style = LegacyTheme.typography.headlineSmall)
         }
 
         Column(
@@ -191,11 +191,11 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.large,
+                color = LegacyTheme.colorScheme.surfaceContainerLow,
+                shape = LegacyTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
             ) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +205,7 @@ fun ProfileScreen(
                             Text(
                                 (state as? AccountState.SignedIn)?.identity?.name
                                     ?: if (app.account.session() != null) "Account" else "Listening as a guest",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = LegacyTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -221,9 +221,9 @@ fun ProfileScreen(
                             }
                             Text(
                                 detail,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (state is AccountState.Expired) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = LegacyTheme.typography.bodyMedium,
+                                color = if (state is AccountState.Expired) LegacyTheme.colorScheme.error
+                                else LegacyTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -231,22 +231,22 @@ fun ProfileScreen(
                     when (state) {
                         AccountState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Verifying session…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Verifying session…", style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                         }
                         AccountState.SigningIn -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             TextButton(shape = KasaneButtonShape, onClick = app.account::cancelSignIn) { Text("Cancel") }
                         }
                         is AccountState.SignedIn -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilledTonalButton(onClick = { app.account.signIn() }, shape = MaterialTheme.shapes.small) {
+                            FilledTonalButton(onClick = { app.account.signIn() }, shape = LegacyTheme.shapes.small) {
                                 Text("Switch account")
                             }
-                            OutlinedButton(onClick = { app.scope.launch { app.account.signOut() } }, shape = MaterialTheme.shapes.small) {
+                            OutlinedButton(onClick = { app.scope.launch { app.account.signOut() } }, shape = LegacyTheme.shapes.small) {
                                 Text("Sign out")
                             }
                         }
                         else -> Row {
-                            Button(onClick = { app.account.signIn() }, shape = MaterialTheme.shapes.small) {
+                            Button(onClick = { app.account.signIn() }, shape = LegacyTheme.shapes.small) {
                                 Text(if (state is AccountState.Expired) "Sign in again" else "Sign in to YouTube Music")
                             }
                         }
@@ -271,18 +271,18 @@ fun ProfileScreen(
             }
             if (quickRows.isNotEmpty()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = MaterialTheme.shapes.large,
+                    color = LegacyTheme.colorScheme.surfaceContainerLow,
+                    shape = LegacyTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                        .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
                 ) {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         quickRows.forEachIndexed { idx, (title, supporting, iconAndAction) ->
                             if (idx > 0) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    color = LegacyTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                 )
                             }
                             ProfileQuickRow(title, supporting, iconAndAction.first, iconAndAction.second)
@@ -298,12 +298,12 @@ fun ProfileScreen(
 @Composable
 private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        supportingContent = { Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        headlineContent = { Text(title, style = LegacyTheme.typography.titleSmall) },
+        supportingContent = { Text(supporting, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant) },
         leadingContent = {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         },
-        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )

@@ -3,9 +3,9 @@ package cord.kasane.music.ui.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,12 +30,12 @@ fun TrackCard(track: Track, width: Dp, onClick: () -> Unit, modifier: Modifier =
     val entries = rememberTrackMenuEntries(track, onPlay = onClick, onLocalFavorite = onLocalFavorite, localFavorite = localFavorite)
     val source = remember { MutableInteractionSource() }
     Box(modifier.width(width)) {
-        Column(Modifier.fillMaxWidth().pressScale(source).clip(MaterialTheme.shapes.medium)
+        Column(Modifier.fillMaxWidth().pressScale(source).clip(LegacyTheme.shapes.medium)
             .trackGestures(entries, "Play ${track.title}", onClick, { expanded = true }, source)) {
-            TrackArtwork(track.thumbnailUri, Modifier.size(width), shape = MaterialTheme.shapes.medium)
+            TrackArtwork(track.thumbnailUri, Modifier.size(width), shape = LegacyTheme.shapes.medium)
             Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
-            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmallMuted,
+                style = LegacyTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
+            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LegacyTheme.typography.bodySmallMuted,
                 modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 2.dp))
         }
         TrackContextMenu(track, expanded, { expanded = false }, onClick, onLocalFavorite = onLocalFavorite, localFavorite = localFavorite)

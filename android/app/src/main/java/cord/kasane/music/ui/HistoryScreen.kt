@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,13 +100,13 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryDayHeader(title: String) {
-    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Text(title, style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
 }
 
 @Composable
 private fun HistoryDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp,
+    HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant, thickness = 0.5.dp,
         modifier = Modifier.padding(horizontal = 16.dp))
 }
 
@@ -114,10 +114,10 @@ private fun HistoryDivider() {
 @Composable
 private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1) },
-        supportingContent = if (subtitle.isNotBlank()) ({ Text(subtitle, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1) }) else null,
+        headlineContent = { Text(title, style = LegacyTheme.typography.titleSmall, maxLines = 1) },
+        supportingContent = if (subtitle.isNotBlank()) ({ Text(subtitle, style = LegacyTheme.typography.bodySmallMuted, maxLines = 1) }) else null,
         leadingContent = { TrackArtwork(artwork, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp)) },
-        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $title", onClick = onClick))
 }
@@ -126,7 +126,7 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
 @Composable
 fun HistoryLocalPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LegacyTheme.colorScheme.background) {
             HistoryScreen(
                 local = listOf(
                     HistoryEntity(id = 1, kind = "mix", trackId = "seed1", title = "Mix — Midnight City", artist = "M83"),

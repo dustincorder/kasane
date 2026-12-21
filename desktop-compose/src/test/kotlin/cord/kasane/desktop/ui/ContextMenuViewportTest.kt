@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Text
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -85,11 +85,11 @@ class ContextMenuViewportTest {
             val (ax, ay) = anchor
             val scene = ImageComposeScene(w, h, Density(1f)) {
                 KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Surface(Modifier.fillMaxSize(), color = LegacyTheme.colorScheme.background) {
                         Box(Modifier.fillMaxSize()) {
                             Column(Modifier.padding(24.dp)) {
-                                Text("Home · Song mixes ($name)", style = MaterialTheme.typography.headlineSmall)
-                                Text("Anchor at (${ax.value.toInt()}, ${ay.value.toInt()}) in ${w}x${h}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Home · Song mixes ($name)", style = LegacyTheme.typography.headlineSmall)
+                                Text("Anchor at (${ax.value.toInt()}, ${ay.value.toInt()}) in ${w}x${h}", style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant)
                             }
                             Box(Modifier.offset(x = ax, y = ay).size(1.dp)) {
                                 TrackDropdownMenu(

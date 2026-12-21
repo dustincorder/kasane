@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -50,7 +50,7 @@ private object MessageDigestCompat {
 @Composable
 fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
     Column {
-        if (shelf.title.isNotBlank()) Text(shelf.title, style = MaterialTheme.typography.titleLarge,
+        if (shelf.title.isNotBlank()) Text(shelf.title, style = LegacyTheme.typography.titleLarge,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(HomeFeedPolicy.uniqueShelfItems(shelf.items), key = { "${it.kind}:${it.id}" }) { item ->
@@ -65,12 +65,12 @@ fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
                         Modifier.clickable { onOpen(item) }
                     }
                     Box {
-                        Column(Modifier.width(148.dp).clip(MaterialTheme.shapes.medium).then(gestureMod)) {
+                        Column(Modifier.width(148.dp).clip(LegacyTheme.shapes.medium).then(gestureMod)) {
                             TrackArtwork(item.artwork, Modifier.size(148.dp))
                             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                                style = LegacyTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                             Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodySmall)
+                                style = LegacyTheme.typography.bodySmall)
                         }
                         CollectionContextMenu(item, menuOpen, { menuOpen = false })
                     }
@@ -129,13 +129,13 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
         } catch (e: Exception) { error = e.message ?: "Search unavailable. Try again."
         } finally { loading = false; handledRevision = revision }
     }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TextField(query, { query = it; submitted = false }, singleLine = true, shape = MaterialTheme.shapes.medium,
+    Column(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.background)) {
+        TextField(query, { query = it; submitted = false }, singleLine = true, shape = LegacyTheme.shapes.medium,
             placeholder = { Text("Search songs, albums, artists") }, leadingIcon = { Icon(KasaneIcons.Search, null) },
             trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(KasaneIcons.Close, "Clear search") } },
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = LegacyTheme.colorScheme.surfaceContainerHigh,
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -153,13 +153,13 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             query.isBlank() && recentSearches.isEmpty() -> SearchHint("Search YouTube Music", "Songs, albums, artists, playlists and videos.")
             query.isBlank() -> {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recent searches", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text("Recent searches", style = LegacyTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     TextButton(shape = KasaneButtonShape, onClick = onClearRecent) { Text("Clear") }
                 }
                 recentSearches.forEach { recent ->
                     ListItem(
                         headlineContent = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Icon(KasaneIcons.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leadingContent = { Icon(KasaneIcons.History, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
                         trailingContent = { IconButton(onClick = { onRemoveRecent(recent) }) { Icon(KasaneIcons.Close, "Remove $recent from recent searches", Modifier.size(20.dp)) } },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() })
@@ -168,13 +168,13 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             showSuggestions -> suggestions.forEach { suggestion ->
                 ListItem(
                     headlineContent = { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Icon(KasaneIcons.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leadingContent = { Icon(KasaneIcons.Search, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() })
             }
             loading && items.isEmpty() -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             error != null -> {
-                Text(error!!, style = MaterialTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
+                Text(error!!, style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
                 TextButton(shape = KasaneButtonShape, onClick = { revision++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Retry search") }
             }
             items.isEmpty() -> SearchHint(
@@ -243,22 +243,22 @@ internal fun creditsFor(item: CatalogItem, page: CatalogPage?, owner: cord.kasan
 @Composable
 private fun CreatorLine(credits: Credits, start: Boolean, onOpen: (CatalogItem) -> Unit) {
     if (credits.generated) {
-        Text("Made by YouTube Music", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("Made by YouTube Music", style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurface)
         return
     }
     if (credits.creators.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, if (start) Alignment.Start else Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         credits.creators.forEachIndexed { index, creator ->
-            if (index > 0) Text(if (index == credits.creators.lastIndex) "&" else ",", style = MaterialTheme.typography.bodyMedium)
+            if (index > 0) Text(if (index == credits.creators.lastIndex) "&" else ",", style = LegacyTheme.typography.bodyMedium)
             val link = creator.browseId?.let { CatalogItem(it, CatalogKind.ARTIST, creator.name, artwork = creator.avatar) }
             Row(verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.heightIn(min = 36.dp).clip(MaterialTheme.shapes.small).then(
+                modifier = Modifier.heightIn(min = 36.dp).clip(LegacyTheme.shapes.small).then(
                     if (link != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open ${creator.name}") { onOpen(link) } else Modifier)
                     .padding(horizontal = 4.dp)) {
                 if (!creator.avatar.isNullOrBlank()) TrackArtwork(creator.avatar, Modifier.size(24.dp), shape = androidx.compose.foundation.shape.CircleShape).also { Spacer(Modifier.width(6.dp)) }
-                Text(creator.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface)
+                Text(creator.name, style = LegacyTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = LegacyTheme.colorScheme.onSurface)
             }
         }
     }
@@ -269,13 +269,13 @@ private fun ExpandableDescription(description: String?) {
     if (description.isNullOrBlank()) return
     var open by remember { mutableStateOf(false) }
     Column {
-        Text(description, style = MaterialTheme.typography.bodySmallMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(description, style = LegacyTheme.typography.bodySmallMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
         TextButton(shape = KasaneButtonShape, onClick = { open = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("Read more") }
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
         confirmButton = { TextButton(shape = KasaneButtonShape, onClick = { open = false }) { Text("Close") } },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(description, style = MaterialTheme.typography.bodyMedium) } })
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(description, style = LegacyTheme.typography.bodyMedium) } })
 }
 
 /** YouTube artwork URLs carry their size; a wide banner is only used when the source really is wide. */
@@ -321,15 +321,15 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
         ) {
             TrackArtwork(item.artwork, Modifier.size(52.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LegacyTheme.typography.titleSmall)
+                Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LegacyTheme.typography.bodySmall)
             }
             if (entries.isNotEmpty()) {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(KasaneIcons.MoreVert, "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(KasaneIcons.MoreVert, "More options for ${item.title}", tint = LegacyTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
             }
         }
         CollectionContextMenu(item, menuOpen, { menuOpen = false })
@@ -337,7 +337,6 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () -> Unit,
     onOpen: (CatalogItem) -> Unit, onPlay: (List<Track>, Boolean) -> Unit, onQueue: (Track) -> Unit,
     cachedCatalog: CachedCatalogRepository? = null, cacheScope: String = "guest", accountSession: AccountSession? = null,
@@ -465,16 +464,16 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
         scope.launch { loadMorePage() }
     }
     destinationPick?.let { options ->
-        ModalBottomSheet(onDismissRequest = { destinationPick = null }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        ModalBottomSheet(onDismissRequest = { destinationPick = null }, containerColor = LegacyTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
-                Text("Add all tracks to playlist", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                if (options.isEmpty()) Text("No editable playlists were returned.", style = MaterialTheme.typography.bodyMediumMuted,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                Text("Add all tracks to playlist", style = LegacyTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                if (options.isEmpty()) Text("No editable playlists were returned.", style = LegacyTheme.typography.bodyMediumMuted,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 LazyColumn {
                     items(options, key = { it.id }) { destination ->
                         ListItem(headlineContent = { Text(destination.title) },
                             leadingContent = { if (destination.artwork != null) TrackArtwork(destination.artwork, Modifier.size(44.dp))
-                                else Icon(KasaneIcons.PlaylistPlay, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp)) },
+                                else Icon(KasaneIcons.PlaylistPlay, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp).padding(8.dp)) },
                             supportingContent = if (destination.alreadyAdded) ({ Text("Some tracks already in this playlist") }) else null,
                             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                             modifier = Modifier.heightIn(min = 56.dp).clickable {
@@ -490,7 +489,6 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean, error: String?,
     loadingMore: Boolean, onBack: () -> Unit, onRetry: () -> Unit, onOpen: (CatalogItem) -> Unit,
     onPlay: (List<Track>, Boolean) -> Unit, onQueue: (Track) -> Unit,
@@ -526,7 +524,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
     // Find and re-sort are only honest over the complete collection, so the first filter loads every page.
     val filterNeedsAll = findActive || (sortable && sortMode != "default")
     LaunchedEffect(filterNeedsAll) { if (filterNeedsAll) onFilterAll() }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.background)) {
         // Back is also the system gesture (either edge), so the top button is a convenience, not the only way out.
         val listState = rememberLazyListState()
         // The header collapses into the app bar: once the hero has scrolled away its title takes the bar's place.
@@ -539,7 +537,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
         if (!bannerArtist || heroGone) Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") }
             Text(if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
-                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                style = LegacyTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "hero") {
@@ -551,7 +549,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 var sortSheet by remember { mutableStateOf(false) }
                 val artwork: @Composable (Modifier) -> Unit = { m ->
                     val art = page?.artwork ?: item.artwork
-                    val shape = if (item.kind == CatalogKind.ARTIST) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.medium
+                    val shape = if (item.kind == CatalogKind.ARTIST) androidx.compose.foundation.shape.CircleShape else LegacyTheme.shapes.medium
                     // The system liked-songs playlist ships no cover — the shared heart tile stands in.
                     if (art.isNullOrBlank() && item.id.removePrefix("VL") == "LM")
                         cord.kasane.ui.components.LikedSongsArtwork(m.aspectRatio(1f), shape)
@@ -560,14 +558,14 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 val info: @Composable (Boolean) -> Unit = { start ->
                     val align = if (start) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center
                     Column(horizontalAlignment = if (start) Alignment.Start else Alignment.CenterHorizontally) {
-                        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(title, style = LegacyTheme.typography.headlineSmall, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         CreatorLine(creditsFor(item, page, owner), start, onOpen)
                         // Type and year, then YouTube's own count and length; our own count only when YouTube sent none.
-                        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMediumMuted, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (subtitle.isNotBlank()) Text(subtitle, style = LegacyTheme.typography.bodyMediumMuted, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val stats = page?.stats.orEmpty().ifBlank {
                             if (tracks.isEmpty()) "" else plural(tracks.size, "track") + tracks.sumOf { it.durationSeconds }.let { if (it > 0) " · ${formatDuration(it)}" else "" }
                         }
-                        if (stats.isNotBlank()) Text(stats, style = MaterialTheme.typography.labelMediumMuted, textAlign = align)
+                        if (stats.isNotBlank()) Text(stats, style = LegacyTheme.typography.labelMediumMuted, textAlign = align)
                     }
                 }
                 // Playback controls span the full width: equally reachable by either thumb, and the primary action is the widest.
@@ -581,14 +579,14 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                             onRadio = if (page?.radioPlaylistId != null) onMix else null,
                             modifier = Modifier.weight(1f), height = 48.dp,
                         )
-                        OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), onClick = { more = true }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
+                        OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), onClick = { more = true }, modifier = Modifier.size(48.dp), shape = LegacyTheme.shapes.medium) {
                             Icon(KasaneIcons.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
                         }
                     }
                     bulkStatus?.let { (message, busy) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                            Text(message, style = MaterialTheme.typography.labelMediumMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(message, style = LegacyTheme.typography.labelMediumMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -602,14 +600,14 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                 Box(Modifier.fillMaxWidth().height(minOf(widthDp * 0.66f, 280.dp))) {
                                     TrackArtwork(art, Modifier.fillMaxSize(), minPixels = 1200, shape = androidx.compose.ui.graphics.RectangleShape)
                                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        0.3f to androidx.compose.ui.graphics.Color.Transparent, 1f to MaterialTheme.colorScheme.background)))
+                                        0.3f to androidx.compose.ui.graphics.Color.Transparent, 1f to LegacyTheme.colorScheme.background)))
                                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
                                         .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape)) {
                                         Icon(KasaneIcons.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White)
                                     }
                                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                                        Text(title, style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground)
-                                        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(title, style = LegacyTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, color = LegacyTheme.colorScheme.onBackground)
+                                        if (subtitle.isNotBlank()) Text(subtitle, style = LegacyTheme.typography.bodyMedium, color = LegacyTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -621,10 +619,10 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                             // Square portrait fallback: a modest rounded image beside the name, never a giant stretched circle.
                             Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TrackArtwork(art, Modifier.size(144.dp), shape = MaterialTheme.shapes.medium, minPixels = 544)
+                                    TrackArtwork(art, Modifier.size(144.dp), shape = LegacyTheme.shapes.medium, minPixels = 544)
                                     Column(Modifier.weight(1f)) {
-                                        Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMediumMuted)
+                                        Text(title, style = LegacyTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        if (subtitle.isNotBlank()) Text(subtitle, style = LegacyTheme.typography.bodyMediumMuted)
                                     }
                                 }
                                 Box(Modifier.widthIn(max = 520.dp)) { actions() }
@@ -644,7 +642,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         }
                     }
                 }
-                if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                if (more) ModalBottomSheet(onDismissRequest = { more = false }, containerColor = LegacyTheme.colorScheme.surfaceContainerLow) {
                     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                         val menuItem: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
                             { label, icon, onClick ->
@@ -662,9 +660,9 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         else if (offline != null) menuItem("Save shown tracks offline", KasaneIcons.Download) { offline.save(tracks) }
                     }
                 }
-                if (sortSheet) ModalBottomSheet(onDismissRequest = { sortSheet = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                if (sortSheet) ModalBottomSheet(onDismissRequest = { sortSheet = false }, containerColor = LegacyTheme.colorScheme.surfaceContainerLow) {
                     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
-                        Text("Sort by", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                        Text("Sort by", style = LegacyTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                         listOf("default" to "Default order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
                             ListItem(headlineContent = { Text(label) },
                                 leadingContent = { RadioButton(selected = sortMode == mode, onClick = null) },
@@ -676,7 +674,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             }
             if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
             if (error != null) item {
-                Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+                Text(error, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
                 TextButton(shape = KasaneButtonShape, onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
             }
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
@@ -693,13 +691,13 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             if (findOpen) item(key = "find") {
                 OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true,
                     placeholder = { Text("Find in this ${item.kind.label.removeSuffix("s").lowercase()}") },
-                    textStyle = MaterialTheme.typography.bodyMedium,
+                    textStyle = LegacyTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                     trailingIcon = { IconButton(onClick = { findOpen = false; findQuery = "" }) { Icon(KasaneIcons.Close, "Close search") } })
             }
             if (findActive || (sortable && sortMode != "default")) {
                 if (displayedTracks.isEmpty() && page != null) item {
-                    Text("Nothing matches “$findQuery”.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+                    Text("Nothing matches “$findQuery”.", color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
                 }
                 itemsIndexed(displayedTracks, key = { position, it -> "custom:$position:${it.id}" }) { position, track ->
                     TrackRow(track, onClick = { onPlay(displayedTracks.drop(position), false) },
@@ -708,13 +706,13 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             } else page?.shelves?.forEachIndexed { index, shelf ->
                 val playable = shelf.items.all { it.track() != null }
                 if (playable) {
-                    if (shelf.title.isNotBlank()) item { Text(shelf.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(20.dp)) }
+                    if (shelf.title.isNotBlank()) item { Text(shelf.title, style = LegacyTheme.typography.titleMedium, modifier = Modifier.padding(20.dp)) }
                     // A playlist may legitimately contain the same video twice, so the position is part of the key.
                     itemsIndexed(shelf.items, key = { position, it -> "$index:$position:${it.kind}:${it.id}" }) { position, entry ->
                         val track = entry.track()?.withCover(albumCover) ?: return@itemsIndexed
                         TrackRow(track, onClick = { onPlay(shownTracks.dropWhile { it.id != track.id }, false) },
                             onAddToQueue = { onQueue(track) }, leading = if (item.kind == CatalogKind.ALBUM) ({
-                                Text("${position + 1}", style = MaterialTheme.typography.labelMediumMuted, modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                Text("${position + 1}", style = LegacyTheme.typography.labelMediumMuted, modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }) else null)
                     }
                 } else item { CatalogShelfRow(shelf, onOpen) }
@@ -736,7 +734,7 @@ fun CatalogDetailPreview() {
         val page = CatalogPage(item.title, "", "https://yt3.googleusercontent.com/x=w540-h225-l90-rj", listOf(CatalogShelf("Songs", (1..4).map {
             CatalogItem("song$it", CatalogKind.SONG, "Popular song number $it", "KIRA", durationSeconds = 180.0 + it) })),
             listeners = "301K monthly audience", radioPlaylistId = "RDEM_test", description = "A long artist biography that should be expandable. ".repeat(8))
-        Surface(color = MaterialTheme.colorScheme.background) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
+        Surface(color = LegacyTheme.colorScheme.background) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
     }
 }
 
@@ -749,7 +747,7 @@ fun AlbumDetailPreview() {
         val page = CatalogPage("The Introduction", "Album • 2018", null, listOf(CatalogShelf("Tracks", (1..3).map {
             CatalogItem("a$it", CatalogKind.SONG, "Track number $it", "KIRA", durationSeconds = 200.0) })),
             creators = listOf(CatalogCreator("KIRA", "UCa"), CatalogCreator("GUMI", "UCb")), stats = "11 songs • 37 minutes")
-        Surface(color = MaterialTheme.colorScheme.background) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
+        Surface(color = LegacyTheme.colorScheme.background) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
     }
 }
 
@@ -761,6 +759,6 @@ fun PlaylistDetailPreview() {
         val page = CatalogPage("BEST PHONK MIX PLAYLIST", "Playlist • 2026", null, listOf(CatalogShelf("Tracks", (1..3).map {
             CatalogItem("p$it", CatalogKind.SONG, "Phonk track $it", "Some artist", durationSeconds = 160.0) })),
             creators = listOf(CatalogCreator("Phonk Time", "UC50", null, userChannel = true)), stats = "107M views • 64 tracks • 3 hours, 21 minutes")
-        Surface(color = MaterialTheme.colorScheme.background) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
+        Surface(color = LegacyTheme.colorScheme.background) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
     }
 }

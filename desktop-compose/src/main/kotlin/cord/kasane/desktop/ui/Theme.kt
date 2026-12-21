@@ -16,9 +16,7 @@ import cord.kasane.ui.components.ArtworkLoader
 import cord.kasane.ui.components.LocalArtworkLoader
 import cord.kasane.ui.settings.MonetStyle
 import cord.kasane.ui.settings.ThemeMode
-import cord.kasane.ui.theme.KasaneMaterialTheme
-import cord.kasane.ui.theme.applyAmoledIfNeeded
-import cord.kasane.ui.theme.seedColorScheme
+import cord.kasane.ui.theme.KasaneStudioTheme
 
 /** Clean stem of the active wallpaper when `matugen` resolved one, or null. */
 val LocalMatugenWallpaperLabel = compositionLocalOf<String?> { null }
@@ -60,60 +58,15 @@ fun KasaneTheme(
         }
     }.value
 
-    val baseScheme = remember(dark, seed, monetStyle, tintSurfaces, pureBlack) {
-        seedColorScheme(
-            seed = seed,
-            dark = dark,
-            monetStyle = monetStyle,
-            neutralSurfaces = !tintSurfaces,
-            pureBlack = pureBlack,
-        )
-    }
-
-    val scheme = remember(baseScheme, matugenAccents, dark, tintSurfaces, pureBlack) {
-        val a = matugenAccents ?: return@remember baseScheme
-        val withAccents = baseScheme.copy(
-            primary = a.primary,
-            onPrimary = a.onPrimary,
-            primaryContainer = a.primaryContainer,
-            onPrimaryContainer = a.onPrimaryContainer,
-            secondary = a.secondary,
-            onSecondary = a.onSecondary,
-            secondaryContainer = a.secondaryContainer,
-            onSecondaryContainer = a.onSecondaryContainer,
-            tertiary = a.tertiary,
-            onTertiary = a.onTertiary,
-            tertiaryContainer = a.tertiaryContainer,
-            onTertiaryContainer = a.onTertiaryContainer,
-            inversePrimary = a.inversePrimary,
-            surfaceTint = a.primary,
-        )
-        val withSurfaces = if (tintSurfaces) {
-            withAccents.copy(
-                background = a.background ?: withAccents.background,
-                onBackground = a.onBackground ?: withAccents.onBackground,
-                surface = a.surface ?: withAccents.surface,
-                onSurface = a.onSurface ?: withAccents.onSurface,
-                onSurfaceVariant = a.onSurfaceVariant ?: withAccents.onSurfaceVariant,
-                surfaceContainerLowest = a.surfaceContainerLowest ?: withAccents.surfaceContainerLowest,
-                surfaceContainerLow = a.surfaceContainerLow ?: withAccents.surfaceContainerLow,
-                surfaceContainer = a.surfaceContainer ?: withAccents.surfaceContainer,
-                surfaceContainerHigh = a.surfaceContainerHigh ?: withAccents.surfaceContainerHigh,
-                surfaceContainerHighest = a.surfaceContainerHighest ?: withAccents.surfaceContainerHighest,
-                outline = a.outline ?: withAccents.outline,
-                outlineVariant = a.outlineVariant ?: withAccents.outlineVariant,
-            )
-        } else {
-            withAccents
-        }
-        applyAmoledIfNeeded(withSurfaces, amoled = dark && pureBlack, tinted = tintSurfaces)
-    }
-
-    val contextMenu = remember(scheme) {
+    // matugen supplies the wallpaper's primary; it becomes the seed the Studio accent is derived from.
+    val effectiveSeed = matugenAccents?.primary ?: seed
+    val studioMode = if (!dark) cord.kasane.studio.theme.StudioThemeMode.Light else if (pureBlack) cord.kasane.studio.theme.StudioThemeMode.Amoled else cord.kasane.studio.theme.StudioThemeMode.Dark
+    val colors = remember(studioMode) { cord.kasane.studio.theme.studioColors(studioMode) }
+    val contextMenu = remember(colors) {
         DefaultContextMenuRepresentation(
-            backgroundColor = scheme.surfaceContainerHigh,
-            textColor = scheme.onSurface,
-            itemHoverColor = scheme.secondaryContainer.copy(alpha = 0.55f),
+            backgroundColor = colors.control,
+            textColor = colors.inkPrimary,
+            itemHoverColor = colors.track,
         )
     }
     CompositionLocalProvider(
@@ -121,15 +74,7 @@ fun KasaneTheme(
         LocalContextMenuRepresentation provides contextMenu,
         LocalMatugenWallpaperLabel provides matugenAccents?.wallpaperLabel,
     ) {
-        // Studio 2.0 theme beside the Material one: migrated surfaces read Studio, the rest keep the Material scheme.
-        val studioMode = if (!dark) cord.kasane.studio.theme.StudioThemeMode.Light else if (pureBlack) cord.kasane.studio.theme.StudioThemeMode.Amoled else cord.kasane.studio.theme.StudioThemeMode.Dark
-        val brandSeed = cord.kasane.ui.theme.channelDefaultSeed(cord.kasane.desktop.BuildInfo.isNightly)
-        val studioAccent = remember(studioMode, seed, brandSeed, matugenAccents, scheme) {
-            if (seed == brandSeed && matugenAccents == null) {
-                if (cord.kasane.desktop.BuildInfo.isNightly) cord.kasane.studio.theme.StudioAccents.nightlyBlue(studioMode) else cord.kasane.studio.theme.StudioAccents.tetoRed(studioMode)
-            } else cord.kasane.studio.theme.accentFromSeed(scheme.primary.toArgb(), studioMode)
-        }
-        cord.kasane.studio.theme.StudioTheme(studioMode, studioAccent, input = cord.kasane.studio.theme.StudioInput.Pointer) { KasaneMaterialTheme(scheme, content) }
+        KasaneStudioTheme(dark, pureBlack, effectiveSeed, tintSurfaces, monetStyle, cord.kasane.desktop.BuildInfo.isNightly, cord.kasane.studio.theme.StudioInput.Pointer, content = content)
     }
 }
 

@@ -25,14 +25,9 @@ import cord.kasane.ui.components.SessionMoodChip
 import cord.kasane.ui.studio.StudioHomeActions
 import cord.kasane.ui.studio.StudioHomeScreen
 
-/**
- * Home entry: the Studio 2.0 screen when [studio] is on, otherwise the Material one. Both take the same state and actions, so
- * the switch changes only the drawing; the track and collection menus stay the app's own sheets.
- */
+/** Home on Android: the Studio 2.0 screen with the app's own track and collection menus (sheets) plugged in. */
 @Composable
-fun HomeEntry(
-    studio: Boolean,
-    playingFraction: () -> Float,
+fun HomeScreen(
     sections: List<HomeSection>,
     loading: Boolean,
     refreshing: Boolean,
@@ -40,21 +35,18 @@ fun HomeEntry(
     offlineOnly: Boolean,
     currentTrackId: String?,
     actions: HomeActions,
-    chips: List<CatalogChip>,
-    selectedChip: String?,
-    onChip: (CatalogChip?) -> Unit,
-    accountAvatar: String?,
-    sessionMood: SessionMood?,
-    onOpenMood: (() -> Unit)?,
-    onResetMood: (() -> Unit)?,
-    hasMore: Boolean,
-    loadingMore: Boolean,
-    onLoadMore: () -> Unit,
+    chips: List<CatalogChip> = emptyList(),
+    selectedChip: String? = null,
+    onChip: (CatalogChip?) -> Unit = {},
+    accountAvatar: String? = null,
+    sessionMood: SessionMood? = null,
+    onOpenMood: (() -> Unit)? = null,
+    onResetMood: (() -> Unit)? = null,
+    hasMore: Boolean = false,
+    loadingMore: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
+    playingFraction: () -> Float = { 0f },
 ) {
-    if (!studio) {
-        HomeScreen(sections, loading, refreshing, error, offlineOnly, currentTrackId, actions, chips, selectedChip, onChip, accountAvatar, sessionMood, onOpenMood, onResetMood, hasMore, loadingMore, onLoadMore)
-        return
-    }
     val badges = LocalOfflineBadges.current
     val studioActions = remember(actions) {
         StudioHomeActions(
@@ -83,6 +75,6 @@ fun HomeEntry(
             if (sessionMood != null && onOpenMood != null) SessionMoodChip(session = sessionMood, onClick = onOpenMood, onResetToAuto = onResetMood)
             Box(Modifier.size(48.dp).clickable(onClickLabel = "Open profile", onClick = actions.openProfile), contentAlignment = Alignment.Center) { AccountAvatar(accountAvatar, 32.dp) }
         },
-        hasMore = hasMore, loadingMore = loadingMore, onLoadMore = onLoadMore,
+        hasMore = hasMore, loadingMore = loadingMore, onLoadMore = { onLoadMore?.invoke() },
     )
 }

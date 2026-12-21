@@ -1,7 +1,7 @@
 package cord.kasane.music.ui.components
 import cord.kasane.studio.icons.KasaneIcons
 
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -97,7 +97,6 @@ fun rememberCollectionMenuEntries(item: CatalogItem): List<MenuEntry> {
     return shared.map { MenuEntry(it.label, it.enabled, it.icon, it.group, it.action) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionContextMenu(
     item: CatalogItem,
@@ -110,7 +109,7 @@ fun CollectionContextMenu(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -120,22 +119,22 @@ fun CollectionContextMenu(
                     TrackArtwork(item.artwork, Modifier.size(52.dp))
                 }
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(item.title, style = LegacyTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val sub = item.displaySubtitle
                     if (sub.isNotBlank()) {
-                        Text(sub, style = MaterialTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sub, style = LegacyTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
-                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = LegacyTheme.colorScheme.outlineVariant)
                 group.forEach { entry ->
                     ListItem(
-                        headlineContent = { Text(entry.label, style = MaterialTheme.typography.bodyLarge) },
-                        leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                        headlineContent = { Text(entry.label, style = LegacyTheme.typography.bodyLarge) },
+                        leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) } },
                         colors = ListItemDefaults.colors(
                             containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            headlineColor = if (entry.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            headlineColor = if (entry.enabled) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                         ),
                         modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() },
                     )
@@ -207,7 +206,6 @@ fun rememberTrackMenuEntries(
  * Track actions as a modal bottom sheet: header with the track, then grouped, labelled actions with icons.
  * It scrolls when there are more actions than the screen holds. Used by rows, grid items and the player.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackContextMenu(
     track: Track, expanded: Boolean, onDismiss: () -> Unit, onPlay: () -> Unit,
@@ -221,7 +219,7 @@ fun TrackContextMenu(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
     ) {
         TrackActions(track, entries, onDismiss)
     }
@@ -233,18 +231,18 @@ fun TrackActions(track: Track, entries: List<MenuEntry>, onDismiss: () -> Unit) 
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TrackArtwork(track.thumbnailUri, Modifier.size(52.dp))
             Column(Modifier.padding(start = 14.dp)) {
-                Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = MaterialTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.title, style = LegacyTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, style = LegacyTheme.typography.bodyMediumMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = LegacyTheme.colorScheme.outlineVariant)
             group.forEach { entry ->
                 ListItem(
-                    headlineContent = { Text(entry.label, style = MaterialTheme.typography.bodyLarge) },
-                    leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                    headlineContent = { Text(entry.label, style = LegacyTheme.typography.bodyLarge) },
+                    leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = LegacyTheme.colorScheme.onSurfaceVariant) } },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        headlineColor = if (entry.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)),
+                        headlineColor = if (entry.enabled) LegacyTheme.colorScheme.onSurface else LegacyTheme.colorScheme.onSurface.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() })
             }
         }
@@ -288,7 +286,7 @@ fun TrackContextMenuPreview() {
 @Composable
 fun TrackActionsPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(color = LegacyTheme.colorScheme.surfaceContainerLow) {
             val t = Track("wzpAehzNCU8", "A long track title that must wrap safely inside the sheet header", "Preview artist")
             TrackActions(t, listOf(
                 MenuEntry("Play next", icon = KasaneIcons.SkipNext, group = MenuEntry.GROUP_PLAYBACK) {},

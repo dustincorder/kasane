@@ -7,7 +7,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import cord.kasane.music.auth.AccountSession
@@ -61,10 +61,10 @@ class PlaylistUiInstrumentation:Instrumentation() {
             main{
                 picker=PlaylistPicker(AccountSession("SAPISID=emulator-fixture"),provider,{invalidated++})
                 view=ComposeView(activity!!).apply{setContent{
-                    MaterialTheme(colorScheme=KasaneDarkColorScheme,typography=KasaneTypography){
+                    cord.kasane.music.ui.theme.KasaneTheme(dynamicColor=false){
                         androidx.activity.compose.BackHandler{underlayBacks++}
                         CompositionLocalProvider(LocalPlaylistPicker provides if(signed.value)picker else null){
-                            Surface(Modifier.fillMaxSize(),color=Gray950){
+                            Surface(Modifier.fillMaxSize(),color=androidx.compose.ui.graphics.Color.Black){
                                 Column{Text("Player underneath");TrackRow(track,onClick={});PlaylistPickerHost()}
                             }
                         }

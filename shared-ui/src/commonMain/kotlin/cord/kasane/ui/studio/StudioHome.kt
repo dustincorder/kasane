@@ -336,7 +336,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.offlineMusic(
 
 @Composable
 private fun HomeSkeleton(pad: Dp, wide: Boolean) {
-    Column(Modifier.padding(horizontal = pad).semantics { contentDescription = "Loading" }) {
+    Column(Modifier.padding(horizontal = pad).semantics { contentDescription = "Loading Home" }) {
         StudioSkeletonBlock(Modifier.padding(top = 18.dp, bottom = 10.dp).size(140.dp, 22.dp), 6.dp)
         repeat(3) { StudioSkeletonBlock(Modifier.padding(bottom = 8.dp).fillMaxWidth().height(if (wide) 64.dp else 56.dp), 12.dp) }
         StudioSkeletonBlock(Modifier.padding(top = 18.dp, bottom = 10.dp).size(120.dp, 22.dp), 6.dp)

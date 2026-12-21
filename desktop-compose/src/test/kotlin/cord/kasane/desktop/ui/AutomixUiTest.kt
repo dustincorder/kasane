@@ -184,7 +184,7 @@ class AutomixUiTest {
 
         val settingsScene = ImageComposeScene(720, 860, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, cord.kasane.ui.theme.TetoRedSeed, loader, dynamicAccents = false) {
-                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                cord.kasane.studio.compat.Surface(color = cord.kasane.studio.compat.LegacyTheme.colorScheme.background) {
                     AutomixSection(settings = cfg, onChange = {})
                 }
             }

@@ -2,8 +2,8 @@ package cord.kasane.music.ui.components
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -27,7 +27,7 @@ val LocalOfflineActions = staticCompositionLocalOf<OfflineActions?> { null }
 
 @Composable
 fun OfflineBadgeIcon(badge: OfflineBadge) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     when (badge) {
         OfflineBadge.SAVED -> Icon(KasaneIcons.DownloadDone, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
         OfflineBadge.DOWNLOADING -> Icon(KasaneIcons.Downloading, badge.label, Modifier.size(14.dp), tint = colors.onSurfaceVariant)

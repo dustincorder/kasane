@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.model.Track
 import cord.kasane.music.ui.components.TrackRow
-import cord.kasane.ui.theme.bodySmallMuted
 
 /**
  * Local files tab of Library: imported audio — playable like anything else, with import
@@ -57,7 +56,7 @@ fun LocalLibraryScreen(
             confirm = false
             selecting = false
             selected = emptySet()
-        }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        }) { Text("Remove", color = LegacyTheme.colorScheme.error) } },
         dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirm = false }) { Text("Cancel") } },
     )
     Column(Modifier.fillMaxSize()) {
@@ -77,10 +76,10 @@ fun LocalLibraryScreen(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onClick = onImportFiles, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Files") }
-            OutlinedButton(onClick = onImportFolder, enabled = !busy, shape = MaterialTheme.shapes.small) { Text("Folder") }
+            OutlinedButton(onClick = onImportFiles, enabled = !busy, shape = LegacyTheme.shapes.small) { Text("Files") }
+            OutlinedButton(onClick = onImportFolder, enabled = !busy, shape = LegacyTheme.shapes.small) { Text("Folder") }
             OutlinedButton(onClick = onImportZip, enabled = importState !is ImportUiState.Running,
-                shape = MaterialTheme.shapes.small) { Text("ZIP") }
+                shape = LegacyTheme.shapes.small) { Text("ZIP") }
         }
         if (tracks.isNotEmpty()) TextButton(shape = KasaneButtonShape, enabled = !busy, onClick = { selecting = true }) {
             Text("Select tracks to remove")
@@ -89,7 +88,7 @@ fun LocalLibraryScreen(
         when (val s = importState) {
             is ImportUiState.Running -> Text(
                 "Updating local library…",
-                style = MaterialTheme.typography.bodySmallMuted,
+                style = LegacyTheme.typography.bodySmallMuted,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             is ImportUiState.Done -> Text(
@@ -99,7 +98,7 @@ fun LocalLibraryScreen(
                     if (s.result.skippedUnsupported > 0) append(" · ${s.result.skippedUnsupported} unsupported skipped")
                     if (s.result.skippedUndecodable > 0) append(" · ${s.result.skippedUndecodable} unreadable skipped")
                 },
-                style = MaterialTheme.typography.bodySmallMuted,
+                style = LegacyTheme.typography.bodySmallMuted,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
             ImportUiState.Idle -> {}
@@ -107,12 +106,12 @@ fun LocalLibraryScreen(
         if (tracks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(KasaneIcons.FolderOpen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icon(KasaneIcons.FolderOpen, null, tint = LegacyTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(40.dp))
-                    Text("No local music yet", style = MaterialTheme.typography.titleSmall,
+                    Text("No local music yet", style = LegacyTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 12.dp))
                     Text("Import mp3, flac, ogg or m4a files, a folder, or a zip archive.\nThey play offline and feed your mixes like any other music.",
-                        style = MaterialTheme.typography.bodySmallMuted,
+                        style = LegacyTheme.typography.bodySmallMuted,
                         modifier = Modifier.padding(top = 6.dp, start = 32.dp, end = 32.dp))
                 }
             }

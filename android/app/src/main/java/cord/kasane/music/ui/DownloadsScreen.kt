@@ -9,7 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -24,7 +24,6 @@ import cord.kasane.music.ui.components.TrackArtwork
 import cord.kasane.music.ui.theme.KasaneTheme
 import cord.kasane.ui.components.KasaneEmptyState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(app: KasaneApplication, onBack: () -> Unit, onPlay: (tracks: List<Track>, index: Int) -> Unit) {
     val records by app.offline.pinned.collectAsState(initial = emptyList())
@@ -41,7 +40,6 @@ fun DownloadsScreen(app: KasaneApplication, onBack: () -> Unit, onPlay: (tracks:
         wifiOnly = wifiOnly, onAllowMobileData = { app.settings.setWifiOnlyDownloads(false) })
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsContent(
     records: List<AudioFileRecord>,
@@ -78,12 +76,12 @@ fun DownloadsContent(
             title = { Text("Saved music") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(KasaneIcons.ArrowBack, "Back") } },
             actions = { if (active > 0) TextButton(shape = KasaneButtonShape, onClick = onCancelAll) { Text("Cancel all") } },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = LegacyTheme.colorScheme.background),
         )
         Text(
             "${usage.savedCount} saved · ${OfflinePolicy.formatBytes(usage.savedBytes)} on this device" +
                 if (offlineOnly) " · Offline Only is on" else "",
-            style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            style = LegacyTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         if (waitingForWifi && onAllowMobileData != null) {
             KasaneBanner(
                 text = "Downloads are waiting for Wi-Fi.",
@@ -111,10 +109,10 @@ fun DownloadsContent(
                     } else null,
                 )
                 if (savedTracks.isNotEmpty()) {
-                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = MaterialTheme.shapes.small, onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
+                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = LegacyTheme.shapes.small, onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
                         Icon(KasaneIcons.Play, "Play saved")
                     }
-                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = MaterialTheme.shapes.small, onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
+                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = LegacyTheme.shapes.small, onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
                         Icon(KasaneIcons.Shuffle, "Shuffle saved")
                     }
                 }
@@ -131,7 +129,7 @@ fun DownloadsContent(
         } else if (filteredRecords.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No matching songs", style = MaterialTheme.typography.titleMedium)
+                    Text("No matching songs", style = LegacyTheme.typography.titleMedium)
                     TextButton(shape = KasaneButtonShape, onClick = { filterQuery = "" }) { Text("Clear search") }
                 }
             }
@@ -164,19 +162,19 @@ fun DownloadRow(
     ) {
         TrackArtwork(track?.thumbnailUri, Modifier.size(48.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(track?.title ?: record.videoId, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track?.artist.orEmpty(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.title ?: record.videoId, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.artist.orEmpty(), style = LegacyTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when (state) {
-                AudioState.SAVED -> Text("Saved · ${OfflinePolicy.formatBytes(record.contentLength)}", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AudioState.SAVED -> Text("Saved · ${OfflinePolicy.formatBytes(record.contentLength)}", style = LegacyTheme.typography.labelMedium,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant)
                 AudioState.DOWNLOADING -> {
                     val fraction = progress?.fraction ?: 0f
                     LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                    Text("Downloading · ${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                    Text("Downloading · ${(fraction * 100).toInt()}%", style = LegacyTheme.typography.labelMedium)
                 }
-                AudioState.QUEUED -> Text(record.failure ?: "Waiting in queue", style = MaterialTheme.typography.labelMedium)
-                AudioState.FAILED -> Text(record.failure ?: "Download failed", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error)
+                AudioState.QUEUED -> Text(record.failure ?: "Waiting in queue", style = LegacyTheme.typography.labelMedium)
+                AudioState.FAILED -> Text(record.failure ?: "Download failed", style = LegacyTheme.typography.labelMedium,
+                    color = LegacyTheme.colorScheme.error)
                 AudioState.CACHED -> Unit
             }
         }
@@ -198,7 +196,7 @@ fun DownloadsPreview() {
     fun rec(id: String, state: AudioState, failure: String? = null) =
         AudioFileRecord(id, "ytm:$id:140", 140, "audio/mp4", 4_200_000, state.key, true, 0, failure, state == AudioState.SAVED, now, now)
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LegacyTheme.colorScheme.background) {
             DownloadsContent(
                 listOf(rec("aaaaaaaaaaa", AudioState.SAVED), rec("bbbbbbbbbbb", AudioState.DOWNLOADING),
                     rec("ccccccccccc", AudioState.QUEUED, "Waiting for an unmetered network."),

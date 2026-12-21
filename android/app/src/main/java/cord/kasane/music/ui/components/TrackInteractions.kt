@@ -46,7 +46,7 @@ fun Modifier.trackGestures(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     return this
         .combinedClickable(
-            interactionSource = source, indication = androidx.compose.material3.ripple(),
+            interactionSource = source, indication = cord.kasane.studio.compat.ripple(),
             onClickLabel = onClickLabel, onClick = onClick,
             onLongClickLabel = "Open menu",
             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress() })

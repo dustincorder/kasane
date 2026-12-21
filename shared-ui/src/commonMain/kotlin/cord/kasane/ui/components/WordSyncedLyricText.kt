@@ -1,7 +1,7 @@
 package cord.kasane.ui.components
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -103,7 +103,7 @@ fun WordSyncedLyricText(
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val sungColor = colors.onSurface
     val activeColor = colors.primary
     // Opaque blend keeps offscreen glyph alpha at 1.0 so SrcIn overlays render at full contrast.

@@ -22,17 +22,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.ListItem
+import cord.kasane.studio.compat.ListItemDefaults
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.SegmentedButton
+import cord.kasane.studio.compat.SegmentedButtonDefaults
+import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
+import cord.kasane.studio.compat.Switch
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,7 +55,6 @@ import cord.kasane.ui.settings.AccentSource
 import cord.kasane.ui.settings.MonetStyle
 import cord.kasane.ui.settings.ThemeMode
 import cord.kasane.ui.theme.AccentPresets
-import cord.kasane.ui.theme.bodySmallMuted
 import kotlin.math.max
 import kotlin.math.min
 
@@ -65,8 +63,8 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
     Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
         Text(
             title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = LegacyTheme.typography.labelLarge,
+            color = LegacyTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
         )
         content()
@@ -77,7 +75,7 @@ fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Comp
  * Theme mode, colour source, Monet palette engine controls, and accent customization.
  * Shared across Android and Compose Desktop.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceSection(
     mode: ThemeMode,
@@ -101,7 +99,7 @@ fun AppearanceSection(
     val body: @Composable ColumnScope.() -> Unit = {
         val isPresetMatch = source == AccentSource.MANUAL && AccentPresets.any { it.second.toArgbInt() == accent.toArgbInt() }
         var customOpen by remember { mutableStateOf(source == AccentSource.MANUAL && !isPresetMatch) }
-        val colors = MaterialTheme.colorScheme
+        val colors = LegacyTheme.colorScheme
 
         Column(
             Modifier
@@ -119,14 +117,14 @@ fun AppearanceSection(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Theme", style = MaterialTheme.typography.titleSmall)
-                            Text("Follow system appearance or stay in light or dark mode.", style = MaterialTheme.typography.bodySmallMuted)
+                            Text("Theme", style = LegacyTheme.typography.titleSmall)
+                            Text("Follow system appearance or stay in light or dark mode.", style = LegacyTheme.typography.bodySmallMuted)
                         }
                         ThemeSegmentedControl(mode, onMode, Modifier.width(276.dp))
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Theme", style = MaterialTheme.typography.titleSmall)
+                        Text("Theme", style = LegacyTheme.typography.titleSmall)
                         ThemeSegmentedControl(mode, onMode, Modifier.widthIn(max = 340.dp).fillMaxWidth())
                     }
                 }
@@ -144,9 +142,9 @@ fun AppearanceSection(
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Accent color", style = MaterialTheme.typography.titleSmall)
+                    Text("Accent color", style = LegacyTheme.typography.titleSmall)
                     if (automaticHint.isNotBlank()) {
-                        Text(automaticHint, style = MaterialTheme.typography.bodySmallMuted)
+                        Text(automaticHint, style = LegacyTheme.typography.bodySmallMuted)
                     }
                 }
 
@@ -241,7 +239,7 @@ fun AppearanceSection(
                                     .background(customPreview)
                                     .border(1.dp, colors.outlineVariant, CircleShape),
                             )
-                            Text("Hue", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                            Text("Hue", style = LegacyTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
                             KasaneSlider(
                                 value = hue,
                                 onValueChange = {
@@ -258,7 +256,7 @@ fun AppearanceSection(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Spacer(Modifier.size(28.dp))
-                            Text("Chroma", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                            Text("Chroma", style = LegacyTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.width(56.dp))
                             KasaneSlider(
                                 value = sat,
                                 onValueChange = {
@@ -284,8 +282,8 @@ fun AppearanceSection(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Monet palette style", style = MaterialTheme.typography.titleSmall)
-                            Text(monetStyle.summary, style = MaterialTheme.typography.bodySmallMuted)
+                            Text("Monet palette style", style = LegacyTheme.typography.titleSmall)
+                            Text(monetStyle.summary, style = LegacyTheme.typography.bodySmallMuted)
                         }
                         // Live active palette swatch pill
                         Row(
@@ -339,50 +337,11 @@ fun AppearanceSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSegmentedControl(mode: ThemeMode, onMode: (ThemeMode) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    BoxWithConstraints(modifier) {
-        val stacked = maxWidth < 220.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
-        val items: @Composable (Modifier) -> Unit = { itemModifier ->
-            ThemeMode.entries.forEachIndexed { index, item ->
-                val selected = mode == item
-                androidx.compose.material3.OutlinedToggleButton(
-                    checked = selected,
-                    onCheckedChange = { onMode(item) },
-                    modifier = itemModifier.semantics { role = Role.RadioButton },
-                    border = if (selected) BorderStroke(1.dp, colors.outline) else BorderStroke(1.dp, colors.outlineVariant),
-                    colors = androidx.compose.material3.ToggleButtonDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = colors.onSurfaceVariant,
-                        checkedContainerColor = colors.surfaceContainerHighest,
-                        checkedContentColor = colors.onSurface,
-                    ),
-                    shapes = when {
-                        stacked -> androidx.compose.material3.ToggleButtonDefaults.shapesFor(androidx.compose.material3.ToggleButtonDefaults.MinHeight)
-                        index == 0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        index == ThemeMode.entries.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                ) {
-                    Text(
-                        when (item) {
-                            ThemeMode.SYSTEM -> "System"
-                            ThemeMode.LIGHT -> "Light"
-                            ThemeMode.DARK -> "Dark"
-                        },
-                        style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.fillMaxWidth()) }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { items(Modifier.weight(1f)) }
-        }
+    val labels = listOf("System", "Light", "Dark")
+    Box(modifier) {
+        cord.kasane.studio.components.StudioSegmented(labels, ThemeMode.entries.indexOf(mode), { onMode(ThemeMode.entries[it]) })
     }
 }
 

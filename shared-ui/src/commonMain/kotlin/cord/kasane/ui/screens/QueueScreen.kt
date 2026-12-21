@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.SwipeToDismissBox
+import cord.kasane.studio.compat.SwipeToDismissBoxValue
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +39,6 @@ import cord.kasane.music.playback.QueuePolicy
 import cord.kasane.music.profile.MoodVector
 import cord.kasane.ui.components.MenuEntry
 import cord.kasane.ui.components.TrackListItem
-import cord.kasane.ui.theme.labelMediumMuted
-import cord.kasane.ui.theme.bodyMediumMuted
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -65,7 +62,7 @@ data class QueueUiState(
  * already played. Reordering is only offered when shuffle is off (with shuffle the order is not the list order);
  * removing and the Move up / Move down menu entries work in every mode, so no action needs a drag gesture.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, )
 @Composable
 fun QueueContent(
     state: QueueUiState,
@@ -99,15 +96,15 @@ fun QueueContent(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Queue", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text("Queue", style = LegacyTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Text(
                 if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
-                style = MaterialTheme.typography.labelMediumMuted,
+                style = LegacyTheme.typography.labelMediumMuted,
             )
             headerTrailing?.invoke()
         }
         if (state.queue.isEmpty()) {
-            Text("Nothing is queued. Play a song and Kasane builds a radio from it.", style = MaterialTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
+            Text("Nothing is queued. Play a song and Kasane builds a radio from it.", style = LegacyTheme.typography.bodyMediumMuted, modifier = Modifier.padding(16.dp))
             return@Column
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -123,7 +120,7 @@ fun QueueContent(
                         mood = trackMood?.invoke(current.id),
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
-                            .clip(MaterialTheme.shapes.small),
+                            .clip(LegacyTheme.shapes.small),
                     )
                 }
             }
@@ -140,8 +137,8 @@ fun QueueContent(
                         if (value == SwipeToDismissBoxValue.EndToStart) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onRemove(queueIndex); true } else false
                     })
                     SwipeToDismissBox(dismiss, enableDismissFromStartToEnd = false, backgroundContent = {
-                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
-                            Text("Remove", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onErrorContainer)
+                        Box(Modifier.fillMaxSize().background(LegacyTheme.colorScheme.errorContainer).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("Remove", style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onErrorContainer)
                         }
                     }) {
                         val rowTransition = state.transitionInfo[queueIndex]
@@ -161,9 +158,9 @@ fun QueueContent(
                                     )
                                 }
                             },
-                            modifier = Modifier.background(if (dragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface),
+                            modifier = Modifier.background(if (dragging) LegacyTheme.colorScheme.surfaceContainerHighest else LegacyTheme.colorScheme.surface),
                             trailing = if (reorderable) ({
-                                Icon(KasaneIcons.DragHandle, "Reorder ${track.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Icon(KasaneIcons.DragHandle, "Reorder ${track.title}", tint = LegacyTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
                                         onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                         onDragStopped = {
@@ -179,7 +176,7 @@ fun QueueContent(
             if (sections.played.isNotEmpty()) {
                 item(key = "h-played") {
                     Row(Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Played · ${sections.played.size}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("Played · ${sections.played.size}", style = LegacyTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Icon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, if (showPlayed) "Hide played" else "Show played")
                     }
                 }
@@ -195,5 +192,5 @@ fun QueueContent(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+    Text(text, style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
 }

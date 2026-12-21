@@ -26,19 +26,19 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.Button
+import cord.kasane.studio.compat.FilledTonalButton
+import cord.kasane.studio.compat.HorizontalDivider
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.ListItem
+import cord.kasane.studio.compat.ListItemDefaults
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.OutlinedButton
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Switch
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -129,7 +129,7 @@ private fun DrawScope.drawSpiralRibbon(
  */
 @Composable
 fun KasaneSpiralMark(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val parsed = remember { rememberParsedSpiral() }
     val shadow = lerp(colors.surfaceContainerHighest, colors.primary, 0.36f)
     val body = lerp(colors.primaryContainer, colors.primary, 0.72f)
@@ -163,7 +163,7 @@ fun KasaneEmptyState(
     compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val tight = compact || maxHeight < 380.dp
         val ultraTight = maxHeight < 290.dp
@@ -199,14 +199,14 @@ fun KasaneEmptyState(
             Spacer(Modifier.height(if (tight) 10.dp else 16.dp))
             Text(
                 text = title,
-                style = if (tight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                style = if (tight) LegacyTheme.typography.titleLarge else LegacyTheme.typography.headlineSmall,
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = LegacyTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
@@ -221,18 +221,18 @@ fun KasaneEmptyState(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (actionLabel != null && onAction != null) {
-                        androidx.compose.material3.Button(
+                        cord.kasane.studio.compat.Button(
                             onClick = onAction,
-                            shapes = androidx.compose.material3.ButtonDefaults.shapes(KasaneButtonShape, KasaneButtonShape),
+                            shapes = cord.kasane.studio.compat.ButtonDefaults.shapes(KasaneButtonShape, KasaneButtonShape),
                             modifier = Modifier.heightIn(min = 44.dp),
                         ) {
-                            Text(actionLabel, style = MaterialTheme.typography.labelLargeEmphasized)
+                            Text(actionLabel, style = LegacyTheme.typography.labelLargeEmphasized)
                         }
                     }
                     if (secondaryActionLabel != null && onSecondaryAction != null) {
                         OutlinedButton(
                             onClick = onSecondaryAction,
-                            shape = MaterialTheme.shapes.small,
+                            shape = LegacyTheme.shapes.small,
                             modifier = Modifier.heightIn(min = 44.dp),
                         ) {
                             Text(secondaryActionLabel)
@@ -261,7 +261,7 @@ fun KasaneOnboardingScaffold(
     heroPainter: Painter? = null,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -333,12 +333,12 @@ fun KasaneOnboardingScaffold(
                             Spacer(Modifier.height(22.dp))
                             Text(
                                 "Kasane",
-                                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                                style = LegacyTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                                 color = colors.onSurface,
                             )
                             Text(
                                 "Your YouTube Music, offline-first.",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = LegacyTheme.typography.titleMedium,
                                 color = colors.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
                             )
@@ -362,12 +362,12 @@ fun KasaneOnboardingScaffold(
                                 }
                                 Text(
                                     "Set up Kasane",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    style = LegacyTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
                             Text(
                                 "Everything here stays adjustable in Settings.",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = LegacyTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
                                 modifier = Modifier.padding(start = if (onBackToWelcome != null) 42.dp else 0.dp, top = 2.dp, bottom = 16.dp),
                             )
@@ -444,12 +444,12 @@ fun KasaneOnboardingScaffold(
                         Spacer(Modifier.height(if (short) 8.dp else 12.dp))
                         Text(
                             "Kasane",
-                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            style = LegacyTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.onSurface,
                         )
                         Text(
                             "Your YouTube Music, offline-first.",
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = LegacyTheme.typography.bodyLarge,
                             color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp, bottom = if (short) 14.dp else 24.dp),
                         )
@@ -473,12 +473,12 @@ fun KasaneOnboardingScaffold(
                         }
                         Text(
                             "Set up Kasane",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = LegacyTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
                     Text(
                         "Everything here stays adjustable in Settings.",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = LegacyTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(start = if (onBackToWelcome != null) 40.dp else 0.dp, bottom = 14.dp),
                     )
@@ -508,14 +508,14 @@ fun KasaneOnboardingScaffold(
 /** Shared splash view shown briefly while a stored session is validated on startup. */
 @Composable
 fun KasaneBrandSplash(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     Box(modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             KasaneSpiralMark(Modifier.size(72.dp))
             Spacer(Modifier.height(14.dp))
             Text(
                 "Kasane",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                style = LegacyTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.onSurface,
             )
             LinearProgressIndicator(

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +58,6 @@ sealed interface LyricsState {
  * active line, highlights the active word, tap a line to seek, ±250 ms offset correction, a
  * translation toggle, and a Sources view with a manual search and text previews.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsSheet(
     track: Track,
@@ -103,7 +102,7 @@ fun LyricsSheet(
         onDismissRequest = onDismiss,
         // Lyrics are a reading surface — open expanded, never collapsed halfway.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f)) {
             Row(
@@ -112,15 +111,15 @@ fun LyricsSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Lyrics", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Lyrics", style = LegacyTheme.typography.labelLarge, color = LegacyTheme.colorScheme.onSurfaceVariant)
+                    Text(track.title, style = LegacyTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (hasTranslations) {
                     IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
                         Icon(KasaneIcons.Translate, "Show translations",
                             modifier = Modifier.size(20.dp),
-                            tint = if (showTranslations) MaterialTheme.colorScheme.onSurface
-                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                            tint = if (showTranslations) LegacyTheme.colorScheme.onSurface
+                                else LegacyTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 FilledTonalButton(
@@ -131,12 +130,12 @@ fun LyricsSheet(
                             if (!sourcesLoading) reloadSources()
                         }
                     },
-                    shape = MaterialTheme.shapes.small,
+                    shape = LegacyTheme.shapes.small,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     modifier = Modifier.height(34.dp),
-                ) { Text("Sources", style = MaterialTheme.typography.labelMedium) }
+                ) { Text("Sources", style = LegacyTheme.typography.labelMedium) }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
             when {
                 // The Sources view takes over the sheet body — on a phone there is no
                 // room to show it above the lyrics list like the desktop panel does.
@@ -210,14 +209,14 @@ private fun SourcesView(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(
                     value = searchTitle, onValueChange = onTitleChange, singleLine = true,
-                    label = { Text("Title", style = MaterialTheme.typography.bodySmall) },
-                    textStyle = MaterialTheme.typography.bodySmall,
+                    label = { Text("Title", style = LegacyTheme.typography.bodySmall) },
+                    textStyle = LegacyTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = searchArtist, onValueChange = onArtistChange, singleLine = true,
-                    label = { Text("Artist", style = MaterialTheme.typography.bodySmall) },
-                    textStyle = MaterialTheme.typography.bodySmall,
+                    label = { Text("Artist", style = LegacyTheme.typography.bodySmall) },
+                    textStyle = LegacyTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -229,10 +228,10 @@ private fun SourcesView(
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("Checking sources…", style = MaterialTheme.typography.bodySmallMuted)
+                Text("Checking sources…", style = LegacyTheme.typography.bodySmallMuted)
             }
         } else if (sources.isEmpty()) {
-            Text("No sources found — try editing the search.", style = MaterialTheme.typography.bodySmallMuted,
+            Text("No sources found — try editing the search.", style = LegacyTheme.typography.bodySmallMuted,
                 modifier = Modifier.padding(vertical = 6.dp))
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -261,21 +260,21 @@ private fun SourceRow(
     onChoose: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+        Modifier.fillMaxWidth().clip(LegacyTheme.shapes.small)
             .clickable(onClickLabel = "Preview source", onClick = onToggle)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(candidate.providerLabel + candidate.mergedSources.size.let { if (it > 0) " (+$it)" else "" },
-                    style = MaterialTheme.typography.bodyMedium)
+                    style = LegacyTheme.typography.bodyMedium)
                 Text(
                     listOfNotNull(
                         (doc?.syncKind ?: candidate.syncHint)?.let(::syncLabel),
                         candidate.durationMs?.takeIf { it > 0 }?.let(::durationLabel),
                         candidate.language?.uppercase(),
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmallMuted)
+                    style = LegacyTheme.typography.bodySmallMuted)
             }
             when (candidate.contentRating) {
                 LyricsContentRating.EXPLICIT -> RatingBadge("Explicit")
@@ -284,33 +283,33 @@ private fun SourceRow(
             }
             if (candidate.uncertain) RatingBadge("Possible match")
             if (isCurrent) {
-                Text("Current", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
+                Text("Current", style = LegacyTheme.typography.labelMedium,
+                    color = LegacyTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 8.dp))
             }
         }
         candidate.attribution?.let {
-            Text(it, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(it, style = LegacyTheme.typography.bodySmallMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (expanded) {
             if (candidate.mergedSources.isNotEmpty()) {
                 Text("Identical record also found on ${candidate.mergedSources.joinToString(", ")}",
-                    style = MaterialTheme.typography.bodySmallMuted, modifier = Modifier.padding(top = 6.dp))
+                    style = LegacyTheme.typography.bodySmallMuted, modifier = Modifier.padding(top = 6.dp))
             }
             if (doc == null || !doc.usable) {
-                Text("Couldn't read this record.", style = MaterialTheme.typography.bodySmallMuted,
+                Text("Couldn't read this record.", style = LegacyTheme.typography.bodySmallMuted,
                     modifier = Modifier.padding(top = 6.dp))
             } else {
                 Text(
                     doc.lines.filter { it.text.isNotBlank() }.take(6).joinToString("\n") { it.text },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LegacyTheme.typography.bodySmall,
+                    color = LegacyTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(shape = KasaneButtonShape, onClick = onChoose,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.height(32.dp)) {
-                        Text("Use this source", style = MaterialTheme.typography.labelMedium)
+                        Text("Use this source", style = LegacyTheme.typography.labelMedium)
                     }
                 }
             }
@@ -320,9 +319,9 @@ private fun SourceRow(
 
 @Composable
 private fun RatingBadge(label: String) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.extraSmall) {
-        Text(label, style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Surface(color = LegacyTheme.colorScheme.surfaceContainerHighest, shape = LegacyTheme.shapes.extraSmall) {
+        Text(label, style = LegacyTheme.typography.labelSmall,
+            color = LegacyTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
@@ -398,8 +397,8 @@ private fun InstrumentalBreakRow(targetAlpha: Float) {
     val alphaState = animateFloatAsState(targetAlpha, KasaneMotion.effectsDefault(), label = "breakAlpha")
     Text(
         "• • •",
-        style = MaterialTheme.typography.headlineSmall,
-        color = MaterialTheme.colorScheme.primary,
+        style = LegacyTheme.typography.headlineSmall,
+        color = LegacyTheme.colorScheme.primary,
         modifier = Modifier
             .graphicsLayer { alpha = alphaState.value }
             .padding(horizontal = 10.dp, vertical = 14.dp),
@@ -416,7 +415,7 @@ private fun LyricLineRow(
     showTranslations: Boolean,
     onSeek: (Long) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = LegacyTheme.colorScheme
     val scaleState = animateFloatAsState(
         targetValue = if (!document.hasTiming || isActive) 1f else 0.96f,
         animationSpec = KasaneMotion.spatialFast(),
@@ -447,7 +446,7 @@ private fun LyricLineRow(
                     )
                 }
             }
-            .clip(MaterialTheme.shapes.small)
+            .clip(LegacyTheme.shapes.small)
             .clickable(enabled = document.hasTiming, onClickLabel = "Seek to line") {
                 onSeek(LyricsSync.seekPosition(line, document.offsetMs))
             }
@@ -462,18 +461,18 @@ private fun LyricLineRow(
                 line = line,
                 positionMsState = positionMsState,
                 offsetMs = document.offsetMs,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = lineWeight),
+                style = LegacyTheme.typography.headlineSmall.copy(fontWeight = lineWeight),
             )
         } else {
             Text(
                 text = line.text.ifBlank { joinedWords(line.words).ifBlank { "♪" } },
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = lineWeight),
+                style = LegacyTheme.typography.headlineSmall.copy(fontWeight = lineWeight),
                 color = if (isActive || !document.hasTiming) colors.onSurface else colors.onSurfaceVariant,
             )
         }
         if (showTranslations) {
-            line.romanizedText?.let { Text(it, style = MaterialTheme.typography.bodySmallMuted) }
-            line.translatedText?.let { Text(it, style = MaterialTheme.typography.bodyMediumMuted) }
+            line.romanizedText?.let { Text(it, style = LegacyTheme.typography.bodySmallMuted) }
+            line.translatedText?.let { Text(it, style = LegacyTheme.typography.bodyMediumMuted) }
         }
     }
 }

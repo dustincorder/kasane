@@ -3,7 +3,7 @@ package cord.kasane.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,10 +19,10 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
 
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Neural audio analysis", style = MaterialTheme.typography.titleMedium)
+        Text("Neural audio analysis", style = LegacyTheme.typography.titleMedium)
         Text(
             "Optional local ONNX models for mood, Smart Mix and vocal-aware Automix transitions. YouTube Music shelves stay unchanged.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = LegacyTheme.typography.bodyMedium,
         )
 
         ModelPackCard(
@@ -34,7 +34,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
             onDelete = { deletingPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET },
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = LegacyTheme.colorScheme.outlineVariant)
 
         ModelPackCard(
             name = "FireRedVAD AED (vocals)",
@@ -61,7 +61,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                     } else {
                         Text("${activePack.version}\n${activePack.totalBytes} bytes\n${activePack.license}\n${activePack.licenseNote}\n${activePack.licenseUrl}")
                         if (offline) Text("Turn off Offline Only to download. Installed models work offline.")
-                        activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = MaterialTheme.typography.bodySmall) }
+                        activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = LegacyTheme.typography.bodySmall) }
                     }
                 }
             },
@@ -102,13 +102,13 @@ private fun ModelPackCard(
             KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
             TextButton(onClick = onDelete, shape = KasaneButtonShape, enabled = !state.busy) { Text("Delete pack") }
         } else {
-            Text("$name · $summary", style = MaterialTheme.typography.labelLarge)
+            Text("$name · $summary", style = LegacyTheme.typography.labelLarge)
             Button(onClick = onView, shape = KasaneButtonShape, enabled = !state.busy) { Text("View pack") }
         }
         if (state.busy) {
             val progress = state.progress
             if (progress == null) KasaneWavyProgressIndicator() else KasaneWavyProgressIndicator(progress = { progress })
         }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        state.error?.let { Text(it, color = LegacyTheme.colorScheme.error, style = LegacyTheme.typography.bodySmall) }
     }
 }

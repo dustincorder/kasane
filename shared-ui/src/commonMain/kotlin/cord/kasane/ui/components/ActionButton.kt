@@ -4,9 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonElevation
+import cord.kasane.studio.compat.ButtonColors
+import cord.kasane.studio.compat.ButtonDefaults
+import cord.kasane.studio.compat.ButtonElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -26,7 +26,7 @@ fun KasaneButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    androidx.compose.material3.Button(
+    cord.kasane.studio.compat.Button(
         onClick = onClick, modifier = modifier, enabled = enabled,
         shapes = (shape ?: KasaneButtonShape).let { ButtonDefaults.shapes(shape = it, pressedShape = it) },
         colors = colors, elevation = elevation, border = border,

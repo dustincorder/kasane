@@ -4,26 +4,42 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Stage 0 gate: Kasane Studio is Compose Foundation only. */
+/** The migration is finished: no Kotlin source and no build file in the repository may use Material 3. */
 class NoMaterialImportsTest {
-    private val forbidden = listOf("androidx.compose.material3", "androidx.compose.material.", "androidx.compose.material.icons", "org.jetbrains.compose.material", "com.materialkolor.Dynamic", "androidx.compose.material3.adaptive")
+    private val forbiddenImports = listOf("androidx.compose.material3", "androidx.compose.material.", "androidx.compose.material.icons", "org.jetbrains.compose.material", "com.materialkolor.Dynamic", "com.materialkolor.PaletteStyle")
+    private val forbiddenDependencies = listOf("compose.material3:material3", "compose.material:material", "material-icons", "com.materialkolor:material-kolor")
 
-    private fun sources(): List<File> {
+    private fun repoRoot(): File {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-        while (dir != null && !File(dir, "src/commonMain").exists()) dir = dir.parentFile
-        val root = checkNotNull(dir) { "studio source root not found" }
-        return root.resolve("src").walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        while (dir != null && !(File(dir, "studio/src/commonMain").exists() && File(dir, "shared-ui").exists())) dir = dir.parentFile
+        return checkNotNull(dir) { "repository root not found" }
     }
 
-    @Test fun studioSourcesNeverImportMaterial() {
+    private fun sources(): List<File> {
+        val root = repoRoot()
+        return listOf("studio/src", "shared-ui/src", "android/app/src", "desktop-compose/src", "shared/src").flatMap { r ->
+            File(root, r).walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        }
+    }
+
+    @Test fun noSourceImportsMaterial() {
         val offenders = sources().flatMap { f ->
-            f.readLines().withIndex().filter { (_, line) -> line.trimStart().startsWith("import ") && forbidden.any { line.contains(it) } }
-                .map { "${f.name}:${it.index + 1} ${it.value.trim()}" }
+            f.readLines().withIndex().filter { (_, line) -> line.trimStart().startsWith("import ") && forbiddenImports.any { line.contains(it) } }
+                .map { "${f.relativeTo(repoRoot())}:${it.index + 1} ${it.value.trim()}" }
         }
         assertEquals(emptyList<String>(), offenders)
     }
 
-    @Test fun guardSeesTheSourceTree() {
-        assert(sources().size >= 2) { "the guard found no sources, so it would pass vacuously" }
+    @Test fun noBuildFileDependsOnMaterial() {
+        val root = repoRoot()
+        val builds = listOf("studio/build.gradle.kts", "shared-ui/build.gradle.kts", "android/app/build.gradle.kts", "desktop-compose/build.gradle.kts", "shared/build.gradle.kts", "android/build.gradle.kts")
+        val offenders = builds.map { File(root, it) }.filter { it.exists() }.flatMap { f ->
+            f.readLines().withIndex().filter { (_, l) -> !l.trimStart().startsWith("//") && forbiddenDependencies.any { l.contains(it) } }.map { "${f.relativeTo(root)}:${it.index + 1} ${it.value.trim()}" }
+        }
+        assertEquals(emptyList<String>(), offenders)
+    }
+
+    @Test fun theGuardSeesTheWholeRepository() {
+        assert(sources().size > 200) { "the guard found only ${sources().size} sources, so it would pass vacuously" }
     }
 }

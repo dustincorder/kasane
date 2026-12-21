@@ -189,10 +189,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.animation:animation")
-    implementation("androidx.compose.material3:material3:1.5.0")
 
     // Seed-based Material 3 palettes for the fallback and custom accents (HCT, same algorithm as Material You)
-    implementation("com.materialkolor:material-kolor:2.1.1")
     // Drag-and-drop reordering for the queue
     implementation("sh.calvin.reorderable:reorderable:2.5.1")
 

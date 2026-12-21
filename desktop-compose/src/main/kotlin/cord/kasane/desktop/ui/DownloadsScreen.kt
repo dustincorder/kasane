@@ -23,16 +23,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import cord.kasane.ui.components.KasaneButton as Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.FilterChip
+import cord.kasane.studio.compat.FilledTonalIconButton
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.IconButton
+import cord.kasane.studio.compat.LinearProgressIndicator
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.OutlinedButton
+import cord.kasane.studio.compat.OutlinedTextField
+import cord.kasane.studio.compat.Surface
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -113,28 +113,28 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
     ) {
         item {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.large,
+                color = LegacyTheme.colorScheme.surfaceContainerLow,
+                shape = LegacyTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = compactPad, vertical = 6.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
+                    .border(1.dp, LegacyTheme.colorScheme.outlineVariant, LegacyTheme.shapes.large),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(KasaneIcons.DownloadDone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        Icon(KasaneIcons.DownloadDone, null, tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = LegacyTheme.typography.titleSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 "Temporary cache ${DesktopOffline.formatBytes(usage.tempBytes)} of ${DesktopOffline.formatBytes(usage.tempLimitBytes)}" +
                                     if (usage.replayableCount > 0) " · ${usage.replayableCount} songs replay offline" else "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = LegacyTheme.typography.bodySmall,
+                                color = LegacyTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 2.dp),
@@ -147,24 +147,24 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (saved.isNotEmpty()) {
-                                Button(onClick = { actions.playList(savedTracks) }, shape = MaterialTheme.shapes.small) {
+                                Button(onClick = { actions.playList(savedTracks) }, shape = LegacyTheme.shapes.small) {
                                     Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Play saved", maxLines = 1, softWrap = false)
                                 }
-                                OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = MaterialTheme.shapes.small) {
+                                OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = LegacyTheme.shapes.small) {
                                     Icon(KasaneIcons.Shuffle, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Shuffle", maxLines = 1, softWrap = false)
                                 }
                             }
                             if (busy.isNotEmpty()) {
-                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = MaterialTheme.shapes.small) {
+                                OutlinedButton(onClick = { app.offline.cancelAll() }, shape = LegacyTheme.shapes.small) {
                                     Text("Cancel all", maxLines = 1, softWrap = false)
                                 }
                             }
                             if (usage.tempBytes > 0) {
-                                OutlinedButton(onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, shape = MaterialTheme.shapes.small) {
+                                OutlinedButton(onClick = { app.offline.clearTemporaryCache(); app.offline.refreshUsage() }, shape = LegacyTheme.shapes.small) {
                                     Text("Clear cache", maxLines = 1, softWrap = false)
                                 }
                             }
@@ -174,9 +174,9 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                         val cacheFraction = (usage.tempBytes.toFloat() / usage.tempLimitBytes.toFloat()).coerceIn(0f, 1f)
                         LinearProgressIndicator(
                             progress = { cacheFraction },
-                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(MaterialTheme.shapes.extraSmall),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(LegacyTheme.shapes.extraSmall),
+                            color = LegacyTheme.colorScheme.primary,
+                            trackColor = LegacyTheme.colorScheme.surfaceContainerHighest,
                         )
                     }
                     if (records.isNotEmpty()) {
@@ -359,12 +359,12 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-            Icon(KasaneIcons.ArrowBack, "Back", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(KasaneIcons.ArrowBack, "Back", Modifier.size(20.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = LegacyTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
             }
         }
         onPlayAll?.let {
@@ -381,24 +381,24 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(LegacyTheme.shapes.small)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).clip(LegacyTheme.shapes.small), contentAlignment = Alignment.Center) {
             if (artwork != null) {
-                Artwork(artwork, 44.dp, MaterialTheme.shapes.small)
+                Artwork(artwork, 44.dp, LegacyTheme.shapes.small)
             } else {
-                Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(icon, null, Modifier.size(22.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.ChevronRight, null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -406,8 +406,8 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
 private fun SectionLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = LegacyTheme.typography.labelLarge,
+        color = LegacyTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
     )
 }
@@ -425,15 +425,15 @@ private fun DownloadRow(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .clip(MaterialTheme.shapes.small)
+            .clip(LegacyTheme.shapes.small)
             .then(if (onPlay != null) Modifier.clickable(onClick = onPlay) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(artwork, 44.dp, MaterialTheme.shapes.small)
+        Artwork(artwork, 44.dp, LegacyTheme.shapes.small)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(track?.title ?: row.videoId, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.title ?: row.videoId, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when (row.state) {
                     "downloading" -> "Downloading · ${((progress?.fraction ?: 0f) * 100).toInt()}%"
@@ -441,8 +441,8 @@ private fun DownloadRow(
                     "failed" -> row.failure ?: "Download failed"
                     else -> track?.artist.orEmpty()
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (row.state == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LegacyTheme.typography.bodySmall,
+                color = if (row.state == "failed") LegacyTheme.colorScheme.error else LegacyTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -465,7 +465,7 @@ private fun DownloadRow(
                 }
             }
             else -> IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                Icon(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

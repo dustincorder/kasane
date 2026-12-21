@@ -7,7 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.*
-import androidx.compose.material3.*
+import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -30,7 +30,6 @@ import kotlinx.coroutines.launch
 private val YtmLikedSongs = CatalogItem(cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID, CatalogKind.PLAYLIST, "Liked songs", "YouTube Music")
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, onSignIn: () -> Unit,
     onOpen: (CatalogItem) -> Unit, onQueue: (Track) -> Unit, onExpired: () -> Unit,
     modifier: Modifier = Modifier, cachedCatalog: CachedCatalogRepository? = null,
@@ -69,7 +68,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
         catch (e: Exception) { error = e.message ?: "Could not load your account library." }
         finally { loading = false; handledRevision = revision; onRefreshState?.invoke(false) }
     }
-    androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = loading && page != null, onRefresh = { revision++ }, modifier = modifier.fillMaxSize()) {
+    cord.kasane.studio.compat.PullToRefreshBox(isRefreshing = loading && page != null, onRefresh = { revision++ }, modifier = modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         if (state !is AccountState.SignedIn) {
             Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
@@ -82,8 +81,8 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                 )
             }
         } else {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.primary)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = LegacyTheme.colorScheme.primary)
+            error?.let { Text(it, color = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
             // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.
             val entries = buildList {
@@ -118,21 +117,21 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                             ) {
                                 if (item.artwork.isNullOrBlank() && item.id == YtmLikedSongs.id) {
                                     cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
-                                } else Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                } else Box(Modifier.size(52.dp).background(LegacyTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
-                                    else Icon(KasaneIcons.Library, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    else Icon(KasaneIcons.Library, contentDescription = null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                    Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                    Text(item.title, style = LegacyTheme.typography.titleSmall, maxLines = 1)
                                     Text(item.displaySubtitle,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmallMuted, maxLines = 1)
+                                        color = LegacyTheme.colorScheme.onSurfaceVariant, style = LegacyTheme.typography.bodySmallMuted, maxLines = 1)
                                 }
                                 if (menuEntries.isNotEmpty()) {
                                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                                        Icon(KasaneIcons.MoreVert, contentDescription = "More options for ${item.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Icon(KasaneIcons.MoreVert, contentDescription = "More options for ${item.title}", tint = LegacyTheme.colorScheme.onSurfaceVariant)
                                     }
                                 } else {
-                                    Icon(KasaneIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(KasaneIcons.ChevronRight, contentDescription = null, tint = LegacyTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             CollectionContextMenu(item, menuOpen, { menuOpen = false })
@@ -172,7 +171,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
 @Composable
 fun AccountLibraryGuestPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = LegacyTheme.colorScheme.background) {
             val previewProvider = remember { object : AccountLibraryProvider {
                 override suspend fun collection(collection: AccountCollection, continuation: String?) =
                     CatalogPage("", "", null, emptyList())

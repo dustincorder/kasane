@@ -155,7 +155,7 @@ Normative design: `design-system.md`, `UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Migr
 
 | Area | Android phone / tablet | Android TV | Compose Desktop | Status |
 |---|---|---|---|---|
-| Design system on Compose Foundation (`:studio`), no Material 3 | module, theme, components, goldens: UNIT-TESTED | planned | module, theme, components: UNIT-TESTED | IN PROGRESS: `:studio` exists and both clients provide its theme; screens still use Material 3 |
+| Design system on Compose Foundation (`:studio`), no Material 3 | module, theme, components, goldens: UNIT-TESTED | planned | module, theme, components: UNIT-TESTED | IN PROGRESS: Material 3 is removed from code and build (enforced by a test); un-redesigned screens use the transitional compat layer in `:studio` |
 | Themes Dark / Light / AMOLED | Studio theme follows the existing theme and pure-black settings: IMPLEMENTED | planned | same: IMPLEMENTED | IN PROGRESS (contrast of every role pair is tested) |
 | Clean artwork, state marks, the wipe, play morph | wipe mini-player and bottom navigation behind `AppSettings.studio2Shell` (off by default): LIVE-VERIFIED on KasaneDev API 34, guest | planned | planned | IN PROGRESS |
 | Track details (BPM, key) | planned | planned | planned | PLANNED |

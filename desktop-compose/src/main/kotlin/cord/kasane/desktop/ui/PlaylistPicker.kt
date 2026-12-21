@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cord.kasane.studio.compat.AlertDialog
+import cord.kasane.studio.compat.CircularProgressIndicator
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,10 +39,10 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
         onDismissRequest = { picker.dismiss() },
         title = {
             Column {
-                Text("Add to playlist", style = MaterialTheme.typography.titleLarge)
+                Text("Add to playlist", style = LegacyTheme.typography.titleLarge)
                 state.track?.let {
-                    Text(it.title, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it.title, style = LegacyTheme.typography.bodySmall,
+                        color = LegacyTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
@@ -53,32 +53,32 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                         Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(12.dp))
-                            Text("Loading your playlists…", style = MaterialTheme.typography.bodyMedium)
+                            Text("Loading your playlists…", style = LegacyTheme.typography.bodyMedium)
                         }
                     state.options.isEmpty() && state.error == null ->
-                        Text("You have no editable playlists.", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("You have no editable playlists.", style = LegacyTheme.typography.bodyMedium,
+                            color = LegacyTheme.colorScheme.onSurfaceVariant)
                     else -> LazyColumn {
                         items(state.options, key = { it.id }) { option ->
                             val pending = state.pendingPlaylist == option.id
                             Row(
-                                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                                Modifier.fillMaxWidth().clip(LegacyTheme.shapes.small)
                                     .clickable(enabled = !option.alreadyAdded && !pending && state.pendingPlaylist == null) { picker.add(option.id) }
                                     .padding(horizontal = 4.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Artwork(option.artwork, 40.dp, MaterialTheme.shapes.extraSmall)
+                                Artwork(option.artwork, 40.dp, LegacyTheme.shapes.extraSmall)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(option.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        color = if (option.alreadyAdded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                                    Text(option.title, style = LegacyTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        color = if (option.alreadyAdded) LegacyTheme.colorScheme.onSurfaceVariant else LegacyTheme.colorScheme.onSurface)
                                     if (option.privacy.isNotBlank()) Text(option.privacy.lowercase().replaceFirstChar { it.uppercase() },
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.onSurfaceVariant)
                                 }
                                 when {
                                     pending -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                     option.alreadyAdded -> Icon(KasaneIcons.Check, "Already in ${option.title}",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        tint = LegacyTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -86,7 +86,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                 }
                 state.error?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(it, style = LegacyTheme.typography.bodySmall, color = LegacyTheme.colorScheme.error)
                 }
             }
         },

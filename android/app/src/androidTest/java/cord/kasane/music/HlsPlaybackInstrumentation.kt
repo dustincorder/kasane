@@ -129,7 +129,7 @@ class HlsPlaybackInstrumentation : Instrumentation() {
             main {
                 view = androidx.compose.ui.platform.ComposeView(activity!!).apply {
                     setContent {
-                        androidx.compose.material3.MaterialTheme {
+                        cord.kasane.music.ui.theme.KasaneTheme(dynamicColor = false) {
                             androidx.compose.runtime.CompositionLocalProvider(
                                 cord.kasane.music.ui.components.LocalCloudLikes provides if (signed.value) cloud else null,
                                 cord.kasane.music.ui.components.LocalTrackNavigation provides if (signed.value) navigation else null) {

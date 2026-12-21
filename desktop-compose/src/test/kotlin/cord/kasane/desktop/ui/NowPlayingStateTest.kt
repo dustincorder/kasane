@@ -1,6 +1,6 @@
 package cord.kasane.desktop.ui
 
-import androidx.compose.material3.Text
+import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue

@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import cord.kasane.studio.compat.AlertDialog
+import cord.kasane.studio.compat.Icon
+import cord.kasane.studio.compat.LegacyTheme
+import cord.kasane.studio.compat.Text
+import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,21 +39,21 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     BoxWithConstraints {
     if (maxWidth < 112.dp) {
         androidx.compose.foundation.TooltipArea(tooltip = {
-            androidx.compose.material3.Surface { Text(workSummary(state)) }
+            cord.kasane.studio.compat.Surface { Text(workSummary(state)) }
         }) {
-            androidx.compose.material3.IconButton(onClick = { details = true }, modifier = Modifier.size(32.dp)) {
+            cord.kasane.studio.compat.IconButton(onClick = { details = true }, modifier = Modifier.size(32.dp)) {
                 Icon(KasaneIcons.GraphicEq, workSummary(state), Modifier.size(16.dp))
             }
         }
     } else TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
-        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = LegacyTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(6.dp))
         Text(
             workSummary(state),
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
+            color = LegacyTheme.colorScheme.onSurfaceVariant,
+            style = LegacyTheme.typography.labelMedium,
         )
     }
     }
@@ -67,7 +67,7 @@ internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(shape = KasaneButtonShape, onClick = onDismiss) { Text("Close") } },
-        title = { Text("Background activity", style = MaterialTheme.typography.titleLarge) },
+        title = { Text("Background activity", style = LegacyTheme.typography.titleLarge) },
         text = {
             BackgroundWorkContent(
                 state = state,
@@ -75,6 +75,6 @@ internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> U
                 modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = LegacyTheme.colorScheme.surfaceContainerLow,
     )
 }

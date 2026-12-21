@@ -2,6 +2,7 @@ package cord.kasane.studio.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 enum class StudioThemeMode(val dark: Boolean) { Dark(true), Light(false), Amoled(true) }
 
@@ -23,6 +24,11 @@ data class StudioColors(
 ) {
     val dark: Boolean get() = mode.dark
     fun withAccent(a: StudioAccent) = copy(sung = a.sung, fill = a.fill, voice2 = a.voice2, wipeTint = a.wipeTint)
+
+    companion object {
+        /** Dark with the stable accent: the value a composition sees before any StudioTheme is provided. */
+        val Default: StudioColors by lazy { studioColors(StudioThemeMode.Dark) }
+    }
 }
 
 private fun c(v: Long) = Color(v)
@@ -44,8 +50,8 @@ private val amoledRamp = listOf(0xFF000000, 0xFF000000, 0xFF0A0A0F, 0xFF14141C, 
 private val lightRamp = listOf(0xFFFFFFFF, 0xFFF6F5F9, 0xFFFFFFFF, 0xFFECEBF2, 0xFFE1E0EA, 0xFFD0CFDC, 0xFFB4B3C4, 0xFF8D8CA0, 0xFF5E5D74, 0xFF3B3A4E, 0xFF14131C)
 
 /** Documented palette (docs/design-system.md §1) with the stable-channel accent. */
-fun studioColors(mode: StudioThemeMode, accent: StudioAccent = StudioAccents.tetoRed(mode)): StudioColors {
-    val r = when (mode) { StudioThemeMode.Dark -> darkRamp; StudioThemeMode.Amoled -> amoledRamp; StudioThemeMode.Light -> lightRamp }.map { Color(it) }
+fun studioColors(mode: StudioThemeMode, accent: StudioAccent = StudioAccents.tetoRed(mode), tintHue: Double? = null): StudioColors {
+    val r = when (mode) { StudioThemeMode.Dark -> darkRamp; StudioThemeMode.Amoled -> amoledRamp; StudioThemeMode.Light -> lightRamp }.mapIndexed { i, v -> if (i <= 6) tinted(Color(v), tintHue) else Color(v) }
     return StudioColors(
         mode = mode,
         stage = r[0], ground = r[1], raised = r[2], control = r[3], track = r[4], line = r[5], lineStrong = r[6],
@@ -56,4 +62,11 @@ fun studioColors(mode: StudioThemeMode, accent: StudioAccent = StudioAccents.tet
         error = if (mode.dark) c(0xFFFF6B7A) else c(0xFFB3261E),
         scrim = Color(0x99000000),
     )
+}
+
+/** "Tint surfaces": the neutral ramp leans a few chroma points towards the accent hue; pure black stays black. */
+private fun tinted(c: Color, hue: Double?): Color {
+    if (hue == null || c == Color.Black || c == Color.White) return c
+    val src = com.materialkolor.hct.Hct.fromInt(c.toArgb())
+    return Color(com.materialkolor.hct.Hct.from(hue, minOf(src.chroma + 4.0, 9.0), src.tone).toInt())
 }
