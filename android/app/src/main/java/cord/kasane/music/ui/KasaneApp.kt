@@ -873,7 +873,9 @@ private fun KasaneContent(app: KasaneApplication) {
                 } else Crossfade(selectedTab, animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(), label = "tabSwitch") { tab ->
                 screenState.SaveableStateProvider(tab) {
                 when (tab) {
-                    0 -> HomeScreen(
+                    0 -> HomeEntry(
+                        studio = studio2Shell,
+                        playingFraction = { if (playbackState.durationMs > 0) (playbackState.currentPositionMs.toFloat() / playbackState.durationMs).coerceIn(0f, 1f) else 0f },
                         sections = homeSections, loading = if (selectedChip != null) chipLoading else isHomeLoading,
                         refreshing = isHomeRefreshing, error = if (selectedChip != null) chipError else homeError,
                         chips = if (offlineOnly) emptyList() else homeChips, selectedChip = selectedChip,

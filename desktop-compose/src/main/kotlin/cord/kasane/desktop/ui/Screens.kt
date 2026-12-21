@@ -208,101 +208,81 @@ fun HomeScreen(
             cord.kasane.music.presentation.ShelfPager({ token -> app.catalog.homeContinuation(app.account.session(), token) }).also { it.reset(page) }
         }
         val paging by pager.state.collectAsState()
-        val listState = rememberLazyListState()
-
         // YouTube Music's initial FEmusic_home response only carries ~3 shelves + a continuation token.
         // Prefetch the second batch immediately so Home feels rich on arrival, then continue on scroll.
         LaunchedEffect(pager) { pager.prefetchIfShort() }
-
-        val nearBottom by remember {
-            derivedStateOf {
-                val info = listState.layoutInfo
-                val total = info.totalItemsCount
-                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-                total > 0 && lastVisible >= total - 3
-            }
-        }
-        LaunchedEffect(nearBottom, paging.next, paging.shelves.size) {
-            if (nearBottom && paging.next != null && !paging.loadingMore) pager.loadMore()
-        }
-
-        val allRemoteShelves = paging.shelves
-        val sections = remember(allRemoteShelves) { HomeComposer.build(allRemoteShelves) }
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Home", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-                    if (sessionMood != null && onOpenMood != null) {
-                        SessionMoodChip(
-                            session = sessionMood,
-                            onClick = onOpenMood,
-                            onResetToAuto = onResetMood,
-                        )
-                    }
-                    IconButton(onClick = retry) {
-                        Icon(KasaneIcons.Refresh, "Refresh recommendations", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (page.chips.isNotEmpty()) item {
-                val chipRowState = rememberLazyListState()
-                LazyRow(
-                    state = chipRowState,
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalCarouselScroll(chipRowState),
-                ) {
-                    items(page.chips) { c ->
-                        KasaneChoiceChip(
-                            label = c.title,
-                            selected = chip == c.params,
-                            onClick = { chip = if (chip == c.params) null else c.params },
-                        )
-                    }
-                }
-            }
-            sections.forEach { section ->
-                item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
-            }
-            if (paging.loadingMore) {
-                item(key = "home-loading-more") {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    }
-                }
-            }
-            if (allRemoteShelves.isEmpty() && sections.isEmpty()) {
-                item {
-                    KasaneEmptyState(
-                        icon = KasaneIcons.Library,
-                        title = "Start listening",
-                        subtitle = "Search for songs, albums, or artists — your picks, radios, and recommendations build up as you listen.",
-                        actionLabel = if (onOpenSearch != null) "Search music" else null,
-                        onAction = onOpenSearch,
-                    )
-                }
-            }
-        }
+        val scope = rememberCoroutineScope()
+        val sections = remember(paging.shelves) { HomeComposer.build(paging.shelves) }
+        DesktopStudioHome(
+            app, actions, sections, currentId, page.chips, chip, { chip = it?.params }, retry, onMore, onShowAllSaved, onOpenSearch,
+            sessionMood, onOpenMood, onResetMood, hasMore = paging.next != null, loadingMore = paging.loadingMore,
+            onLoadMore = { scope.launch { pager.loadMore() } },
+        )
     }
 }
 
-/** One Home block, shared by the online feed and the offline view. */
+/** The Studio 2.0 Home with the desktop's menus, actions and player state plugged in. */
 @Composable
-private fun HomeSectionBlock(section: HomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
-    when (section) {
-        is HomeSection.Grid -> QuickPicksGridSection(section.title, section.items, actions, currentId, section.more, onMore)
-        is HomeSection.SongRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
-        // Downloads is a playlist: any card queues the whole saved collection in shelf order;
-        // the shelf is a capped preview — "Show all" opens the full Downloaded screen.
-        is HomeSection.OfflineMusic -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true, onShowAll = onShowAllSaved)
-        // Every other card-like section keeps its items and draws as cover cards.
-        is HomeSection.Mixed, is HomeSection.Collections, is HomeSection.Artists, is HomeSection.Videos ->
-            ShelfRow(CatalogShelf(section.title, checkNotNull(section.cardItems), section.more), actions, onMore)
+private fun DesktopStudioHome(
+    app: DesktopApp,
+    actions: Actions,
+    sections: List<HomeSection>,
+    currentId: String?,
+    chips: List<cord.kasane.music.model.CatalogChip>,
+    selectedChip: String?,
+    onChip: (cord.kasane.music.model.CatalogChip?) -> Unit,
+    refresh: () -> Unit,
+    onMore: (String) -> Unit,
+    onShowAllSaved: (() -> Unit)?,
+    onOpenSearch: (() -> Unit)?,
+    sessionMood: SessionMood?,
+    onOpenMood: (() -> Unit)?,
+    onResetMood: (() -> Unit)?,
+    hasMore: Boolean = false,
+    loadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
+    offlineOnly: Boolean = false,
+    loading: Boolean = false,
+    error: String? = null,
+    notice: cord.kasane.ui.studio.StudioHomeNotice? = null,
+) {
+    val player by app.player.state.collectAsState()
+    val studioActions = remember(actions, onMore, refresh, onOpenSearch, onShowAllSaved) {
+        cord.kasane.ui.studio.StudioHomeActions(
+            playTrack = { actions.play(it) },
+            playList = { tracks, index, shuffle -> actions.playList(tracks, index, shuffle) },
+            open = { actions.open(it) },
+            openSearch = { onOpenSearch?.invoke() },
+            openSaved = { onShowAllSaved?.invoke() },
+            refresh = refresh,
+            openShelf = { _, id -> onMore(id) },
+            trackMenu = { track, content -> TrackMenu(track, actions) { content {} } },
+            collectionMenu = { item, content -> CollectionMenu(item, actions) { content {} } },
+            goOnline = { app.settings.update { it.copy(offlineOnly = false) } },
+        )
     }
+    cord.kasane.ui.studio.StudioHomeScreen(
+        sections = sections, loading = loading, refreshing = false, error = error, offlineOnly = offlineOnly,
+        currentTrackId = currentId,
+        playingFraction = { if (player.durationSec > 0) (player.positionSec / player.durationSec).toFloat().coerceIn(0f, 1f) else 0f },
+        actions = studioActions, chips = chips, selectedChip = selectedChip, onChip = onChip,
+        stateOf = { t ->
+            when (actions.offlineBadge(t)) {
+                cord.kasane.desktop.offline.OfflineBadge.SAVED -> cord.kasane.studio.brand.StudioState.Saved
+                cord.kasane.desktop.offline.OfflineBadge.DOWNLOADING, cord.kasane.desktop.offline.OfflineBadge.QUEUED -> cord.kasane.studio.brand.StudioState.Saving
+                else -> cord.kasane.studio.brand.StudioState.None
+            }
+        },
+        greeting = homeGreeting(), notice = notice,
+        headerTrailing = { if (sessionMood != null && onOpenMood != null) SessionMoodChip(session = sessionMood, onClick = onOpenMood, onResetToAuto = onResetMood) },
+        hasMore = hasMore, loadingMore = loadingMore, onLoadMore = onLoadMore,
+    )
+}
+
+private fun homeGreeting(): String = when (java.time.LocalTime.now().hour) {
+    in 5..11 -> "Good morning"
+    in 12..17 -> "Good afternoon"
+    else -> "Good evening"
 }
 
 /** Cover-card shelf of plain tracks (recent plays, saved music). [asPlaylist] queues the whole
@@ -315,9 +295,9 @@ private fun TrackShelf(title: String, tracks: List<Track>, actions: Actions, asP
 }
 
 /**
- * Home when there is no usable network — or when Offline Only refuses every request: the same
- * local sections Android's offline home shows, plus a way back. The connection is re-checked
- * quietly so the feed returns on its own; Offline Only waits for the setting instead.
+ * Home when there is no usable network — or when Offline Only refuses every request: the same local sections Android's offline
+ * home shows, plus a way back. The connection is re-checked quietly so the feed returns on its own; Offline Only waits for the
+ * setting instead.
  */
 @Composable
 private fun OfflineHome(
@@ -333,263 +313,23 @@ private fun OfflineHome(
     onOpenMood: (() -> Unit)? = null,
     onResetMood: (() -> Unit)? = null,
 ) {
-    val history by app.library.history.collectAsState()
-    val offlineRecords by app.offline.records.collectAsState()
-    val likeStates by app.likes.states.collectAsState()
     if (!offlineOnly) LaunchedEffect(Unit) {
         while (true) { delay(15_000); retry() }
     }
-    val pack by app.neural.state.collectAsState()
-    val tasteProfile by app.intelligence.profile.collectAsState()
-    val tasteMood by app.intelligence.sessionMood.collectAsState()
     val imported by app.localLibrary.tracks.collectAsState()
     val offlineTracks = remember(saved, imported) { (saved + imported).distinctBy { it.id } }
-    var filterQuery by remember { mutableStateOf("") }
-    val q = filterQuery.trim()
-    val filteredTracks = remember(offlineTracks, q) {
-        if (q.isEmpty()) offlineTracks else offlineTracks.filter {
-            it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.contains(q, true) == true
-        }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxWidth < 560.dp
-        val short = maxHeight < 420.dp
-        val hPad = if (compact) 12.dp else 24.dp
-
-        Column(Modifier.fillMaxSize()) {
-            // Static pinned top header so scrolling saved tracks never leaves a headless tile
-            Row(
-                Modifier.fillMaxWidth().padding(start = hPad, end = hPad - 4.dp, top = if (short) 6.dp else 12.dp, bottom = if (short) 4.dp else 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Home",
-                    style = if (short) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (sessionMood != null && onOpenMood != null) {
-                    SessionMoodChip(
-                        session = sessionMood,
-                        onClick = onOpenMood,
-                        onResetToAuto = onResetMood,
-                    )
-                }
-                IconButton(onClick = retry, modifier = Modifier.size(36.dp)) {
-                    Icon(KasaneIcons.Refresh, "Check connection", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item {
-                    KasaneBanner(
-                        text = if (offlineOnly) "Offline Only is on — playing saved music." else "You're offline — showing saved music.",
-                        icon = KasaneIcons.CloudOff,
-                        actionLabel = if (offlineOnly) "Turn off" else null,
-                        onAction = if (offlineOnly) { { app.settings.update { it.copy(offlineOnly = false) } } } else null,
-                        modifier = Modifier.padding(horizontal = hPad, vertical = 4.dp),
-                    )
-                }
-                if (offlineTracks.isNotEmpty()) {
-                    item(key = "offline-playlist-header") {
-                        val coverSize = when {
-                            short -> 52.dp
-                            compact -> 76.dp
-                            else -> 112.dp
-                        }
-                        val playTarget = if (filteredTracks.isNotEmpty()) filteredTracks else offlineTracks
-                        Column(Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = if (short) 8.dp else 12.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Artwork(offlineTracks.firstNotNullOfOrNull { it.thumbnailUri?.takeIf(String::isNotBlank) }, coverSize, MaterialTheme.shapes.medium)
-                                Spacer(Modifier.width(if (compact) 12.dp else 18.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "Offline music",
-                                        style = if (short || compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val totalSeconds = offlineTracks.sumOf { it.durationSeconds }.toLong()
-                                    val hours = totalSeconds / 3600
-                                    val minutes = (totalSeconds % 3600) / 60
-                                    val durationLabel = if (hours > 0) "$hours hr $minutes min" else "$minutes min"
-                                    Text(
-                                        "${offlineTracks.size} tracks • $durationLabel",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 2.dp),
-                                    )
-                                    if (!short) {
-                                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(
-                                                onClick = { actions.playList(playTarget) },
-                                                shape = MaterialTheme.shapes.small,
-                                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                                                modifier = Modifier.height(36.dp),
-                                            ) {
-                                                Icon(KasaneIcons.Play, null, Modifier.size(18.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text("Play", maxLines = 1, softWrap = false)
-                                            }
-                                            OutlinedIconButton(
-                                                colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
-                                                onClick = { actions.playList(playTarget, shuffle = true) },
-                                                shape = MaterialTheme.shapes.small,
-                                                modifier = Modifier.size(36.dp),
-                                            ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(18.dp)) }
-                                        }
-                                    }
-                                }
-                                if (short) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Button(
-                                            onClick = { actions.playList(playTarget) },
-                                            shape = MaterialTheme.shapes.small,
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(34.dp),
-                                        ) {
-                                            Icon(KasaneIcons.Play, null, Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Play", maxLines = 1, softWrap = false)
-                                        }
-                                        OutlinedIconButton(
-                                            colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
-                                            onClick = { actions.playList(playTarget, shuffle = true) },
-                                            shape = MaterialTheme.shapes.small,
-                                            modifier = Modifier.size(34.dp),
-                                        ) { Icon(KasaneIcons.Shuffle, "Shuffle", Modifier.size(16.dp)) }
-                                    }
-                                }
-                            }
-                            if (!short) {
-                                OutlinedTextField(
-                                    value = filterQuery,
-                                    onValueChange = { filterQuery = it },
-                                    singleLine = true,
-                                    placeholder = { Text("Filter offline music") },
-                                    leadingIcon = { Icon(KasaneIcons.Search, null) },
-                                    trailingIcon = if (filterQuery.isNotEmpty()) {
-                                        { IconButton(onClick = { filterQuery = "" }) { Icon(KasaneIcons.Close, "Clear filter") } }
-                                    } else null,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (filteredTracks.isEmpty()) {
-                        item(key = "offline-filter-empty") {
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = hPad, vertical = 24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text("No matching songs", style = MaterialTheme.typography.titleMedium)
-                                TextButton(shape = KasaneButtonShape, onClick = { filterQuery = "" }) { Text("Clear filter") }
-                            }
-                        }
-                    } else {
-                        itemsIndexed(filteredTracks, key = { _, t -> "offline-row:" + t.id }) { index, track ->
-                            Box(Modifier.padding(horizontal = if (compact) 4.dp else 12.dp)) {
-                                TrackRow(track, actions, index = index, current = currentId == track.id, onPlay = { actions.playList(filteredTracks, index) })
-                            }
-                        }
-                    }
-                } else {
-                    item {
-                        KasaneEmptyState(
-                            icon = KasaneIcons.CloudOff,
-                            title = "Nothing saved on this computer yet",
-                            subtitle = if (offlineOnly) "Turn off Offline Only to browse YouTube Music and save songs for later."
-                            else "When you're back online, save songs from any track's menu — they'll play here without a connection.",
-                            actionLabel = if (offlineOnly) "Turn off Offline Only" else "Try again",
-                            onAction = if (offlineOnly) ({ app.settings.update { it.copy(offlineOnly = false) } }) else retry,
-                            compact = short || compact,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    val sections = remember(offlineTracks) { HomeComposer.build(emptyList(), offlineTracks, offlineOnly = true) }
+    DesktopStudioHome(
+        app, actions, sections, currentId, emptyList(), null, {}, retry, onMore, onShowAllSaved, null, sessionMood, onOpenMood, onResetMood,
+        offlineOnly = offlineOnly,
+        error = if (!offlineOnly && sections.isEmpty()) "No connection. When you're back online, saved songs play here without one." else null,
+        notice = cord.kasane.ui.studio.StudioHomeNotice(
+            if (offlineOnly) "Offline Only is on — playing saved music." else "You're offline — showing saved music.",
+            if (offlineOnly) "Turn off" else null, if (offlineOnly) ({ app.settings.update { it.copy(offlineOnly = false) } }) else null,
+        ),
+    )
 }
 
-/**
- * Dense song shelf matching YouTube Music desktop ("Song mixes" / "Similar to…"):
- * 4 tracks per vertical column inside a horizontally paged `LazyRow` (3 columns = 12 tracks
- * visible on wide desktops, 2 columns on medium windows) with `<` / `>` header buttons.
- */
-@Composable
-private fun TrackRowsSection(
-    title: String,
-    tracks: List<Track>,
-    actions: Actions,
-    currentId: String?,
-    more: String?,
-    onMore: (String) -> Unit,
-) {
-    val listState = rememberLazyListState()
-    val columns = remember(tracks) { tracks.chunked(4) }
-
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        DesktopShelfHeader(
-            title = title,
-            listState = listState,
-            actionLabel = if (more != null) "See all" else null,
-            onAction = if (more != null) ({ onMore(more) }) else null,
-        )
-        Spacer(Modifier.height(8.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val visibleCols = when {
-                maxWidth >= 1080.dp && columns.size >= 3 -> 3
-                maxWidth >= 680.dp && columns.size >= 2 -> 2
-                else -> 1
-            }
-            val gap = 16.dp
-            val horizontalPad = 48.dp
-            val colWidth = ((maxWidth - horizontalPad - gap * (visibleCols - 1)) / visibleCols).coerceIn(260.dp, 460.dp)
-
-            LazyRow(
-                state = listState,
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                modifier = Modifier.horizontalCarouselScroll(listState),
-            ) {
-                itemsIndexed(columns, key = { colIdx, col -> "trcol:$colIdx:${col.first().id}" }) { colIdx, col ->
-                    Column(Modifier.width(colWidth)) {
-                        col.forEachIndexed { rowIdx, t ->
-                            val globalIdx = colIdx * 4 + rowIdx
-                            TrackRow(
-                                track = t,
-                                actions = actions,
-                                current = currentId == t.id,
-                                onPlay = { actions.play(t) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private val SEARCH_STARTER_QUERIES = listOf(
-    "Indie rock",
-    "Lo-fi beats",
-    "Electronic",
-    "J-Pop",
-    "Jazz",
-    "Classical",
-    "Hip-hop",
-    "Soundtracks",
-)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     app: DesktopApp,
@@ -1264,6 +1004,17 @@ fun BrowseScreen(app: DesktopApp, item: CatalogItem, actions: Actions, onMore: (
  * Detail page with responsive 2-pane layout at ≥1020dp content width (≥1100dp window) per SCREEN_SPEC.md §6,
  * plus continuation paging, find-in-page, sorting, and overflow bulk actions.
  */
+private val SEARCH_STARTER_QUERIES = listOf(
+    "Indie rock",
+    "Lo-fi beats",
+    "Electronic",
+    "J-Pop",
+    "Jazz",
+    "Classical",
+    "Hip-hop",
+    "Soundtracks",
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrowseContent(

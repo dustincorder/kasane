@@ -4,7 +4,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,6 +36,7 @@ import cord.kasane.studio.theme.StudioMotion
  * The one interaction wrapper of Studio: clickable + hover + keyboard focus ring + press compression + hover fill.
  * Material ripple is not used; state is a fill change and a 2 % compression (docs/design-system.md §9, §12).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.studioInteractive(
     onClick: (() -> Unit)?,
@@ -41,6 +48,10 @@ fun Modifier.studioInteractive(
     hoverFill: Color? = null,
     restFill: Color = Color.Transparent,
     interaction: MutableInteractionSource = remember { MutableInteractionSource() },
+    /** Touch long-press (opens the item menu). */
+    onLongClick: (() -> Unit)? = null,
+    /** Mouse right-click (opens the item menu). */
+    onSecondaryClick: (() -> Unit)? = null,
 ): Modifier {
     val colors = Studio.colors
     val input = Studio.metrics.input
@@ -61,8 +72,21 @@ fun Modifier.studioInteractive(
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
         .hoverable(interaction, enabled)
         .then(
-            if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
-            else Modifier.focusable(enabled, interaction),
+            if (onSecondaryClick != null) Modifier.pointerInput(onSecondaryClick) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) onSecondaryClick()
+                    }
+                }
+            } else Modifier,
+        )
+        .then(
+            when {
+                onClick != null && onLongClick != null -> Modifier.combinedClickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick, onLongClick = onLongClick)
+                onClick != null -> Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
+                else -> Modifier.focusable(enabled, interaction)
+            },
         )
         .then(modifier)
 }

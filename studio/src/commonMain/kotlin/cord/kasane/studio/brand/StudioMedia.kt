@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,12 +76,14 @@ fun StudioTrackRow(
     pad: Dp = 20.dp,
     onMore: (() -> Unit)? = null,
     moreLabel: String = "More",
+    onLongPress: (() -> Unit)? = null,
+    onSecondaryClick: (() -> Unit)? = null,
     coverImage: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.fillMaxWidth().height(height).studioInteractive(onClick, shape, modifier, role = Role.Button, hoverFill = c.control).padding(horizontal = pad - 8.dp.coerceAtMost(pad)).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().height(height).studioInteractive(onClick, shape, modifier, role = Role.Button, hoverFill = c.control, onLongClick = onLongPress, onSecondaryClick = onSecondaryClick).padding(horizontal = pad - 8.dp.coerceAtMost(pad)).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StudioArt(cover, image = coverImage)
@@ -114,11 +117,18 @@ fun StudioShelfItem(
     state: StudioState = StudioState.None,
     stateLabel: String = "",
     progress: Float = 0f,
+    /** Artists are round. */
+    round: Boolean = false,
+    /** Videos keep their 16:9 frame; [size] is then the width. */
+    wide: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
+    onSecondaryClick: (() -> Unit)? = null,
     coverImage: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
-    Column(Modifier.width(size).studioInteractive(onClick, RoundedCornerShape(12.dp), modifier, role = Role.Button, hoverFill = c.control.copy(alpha = 0.5f))) {
-        StudioArt(size, image = coverImage)
+    Column(Modifier.width(size).studioInteractive(onClick, RoundedCornerShape(12.dp), modifier, role = Role.Button, hoverFill = c.control.copy(alpha = 0.5f), onLongClick = onLongPress, onSecondaryClick = onSecondaryClick)) {
+        if (wide) StudioArt(size, Modifier.aspectRatio(16f / 9f), image = coverImage, height = size * 9f / 16f)
+        else StudioArt(size, shape = if (round) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(if (size.value < 40f) 8.dp else 10.dp), image = coverImage)
         Spacer(Modifier.height(9.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state != StudioState.None) { StudioStateMark(state, stateLabel, progress = progress, size = 14.dp); Spacer(Modifier.width(6.dp)) }

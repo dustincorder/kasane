@@ -22,6 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,15 +39,54 @@ import cord.kasane.studio.theme.StudioShapes
 fun StudioDivider(modifier: Modifier = Modifier, inset: Dp = 0.dp) =
     Box(modifier.padding(horizontal = inset).fillMaxWidth().height(1.dp).background(Studio.colors.line))
 
-/** Section heading with an optional trailing action label ("See all"). */
+/**
+ * Section heading with an optional trailing action label ("See all"). With [carousel] and pointer input it also shows
+ * previous and next buttons while the shelf below can scroll, like the desktop shelves always had.
+ */
 @Composable
-fun StudioSectionHeader(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null, pad: Dp = 20.dp, height: Dp = 44.dp, large: Boolean = false) {
+fun StudioSectionHeader(
+    title: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null, pad: Dp = 20.dp, height: Dp = 44.dp,
+    large: Boolean = false, carousel: androidx.compose.foundation.lazy.LazyListState? = null,
+) {
     val c = Studio.colors
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Row(modifier.fillMaxWidth().padding(horizontal = pad).height(height), verticalAlignment = Alignment.CenterVertically) {
         BasicText(title, Modifier.weight(1f).semantics { heading() }, style = (if (large) Studio.type.h1 else Studio.type.h2).copy(color = c.inkPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (carousel != null && Studio.metrics.input == cord.kasane.studio.theme.StudioInput.Pointer && (carousel.canScrollBackward || carousel.canScrollForward)) {
+            fun page(direction: Float) = scope.launch {
+                val viewport = carousel.layoutInfo.viewportSize.width.takeIf { it > 0 } ?: 720
+                carousel.animateScrollBy(viewport * 0.82f * direction, cord.kasane.studio.theme.StudioMotion.spatial())
+            }
+            StudioIconButton(cord.kasane.studio.icons.KasaneIcons.ChevronLeft, "Previous", { page(-1f) }, enabled = carousel.canScrollBackward, hit = 32.dp, glyph = 18.dp, tint = c.inkSecondary)
+            StudioIconButton(cord.kasane.studio.icons.KasaneIcons.ChevronRight, "Next", { page(1f) }, enabled = carousel.canScrollForward, hit = 32.dp, glyph = 18.dp, tint = c.inkSecondary)
+        }
         if (action != null) {
             val m = if (onAction != null) Modifier.studioInteractive(onAction, RoundedCornerShape(8.dp), Modifier, role = Role.Button, hoverFill = c.control).padding(horizontal = 8.dp, vertical = 4.dp) else Modifier
             BasicText(action, m, style = Studio.type.label.copy(color = c.inkSecondary), maxLines = 1)
+        }
+    }
+}
+
+/** Horizontal mouse-wheel (or Shift+wheel) scrolling for a shelf; the wheel does nothing when the shelf cannot move that way. */
+@Composable
+fun Modifier.carouselScroll(state: androidx.compose.foundation.lazy.LazyListState): Modifier {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return pointerInput(state) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent()
+                if (e.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
+                val change = e.changes.firstOrNull() ?: continue
+                val delta = when {
+                    change.scrollDelta.x != 0f -> change.scrollDelta.x
+                    e.keyboardModifiers.isShiftPressed && change.scrollDelta.y != 0f -> change.scrollDelta.y
+                    else -> 0f
+                }
+                if (delta == 0f) continue
+                if (!(if (delta > 0f) state.canScrollForward else state.canScrollBackward)) continue
+                scope.launch { state.scroll { scrollBy(delta * 168f) } }
+                change.consume()
+            }
         }
     }
 }

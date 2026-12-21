@@ -28,9 +28,11 @@ fun StudioArt(
     shape: Shape = RoundedCornerShape(if (size.value < 40f) StudioShapes.coverSmall else StudioShapes.cover),
     placeholder: ImageVector = KasaneIcons.MusicNote,
     image: (@Composable () -> Unit)? = null,
+    /** Frame height when it differs from the width (videos). */
+    height: Dp = size,
 ) {
     val c = Studio.colors
-    Box(modifier.size(size).clip(shape).background(c.control), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size, height).clip(shape).background(c.control), contentAlignment = Alignment.Center) {
         if (image != null) image() else StudioIcon(placeholder, c.inkFaint, size * 0.42f)
     }
 }
