@@ -1731,6 +1731,7 @@ None of these were verified with a signed-in account or a second Connect device.
   `QueueContent` (it has its own `QueueList`). `PRODUCT_SPEC.md` names a contract test `ItemRadioEndpointTest` that does
   not exist. Library structure (SCREEN_SPEC §3), Settings groups (§8) and mini-player gestures (§5) differ from the
   implementation on one or both clients.
+- **Update 2026-12-21**: `design-system.md`, `design-tokens.json`, `UX_GUIDELINES.md`, `SCREEN_SPEC.md`, `FEATURE_MATRIX.md` and `AGENTS.md` were rewritten for Studio 2.0 and no longer describe Material 3 Expressive as the target. The remaining mismatch is between those documents and the *code*, which migrates under `STUDIO_2_MIGRATION.md`. `architecture/multiplatform.md` still describes the current code and says so.
 
 ## KI-127 — Android: system Back from Connect opened via Settings is swallowed, then skips Settings
 

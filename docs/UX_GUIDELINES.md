@@ -1,11 +1,13 @@
 # Kasane UX Guidelines
 
-Normative UX rules for both Kotlin clients (Android `:app`, Compose Desktop `:desktop`).
-Consulted **before** any UI change Screen-level
-requirements live in `docs/SCREEN_SPEC.md`; tokens and components in `docs/design-system.md`.
+Normative UX rules for the Kotlin clients: Android phone and tablet (`:app`), Android TV (planned, same app) and Linux
+desktop (`:desktop`). Consulted **before** any UI change. Screen-level requirements live in `docs/SCREEN_SPEC.md`; tokens,
+components, themes and input in `docs/design-system.md` (**Kasane Studio 2.0**, approved 2026-12-21; migration order in
+`docs/STUDIO_2_MIGRATION.md`).
 
-References used: Material 3 (m3.material.io), YouTube Music, Spotify, Metrolist, InnerTune,
-SimpMusic — as patterns, not layouts to copy.
+References used: YouTube Music, Spotify, Apple Music, Metrolist, InnerTune, SimpMusic — as patterns, not layouts to
+copy. Kasane has its own visual identity (the wipe, clean artwork, state marks); craft references are Linear, Raycast and
+Geist, not their look.
 
 ## 1. Design from user scenarios, not from the API
 
@@ -50,8 +52,8 @@ fill space — max one line where used.
 
 ## 5. Settings: flat, grouped, honest
 
-- Compact **flat Studio list** (`KasaneListRow` rows, section headings, dividers) — not a
-  wall of cards, not a dashboard.
+- Compact **inset grouped list** (one `raised` surface per section, rows separated by hairlines) — not a
+  wall of cards, not a dashboard. Tablet and desktop use master–detail (groups on the left, the selected group on the right).
 - Sections (in order): **Account**, **Appearance**, **Playback**, **Library & storage**,
   **Devices**, **About**. Every row must answer "what does the user get".
 - **No setting per technical parameter.** Ask: does a normal user need this choice?
@@ -72,37 +74,39 @@ actions undoable via snackbar where possible).
 - Errors tell the user what to do, not what failed internally.
 - Pull-to-refresh on content feeds (Android); Refresh affordance on desktop.
 
-## 7. One visual language, two idioms
+## 7. One design system, platform compositions
 
-Same Kasane look (tokens in `design-system.md`), but desktop is not a stretched phone:
+Same Kasane Studio 2.0 (tokens, components, marks), but every form factor gets its own composition. **A phone layout is
+never stretched onto a larger screen.**
 
-- Android: bottom navigation bar, top app bar, bottom sheets, swipe gestures, 48 dp targets.
-- Desktop: navigation rail, hover states, right-click context menus, keyboard shortcuts
-  (Space, Ctrl+←/→, Ctrl+F, Esc), window-adaptive two-pane layouts at ≥1200 dp,
-  player bar with volume, compact 24–32 dp controls.
-- Shared: track rows, artwork treatment, shelf carousels, detail-page header pattern.
+- Phone: bottom navigation (3), floating mini-player, bottom sheets, thumb-zone search and transport, 48 dp targets.
+- Tablet: navigation rail, multi-pane (persistent Now Playing panel in landscape), master–detail Settings.
+- Desktop: collapsible sidebar and Now Playing panel (see §8), player bar, hover states, right-click menus, shortcuts
+  shown in the UI, window-adaptive panes, tiling-safe degradation.
+- TV: top tabs, large type, safe margins, one visible focus, D-pad only; every action reachable without a pointer.
+- Shared everywhere: track rows, clean artwork, state marks, shelves, inset grouped lists, the wipe.
 
-## 8. Restraint in decoration
+## 8. Restraint and identity
 
-- No decorative gradients, glows, glassmorphism, oversized cards, heavy scrims or
-  "ambient" background art that fights content.
-- Corners from the Studio scale (4/6/8/10/14); when in doubt pick the smaller radius.
-  No pills, no circular buttons.
-- One accent color, used only for: the primary action, progress/seek/volume, switch on-state,
-  the playing track, focus. Selection (nav, tabs, chips, segments) is neutral. The full list
-  is in `design-system.md` §1.
-- No arbitrary count caps ("show 5 items") as UX — content flows by scenario; shelves
-  scroll horizontally, lists vertically.
+- No decorative gradients, glows, glass, shadows, oversized cards, scrims or background art that fights content.
+- **Artwork stays clean.** Never draw strips, spines, badges or text over covers. State is shown by compact marks in the
+  text line (playing bars, saved check, saving ring), always with a label for assistive technology.
+- Colour: one accent family. The accent signals playback and progress (the wipe, the play button, seek, switch on);
+  primary actions are `paper` buttons; selection is neutral. Full rules: `design-system.md` §1.
+- Technical musical facts (BPM, key) belong to **Track details**, not to lists or the main player.
+- Panels the user can hide (desktop sidebar, Now Playing panel) are hidden by choice, remembered between launches, and
+  adapt to the window without losing the preference.
+- No arbitrary count caps ("show 5 items") as UX — content flows by scenario; shelves scroll horizontally, lists vertically.
 
 ## 9. Motion & feedback
 
-- Physics-driven springs (`KasaneMotion` in `shared-ui`), never linear/bezier `tween` for
-  spatial movement: spatial springs for panels, Now Playing and sheets; critically damped
-  effects springs for hover, press, selection, opacity and colour.
-- Press feedback is a small compression plus a fill change; shapes do not morph into pills.
+- Physics-driven springs (`StudioMotion`), never linear/bezier `tween` for spatial movement; the only linear animation is
+  the **wipe**, because it is bound to real time.
+- Spatial springs for panels, Now Playing, sheets and shape morphs (play ↔ pause); critically damped effects springs for
+  hover, press, selection, opacity and colour. Panel width changes animate 220 ms.
+- Press feedback is a small compression plus a fill change.
 - Every action acknowledges immediately — disabled-looking dead buttons are a defect.
-- Page/catalog loading uses the contained `KasaneLoadingIndicator`; linear progress/buffering
-  uses `KasaneWavyProgressIndicator`. Loading that blocks interaction gets a cancel path.
+- Loading that blocks interaction gets a cancel path. Reduce motion replaces slides and morphs by cuts or short fades.
 
 ## 10. Accessibility is required, not polish
 
@@ -110,7 +114,25 @@ Same Kasane look (tokens in `design-system.md`), but desktop is not a stretched 
 - Icon-only actions have content descriptions; desktop actions have visible equivalents
   (hover is not the only path).
 - Full keyboard operability on desktop; focus order follows reading order.
-- Respect text scaling; rows grow, text ellipsizes, nothing clips.
+- Respect text scaling up to 200 %; rows grow, nothing clips or overlaps.
+
+## 11. Content must survive reality
+
+Every screen and component is designed and checked with: long titles (wrap or ellipsize by role, never overlap controls),
+other scripts and languages (+40 % length, CJK, Arabic, right-to-left layout and a right-to-left wipe), missing covers
+(placeholder of the same shape), missing artists, **missing lyrics** (a calm empty state that says playback is not
+affected), offline, and large font scales. Strings are resources; layouts use leading/trailing, not left/right.
+
+## 12. Themes
+
+Dark, Light and AMOLED are all first-class and tested. Colour comes from roles, never from hex values; text meets WCAG AA in
+every theme; Pure black (AMOLED) keeps surfaces and selection visible through the ramp.
+
+## 13. Input models
+
+Design for the input the platform has: touch (thumb zone, 48 dp), mouse (hover, right-click, tooltips), keyboard (shortcuts
+shown in the UI, visible focus, Tab order), remote (D-pad, one focus, key legend). A feature that exists on a platform must
+be fully operable with that platform's input.
 
 ## What these guidelines are not
 

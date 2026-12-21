@@ -148,7 +148,23 @@ reuse fixed FFT coefficients for DSP and Discogs-EffNet. See [analysis performan
 (спек §5 — математика `S/commonMain/.../mix/` не подключена), gapless/crossfade,
 AI-провайдеры (есть только пустой трейт в `R/kasane-core/src/traits.rs`).
 
-## Material 3 Expressive redesign — 2026-12-06
+## Kasane Studio 2.0 — approved 2026-12-21 (replaces the Material 3 Expressive direction below)
+
+Normative design: `design-system.md`, `UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Migration order: `STUDIO_2_MIGRATION.md`.
+**The code still implements the section below until a screen is migrated; nothing here is IMPLEMENTED yet.**
+
+| Area | Android phone / tablet | Android TV | Compose Desktop | Status |
+|---|---|---|---|---|
+| Design system on Compose Foundation (`:studio`), no Material 3 | planned | planned | planned | PLANNED (prototype: approved renders) |
+| Themes Dark / Light / AMOLED | planned (AMOLED exists as OLED today) | planned | planned (Light/Dark exist today) | PLANNED |
+| Clean artwork, state marks, the wipe, play morph | planned | planned | planned | PLANNED |
+| Track details (BPM, key) | planned | planned | planned | PLANNED |
+| Tablet layouts (rail, Now Playing panel) | planned | — | — | PLANNED |
+| Android TV client (D-pad, focus, TV shell in `:app`) | — | planned | — | PLANNED, new platform |
+| Desktop collapsible sidebar and Now Playing panel, remembered between launches, `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+J`, tooltips | — | — | planned | PLANNED |
+| Right-to-left layout and localized strings audit | planned | planned | planned | PLANNED |
+
+## Material 3 Expressive redesign — 2026-12-06 (superseded by Studio 2.0; describes the current code)
 
 | Area | Android | Compose Desktop | Verification |
 |---|---|---|---|

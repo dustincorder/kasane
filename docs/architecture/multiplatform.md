@@ -14,6 +14,8 @@ Branch `exp/compose-desktop`. Built from `android/` (`./gradlew :app:assembleRel
 
 ### UI code in common source sets (`shared-ui/src/commonMain`)
 
+> Target architecture (Studio 2.0): design system in a separate `:studio` module on Compose Foundation, screens and presenters in `:ui`; Material 3 is removed. See `docs/STUDIO_2_MIGRATION.md`. The list below describes the current code.
+
 - `theme/Theme.kt`: shape and type scales, accent presets, `seedColorScheme` (HCT/Material You algorithm), `KasaneMaterialTheme`, muted text styles. Android passes its wallpaper `dynamic*ColorScheme` (Android 12+) into it, so Material You is preserved; desktop passes a seed scheme.
 - `settings/Appearance.kt`: `ThemeMode`, `AccentSource` (Android's `AppSettings` aliases them).
 - `components/Artwork.kt`: `TrackArtwork` with size-bucketed artwork; platforms provide an `ArtworkLoader` (Coil on Android, OkHttp + Skia on desktop).

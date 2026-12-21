@@ -14,7 +14,7 @@ The Gradle project lives in `android/` and includes modules from sibling directo
 | Module | Path | Responsibility |
 |---|---|---|
 | `:shared` | `shared/` | Platform-independent logic. `commonMain`: models, InnerTube catalog parsing, queue policy, audio analysis, Automix planning, recommendation and profile logic, lyrics, metadata, offline policy, Connect protocol core. `jvmCommonMain`: OkHttp transport, stream resolvers, Connect runtime, scrobbling, diagnostics, local library scanning. |
-| `:ui` | `shared-ui/` | Compose components shared by both clients: theme, tokens, artwork, queue, Connect screens. |
+| `:ui` | `shared-ui/` | Compose components shared by both clients: theme, tokens, artwork, queue, Connect screens. (Target: screens and presenters; the design system moves to `:studio` — see `docs/STUDIO_2_MIGRATION.md`.) |
 | `:app` | `android/app/` | Android client: Media3 playback service, MediaSession, Room, Keystore, WebView sign-in, NSD, download manager. |
 | `:desktop` | `desktop-compose/` | Linux client: Compose Desktop, mpv audio engine over IPC, Secret Service, WebKitGTK sign-in helper, MPRIS, mDNS. |
 | `verifier/` | `verifier/` | JavaScript bundle (BotGuard / PoToken / player-script decipher) embedded in both clients. |
@@ -60,9 +60,13 @@ Kasane targets modest hardware (a 2018 tablet, a 4-core laptop) and battery use.
 
 Normative documents: `docs/UX_GUIDELINES.md`, `docs/SCREEN_SPEC.md`, `docs/design-system.md`. Read them before any UI change.
 
-- Use Kasane Studio components (`:ui`), tokens, shape and motion from the theme; Material 3 is only the engine underneath.
-  Do not hard-code colors, sizes or durations.
-- Layouts must adapt to phone, tablet and desktop windows (including tiling resize). Touch targets are at least 48 dp.
+- The design system is **Kasane Studio 2.0** (`docs/design-system.md`, approved 2026-12-21), built on Compose Foundation
+  without Material 3. Migration is staged (`docs/STUDIO_2_MIGRATION.md`): until a screen is migrated keep its current
+  components, but **do not add new Material 3 usage or new screens in the old style**. Use tokens, shape and motion from
+  the theme; do not hard-code colors, sizes or durations.
+- Layouts must adapt to phone, tablet, desktop and TV (including tiling resize); each form factor has its own composition,
+  a phone layout is never stretched. Touch targets are at least 48 dp; desktop panels, keyboard and TV focus follow the
+  design system. Support Dark, Light and AMOLED, long and localized text, missing covers and missing lyrics.
 - Design from user scenarios, not API structure. Do not show internal states, codecs, IDs, resolver names
   or diagnostics in primary UI. Everyday actions stay one tap or click away.
 - Every screen has real empty, loading, offline and error states. Unsupported actions are hidden or explain why.

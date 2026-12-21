@@ -1,91 +1,115 @@
 {
-  "$schema": "https://kasane.music/schemas/design-tokens.v1.json",
+  "$schema": "https://kasane.music/schemas/design-tokens.v2.json",
   "name": "Kasane Studio",
-  "lineage": ["Linear", "Raycast", "Lucide", "Phosphor"],
+  "version": "2.0",
+  "status": "approved 2026-12-21; see docs/design-system.md",
+  "lineage": ["Cupertino calm", "Material 2 flatness", "Material 3 usability", "Expressive physics", "Linear", "Raycast", "Geist", "Lucide", "Phosphor"],
+  "themes": ["dark", "light", "amoled"],
   "colors": {
-    "dark": {
-      "canvas": "#09090B",
-      "panel": "#111114",
-      "raised": "#18181C",
-      "selected": "#202026",
-      "borderSubtle": "#23232A",
-      "borderStrong": "#32323C",
-      "textPrimary": "#F4F4F6",
-      "textSecondary": "#A1A1AA",
-      "textMuted": "#71717A"
+    "ramp": {
+      "stage":        { "dark": "#06060C", "light": "#FFFFFF", "amoled": "#000000" },
+      "ground":       { "dark": "#0A0A13", "light": "#F6F5F9", "amoled": "#000000" },
+      "raised":       { "dark": "#10101C", "light": "#FFFFFF", "amoled": "#0A0A0F" },
+      "control":      { "dark": "#171726", "light": "#ECEBF2", "amoled": "#14141C" },
+      "track":        { "dark": "#1F1F31", "light": "#E1E0EA", "amoled": "#1C1C28" },
+      "line":         { "dark": "#2A2A40", "light": "#D0CFDC", "amoled": "#292938" },
+      "lineStrong":   { "dark": "#3F3F58", "light": "#B4B3C4", "amoled": "#3F3F58" },
+      "inkFaint":     { "dark": "#5E5E78", "light": "#8D8CA0", "amoled": "#5E5E78", "note": "non-text only, about 3:1" },
+      "inkSecondary": { "dark": "#8A8AA2", "light": "#5E5D74", "amoled": "#8A8AA2" },
+      "inkBody":      { "dark": "#BDBDCC", "light": "#3B3A4E", "amoled": "#BDBDCC" },
+      "inkPrimary":   { "dark": "#F3F2F8", "light": "#14131C", "amoled": "#F3F2F8" }
     },
-    "light": {
-      "canvas": "#FAFAFB",
-      "panel": "#FFFFFF",
-      "raised": "#F4F4F6",
-      "selected": "#EAEAEF",
-      "borderSubtle": "#E4E4E9",
-      "borderStrong": "#D1D1DA",
-      "textPrimary": "#111114",
-      "textSecondary": "#52525B",
-      "textMuted": "#71717A"
+    "brand": {
+      "sung":      { "dark": "#FF4870", "light": "#C8203F", "amoled": "#FF4870", "use": "accent text and glyphs, wipe fill, playing marker" },
+      "fill":      { "dark": "#D42A52", "light": "#D42A52", "amoled": "#D42A52", "use": "accent surfaces: play button, switch on, seek fill; white on fill is 4.9:1" },
+      "voice2":    { "dark": "#5C9DFF", "light": "#2A62D8", "amoled": "#5C9DFF", "use": "second voice: incoming Automix track, other device, saving progress" },
+      "paper":     { "dark": "#F2EEE4", "light": "#15131C", "amoled": "#F2EEE4", "use": "primary action surface and TV focus ring" },
+      "paperInk":  { "dark": "#15120F", "light": "#F6F5F9", "amoled": "#15120F" },
+      "wipeTint":  { "dark": "#2A1124", "light": "#FBE4EB", "amoled": "#2A1124" }
     },
-    "pureBlack": {
-      "canvas": "#000000",
-      "panel": "#000000",
-      "raised": "#0E0E12",
-      "selected": "#15151B"
+    "channels": {
+      "stable":  { "seed": "#DF2B52", "name": "Teto Red" },
+      "nightly": { "seed": "#4F8BE8", "name": "Nightly Blue", "note": "swaps the roles of sung/fill and voice2" }
     },
-    "accents": {
-      "tetoRed": "#DF2B52",
-      "nightlyBlue": "#4F8BE8"
-    },
+    "status": { "error": { "dark": "#FF6B7A", "light": "#B3261E", "amoled": "#FF6B7A" } },
     "accentUsage": [
-      "primary button fill",
-      "active progress, seek and volume tracks; switch on-state",
-      "currently playing track title and playing glyph",
-      "focus ring and caret",
-      "selected colour swatch"
-    ]
-  },
-  "radiiDp": {
-    "xs": 4,
-    "sm": 6,
-    "md": 8,
-    "lg": 10,
-    "xl": 14
-  },
-  "borders": {
-    "hairlineDp": 1
-  },
-  "controlHeightDp": {
-    "compact": 32,
-    "touch": 40,
-    "minTouchTarget": 48
-  },
-  "spacingDp": {
-    "grid": 4,
-    "gutterDesktop": 24,
-    "gutterMobile": 16,
-    "sectionGap": 24
+      "play morph button fill",
+      "switch on-track, seek and progress fill",
+      "playing title, playing marker, wipe",
+      "TV primary focus ring, text caret"
+    ],
+    "accentNever": ["selected navigation, tabs, chips or segments", "section headings", "row backgrounds", "icon tiles", "banners", "links"]
   },
   "typography": {
     "family": "Google Sans Flex",
-    "numerals": "tabular",
-    "maxWeight": 700,
-    "scale": {
-      "displaySmall": { "sizeSp": 32, "weight": 700, "trackingSp": -0.6 },
-      "headlineMedium": { "sizeSp": 24, "weight": 600, "trackingSp": -0.35 },
-      "headlineSmall": { "sizeSp": 20, "weight": 600, "trackingSp": -0.25 },
-      "titleMedium": { "sizeSp": 15, "weight": 600, "trackingSp": 0 },
-      "titleSmall": { "sizeSp": 14, "weight": 500, "trackingSp": 0 },
-      "bodyMedium": { "sizeSp": 13, "weight": 400, "trackingSp": 0.1 },
-      "bodySmall": { "sizeSp": 12, "weight": 400, "trackingSp": 0.1 },
-      "labelLarge": { "sizeSp": 13, "weight": 500, "trackingSp": 0.1 },
-      "labelMedium": { "sizeSp": 12, "weight": 500, "trackingSp": 0.15 },
-      "labelSmall": { "sizeSp": 11, "weight": 400, "trackingSp": 0.15 }
-    }
+    "axes": { "wght": [1, 1000], "wdth": [25, 151], "opsz": [1, 144], "ROND": [0, 100] },
+    "tvScale": 1.22,
+    "roles": {
+      "hero":   { "size": 34, "line": 38, "wght": 800, "wdth": 116, "opsz": 144, "tracking": -0.02 },
+      "h1":     { "size": 26, "line": 30, "wght": 800, "wdth": 114, "opsz": 96,  "tracking": -0.015 },
+      "stage":  { "size": 27, "line": 32, "wght": 820, "wdth": 112, "opsz": 72,  "tracking": -0.01 },
+      "h2":     { "size": 20, "line": 24, "wght": 740, "wdth": 112, "opsz": 32,  "tracking": -0.01 },
+      "titleW": { "size": 16, "line": 21, "wght": 740, "wdth": 114, "opsz": 20 },
+      "title":  { "size": 16, "line": 21, "wght": 620, "wdth": 103, "opsz": 18 },
+      "body":   { "size": 14, "line": 19, "wght": 430, "wdth": 100, "opsz": 14 },
+      "small":  { "size": 13, "line": 17, "wght": 450, "wdth": 100, "opsz": 12, "tnum": true },
+      "label":  { "size": 13, "line": 16, "wght": 600, "wdth": 104, "opsz": 12, "tnum": true },
+      "tiny":   { "size": 11, "line": 14, "wght": 560, "wdth": 104, "opsz": 10, "tnum": true, "tracking": 0.01 },
+      "code":   { "size": 11, "line": 13, "wght": 700, "wdth": 72,  "opsz": 12, "tnum": true, "tracking": 0.05 }
+    },
+    "rules": ["no monospace in UI text", "no uppercase tracked labels", "text wraps or ellipsizes, never shrinks", "no letter-spacing on non-Latin scripts"]
   },
+  "radiiDp": {
+    "coverSmall": 8,
+    "cover": 10,
+    "coverHero": [16, 24],
+    "card": 16,
+    "menu": 14,
+    "sheetTop": 24,
+    "button": "14 at 44 dp height, scales with height",
+    "segmented": 12,
+    "capsule": "50%",
+    "circle": "avatars, switch, drag handle"
+  },
+  "spacingDp": { "grid": 4, "gutterPhone": 20, "gutterLarge": [28, 32], "gutterTv": 40 },
+  "borders": { "hairlineDp": 1, "focusRingDp": { "phoneDesktop": 2, "tv": 3 } },
+  "elevation": "ramp step plus a 1 dp line; no drop shadows",
+  "controlHeightDp": {
+    "desktopCompact": 36,
+    "touch": 44,
+    "large": 48,
+    "minTouchTarget": 48,
+    "chipVisual": 34,
+    "playButton": [44, 80]
+  },
+  "windowClasses": {
+    "widthDp": { "compact": [0, 599], "medium": [600, 839], "expanded": [840, 1199], "large": [1200, null] },
+    "shortHeightGuardDp": 480,
+    "contentMinDp": 640
+  },
+  "desktopPanels": {
+    "sidebarDp": { "expanded": 232, "expandedLarge": 260, "largeFromWidthDp": 1700, "compact": 64, "hidden": 0 },
+    "nowPlayingPanelDp": 380,
+    "tabletNowPlayingPanelDp": 340,
+    "preferenceKeys": { "sidebar": "ui.sidebar = expanded | compact | hidden", "nowPlayingPanel": "ui.nowPlayingPanel = shown | hidden" },
+    "shortcuts": { "toggleSidebar": "Ctrl+B", "hideSidebar": "Ctrl+Shift+B", "toggleNowPlayingPanel": "Ctrl+J" },
+    "tooltipDelayMs": 500,
+    "overlayBelowContentDp": 640
+  },
+  "icons": { "gridDp": 24, "strokePx": 1.75, "strokeSelectedPx": [2.0, 2.25], "set": "KasaneIcons (Lucide/Phosphor geometry)", "mirrorInRtl": "directional glyphs only; media transport never mirrors" },
   "motion": {
-    "spatialFast": { "dampingRatio": 0.92, "stiffness": 900 },
-    "spatialDefault": { "dampingRatio": 0.94, "stiffness": 650 },
-    "spatialSlow": { "dampingRatio": 0.96, "stiffness": 420 },
-    "effectsFast": { "dampingRatio": 1.0, "stiffness": 1100 },
-    "effectsDefault": { "dampingRatio": 1.0, "stiffness": 700 }
+    "spatialSpring": { "stiffness": 380, "damping": 0.82 },
+    "panelWidthMs": 220,
+    "panelSpring": { "stiffness": 380, "damping": 0.9 },
+    "stageOpenMs": 260,
+    "pressCompression": 0.02,
+    "tvFocusScale": 1.07,
+    "reduceMotion": "cuts or 120 ms fades; wipe and real progress remain"
+  },
+  "wipe": { "timing": "linear, driven by playback position", "rtl": "runs right to left", "wrap": "whole lines first, current line left to right", "maxLyricLines": 4 },
+  "legacyTauriRose": {
+    "note": "frozen Tauri client only",
+    "kasaneRose": "#EF5C7D", "kasaneCrimson": "#D52F58", "kasaneWine": "#790F32", "wineSubtle": "#2B121B",
+    "background": "#0C0D10", "surface": "#14151B", "textPrimary": "#FFFFFF", "textSecondary": "#9E9E9E"
   }
 }

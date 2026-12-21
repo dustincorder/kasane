@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documentation: approved Kasane Studio 2.0 as the design system (Compose Foundation, no Material 3; Dark, Light and AMOLED themes; platform compositions for phone, tablet, desktop and Android TV; collapsible desktop panels) and added the migration plan (`docs/STUDIO_2_MIGRATION.md`). No behaviour change yet.
+
 - Added a one-day debug APK artifact for pushes to `dev` and local KasaneDev install scripts.
 
 - Fixed:

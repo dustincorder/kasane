@@ -44,7 +44,7 @@ Put logic in `shared/` and platform integration in the clients. See [docs/ARCHIT
 - Idiomatic Kotlin, existing formatting and naming. No unrelated reformatting or renames in a PR.
 - No stubs or placeholder implementations; hide unsupported actions or return explicit errors.
 - Do not catch and ignore exceptions; do not log cookies, tokens or signed URLs.
-- UI follows Material 3 Expressive and the project rules in `docs/UX_GUIDELINES.md`, `docs/SCREEN_SPEC.md` and `docs/design-system.md`.
+- UI follows Kasane Studio 2.0 (no new Material 3 usage; staged migration in `docs/STUDIO_2_MIGRATION.md`) and the project rules in `docs/UX_GUIDELINES.md`, `docs/SCREEN_SPEC.md` and `docs/design-system.md`.
 - Keep the app light: no polling when a callback exists, bounded caches, no heavy dependencies without justification.
 
 ## Testing

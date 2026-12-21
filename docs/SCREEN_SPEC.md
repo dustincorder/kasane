@@ -1,18 +1,24 @@
 # Kasane — Screen Specifications
 
-Normative per-screen contract. Rules: `docs/UX_GUIDELINES.md` · tokens:
-`docs/design-system.md`. Any UI change must match this spec; deviations require
-updating the spec first. "States" = loading · empty · error · offline · denied · cancel.
+Normative per-screen contract. Rules: `docs/UX_GUIDELINES.md` · tokens, components, themes, input:
+`docs/design-system.md` (**Kasane Studio 2.0**, approved 2026-12-21). Any UI change must match this spec; deviations
+require updating the spec first. "States" = loading · empty · error · offline · denied · cancel. Every screen is also
+specified for the content cases in `design-system.md` §13 (long and localized text, missing cover, missing lyrics, offline,
+font scale) and for Dark, Light and AMOLED themes. Visual layout per form factor is fixed by the approved prototypes
+(`docs/design/studio-2.0/README.md`); functional rules below stay in force.
 
 ## Global navigation model
 
-| | Android | Desktop |
-|---|---|---|
-| Level 1 | Bottom nav: **Home · Search · Library** | NavigationRail: **Home · Search · Library · Settings** |
-| Level 2 | Detail screens push over tabs (shared back stack), sheets over content | Detail pages inside the content pane; rail selection stays lit |
-| Overlays | Now Playing (bottom sheet) > Queue sheet > Settings/Connect/Downloads | Now Playing overlay > Queue panel (right) > Connect |
-| Account | Avatar → Home top bar → Profile | Avatar → top of rail → Profile |
-| Back | Gesture/button pops detail → sheet → tab; never exits to launcher from level 1 | Esc / Alt+← / back button; never closes the window |
+| | Android phone | Android tablet | Desktop | Android TV |
+|---|---|---|---|---|
+| Level 1 | Bottom bar: **Home · Search · Library** (Settings from the Library header) | Rail: **Home · Search · Library**, Settings at the bottom | Sidebar (expanded / compact / hidden): **Home · Search · Library · Settings**, plus playlists | Top tabs: **Home · Search · Library · Settings** |
+| Level 2 | Detail screens push over tabs (shared back stack), sheets over content | Detail inside the content pane; list–detail where it fits | Detail pages inside the content pane; sidebar selection stays lit | Detail screens push; Back pops |
+| Overlays | Now Playing (full screen) > Queue / Details sheets > Settings/Connect/Downloads | Now Playing stage; persistent Now Playing panel in landscape | Now Playing stage > Up next / Lyrics / Details; Now Playing panel (inline or drawer) | Now Playing stage; Up next on D-pad down |
+| Account | Avatar in the Home top bar → Profile | Avatar at the bottom of the rail | Account row at the bottom of the sidebar | Avatar in the tab bar |
+| Back | Gesture/button pops detail → sheet → tab; never exits to launcher from level 1 | same | Esc / Alt+← / back button; never closes the window | Back pops; never exits from level 1 |
+
+Desktop panels (sidebar, Now Playing panel): preference stored between launches, effective state adapts to the window;
+rules in "Desktop panels" below and `design-system.md` §10.
 
 ---
 
@@ -131,13 +137,17 @@ no internals. Tap opens a sheet listing real work: analysis progress, per-downlo
 progress with percent. Empty background = chip fully hidden, never a zero-state.
 Words stay user-level: music is "analyzed", songs are "saved".
 
-**Android vs Desktop.** Android: modal bottom sheet, swipe-down dismiss, queue as
-separate sheet. Desktop: full-window expanded stage with a balanced horizontal 2-column
-hero (large square artwork up to ~436 dp on the left + metadata/mood/seek/full-size
-transport/volume deck on the right, collapsing to a centered vertical stack on narrow
-viewports) and an independent toggleable right-side Queue / Lyrics panel — opening or
-hiding Queue or Lyrics never collapses Now Playing; dragging the header/stage downward,
-clicking the top-left chevron, or pressing Esc closes Now Playing, all shortcuts active.
+**By platform.** *Phone:* full-screen stage, swipe-down or chevron dismiss; clean cover inset 24 dp, lyrics block with the
+current line wiped (wraps, never clipped), title, seek, transport, bottom row (device · Smart Mix next-step · queue); queue
+and Track details are sheets. *Phone landscape:* cover left, controls right. *Tablet:* centred stage (portrait, queue strip
+below) or cover + large lyrics (landscape). *Desktop:* full-window stage — cover and transport left, lyrics centre, a
+switchable side (Up next · Lyrics · Details) right; opening or hiding a side never collapses Now Playing; the chevron, Esc
+or dragging the header closes it; all shortcuts stay active. *TV:* cover left, lyrics and transport right, focus on Play,
+Up next on D-pad down.
+
+**Track details** (track menu → Track details; `I` on desktop): album, release, length, **tempo (BPM)**, **key**,
+availability on this device. BPM and key appear nowhere else in the main player. No lyrics: the lyrics area shows "No lyrics
+for this song / Playback is not affected / Search other sources". No cover: placeholder of the same shape.
 
 **Forbidden.** Codec/format/bitrate labels · stream URLs · resolver names · "audio
 session" internals · queue displayed as cards · decorative visualizer that adds noise
@@ -150,18 +160,19 @@ without state.
 **Scenarios.** Pause from any screen · see current track · tap → Now Playing · swipe
 away to stop (Android).
 
-**Hierarchy (Android).** Strip above bottom nav: artwork · title/artist · play/pause ·
-close/next; thin progress line on top edge. Swipe-down = stop & clear.
+**Hierarchy (Android).** Floating strip (inset 8 dp) above the bottom nav: artwork · title/artist · play/pause ·
+next. Progress is the **wipe**: the strip and its text change colour together up to the playback position; no separate
+progress line. Swipe-down = stop & clear.
 
-**Hierarchy (Desktop).** Full-width bottom bar: artwork+title+artist (left) · transport
-center (prev · play/pause · next + shuffle/repeat compact) · right: device · volume ·
-queue toggle · expand.
+**Hierarchy (Desktop).** Full-width bottom bar: artwork + title (wiped) + artist + like (left) · transport center (shuffle ·
+prev · play/pause · next · repeat) with seek and times below · right: lyrics · queue · devices · volume. A Now Playing side
+panel next to the bar never repeats transport or seek.
 
 **States.** Hidden when queue empty. Buffering: spinner on play button. Remote:
 "Playing on <name>" label instead of device icon. Offline: same (saved music plays).
 
-**Forbidden.** Progress bar occupying a second row · more than 3 actions inside the
-Android strip · auto-hiding it while something plays.
+**Forbidden.** Progress bar occupying a second row on Android · more than 3 actions inside the
+Android strip · auto-hiding it while something plays · duplicated transport controls on one screen.
 
 ## 6. Playlists
 
@@ -218,13 +229,14 @@ keystore internals · auto-retry spinners with no cancel.
 
 **Purpose.** Rare, durable choices. If a user opens it monthly, it doesn't belong here.
 
-**Structure (flat M3 list, section headers + dividers — no card walls):**
+**Structure (inset grouped lists, one surface per section — no card walls; tablet and desktop: master–detail):**
 
 1. **Account** — mirrors Profile: avatar row, sign-in state and actions.
 2. **Appearance** — Theme (System/Light/Dark) · Accent (Auto / channel default / presets /
    custom Hue + Chroma) · Monet palette style (`Vibrant` / `Tonal` / `Expressive` /
-   `Fidelity` / `Neutral`) + neutral-charcoal vs tinted surfaces toggle · *desktop only:*
-   Interface scale slider + Reset + Ctrl±/Ctrl0 hint.
+   `Fidelity` / `Neutral`) + neutral vs tinted surfaces toggle · Theme **System / Light / Dark / AMOLED** · *desktop only:*
+   Interface scale slider + Reset + Ctrl±/Ctrl0 hint, **Window layout** (Sidebar: Expanded / Icons / Hidden · Now Playing
+   panel switch · Remember layout switch · Reset layout).
 3. **Playback & Automix** — Autoplay; Automix mode selector (`Off` / `Gapless` /
    `Crossfade` / `Automix` / `Smart Mix`) with plain-language 1-line descriptions,
    contextual fade-duration slider (`2–12 s`), **Smart Mix vibe** selector (`Auto`
@@ -234,10 +246,10 @@ keystore internals · auto-retry spinners with no cancel.
    *only if* they map to a user-visible outcome ("Download over Wi-Fi only" — never
    codec names). Active non-`Off` modes show a compact status pill in Now Playing
    (including the chosen vibe when set, tappable to switch or turn off). In the queue,
-   auto-picked and actively transitioning tracks show compact, jargon-free explainability
-   badges: measured `BPM` (only when analyzed), `% match` compatibility, and human-language
-   transition tool (`Smooth blend` / `Beat cut` / `Echo fade` — never raw enum names), or
-   `Simple blend` when Automix/Smart Mix is active and analysis has not completed yet.
+   auto-picked and actively transitioning tracks show a compact, jargon-free transition
+   indicator: `% match` compatibility and the human-language transition tool (`Smooth blend` / `Beat cut` / `Echo fade` —
+   never raw enum names), or `Simple blend` when Automix/Smart Mix is active and analysis has not completed yet. Measured
+   `BPM` and key are not shown in the list; they appear in the disclosure and in Track details (only when analyzed).
    Tapping/clicking the badge opens a concise plain-language disclosure: one summary line
    plus why the song fits (tempo match, musical key compatibility, energy/vibe) and how the
    handoff will play (or an honest note that analysis is still pending so a timed volume
@@ -257,9 +269,9 @@ keystore internals · auto-retry spinners with no cancel.
 **States.** Each sub-screen carries its own loading/error/offline. Settings itself must
 work fully offline.
 
-**Android vs Desktop.** Android: full-screen overlay over tabs, pinned `TopAppBar`, back
-to previous. Desktop: content in the Settings rail destination with pinned static header
-row (`Settings` / `← Group`); max ~720 dp column width, centered in wide windows.
+**By platform.** Phone: full-screen overlay, pinned top bar, back to previous. Tablet and desktop: master–detail — the group
+list (260–300 dp) on the left, the selected group on the right; at ≥ 1100 dp content width the detail uses two columns.
+Narrow desktop: the detail with a back arrow to the group list. TV: group list left, large rows right, focus on rows.
 
 **Forbidden.** mpv/engine version strings · absolute data paths · "prototype" wording ·
 Secret Service/keystore details · per-resolver/per-endpoint toggles · raw enum or
@@ -267,44 +279,54 @@ protocol names · a setting that changes nothing visible · cards around every r
 
 ---
 
-## Adaptivity & Tiling Degradation (Android & Desktop, normative)
+## Adaptivity & Tiling Degradation (all platforms, normative)
 
-Layout density follows the width, never the pixel count — reference is tablet YouTube
-Music, where covers stay small and wide screens fit more columns. Both platforms share the
-same three width classes (`< 600 dp` compact, `600–840 dp` medium, `≥ 840 dp` expanded)
-plus a `< 440 dp` short-height guard so tiling compositors (`niri`, Sway, Hyprland) that
-force arbitrary window geometry never produce crashes or unreachable controls.
+Layout follows the window class **and** the platform, never the pixel count. Width classes: compact `< 600 dp`, medium
+`600–839`, expanded `840–1199`, large `≥ 1200`; a short-height guard applies below `480 dp`. Tiling compositors (`niri`,
+Sway, Hyprland) force arbitrary window geometry and must never produce crashes or unreachable controls. Composition per
+form factor is fixed in `design-system.md` §8 and shown by the approved prototypes.
 
-- **Artwork never inflates with the screen.** Cards sized from `screenWidthDp` must cap:
-  hero/wide cards ≤ 480 dp, shelf tiles stay at their phone size and wide screens fit
-  more columns instead (Quick picks: 3 columns on phones, `width / 176 dp` beyond).
-  Row-list paging columns cap at 460 dp.
-- **Player.** Cover cap by width class: < 600 dp — width-driven (phone feel),
-  600–840 — 340 dp, ≥ 840 — 380 dp (up to 436 dp on wide desktop). Controls live in a
-  centered column ≤ 620 dp; the freed width is margin, never stretched buttons.
-- **Detail heroes** keep the existing caps (cover ≤ 168 dp, actions ≤ 520 dp).
-- **Phone layouts are the baseline:** caps must not engage below tablet widths, so narrow
-  screens are pixel-identical to the pre-adaptive layout.
+- **Artwork never inflates with the screen.** Shelf and grid covers stay 130–200 dp; wider windows fit more columns
+  (`content width / (cover + 16 dp)`). Hero artwork in Now Playing is capped (phone width − 48 dp, tablet 460–500 dp, desktop
+  400–560 dp). Controls live in a bounded column; freed width is margin, never stretched buttons.
+- **Phone layouts are the baseline** and are not stretched: tablet, desktop and TV have their own compositions.
+- **No repeated controls.** Transport and seek appear once per screen: a Now Playing panel beside a player bar shows
+  artwork, title, lyrics and Up next only.
 - **Priority survival on forced desktop resize (tiling WMs):**
-  1. *Primary navigation & core transport (`Play/Pause`, `Queue`, `Expand/Minimize`, `Back`)
-     survive last* and must never clip off-screen at any size.
-  2. *Secondary status chrome yields first:* in `PlayerBar`, inline background-work/automix
-     text pills yield below `1140–1320 dp`, inline volume slider yields below `920 dp`, and
-     below `560 dp` `PlayerBar` compacts into a `62 dp` mini-player (`Cover + Title` +
-     `Play/Pause` + `Next` + `Queue` + `Expand`). All yielded controls remain reachable
-     inside `Now Playing`.
-  3. *Shell navigation:* `< 600 dp` window width switches Desktop's left `NavigationRail`
-     to a `56 dp` bottom `NavigationBar` (freeing `80 dp` width); at `≥ 600 dp` with
-     `< 460 dp` height, `NavigationRail` scrolls vertically and hides item labels so
-     `Settings` never clips off the bottom.
-  4. *Side panels (`Queue` / `Lyrics`):* below `840 dp` window width (in both the main
-     shell and `Now Playing`), `Queue` and `Lyrics` present as a bounded overlay drawer
-     instead of squeezing the primary pane toward zero width.
-  5. *Short-height tiles (`< 440 dp` height):* `Now Playing` keeps side-by-side layout
-     whenever width ≥ `540 dp` and scrolls its control deck vertically; pinned collection
-     headers (`BrowseContent`, `OfflineHome`) compact to a single-row bar so track lists
-     always retain scrollable height. Floating WMs receive an advisory `480×360 dp`
-     minimum window size.
+  1. *Primary navigation and core transport (`Play/Pause`, `Queue`, `Expand/Minimize`, `Back`) survive last* and never clip
+     off-screen at any size.
+  2. *Secondary status chrome yields first:* in the player bar, status pills yield below `1140–1320 dp`, the inline volume
+     slider yields below `920 dp`, and below `560 dp` the bar compacts to a `62 dp` mini-player (artwork + title, previous,
+     play/pause, next, queue, expand). Yielded controls stay reachable inside Now Playing.
+  3. *Sidebar:* follows the Desktop panels rules below; below `560 dp` it is replaced by the bottom navigation bar; at
+     `≥ 560 dp` with `< 460 dp` height the compact sidebar scrolls vertically so Settings never clips.
+  4. *Side panels (`Now Playing`, `Queue`, `Lyrics`, `Details`):* below the widths in "Desktop panels" they open as a bounded
+     overlay drawer instead of squeezing the primary pane.
+  5. *Short-height tiles (`< 440 dp`):* Now Playing keeps cover-left / controls-right whenever width ≥ `540 dp` and scrolls
+     its control deck; pinned collection headers compact to one row. Floating WMs receive an advisory `480×360 dp` minimum.
+
+### Desktop panels (sidebar and Now Playing panel)
+
+- **Sidebar states:** Expanded (232 dp; 260 dp at `≥ 1700 dp`; labels, shortcuts, playlists) · Compact (64 dp; icons, small
+  playlist covers, tooltips with label and shortcut) · Hidden.
+- **Now Playing panel:** Shown (380 dp) · Hidden; independent of the sidebar.
+- **Controls:** toolbar button for the sidebar (left of back/forward) and for the panel (right end); `Ctrl+B` switches
+  Expanded ⇄ Compact (from Hidden: Expanded); `Ctrl+Shift+B` hides/restores the sidebar; `Ctrl+J` toggles the panel. The
+  sidebar button's menu lists Expanded / Icons only / Hidden and the panel, with key caps, plus Reset layout.
+- **Persistence:** `ui.sidebar` and `ui.nowPlayingPanel` are saved in the desktop settings and restored at launch. They hold
+  the *preference*; width adaptation changes only the *effective* state and never rewrites the preference.
+- **Adaptation** (content minimum `640 dp`; priority content → Now Playing panel → sidebar): the panel is inline only if
+  `window − sidebar − 380 ≥ 640`, otherwise a drawer with a scrim (Esc or outside click closes); the sidebar is Expanded only if
+  `window − 232 ≥ 640`, otherwise Compact; Hidden stays hidden; growing the window restores the preferred state.
+- **Animation:** width changes use the panel spring (220 ms); labels fade in a fixed-width inner layout; Reduce motion → cut.
+- **Accessibility:** toggles have labels and expose expanded/collapsed state; a hidden panel leaves the focus order.
+
+### Android TV
+
+Top tab bar, 40 dp overscan-safe margins, text ×1.22, one visible focus (3 dp ring; focused tiles scale 1.07), a remote-key
+legend at the bottom, on-screen keyboard in Search, Now Playing with focus on Play. Every action is reachable with the
+D-pad; Back pops the screen and never exits from level 1; Play/Pause works everywhere. TV runs the same playback service as
+the phone app; it adds no TV-only business logic.
 
 ## Cross-screen requirements
 
@@ -336,58 +358,24 @@ force arbitrary window geometry never produce crashes or unreachable controls.
 - **Provenance:** cloud vs local vs saved items stay visually distinguishable
   (badge/subtitle), per `OfflineBadges` — provenance ≠ internals.
 
-## Shared expressive foundation
+## Studio 2.0 foundation
 
-Tab content uses critically damped `KasaneMotion.effectsDefault`; desktop queue/panel
-and Now Playing overlay movement uses `spatialDefault`. Both lyric views use shared
-spatial springs for geometry and effects springs for opacity. Preserve all existing
-window degradation and tablet breakpoints. Expressive shapes must not increase the
-minimum width needed by player controls.
+Tab content uses critically damped effects springs; panels, Now Playing and sheets use spatial springs; the wipe is linear and
+bound to real playback time. Preserve all window degradation and breakpoints above. Shapes must not increase the minimum
+width needed by player controls.
 
-Collection header playback actions use connected shared controls: primary Play,
-tonal Shuffle/Mix. Android retains the separate More action and 48 dp targets.
-Main transport uses the same shared pause/play morph on both clients.
+Collection header playback actions: primary **Play** (paper) with **Shuffle**/**Mix** as Quiet buttons; Android keeps the
+separate More action and 48 dp targets. Main transport uses the shared play/pause morph on every platform; Play is the single
+accent-filled control, previous/next are low emphasis. Expanded transport is 72–84 dp on roomy layouts (46 dp in short
+desktop layouts); shuffle/repeat stay lower emphasis. Volume is a compact utility row (≤ 280 dp). Lyrics, queue and device
+actions stay explicit, accessible and ≥ 48 dp on touch; activity/Automix status occupies its own row and never reduces
+them. Short portrait desktop Now Playing reserves height for transport before sizing artwork.
 
-Now Playing: primary transport is visibly dominant (72 dp on roomy layouts), expanded
-seek is wavy; compact-height layouts retain reduced controls. Desktop persistent bar
-centres transport/timeline on the window at >=1080 dp using equal side regions.
-
-### Ergonomic refinement (2026-12-06)
-
-Concept images are direction boards, not pixel specifications. Preserve existing navigation
-and playback workflows. Expanded transport is 72 dp (46 dp in short Desktop layouts),
-not an oversized standalone showcase. Now Playing side pane is bounded to 280–360 dp.
-Volume is a compact centred utility row (maximum 280 dp), not a full-width bordered card.
-Lyrics, queue and device actions must remain explicit and accessible; secondary status
-chrome must yield before transport on narrow windows.
-
-Short portrait Desktop Now Playing reserves height for transport before sizing artwork;
-under 620 dp stage height in single-column mode it uses the compact control deck. Artwork
-may shrink before transport scrolls out of view. This complements the <440 dp short-window
-and <560 dp mini-player degradation rules; it does not change navigation breakpoints.
-
-
-### Native Expressive integration (2026-12-06)
-
-Both clients use the common MaterialExpressiveTheme, bundled Google Sans Flex and
-MotionScheme.expressive. Android compact navigation uses ShortNavigationBar; Desktop
-retains its rail/bottom-navigation degradation, keyboard shortcuts and persistent player.
-The Android gesture-driven player settles with spatialSlow; Desktop overlays/panels use
-spatialDefault. Native controls own press/selection state motion rather than per-screen tweens.
-
-Settings and onboarding use whole-row switch targets; Appearance uses connected native
-ToggleButtons, stacking theme choices at narrow widths / large font scales. Desktop category
-navigation stays visible at content widths >=1000 dp (224 dp pane). Context menu groups
-are native shaped groups; the menu scrolls within a bounded 520 dp height. Track rows stay
-flowing rows, not a wall of cards. Offline Home's empty state offers “Browse music” to leave
-Offline Only through the existing setting, alongside explicit explanation of saved music.
-
-Android expanded Now Playing places Lyrics and Queue beside the output-device button at the
-bottom. All remain >=48 dp targets; activity/Automix status occupies its own row, never
-reducing those targets. The focal title uses headlineLargeEmphasized; Desktop roomy titles
-use displaySmallEmphasized. Android previous/next use native tonal morphing icon controls; Desktop retains lower-emphasis
-native IconButtons for those secondary actions.
-Shuffle/repeat stay lower-emphasis controls and Play remains the single primary action.
+Settings and onboarding use whole-row switch targets; theme choices stack at narrow widths and large font scales. Context
+menus are one solid grouped surface. Track rows stay flowing rows, not a wall of cards. Offline Home's empty state offers
+"Browse music" to leave Offline Only through the existing setting, alongside an explanation of saved music. Android expanded
+Now Playing places Lyrics and Queue beside the output-device button at the bottom. Visual specifics (type, colour, shape, marks,
+themes, input) are in `design-system.md`.
 
 
 ### Sound and live mixing (2026-12-06)
@@ -403,12 +391,9 @@ show the incoming identity after a completed fade. Seeking cancels/re-arms the a
 AUTOMIX/SMART_MIX may reorder the upcoming queue (explicit owner decision); current/history
 stay fixed. Display match percentage only when both analyses exist; unknown is not 50% match.
 
-Desktop's fixed side regions (`332 dp` symmetric on `>= 1220 dp`, elastic `wrapContentWidth`
-below) must reserve the entire utility row for controls, and `PlayerBar` scopes desktop
-`LocalMinimumInteractiveComponentSize` to `32 dp` (`design-system.md` desktop norm) so M3's
-`48 dp` mobile floor never pushes `Expand` or the volume slider off-screen. Compact sliders
-(`PlayerBar` seek/volume) use a continuous `4.5–6 dp` pill track with a circular thumb
-rather than M3's `16 dp` gapped track, which slices short inline volume bars in two.
+Desktop's fixed side regions (`332 dp` symmetric on `>= 1220 dp`, elastic below) must reserve the entire utility row for
+controls, and desktop controls use the compact 36–40 dp sizes so a mobile 48 dp floor never pushes `Expand` or the volume
+slider off-screen. Compact sliders (`PlayerBar` seek/volume) use a continuous `4 dp` rounded track with a circular thumb.
 Secondary activity/Automix/device text occupies a bounded `32 dp` horizontally scrollable
 row above the utility controls; in `< 560 dp` mini-player mode a `2 dp` progress line runs
 along the top edge and `Previous` (`>= 380 dp`), `Play/Pause`, `Next`, `Queue`, and `Expand`
