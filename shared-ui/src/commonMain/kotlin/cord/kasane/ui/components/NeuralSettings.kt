@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -59,10 +62,15 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
         val isDelete = deletingPack != null
         val isVad = activePack.id == NeuralModelPack.FIRERED_VAD.id
         val activeState = if (isVad) vadState else effnetState
-        AlertDialog(
-            onDismissRequest = { dialogPack = null; deletingPack = null },
-            title = { Text(if (isDelete) "Delete ${activePack.title}?" else activePack.title) },
-            text = {
+        StudioDialog(title = if (isDelete) "Delete ${activePack.title}?" else activePack.title, onDismiss = { dialogPack = null; deletingPack = null }, confirm = StudioDialogAction(if (isDelete) "Delete" else "Download", {
+                        if (isDelete) {
+                            if (isVad) control.deleteVad() else control.delete()
+                        } else {
+                            if (isVad) control.downloadVad() else control.download()
+                        }
+                        dialogPack = null
+                        deletingPack = null
+                    }, StudioButtonKind.Quiet, !activeState.busy && (isDelete || !offline)), dismiss = StudioDialogAction("Cancel", { dialogPack = null; deletingPack = null }, StudioButtonKind.Quiet)) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isDelete) {
                         Text("Removes the downloaded weights. Music and standard audio analysis are kept.")
@@ -72,22 +80,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                         activePack.files.forEach { Text("${it.url}\nSHA-256: ${it.sha256}", style = Studio.type.small) }
                     }
                 }
-            },
-            confirmButton = {
-                StudioButton(if (isDelete) "Delete" else "Download", {
-                        if (isDelete) {
-                            if (isVad) control.deleteVad() else control.delete()
-                        } else {
-                            if (isVad) control.downloadVad() else control.download()
-                        }
-                        dialogPack = null
-                        deletingPack = null
-                    }, kind = StudioButtonKind.Quiet, enabled = !activeState.busy && (isDelete || !offline))
-            },
-            dismissButton = {
-                StudioButton("Cancel", { dialogPack = null; deletingPack = null }, kind = StudioButtonKind.Quiet)
-            },
-        )
+            }
     }
 }
 

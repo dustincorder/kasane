@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 
 import cord.kasane.studio.compat.Icon
@@ -212,16 +214,12 @@ fun SessionMoodChip(
         else -> KasaneIcons.GraphicEq
     }
 
-    Surface(
-        color = container,
-        shape = StudioShapes.round8,
-        modifier = modifier
+    Box(modifier
             .height(34.dp)
             .border(1.dp, border, StudioShapes.round8)
             .clip(StudioShapes.round8)
             .clickable(onClickLabel = "Listening mood", onClick = onClick)
-            .semantics { contentDescription = "Listening mood: ${summary.chipLabel}" },
-    ) {
+            .semantics { contentDescription = "Listening mood: ${summary.chipLabel}" }.studioSurface(container, StudioShapes.round8), propagateMinConstraints = true) {
         Row(
             modifier = Modifier.padding(
                 start = 10.dp,
@@ -272,11 +270,7 @@ fun TrackMoodTag(
     val moods = if (compact && singleLabelWhenCompact) allMoods.take(1) else allMoods
     val colors = Studio.colors
     val label = moods.joinToString(" · ") { it.displayName }
-    Surface(
-        color = colors.track,
-        shape = RoundedCornerShape(6.dp),
-        modifier = modifier,
-    ) {
+    Box(modifier.studioSurface(colors.track, RoundedCornerShape(6.dp)), propagateMinConstraints = true) {
         Row(
             modifier = Modifier.padding(
                 horizontal = if (compact) 6.dp else 8.dp,
@@ -357,17 +351,13 @@ fun MoodSelectorContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // Current state summary + Auto reset
-        Surface(
-            color = if (manual) colors.control else colors.raised,
-            shape = StudioShapes.round12,
-            modifier = Modifier
+        Box(Modifier
                 .fillMaxWidth()
                 .border(
                     1.dp,
                     if (manual) colors.lineStrong else colors.line,
                     StudioShapes.round12,
-                ),
-        ) {
+                ).studioSurface(if (manual) colors.control else colors.raised, StudioShapes.round12), propagateMinConstraints = true) {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -521,14 +511,10 @@ private fun MoodCategoryTile(
     val titleColor = colors.inkPrimary
     val iconTint = if (selected) colors.inkPrimary else colors.inkSecondary
 
-    Surface(
-        color = bg,
-        shape = StudioShapes.round8,
-        modifier = Modifier
+    Box(Modifier
             .border(1.dp, border, StudioShapes.round8)
             .clip(StudioShapes.round8)
-            .clickable(onClickLabel = "Select ${mood.displayName}", onClick = onClick),
-    ) {
+            .clickable(onClickLabel = "Select ${mood.displayName}", onClick = onClick).studioSurface(bg, StudioShapes.round8), propagateMinConstraints = true) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,8 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -41,21 +44,17 @@ fun EqualizerSection(
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var remove by remember { mutableStateOf<SavedEqualizerPreset?>(null) }
-    if (saveDialog) AlertDialog(onDismissRequest = { saveDialog = false }, title = { Text("Save preset") },
-        text = { Column {
-            OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null }, label = { Text("Name") }, singleLine = true)
-            error?.let { StudioText(it, color = Studio.colors.error) }
-        } }, confirmButton = { StudioButton("Save", {
+    if (saveDialog) StudioDialog(title = "Save preset", onDismiss = { saveDialog = false }, confirm = StudioDialogAction("Save", {
             runCatching {
                 require(presets.none { it.name.equals(name.trim(), true) }) { "This name is already in use." }
                 val next = EqualizerPresets.validate(presets + SavedEqualizerPreset(name, settings.sanitized()))
                 onPresetsChange?.invoke(next)
             }.onSuccess { saveDialog = false }.onFailure { error = it.message }
-        }, kind = StudioButtonKind.Quiet) }, dismissButton = { StudioButton("Cancel", { saveDialog = false }, kind = StudioButtonKind.Quiet) })
-    remove?.let { p -> AlertDialog(onDismissRequest = { remove = null }, title = { Text("Delete ${p.name}?") },
-        text = { Text("The current sound will stay unchanged.") },
-        confirmButton = { StudioButton("Delete", { onPresetsChange?.invoke(presets - p); remove = null }, kind = StudioButtonKind.Quiet) },
-        dismissButton = { StudioButton("Cancel", { remove = null }, kind = StudioButtonKind.Quiet) }) }
+        }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { saveDialog = false }, StudioButtonKind.Quiet)) { Column {
+            OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null }, label = { Text("Name") }, singleLine = true)
+            error?.let { StudioText(it, color = Studio.colors.error) }
+        } }
+    remove?.let { p -> StudioDialog(title = "Delete ${p.name}?", onDismiss = { remove = null }, confirm = StudioDialogAction("Delete", { onPresetsChange?.invoke(presets - p); remove = null }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { remove = null }, StudioButtonKind.Quiet)) { Text("The current sound will stay unchanged.") } }
 
     val s = settings.sanitized()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

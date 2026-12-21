@@ -1,5 +1,10 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -153,8 +158,7 @@ private fun CurrentDeviceCard(
                 (v * max).roundToInt().coerceIn(0, max), android.media.AudioManager.FLAG_SHOW_UI)
         }
     }
-    Surface(shape = RoundedCornerShape(20.dp), color = Studio.colors.control,
-        modifier = Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().studioSurface(Studio.colors.control, RoundedCornerShape(20.dp)), propagateMinConstraints = true) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -219,11 +223,7 @@ private fun DeviceListRow(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
     if (confirmForget && onForget != null) {
-        AlertDialog(onDismissRequest = { confirmForget = false },
-            title = { Text("Forget $name?") },
-            text = { Text("It will have to be paired again with a code before it can control or play.") },
-            confirmButton = { StudioButton("Forget", { confirmForget = false; onForget() }, kind = StudioButtonKind.Quiet) },
-            dismissButton = { StudioButton("Cancel", { confirmForget = false }, kind = StudioButtonKind.Quiet) })
+        StudioDialog(title = "Forget $name?", onDismiss = { confirmForget = false }, confirm = StudioDialogAction("Forget", { confirmForget = false; onForget() }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { confirmForget = false }, StudioButtonKind.Quiet)) { Text("It will have to be paired again with a code before it can control or play.") }
     }
 }
 

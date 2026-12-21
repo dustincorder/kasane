@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioVerticalDivider
 import cord.kasane.studio.components.StudioButton
@@ -672,10 +677,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     ) {
                         Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
                             StudioVerticalDivider()
-                            Surface(
-                                color = Studio.colors.raised,
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
+                            Box(Modifier.fillMaxSize().studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
                                 PanelBody(lastSidePane, panelTab, state, controls, actions, app, nav.lyricsTrack, closePanel)
                             }
                         }
@@ -701,10 +703,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 ) {
                     Row(Modifier.width(sidePaneWidth).fillMaxHeight()) {
                         StudioVerticalDivider()
-                        Surface(
-                            color = Studio.colors.raised,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
+                        Box(Modifier.fillMaxSize().studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
                             PanelBody(lastSidePane, panelTab, state, controls, actions, app, nav.lyricsTrack, closePanel)
                         }
                     }
@@ -729,7 +728,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if (maxWidth < PanelMetrics.BOTTOM_NAV_BELOW.dp) {
                         val showLabels = maxWidth >= 380.dp && maxHeight >= 300.dp
-                        Surface(color = Studio.colors.raised, modifier = Modifier.fillMaxWidth()) {
+                        Box(Modifier.fillMaxWidth().studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
                             Column {
                                 StudioDivider()
                                 Row(
@@ -833,28 +832,19 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 )
             }
             if (nav.moodOpen) {
-                AlertDialog(
-                    onDismissRequest = { nav.moodOpen = false },
-                    title = { Text("Listening mood") },
-                    text = {
+                StudioDialog(title = "Listening mood", onDismiss = { nav.moodOpen = false }, confirm = StudioDialogAction("Done", { nav.moodOpen = false }, StudioButtonKind.Quiet)) {
                         MoodSelectorContent(
                             session = sessionMood,
                             onOverrideMood = app.intelligence::overrideMood,
                             onResetToAuto = app.intelligence::resetMoodToAuto,
                             modifier = Modifier.widthIn(max = 520.dp),
                         )
-                    },
-                    confirmButton = {
-                        StudioButton("Done", { nav.moodOpen = false }, kind = StudioButtonKind.Quiet)
-                    },
-                    containerColor = Studio.colors.raised,
-                )
+                    }
             }
             PlaylistPickerDialog(playlistPicker)
             PairingPrompts(app)
             localState.notice?.let { notice ->
-                Surface(shape = StudioShapes.round12, color = Studio.colors.inkPrimary,
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp)) {
+                Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp).studioSurface(Studio.colors.inkPrimary, StudioShapes.round12), propagateMinConstraints = true) {
                     StudioText(notice, color = Studio.colors.ground, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
             }

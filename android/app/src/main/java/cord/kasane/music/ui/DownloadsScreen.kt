@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -205,7 +207,7 @@ fun DownloadsPreview() {
     fun rec(id: String, state: AudioState, failure: String? = null) =
         AudioFileRecord(id, "ytm:$id:140", 140, "audio/mp4", 4_200_000, state.key, true, 0, failure, state == AudioState.SAVED, now, now)
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             DownloadsContent(
                 listOf(rec("aaaaaaaaaaa", AudioState.SAVED), rec("bbbbbbbbbbb", AudioState.DOWNLOADING),
                     rec("ccccccccccc", AudioState.QUEUED, "Waiting for an unmetered network."),

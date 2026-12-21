@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
@@ -36,7 +38,7 @@ import cord.kasane.ui.theme.*
 @Composable
 fun AccountAvatar(avatar: String?, size: androidx.compose.ui.unit.Dp) {
     if (avatar != null) TrackArtwork(avatar, Modifier.size(size), shape = CircleShape)
-    else Surface(shape = CircleShape, color = Studio.colors.control, modifier = Modifier.size(size)) {
+    else Box(Modifier.size(size).studioSurface(Studio.colors.control, CircleShape), propagateMinConstraints = true) {
         Box(contentAlignment = Alignment.Center) {
             StudioIcon(KasaneIcons.Person, Studio.colors.inkSecondary, modifier = Modifier.size(size * 0.58f))
         }
@@ -132,7 +134,7 @@ fun ProfileScreen(
 @Composable
 fun ProfileGuestPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             ProfileScreen(AccountState.Guest, false, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
@@ -142,7 +144,7 @@ fun ProfileGuestPreview() {
 @Composable
 fun ProfileSignedInPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             ProfileScreen(AccountState.SignedIn(AccountIdentity("Kasane Listener", null, "UCpreview")), true, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }

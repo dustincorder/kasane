@@ -1,5 +1,11 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -69,15 +75,11 @@ fun ConnectDevicesContent(
     val nearby = devices.filter { !it.trusted && it.online }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Surface(
-                color = if (enabled) Studio.colors.control else Studio.colors.control,
-                shape = StudioShapes.round12,
-                modifier = Modifier
+            Box(Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
                     .clip(StudioShapes.round12)
-                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange),
-            ) {
+                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange).studioSurface(if (enabled) Studio.colors.control else Studio.colors.control, StudioShapes.round12), propagateMinConstraints = true) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -138,10 +140,7 @@ fun ConnectDevicesContent(
         }
     }
     forgetting?.let { d ->
-        AlertDialog(onDismissRequest = { forgetting = null }, title = { Text("Forget ${d.name}?") },
-            text = { Text("It will have to be paired again with a code before it can control or play.") },
-            confirmButton = { StudioButton("Forget", { forgetting = null; d.id?.let(actions::forget) }, kind = StudioButtonKind.Quiet) },
-            dismissButton = { StudioButton("Cancel", { forgetting = null }, kind = StudioButtonKind.Quiet) })
+        StudioDialog(title = "Forget ${d.name}?", onDismiss = { forgetting = null }, confirm = StudioDialogAction("Forget", { forgetting = null; d.id?.let(actions::forget) }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { forgetting = null }, StudioButtonKind.Quiet)) { Text("It will have to be paired again with a code before it can control or play.") }
     }
 }
 

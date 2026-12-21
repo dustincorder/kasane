@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioIcon
@@ -170,11 +172,7 @@ fun SharedAccountAvatar(
     if (!avatarUrl.isNullOrBlank()) {
         TrackArtwork(avatarUrl, ringModifier.size(size), shape = CircleShape)
     } else {
-        Surface(
-            shape = CircleShape,
-            color = Studio.colors.control,
-            modifier = ringModifier.size(size),
-        ) {
+        Box(ringModifier.size(size).studioSurface(Studio.colors.control, CircleShape), propagateMinConstraints = true) {
             Box(contentAlignment = Alignment.Center) {
                 StudioIcon(KasaneIcons.Person, Studio.colors.inkSecondary, modifier = Modifier.size(size * 0.56f))
             }

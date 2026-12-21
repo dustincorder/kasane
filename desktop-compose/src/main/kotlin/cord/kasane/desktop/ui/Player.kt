@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
@@ -360,11 +362,7 @@ fun PlayerBar(
                                 if (showWorkAndDeviceChips) workChip()
                                 }
                                 if (deviceLabel != null && barWidth >= 1480.dp) {
-                                    Surface(
-                                        color = Studio.colors.control,
-                                        shape = StudioShapes.round8,
-                                        modifier = Modifier.padding(end = 4.dp),
-                                    ) {
+                                    Box(Modifier.padding(end = 4.dp).studioSurface(Studio.colors.control, StudioShapes.round8), propagateMinConstraints = true) {
                                         StudioText(
                                             deviceLabel,
                                             style = Studio.type.label,
@@ -673,15 +671,12 @@ fun NowPlaying(
         }
     }
 
-    Surface(
-        color = colors.ground,
-        modifier = Modifier
+    Box(Modifier
             .fillMaxSize()
             .offset { androidx.compose.ui.unit.IntOffset(0, dismissOffset.value.toInt()) }
             .graphicsLayer {
                 alpha = (1f - (dismissOffset.value / 560f)).coerceIn(0.35f, 1f)
-            },
-    ) {
+            }.studioSurface(colors.ground), propagateMinConstraints = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val npWidth = maxWidth
             val compactTopBar = npWidth < 860.dp
@@ -1048,11 +1043,7 @@ private fun NowPlayingControlDeck(
         }
 
         state.error?.let {
-            Surface(
-                color = colors.error.copy(alpha = 0.16f).copy(alpha = 0.45f),
-                shape = StudioShapes.round8,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Box(Modifier.fillMaxWidth().studioSurface(colors.error.copy(alpha = 0.16f).copy(alpha = 0.45f), StudioShapes.round8), propagateMinConstraints = true) {
                 Row(
                     Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1084,10 +1075,7 @@ private fun NowPlayingControlDeck(
             )
         }
 
-        Surface(
-            color = colors.ground,
-            shape = StudioShapes.round12,
-            modifier = Modifier
+        Box(Modifier
                 .align(Alignment.CenterHorizontally)
                 .widthIn(max = 280.dp)
                 .fillMaxWidth()
@@ -1099,8 +1087,7 @@ private fun NowPlayingControlDeck(
                         sendNpVol(next)
                         event.changes.forEach { it.consume() }
                     }
-                },
-        ) {
+                }.studioSurface(colors.ground, StudioShapes.round12), propagateMinConstraints = true) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

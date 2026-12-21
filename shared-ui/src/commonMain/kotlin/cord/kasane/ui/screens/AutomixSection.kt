@@ -1,5 +1,11 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -453,10 +459,7 @@ fun AutomixQuickDialog(
     onChange: (AutomixSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Automix") },
-        text = {
+    StudioDialog(title = "Automix", onDismiss = onDismiss, confirm = StudioDialogAction("Done", onDismiss, StudioButtonKind.Quiet)) {
             Column(
                 modifier = Modifier
                     .widthIn(max = 480.dp)
@@ -468,12 +471,7 @@ fun AutomixQuickDialog(
                     compact = true,
                 )
             }
-        },
-        confirmButton = {
-            StudioButton("Done", onDismiss, kind = StudioButtonKind.Quiet)
-        },
-        containerColor = Studio.colors.raised,
-    )
+        }
 }
 
 /** Human-readable transition explanation model (pure, testable, jargon-free). */
@@ -669,11 +667,7 @@ fun QueueTransitionBadges(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (bpmValue != null) {
-            Surface(
-                color = colors.control,
-                shape = RoundedCornerShape(6.dp),
-                border = BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)),
-            ) {
+            Box(Modifier.studioSurface(colors.control, RoundedCornerShape(6.dp), border = BorderStroke(1.dp, colors.line.copy(alpha = 0.6f))), propagateMinConstraints = true) {
                 StudioText(
                     "$bpmValue BPM",
                     style = Studio.type.tiny,
@@ -694,11 +688,7 @@ fun QueueTransitionBadges(
                 pendingMuted -> colors.inkSecondary
                 else -> colors.inkPrimary
             }
-            Surface(
-                color = bg,
-                shape = RoundedCornerShape(6.dp),
-                border = if (pendingMuted) BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)) else null,
-            ) {
+            Box(Modifier.studioSurface(bg, RoundedCornerShape(6.dp), border = if (pendingMuted) BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)) else null), propagateMinConstraints = true) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -762,10 +752,7 @@ fun QueueTransitionExplainDialog(
                 modifier = Modifier.widthIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    color = if (info.analysisPending && info.matchPercent == null) colors.control else colors.track,
-                    shape = StudioShapes.round8,
-                ) {
+                Box(Modifier.studioSurface(if (info.analysisPending && info.matchPercent == null) colors.control else colors.track, StudioShapes.round8), propagateMinConstraints = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,

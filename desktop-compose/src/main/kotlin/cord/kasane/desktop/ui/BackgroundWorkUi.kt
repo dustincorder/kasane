@@ -1,5 +1,8 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -73,17 +76,11 @@ internal fun workSummary(s: BackgroundWorkState): String = formatBackgroundWorkS
 
 @Composable
 internal fun BackgroundWorkDialog(state: BackgroundWorkState, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { StudioButton("Close", onDismiss, kind = StudioButtonKind.Quiet) },
-        title = { Text("Background activity", style = Studio.type.h2) },
-        text = {
+    StudioDialog(title = "Background activity", onDismiss = onDismiss, confirm = StudioDialogAction("Close", onDismiss, StudioButtonKind.Quiet)) {
             BackgroundWorkContent(
                 state = state,
                 pauseHint = "Resumes automatically when CPU load drops and AC power is connected",
                 modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
             )
-        },
-        containerColor = Studio.colors.raised,
-    )
+        }
 }

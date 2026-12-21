@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 
 import cord.kasane.studio.components.StudioText
@@ -132,7 +134,7 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
 @Composable
 fun HistoryLocalPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             HistoryScreen(
                 local = listOf(
                     HistoryEntity(id = 1, kind = "mix", trackId = "seed1", title = "Mix — Midnight City", artist = "M83"),

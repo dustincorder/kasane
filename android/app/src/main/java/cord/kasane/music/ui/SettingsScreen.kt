@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -251,17 +256,12 @@ fun SettingsScreen(
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Clear listening history") { confirmClear = true })
             }
-            if (confirmClear) AlertDialog(
-                onDismissRequest = { confirmClear = false },
-                title = { Text("Clear listening history?") },
-                text = { Text("History and the picks Home built from it are removed. Favorites and saved music are not affected.") },
-                confirmButton = { StudioButton("Clear", { confirmClear = false; scope.launch {
+            if (confirmClear) StudioDialog(title = "Clear listening history?", onDismiss = { confirmClear = false }, confirm = StudioDialogAction("Clear", { confirmClear = false; scope.launch {
                     app.database.trackDao().clearHistory()
                     app.cachedCatalog.evict(cord.kasane.music.data.CatalogCache.accountScope(
                         app.accountRepository.session(), (state as? AccountState.SignedIn)?.identity),
                         "browse:FEmusic_history")
-                } }, kind = StudioButtonKind.Quiet) },
-                dismissButton = { StudioButton("Keep", { confirmClear = false }, kind = StudioButtonKind.Quiet) })
+                } }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Keep", { confirmClear = false }, StudioButtonKind.Quiet)) { Text("History and the picks Home built from it are removed. Favorites and saved music are not affected.") }
             SettingsSection("Diagnostics") {
                 DiagnosticsSection(app)
             }
@@ -470,10 +470,7 @@ private fun DiagnosticsSection(app: KasaneApplication) {
 private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
     var entry by remember { mutableStateOf<String?>(null) }
     val files = remember { app.diagnostics.bundlePreview() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Diagnostics bundle") },
-        text = {
+    StudioDialog(title = "Diagnostics bundle", onDismiss = onDismiss, confirm = StudioDialogAction("Close", onDismiss, StudioButtonKind.Quiet)) {
             Column(Modifier.height(320.dp).fillMaxWidth()) {
                 StudioText("Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
@@ -493,20 +490,13 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
                     }
                 }
             }
-        },
-        confirmButton = { StudioButton("Close", onDismiss, kind = StudioButtonKind.Quiet) },
-    )
+        }
     entry?.let { name ->
-        AlertDialog(
-            onDismissRequest = { entry = null },
-            title = { Text(name, style = Studio.type.title) },
-            text = {
+        StudioDialog(title = name, onDismiss = { entry = null }, confirm = StudioDialogAction("Back", { entry = null }, StudioButtonKind.Quiet)) {
                 StudioText(app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.height(320.dp).fillMaxWidth().verticalScroll(rememberScrollState()))
-            },
-            confirmButton = { StudioButton("Back", { entry = null }, kind = StudioButtonKind.Quiet) },
-        )
+            }
     }
 }
 
@@ -514,7 +504,7 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
 @Composable
 fun SettingsRootGuestPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             SettingsRoot(null, "Dark · automatic accent", "21 songs saved · 340 MB", {}, {})
         }
     }
@@ -554,11 +544,7 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
         modifier = Modifier.clickable(onClickLabel = "Automix settings") { open = true },
     )
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            confirmButton = { StudioButton("Done", { open = false }, kind = StudioButtonKind.Quiet) },
-            title = { Text("Automix") },
-            text = {
+        StudioDialog(title = "Automix", onDismiss = { open = false }, confirm = StudioDialogAction("Done", { open = false }, StudioButtonKind.Quiet)) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 520.dp)
@@ -570,8 +556,6 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
                         compact = false,
                     )
                 }
-            },
-            containerColor = Studio.colors.raised,
-        )
+            }
     }
 }

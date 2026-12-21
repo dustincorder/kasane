@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.studioSurface
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.layout.heightIn
@@ -52,7 +55,7 @@ fun QueueContent(
 @Composable
 fun QueuePreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             val tracks = listOf("Intro", "Midnight City Lights", "Subway Melancholy with a very long title that has to truncate", "Synthetic Dawn", "Neon Drift", "Echoes").mapIndexed { i, t -> Track("track$i", t, "Artist $i", durationSeconds = 180.0 + i * 7) }
             QueueContent(PlaybackUiState(currentTrack = tracks[2], queue = tracks, queueIndex = 2, isPlaying = true, upcomingOrder = listOf(3, 4, 5)), {}, { _, _ -> }, {})
         }

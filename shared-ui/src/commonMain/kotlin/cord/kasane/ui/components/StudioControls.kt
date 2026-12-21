@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -58,12 +60,7 @@ fun KasaneBanner(
 ) {
     val colors = Studio.colors
     val shape = RoundedCornerShape(8.dp)
-    Surface(
-        color = colors.control,
-        shape = shape,
-        border = BorderStroke(1.dp, colors.line),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    Box(modifier.fillMaxWidth().studioSurface(colors.control, shape, border = BorderStroke(1.dp, colors.line)), propagateMinConstraints = true) {
         Row(
             Modifier.padding(start = 12.dp, end = if (actionLabel != null) 4.dp else 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

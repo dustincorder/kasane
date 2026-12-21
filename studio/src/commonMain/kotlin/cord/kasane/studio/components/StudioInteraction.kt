@@ -90,3 +90,7 @@ fun Modifier.studioInteractive(
         )
         .then(modifier)
 }
+
+/** A filled, clipped, optionally outlined region: the plain container every card, banner and panel is built from. */
+fun Modifier.studioSurface(color: androidx.compose.ui.graphics.Color, shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape, border: androidx.compose.foundation.BorderStroke? = null): Modifier =
+    this.then(if (border != null) Modifier.border(border, shape) else Modifier).clip(shape).background(color, shape)

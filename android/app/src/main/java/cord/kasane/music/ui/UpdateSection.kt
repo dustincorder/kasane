@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -75,10 +78,7 @@ fun UpdateSection(updates: AndroidUpdates) {
     }
 
     val available = state as? AndroidUpdates.State.Available
-    if (available != null) AlertDialog(
-        onDismissRequest = { updates.dismiss() },
-        title = { Text(available.release.name) },
-        text = {
+    if (available != null) StudioDialog(title = available.release.name, onDismiss = { updates.dismiss() }, confirm = StudioDialogAction("Download", { updates.download(available.release, available.asset) }, StudioButtonKind.Quiet, available.asset != null), dismiss = StudioDialogAction("Later", { updates.dismiss() }, StudioButtonKind.Quiet)) {
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
             val notes = remember(available.release.changelog) { cord.kasane.music.ota.ReleaseNotes.parse(available.release.changelog) }
             Column {
@@ -90,9 +90,5 @@ fun UpdateSection(updates: AndroidUpdates) {
                         style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                 StudioButton("View on GitHub", { runCatching { uriHandler.openUri(available.release.htmlUrl) } }, kind = StudioButtonKind.Quiet)
             }
-        },
-        confirmButton = {
-            StudioButton("Download", { updates.download(available.release, available.asset) }, kind = StudioButtonKind.Quiet, enabled = available.asset != null)
-        },
-        dismissButton = { StudioButton("Later", { updates.dismiss() }, kind = StudioButtonKind.Quiet) })
+        }
 }

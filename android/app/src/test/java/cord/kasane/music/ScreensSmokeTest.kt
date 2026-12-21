@@ -1,5 +1,10 @@
 package cord.kasane.music
 
+import androidx.compose.ui.Modifier
+
+import cord.kasane.studio.components.studioSurface
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.studio.compat.Surface
@@ -71,7 +76,7 @@ class ScreensSmokeTest {
 
     @Test fun settingsRootListsEveryCategoryAndOpensThem() {
         var opened: SettingsDestination? = null
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = Studio.colors.ground) {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             SettingsRoot(null, "Dark · automatic accent", "21 songs saved · 340 MB", {}, { opened = it })
         } } }
         listOf("Account", "Appearance", "Playback", "Sound", "Personalization", "Downloads & storage", "Devices", "Integrations", "Data & privacy", "Network", "About").forEach {
@@ -85,7 +90,7 @@ class ScreensSmokeTest {
 
     @Test fun settingsSearchFindsASettingAndOpensItsTopic() {
         var opened: SettingsDestination? = null
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = Studio.colors.ground) {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             SettingsRoot(null, "Dark", "0 songs", {}, { opened = it })
         } } }
         compose.onNode(hasSetTextAction()).performTextInput("equal")
@@ -103,7 +108,7 @@ class ScreensSmokeTest {
         var guest = false
         val settings = cord.kasane.music.settings.AppSettings(
             androidx.test.core.app.ApplicationProvider.getApplicationContext())
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = Studio.colors.ground) {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             OnboardingScreen(AccountState.Guest, settings, onSignIn = {}, onDone = { guest = true })
         } } }
         compose.onNodeWithText("Kasane").assertExists()
@@ -118,7 +123,7 @@ class ScreensSmokeTest {
     }
 
     @Test fun profileShowsGuestState() {
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = Studio.colors.ground) {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             ProfileScreen(AccountState.Guest, false, {}, {}, {}, {}, {}, {}, {}, {}, {})
         } } }
         compose.onNodeWithText("Listening as a guest").assertExists()
@@ -126,7 +131,7 @@ class ScreensSmokeTest {
     }
 
     @Test fun profileShowsSignedInState() {
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface(color = Studio.colors.ground) {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             ProfileScreen(AccountState.SignedIn(cord.kasane.music.auth.AccountIdentity("Kasane Listener", null, "UCx")), true, {}, {}, {}, {}, {}, {}, {}, {}, {})
         } } }
         compose.onNodeWithText("Kasane Listener").assertExists()

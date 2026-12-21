@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.studioSurface
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.components.StudioProgressBar
 
 import cord.kasane.studio.theme.Studio
@@ -38,7 +41,7 @@ fun KasaneChoiceChip(
 @Composable
 fun ChoiceStatesPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 KasaneChoiceChip("Normal", false, {})
                 KasaneChoiceChip("Selected", true, {})

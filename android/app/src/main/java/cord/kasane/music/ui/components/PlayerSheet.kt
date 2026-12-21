@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -230,15 +232,9 @@ fun PlayerSheet(
         val scope = rememberCoroutineScope()
         val drag = rememberDraggableState { delta -> scope.launch { sheet.dragTo(sheet.progress.value - delta / travel) } }
 
-        Surface(
-            color = lerpColor(Color.Transparent, colors.ground, p),
-            shape = RoundedCornerShape(lerp(18f, 0f, p).dp),
-            border = null,
-            tonalElevation = 0.dp, shadowElevation = 0.dp,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
+        Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
                 .fillMaxWidth().height(g.sheetHeight)
-                .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> scope.launch { sheet.settle(-velocity / travel) } })
-        ) {
+                .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> scope.launch { sheet.settle(-velocity / travel) } }).studioSurface(lerpColor(Color.Transparent, colors.ground, p), RoundedCornerShape(lerp(18f, 0f, p).dp), border = null), propagateMinConstraints = true) {
             Box(Modifier.fillMaxSize()) {
                 if (p < 0.6f) {
                     val miniModifier = Modifier.height(miniHeight).graphicsLayer { alpha = (1f - p * 2.2f).coerceIn(0f, 1f) }
@@ -407,7 +403,7 @@ private fun FullContent(
             }
             TrackLikeButton(track, isFavorite, actions.toggleFavorite, refreshOnEnter = true)
         }
-        if (state.errorMessage != null) Surface(color = colors.error.copy(alpha = 0.16f), shape = StudioShapes.round12, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        if (state.errorMessage != null) Box(Modifier.fillMaxWidth().padding(top = 10.dp).studioSurface(colors.error.copy(alpha = 0.16f), StudioShapes.round12), propagateMinConstraints = true) {
             Column(Modifier.padding(12.dp)) {
                 StudioText(state.errorMessage, style = Studio.type.body, color = colors.error)
                 Row { StudioButton("Retry", actions.retry, kind = StudioButtonKind.Quiet); StudioButton("Dismiss", actions.dismissError, kind = StudioButtonKind.Quiet) }

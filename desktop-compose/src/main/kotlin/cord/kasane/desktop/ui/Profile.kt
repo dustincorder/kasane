@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
@@ -202,13 +204,9 @@ fun ProfileScreen(
             Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Surface(
-                color = Studio.colors.raised,
-                shape = StudioShapes.round16,
-                modifier = Modifier
+            Box(Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
-            ) {
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AccountAvatar(state, 60.dp)
@@ -276,13 +274,9 @@ fun ProfileScreen(
                 onOpenSettings?.let { add(Triple("Settings", "Appearance, interface scale, and devices", KasaneIcons.Settings to it)) }
             }
             if (quickRows.isNotEmpty()) {
-                Surface(
-                    color = Studio.colors.raised,
-                    shape = StudioShapes.round16,
-                    modifier = Modifier
+                Box(Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Studio.colors.line, StudioShapes.round16),
-                ) {
+                        .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         quickRows.forEachIndexed { idx, (title, supporting, iconAndAction) ->
                             if (idx > 0) {

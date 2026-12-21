@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
@@ -140,14 +145,10 @@ fun SettingsScreen(
                     )
                     SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.forEach { destination ->
                         val active = group == destination
-                        Surface(
-                            color = if (active) Studio.colors.track else Color.Transparent,
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier
+                        Box(Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable { group = destination },
-                        ) {
+                                .clickable { group = destination }.studioSurface(if (active) Studio.colors.track else Color.Transparent, RoundedCornerShape(6.dp)), propagateMinConstraints = true) {
                             Row(
                                 Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -558,13 +559,9 @@ private fun SettingsRootList(
             val rows: List<Pair<SettingsTopic, Pair<String, String>>> =
                 if (query.isNotBlank()) results.map { it.topic to (it.title to it.topic.title) }
                 else SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.map { it to (it.title to summaries.getValue(it)) }
-            if (rows.isNotEmpty()) Surface(
-                color = Studio.colors.raised,
-                shape = StudioShapes.round16,
-                modifier = Modifier
+            if (rows.isNotEmpty()) Box(Modifier
                     .fillMaxWidth()
-                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
-            ) {
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                 Column(Modifier.padding(vertical = 4.dp)) {
                     rows.forEachIndexed { idx, (dest, texts) ->
                         if (idx > 0) {
@@ -621,15 +618,11 @@ private fun SettingsSubScreen(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Surface(
-                color = Studio.colors.raised,
-                shape = StudioShapes.round16,
-                modifier = Modifier
+            Box(Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp)
-                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
-            ) {
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
             }
             Spacer(Modifier.height(24.dp))
@@ -823,10 +816,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
 private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
     var entry by remember { mutableStateOf<String?>(null) }
     val files = remember { app.diagnostics.bundlePreview() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Diagnostics bundle") },
-        text = {
+    StudioDialog(title = "Diagnostics bundle", onDismiss = onDismiss, confirm = StudioDialogAction("Close", onDismiss, StudioButtonKind.Quiet)) {
             Column(Modifier.height(320.dp).width(420.dp)) {
                 StudioText(
                     "Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
@@ -852,22 +842,15 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                     }
                 }
             }
-        },
-        confirmButton = { StudioButton("Close", onDismiss, kind = StudioButtonKind.Quiet) },
-    )
+        }
     entry?.let { name ->
-        AlertDialog(
-            onDismissRequest = { entry = null },
-            title = { Text(name, style = Studio.type.title) },
-            text = {
+        StudioDialog(title = name, onDismiss = { entry = null }, confirm = StudioDialogAction("Back", { entry = null }, StudioButtonKind.Quiet)) {
                 Text(
                     app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
                     style = Studio.type.small,
                     modifier = Modifier.height(320.dp).width(420.dp).verticalScroll(rememberScrollState()),
                 )
-            },
-            confirmButton = { StudioButton("Back", { entry = null }, kind = StudioButtonKind.Quiet) },
-        )
+            }
     }
 }
 

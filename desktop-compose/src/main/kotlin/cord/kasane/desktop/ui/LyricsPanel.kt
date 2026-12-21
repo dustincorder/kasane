@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
@@ -357,7 +359,7 @@ private fun SourceRow(
 
 @Composable
 private fun RatingBadge(label: String) {
-    Surface(color = Studio.colors.track, shape = StudioShapes.round4) {
+    Box(Modifier.studioSurface(Studio.colors.track, StudioShapes.round4), propagateMinConstraints = true) {
         StudioText(label, style = Studio.type.tiny,
             color = Studio.colors.inkSecondary,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))

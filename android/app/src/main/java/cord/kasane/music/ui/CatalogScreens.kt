@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
@@ -742,7 +744,7 @@ fun CatalogDetailPreview() {
         val page = CatalogPage(item.title, "", "https://yt3.googleusercontent.com/x=w540-h225-l90-rj", listOf(CatalogShelf("Songs", (1..4).map {
             CatalogItem("song$it", CatalogKind.SONG, "Popular song number $it", "KIRA", durationSeconds = 180.0 + it) })),
             listeners = "301K monthly audience", radioPlaylistId = "RDEM_test", description = "A long artist biography that should be expandable. ".repeat(8))
-        Surface(color = Studio.colors.ground) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
     }
 }
 
@@ -755,7 +757,7 @@ fun AlbumDetailPreview() {
         val page = CatalogPage("The Introduction", "Album • 2018", null, listOf(CatalogShelf("Tracks", (1..3).map {
             CatalogItem("a$it", CatalogKind.SONG, "Track number $it", "KIRA", durationSeconds = 200.0) })),
             creators = listOf(CatalogCreator("KIRA", "UCa"), CatalogCreator("GUMI", "UCb")), stats = "11 songs • 37 minutes")
-        Surface(color = Studio.colors.ground) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
     }
 }
 
@@ -767,6 +769,6 @@ fun PlaylistDetailPreview() {
         val page = CatalogPage("BEST PHONK MIX PLAYLIST", "Playlist • 2026", null, listOf(CatalogShelf("Tracks", (1..3).map {
             CatalogItem("p$it", CatalogKind.SONG, "Phonk track $it", "Some artist", durationSeconds = 160.0) })),
             creators = listOf(CatalogCreator("Phonk Time", "UC50", null, userChannel = true)), stats = "107M views • 64 tracks • 3 hours, 21 minutes")
-        Surface(color = Studio.colors.ground) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) { CatalogDetailContent(item, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {}) }
     }
 }

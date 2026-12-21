@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -124,14 +126,10 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
     ) {
         item {
-            Surface(
-                color = Studio.colors.raised,
-                shape = StudioShapes.round16,
-                modifier = Modifier
+            Box(Modifier
                     .fillMaxWidth()
                     .padding(horizontal = compactPad, vertical = 6.dp)
-                    .border(1.dp, Studio.colors.line, StudioShapes.round16),
-            ) {
+                    .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         StudioIcon(KasaneIcons.DownloadDone, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))

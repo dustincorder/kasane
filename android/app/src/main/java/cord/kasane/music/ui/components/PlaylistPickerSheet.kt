@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.brand.StudioSpinner
@@ -107,7 +109,7 @@ fun PlaylistPickerContent(state: PlaylistPickerState, onClose: () -> Unit, onRef
 @Composable
 fun PlaylistPickerPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.raised) {
+        Box(Modifier.studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
             PlaylistPickerContent(PlaylistPickerState(visible = true,
                 track = Track("preview0001", "A track title with enough words to wrap naturally", "Preview artist"),
                 options = listOf(
@@ -122,7 +124,7 @@ fun PlaylistPickerPreview() {
 @Composable
 fun PlaylistPickerErrorPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.raised) {
+        Box(Modifier.studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
             PlaylistPickerContent(PlaylistPickerState(visible = true, track = Track("preview0001", "Track title", "Preview artist"),
                 error = "Could not confirm the addition. Refresh the list before trying again.", refreshRequired = true), {}, {}, {})
         }
@@ -133,7 +135,7 @@ fun PlaylistPickerErrorPreview() {
 @Composable
 fun PlaylistPickerLoadingPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.raised) {
+        Box(Modifier.studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
             PlaylistPickerContent(PlaylistPickerState(visible = true, loading = true,
                 track = Track("preview0001", "A track", "Preview artist")), {}, {}, {})
         }

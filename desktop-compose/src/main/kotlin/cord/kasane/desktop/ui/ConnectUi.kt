@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
@@ -96,7 +98,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
     val current = target?.let { id -> online.firstOrNull { it.id == id } }
     Column(Modifier.width(340.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text("Connect", style = Studio.type.title, modifier = Modifier.padding(bottom = 8.dp))
-        Surface(shape = StudioShapes.round16, color = Studio.colors.track, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().studioSurface(Studio.colors.track, StudioShapes.round16), propagateMinConstraints = true) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

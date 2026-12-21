@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -315,12 +320,7 @@ private fun KasaneContent(app: KasaneApplication) {
             save = { tracks -> if (app.settings.offlineNoticeAccepted.value) runSave(tracks) else pendingSave = tracks },
             remove = app.offline::remove, retry = app.offline::retry) }
         pendingSave?.let { tracks ->
-            AlertDialog(
-                onDismissRequest = { pendingSave = null },
-                title = { Text("Save offline") },
-                text = { Text("Saved audio stays inside Kasane. It is not exported or shared. Whether a track can be saved depends on YouTube: some tracks stream in formats that cannot be stored, and saved copies may stop working if YouTube or its terms change. Only save music you are allowed to keep offline; Kasane does not grant any download rights.") },
-                confirmButton = { StudioButton("Save", { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }, kind = StudioButtonKind.Quiet) },
-                dismissButton = { StudioButton("Cancel", { pendingSave = null }, kind = StudioButtonKind.Quiet) })
+            StudioDialog(title = "Save offline", onDismiss = { pendingSave = null }, confirm = StudioDialogAction("Save", { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { pendingSave = null }, StudioButtonKind.Quiet)) { Text("Saved audio stays inside Kasane. It is not exported or shared. Whether a track can be saved depends on YouTube: some tracks stream in formats that cannot be stored, and saved copies may stop working if YouTube or its terms change. Only save music you are allowed to keep offline; Kasane does not grant any download rights.") }
         }
         // Likes are YTM-synced ratings only — there is no local favorites system.
         val cloud = cord.kasane.music.ui.components.LocalCloudLikes.current
@@ -1110,7 +1110,7 @@ fun SearchScreenPreview() {
 @Composable
 fun LibraryScreenPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             val provider = remember { object : cord.kasane.music.provider.AccountLibraryProvider {
                 override suspend fun collection(collection: cord.kasane.music.provider.AccountCollection, continuation: String?) = cord.kasane.music.model.CatalogPage("", "", null, emptyList())
                 override suspend fun playlist(playlistId: String, continuation: String?) = cord.kasane.music.model.CatalogPage("", "", null, emptyList())
@@ -1126,7 +1126,7 @@ fun LibraryScreenPreview() {
 @Composable
 fun LibraryOnlinePreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             val provider = remember { object : cord.kasane.music.provider.AccountLibraryProvider {
                 override suspend fun collection(collection: cord.kasane.music.provider.AccountCollection, continuation: String?) =
                     when (collection) {

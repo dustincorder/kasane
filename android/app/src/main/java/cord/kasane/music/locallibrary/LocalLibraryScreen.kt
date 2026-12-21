@@ -1,5 +1,8 @@
 package cord.kasane.music.locallibrary
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -56,18 +59,12 @@ fun LocalLibraryScreen(
     fun toggle(id: String) {
         selected = if (id in selected) selected - id else selected + id
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Remove ${selected.size} imported copies?") },
-        text = { Text("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") },
-        confirmButton = { StudioButton("Remove", {
+    if (confirm) StudioDialog(title = "Remove ${selected.size} imported copies?", onDismiss = { confirm = false }, confirm = StudioDialogAction("Remove", {
             onRemove(selected)
             confirm = false
             selecting = false
             selected = emptySet()
-        }, kind = StudioButtonKind.Quiet, enabled = !busy) },
-        dismissButton = { StudioButton("Cancel", { confirm = false }, kind = StudioButtonKind.Quiet) },
-    )
+        }, StudioButtonKind.Quiet, !busy), dismiss = StudioDialogAction("Cancel", { confirm = false }, StudioButtonKind.Quiet)) { Text("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") }
     Column(Modifier.fillMaxSize()) {
         if (selecting) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

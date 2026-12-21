@@ -1,5 +1,10 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDialog
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -112,12 +117,7 @@ fun StorageContent(
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
     }
-    if (confirmClear) AlertDialog(
-        onDismissRequest = { confirmClear = false },
-        title = { Text("Clear temporary cache?") },
-        text = { Text("Streamed songs will need the network again. Saved music is not affected.") },
-        confirmButton = { StudioButton("Clear", { confirmClear = false; onClearTemp() }, kind = StudioButtonKind.Quiet) },
-        dismissButton = { StudioButton("Keep", { confirmClear = false }, kind = StudioButtonKind.Quiet) })
+    if (confirmClear) StudioDialog(title = "Clear temporary cache?", onDismiss = { confirmClear = false }, confirm = StudioDialogAction("Clear", { confirmClear = false; onClearTemp() }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Keep", { confirmClear = false }, StudioButtonKind.Quiet)) { Text("Streamed songs will need the network again. Saved music is not affected.") }
     if (custom) CustomLimitDialog(limitMb, { custom = false }) { onLimit(it); custom = false }
 }
 
@@ -126,10 +126,7 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
     var gigabytes by remember { mutableStateOf(currentMb >= 1024) }
     var text by remember { mutableStateOf(if (gigabytes) "%.1f".format(currentMb / 1024.0).removeSuffix(".0") else currentMb.toString()) }
     val parsed = OfflinePolicy.customLimitMb(text, gigabytes)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Custom cache limit") },
-        text = {
+    StudioDialog(title = "Custom cache limit", onDismiss = onDismiss, confirm = StudioDialogAction("Set limit", { parsed?.let(onConfirm) }, StudioButtonKind.Quiet, parsed != null), dismiss = StudioDialogAction("Cancel", onDismiss, StudioButtonKind.Quiet)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(text, { text = it }, singleLine = true, isError = parsed == null, label = { Text("Size") },
                     supportingText = { Text(if (parsed == null) "Enter 128 MB to 64 GB" else "Limit: ${OfflinePolicy.limitLabel(parsed)}") },
@@ -139,16 +136,14 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
                     SegmentedButton(gigabytes, { gigabytes = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("GB") }
                 }
             }
-        },
-        confirmButton = { StudioButton("Set limit", { parsed?.let(onConfirm) }, kind = StudioButtonKind.Quiet, enabled = parsed != null) },
-        dismissButton = { StudioButton("Cancel", onDismiss, kind = StudioButtonKind.Quiet) })
+        }
 }
 
 @Preview(showBackground = true, widthDp = 412, heightDp = 900)
 @Composable
 fun StoragePreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             Column {
                 StorageContent(false, true, true, 2048, StorageLocation.INTERNAL, true, StorageUsage(84_000_000, 312_000_000, 2L shl 30, 21),
                     {}, {}, {}, {}, {}, {}, {})

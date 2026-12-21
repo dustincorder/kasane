@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
@@ -363,7 +366,7 @@ fun clearYtMusicWebSession(onComplete: (() -> Unit)? = null) {
 @Composable
 private fun LoginDialogPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             YtMusicLoginDialog(
                 channels = listOf(
                     AccountChannel("Kasane Preview", "YouTube channel", "UCpreview", "preview||user", null, false),
@@ -384,7 +387,7 @@ private fun LoginDialogPreview() {
 @Composable
 private fun SingleChannelLoginPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             YtMusicLoginDialog(
                 channels = listOf(AccountChannel("Kasane Preview", "YouTube channel", "UCpreview", "preview||user", null, true)),
                 isCheckingChannels = true,

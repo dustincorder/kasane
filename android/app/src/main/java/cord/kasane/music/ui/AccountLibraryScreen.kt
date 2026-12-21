@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -208,7 +210,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
 @Composable
 fun AccountLibraryGuestPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.ground) {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             val previewProvider = remember { object : AccountLibraryProvider {
                 override suspend fun collection(collection: AccountCollection, continuation: String?) =
                     CatalogPage("", "", null, emptyList())

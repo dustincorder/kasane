@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -441,14 +443,10 @@ fun SearchScreen(
                     contentPadding = PaddingValues(bottom = 28.dp),
                 ) {
                     item(key = "starter-chips") {
-                        Surface(
-                            color = Studio.colors.raised,
-                            shape = StudioShapes.round16,
-                            modifier = Modifier
+                        Box(Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp, vertical = 8.dp)
-                                .border(1.dp, Studio.colors.line, StudioShapes.round16),
-                        ) {
+                                .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                             Column(
                                 Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1388,14 +1386,10 @@ private fun BrowseContent(
             val paneWidth = (maxWidth * 0.30f).coerceIn(288.dp, 332.dp)
             val artSize = (paneWidth - 68.dp).coerceIn(176.dp, 220.dp)
             Row(Modifier.fillMaxSize()) {
-                Surface(
-                    color = Studio.colors.raised,
-                    shape = StudioShapes.round16,
-                    modifier = Modifier
+                Box(Modifier
                         .width(paneWidth)
                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)
-                        .border(1.dp, Studio.colors.line, StudioShapes.round16),
-                ) {
+                        .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -1438,14 +1432,10 @@ private fun BrowseContent(
             val shortTile = maxHeight < 420.dp
             val compactTile = maxWidth < 520.dp
             Column(Modifier.fillMaxSize()) {
-                Surface(
-                    color = Studio.colors.raised,
-                    shape = StudioShapes.round16,
-                    modifier = Modifier
+                Box(Modifier
                         .fillMaxWidth()
                         .padding(horizontal = if (compactTile) 10.dp else 20.dp, vertical = if (shortTile) 4.dp else 8.dp)
-                        .border(1.dp, Studio.colors.line, StudioShapes.round16),
-                ) {
+                        .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                     if (shortTile) {
                         // Ultra-compact single-row pinned bar on short tiles (<420dp) so track list stays scrollable
                         Row(

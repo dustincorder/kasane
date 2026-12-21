@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 
 import cord.kasane.studio.components.StudioText
@@ -293,7 +295,7 @@ fun TrackContextMenuPreview() {
 @Composable
 fun TrackActionsPreview() {
     KasaneTheme(dynamicColor = false) {
-        Surface(color = Studio.colors.raised) {
+        Box(Modifier.studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
             val t = Track("wzpAehzNCU8", "A long track title that must wrap safely inside the sheet header", "Preview artist")
             TrackActions(t, listOf(
                 MenuEntry("Play next", icon = KasaneIcons.SkipNext, group = MenuEntry.GROUP_PLAYBACK) {},
