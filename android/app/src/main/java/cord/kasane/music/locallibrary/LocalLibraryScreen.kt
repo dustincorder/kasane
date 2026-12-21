@@ -1,5 +1,9 @@
 package cord.kasane.music.locallibrary
 
+import cord.kasane.studio.components.StudioTextField
+
+import cord.kasane.studio.components.StudioSearchField
+
 import cord.kasane.studio.components.StudioIconButton
 
 import cord.kasane.studio.components.StudioDialog
@@ -123,17 +127,7 @@ fun LocalLibraryScreen(
                 }
             }
             if (!selecting) {
-                OutlinedTextField(
-                    value = filterQuery,
-                    onValueChange = { filterQuery = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                    placeholder = { Text("Search local files") },
-                    leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-                    trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
-                    } else null,
-                )
+                StudioSearchField(filterQuery, { filterQuery = it }, "Search local files", modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp))
             }
             val byId = remember(tracks) { tracks.associateBy { it.id } }
             LazyColumn(Modifier.fillMaxSize()) {

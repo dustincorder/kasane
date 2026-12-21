@@ -1,5 +1,7 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioTextField
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -94,14 +96,10 @@ fun ScrobblingSection(
                 var password by remember { mutableStateOf("") }
                 StudioText("Enter your own Last.fm API account (last.fm/api/account/create) and sign in.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
-                OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("API key") })
-                OutlinedTextField(apiSecret, { apiSecret = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("API secret") }, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Username") })
-                OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Password") }, visualTransformation = PasswordVisualTransformation())
+                StudioTextField(apiKey, { apiKey = it }, "API key", modifier = Modifier.fillMaxWidth(), singleLine = true)
+                StudioTextField(apiSecret, { apiSecret = it }, "API secret", modifier = Modifier.fillMaxWidth(), singleLine = true, password = true)
+                StudioTextField(username, { username = it }, "Username", modifier = Modifier.fillMaxWidth(), singleLine = true)
+                StudioTextField(password, { password = it }, "Password", modifier = Modifier.fillMaxWidth(), singleLine = true, password = true)
                 StudioButton(if (busy) "Signing in…" else "Sign in", {
                         scope.launch {
                             busy = true; error = null
@@ -118,8 +116,7 @@ fun ScrobblingSection(
                 var token by remember { mutableStateOf("") }
                 StudioText("Paste the user token from listenbrainz.org/profile.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
-                OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("User token") }, visualTransformation = PasswordVisualTransformation())
+                StudioTextField(token, { token = it }, "User token", modifier = Modifier.fillMaxWidth(), singleLine = true, password = true)
                 StudioButton(if (busy) "Checking…" else "Check & save", {
                     scope.launch {
                         busy = true; error = null
@@ -134,8 +131,7 @@ fun ScrobblingSection(
                 var token by remember { mutableStateOf(config.customToken) }
                 StudioText("Self-hosted server: ListenBrainz-compatible covers Maloja and other LB-API servers; Last.fm-compatible uses your Last.fm credentials above against the custom host; webhook POSTs a simple JSON document per event.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
-                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Server URL (https://host or https://host/apis/listenbrainz)") })
+                StudioTextField(url, { url = it }, "Server URL (https://host or https://host/apis/listenbrainz)", modifier = Modifier.fillMaxWidth(), singleLine = true)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     listOf("listenbrainz" to "ListenBrainz API", "lastfm" to "Last.fm API", "webhook" to "Webhook").forEachIndexed { i, (key, label) ->
                         SegmentedButton(selected = type == key, onClick = { type = key },
@@ -144,9 +140,7 @@ fun ScrobblingSection(
                         }
                     }
                 }
-                OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(if (type == "webhook") "Bearer token (optional)" else "API token / key") },
-                    visualTransformation = PasswordVisualTransformation())
+                StudioTextField(token, { token = it }, if (type == "webhook") "Bearer token (optional)" else "API token / key", modifier = Modifier.fillMaxWidth(), singleLine = true, password = true)
                 StudioButton("Save", { onSaveCustom(url.trim(), type, token.trim()) }, kind = StudioButtonKind.Paper, enabled = url.isNotBlank())
                 if (config.customReady) StudioText("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)

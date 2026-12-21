@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioTextField
+
+import cord.kasane.studio.components.StudioSearchField
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -124,14 +128,7 @@ fun ConnectDevicesContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        OutlinedTextField(
-                            value = manual,
-                            onValueChange = { manual = it },
-                            placeholder = { StudioText("10.0.0.5") },
-                            singleLine = true,
-                            shape = StudioShapes.round8,
-                            modifier = Modifier.weight(1f),
-                        )
+                        StudioSearchField(manual, { manual = it }, "10.0.0.5", modifier = Modifier.weight(1f))
                         StudioButton("Pair", { actions.pair(manual.trim()); manual = "" }, kind = StudioButtonKind.Quiet, enabled = manual.isNotBlank())
                     }
                 }

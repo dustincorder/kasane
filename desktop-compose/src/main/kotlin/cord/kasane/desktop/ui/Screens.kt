@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioTextField
+
+import cord.kasane.studio.components.StudioSearchField
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.brand.StudioSpinner
@@ -827,17 +831,7 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
                         it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.contains(q, true) == true
                     }
                 }
-                OutlinedTextField(
-                    value = filterQuery,
-                    onValueChange = { filterQuery = it },
-                    singleLine = true,
-                    placeholder = { Text("Search local files") },
-                    leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-                    trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
-                    } else null,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                )
+                StudioSearchField(filterQuery, { filterQuery = it }, "Search local files", modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     items(shown.size, key = { shown[it].id }) { i ->
                         val t = shown[i]
@@ -1300,17 +1294,7 @@ private fun BrowseContent(
                 }
             }
             if (findOpen) {
-                OutlinedTextField(
-                    value = findQuery,
-                    onValueChange = { findQuery = it },
-                    placeholder = { Text("Find in ${item.kind.label.removeSuffix("s").lowercase()}") },
-                    trailingIcon = {
-                        StudioIconButton(KasaneIcons.Close, "Close find", { findOpen = false; findQuery = "" }, tint = Studio.colors.inkSecondary)
-                    },
-                    singleLine = true,
-                    shape = StudioShapes.round8,
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                )
+                StudioSearchField(findQuery, { findQuery = it }, "Find in ${item.kind.label.removeSuffix("s").lowercase()}", modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth())
             }
             bulkStatus?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

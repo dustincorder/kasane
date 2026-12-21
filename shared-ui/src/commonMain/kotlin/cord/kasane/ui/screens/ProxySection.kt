@@ -1,5 +1,7 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioTextField
+
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -192,9 +194,7 @@ fun ProxySection(
                 )
             }
 
-            OutlinedTextField(
-                value = uriPaste,
-                onValueChange = { raw ->
+            StudioTextField(uriPaste, { raw ->
                     uriPaste = raw
                     ProxyConfig.parseProxyUri(raw, proxyScope, bypassHosts)?.let { parsed ->
                         mode = parsed.mode
@@ -204,48 +204,16 @@ fun ProxySection(
                         password = parsed.password
                         status = "Parsed ${parsed.mode.key}://${parsed.host}:${parsed.port}."
                     }
-                },
-                label = { Text("Quick paste (optional)") },
-                placeholder = { Text("socks5://user:pass@127.0.0.1:10808") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+                }, "Quick paste (optional)", modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = "socks5://user:pass@127.0.0.1:10808")
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = host,
-                    onValueChange = { host = it; status = null },
-                    label = { Text("Host") },
-                    placeholder = { Text("127.0.0.1") },
-                    singleLine = true,
-                    modifier = Modifier.weight(2f),
-                )
-                OutlinedTextField(
-                    value = portText,
-                    onValueChange = { portText = it.filter(Char::isDigit).take(5); status = null },
-                    label = { Text("Port") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
+                StudioTextField(host, { host = it; status = null }, "Host", modifier = Modifier.weight(2f), singleLine = true, placeholder = "127.0.0.1")
+                StudioTextField(portText, { portText = it.filter(Char::isDigit).take(5); status = null }, "Port", modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it; status = null },
-                    label = { Text("Username (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it; status = null },
-                    label = { Text("Password (optional)") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
+                StudioTextField(username, { username = it; status = null }, "Username (optional)", modifier = Modifier.weight(1f), singleLine = true)
+                StudioTextField(password, { password = it; status = null }, "Password (optional)", modifier = Modifier.weight(1f), singleLine = true, password = true)
             }
         } else if (mode == ProxyMode.SING_BOX) {
             val shape = StudioShapes.round12
@@ -327,23 +295,9 @@ fun ProxySection(
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = singBoxPortText,
-                    onValueChange = { singBoxPortText = it.filter(Char::isDigit).take(5); status = null },
-                    label = { Text("Local SOCKS5 port") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
+                StudioTextField(singBoxPortText, { singBoxPortText = it.filter(Char::isDigit).take(5); status = null }, "Local SOCKS5 port", modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 if (showCustomBinaryPath) {
-                    OutlinedTextField(
-                        value = singBoxBinary,
-                        onValueChange = { singBoxBinary = it; status = null },
-                        label = { Text("Custom binary path (optional)") },
-                        placeholder = { Text("/usr/bin/sing-box") },
-                        singleLine = true,
-                        modifier = Modifier.weight(2f),
-                    )
+                    StudioTextField(singBoxBinary, { singBoxBinary = it; status = null }, "Custom binary path (optional)", modifier = Modifier.weight(2f), singleLine = true, placeholder = "/usr/bin/sing-box")
                 }
             }
         }
@@ -377,15 +331,7 @@ fun ProxySection(
                 color = Studio.colors.inkSecondary,
             )
 
-            OutlinedTextField(
-                value = bypassHosts,
-                onValueChange = { bypassHosts = it; status = null },
-                label = { Text("Bypass domains (optional)") },
-                placeholder = { Text("github.com, lrclib.net") },
-                supportingText = { Text("localhost and local LAN addresses are always bypassed.") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            StudioTextField(bypassHosts, { bypassHosts = it; status = null }, "Bypass domains (optional)", modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = "github.com, lrclib.net")
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioButton(if (mode == ProxyMode.SING_BOX) "Save & start" else "Save proxy", {

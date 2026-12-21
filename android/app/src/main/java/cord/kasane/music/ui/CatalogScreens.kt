@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioTextField
+
+import cord.kasane.studio.components.StudioSearchField
+
 import cord.kasane.studio.components.StudioRow
 
 import cord.kasane.studio.brand.StudioSpinner
@@ -692,11 +696,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             }
             // The find bar lives with the list it filters, not with the header buttons.
             if (findOpen) item(key = "find") {
-                OutlinedTextField(value = findQuery, onValueChange = { findQuery = it }, singleLine = true,
-                    placeholder = { Text("Find in this ${item.kind.label.removeSuffix("s").lowercase()}") },
-                    textStyle = Studio.type.body,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-                    trailingIcon = { StudioIconButton(KasaneIcons.Close, "Close search", { findOpen = false; findQuery = "" }, tint = Studio.colors.inkSecondary) })
+                StudioSearchField(findQuery, { findQuery = it }, "Find in this ${item.kind.label.removeSuffix("s").lowercase()}", modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
             }
             if (findActive || (sortable && sortMode != "default")) {
                 if (displayedTracks.isEmpty() && page != null) item {

@@ -143,7 +143,7 @@ fun StudioTextField(
     val c = Studio.colors
     val shape = RoundedCornerShape(StudioShapes.card)
     Column(modifier.fillMaxWidth()) {
-        StudioText(label, Modifier.padding(bottom = 6.dp, start = 2.dp), Studio.type.label, c.inkSecondary)
+        if (label.isNotEmpty()) StudioText(label, Modifier.padding(bottom = 6.dp, start = 2.dp), Studio.type.label, c.inkSecondary)
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(c.control).border(1.dp, if (error != null) c.error else c.line, shape).padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty() && placeholder.isNotEmpty()) StudioText(placeholder, style = Studio.type.body, color = c.inkFaint, maxLines = 1)
             BasicTextField(

@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioTextField
+
+import cord.kasane.studio.components.StudioSearchField
+
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.components.StudioIconButton
@@ -112,17 +116,7 @@ fun DownloadsContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
-                    value = filterQuery,
-                    onValueChange = { filterQuery = it },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Search saved music") },
-                    leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-                    trailingIcon = if (filterQuery.isNotEmpty()) {
-                        { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
-                    } else null,
-                )
+                StudioSearchField(filterQuery, { filterQuery = it }, "Search saved music", modifier = Modifier.weight(1f))
                 if (savedTracks.isNotEmpty()) {
                     OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = StudioShapes.round8, onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
                         StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, contentDescription = "Play saved")

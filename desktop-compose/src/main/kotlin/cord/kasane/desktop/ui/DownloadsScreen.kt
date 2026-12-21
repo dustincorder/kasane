@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioTextField
+
+import cord.kasane.studio.components.StudioSearchField
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioProgressBar
@@ -179,17 +183,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                         StudioProgressBar(cacheFraction, modifier = Modifier.fillMaxWidth().height(4.dp).clip(StudioShapes.round4), color = Studio.colors.sung, track = Studio.colors.track)
                     }
                     if (records.isNotEmpty()) {
-                        OutlinedTextField(
-                            value = filterQuery,
-                            onValueChange = { filterQuery = it },
-                            singleLine = true,
-                            placeholder = { StudioText("Search saved music") },
-                            leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-                            trailingIcon = if (filterQuery.isNotEmpty()) {
-                                { StudioIconButton(KasaneIcons.Close, "Clear search", { filterQuery = "" }, tint = Studio.colors.inkSecondary) }
-                            } else null,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        StudioSearchField(filterQuery, { filterQuery = it }, "Search saved music", modifier = Modifier.fillMaxWidth())
                     }
                     if ((saved.isNotEmpty() || q.isNotEmpty()) && stack.size == 1) {
                         FlowRow(

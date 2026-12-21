@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioTextField
+
 import cord.kasane.studio.components.StudioRow
 
 import cord.kasane.studio.components.StudioDialog
@@ -126,9 +128,7 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
     val parsed = OfflinePolicy.customLimitMb(text, gigabytes)
     StudioDialog(title = "Custom cache limit", onDismiss = onDismiss, confirm = StudioDialogAction("Set limit", { parsed?.let(onConfirm) }, StudioButtonKind.Quiet, parsed != null), dismiss = StudioDialogAction("Cancel", onDismiss, StudioButtonKind.Quiet)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(text, { text = it }, singleLine = true, isError = parsed == null, label = { Text("Size") },
-                    supportingText = { Text(if (parsed == null) "Enter 128 MB to 64 GB" else "Limit: ${OfflinePolicy.limitLabel(parsed)}") },
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                StudioTextField(text, { text = it }, "Size", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal), error = (if (parsed == null) "Enter 128 MB to 64 GB" else "Limit: ${OfflinePolicy.limitLabel(parsed)}").takeIf { parsed == null })
                 SingleChoiceSegmentedButtonRow {
                     SegmentedButton(!gigabytes, { gigabytes = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("MB") }
                     SegmentedButton(gigabytes, { gigabytes = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("GB") }
