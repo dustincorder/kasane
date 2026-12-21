@@ -16,6 +16,12 @@ import cord.kasane.music.BuildConfig
 import cord.kasane.music.settings.AccentSource
 import cord.kasane.music.settings.MonetStyle
 import cord.kasane.music.settings.ThemeMode
+import cord.kasane.studio.theme.StudioAccents
+import cord.kasane.studio.theme.StudioInput
+import cord.kasane.studio.theme.StudioTheme
+import cord.kasane.studio.theme.StudioThemeMode
+import cord.kasane.studio.theme.accentFromSeed
+import androidx.compose.ui.graphics.toArgb
 import cord.kasane.ui.components.LocalArtworkLoader
 import cord.kasane.ui.theme.FallbackSeed
 import cord.kasane.ui.theme.KasaneMaterialTheme
@@ -69,7 +75,15 @@ fun KasaneTheme(
         WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
     }
     val artwork = remember(context) { CoilArtworkLoader(context.applicationContext) }
-    CompositionLocalProvider(LocalArtworkLoader provides artwork) { KasaneMaterialTheme(scheme, content) }
+    // Studio 2.0 theme beside the Material one: migrated screens read it, the rest keep the Material scheme.
+    val studioMode = if (!dark) StudioThemeMode.Light else if (pureBlack) StudioThemeMode.Amoled else StudioThemeMode.Dark
+    val studioAccent = remember(studioMode, accentSource, accentColor, channelSeed) {
+        if (accentSource == AccentSource.BRAND) (if (isAndroidNightlyChannel) StudioAccents.nightlyBlue(studioMode) else StudioAccents.tetoRed(studioMode))
+        else accentFromSeed(scheme.primary.toArgb(), studioMode)
+    }
+    CompositionLocalProvider(LocalArtworkLoader provides artwork) {
+        StudioTheme(studioMode, studioAccent, input = StudioInput.Touch) { KasaneMaterialTheme(scheme, content) }
+    }
 }
 
 /** Preview helper: a fixed dark fallback scheme. */

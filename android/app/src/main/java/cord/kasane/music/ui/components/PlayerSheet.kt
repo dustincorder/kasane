@@ -31,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.lerp as lerpOffset
@@ -203,6 +204,8 @@ fun PlayerSheet(
     onOpenMood: (() -> Unit)? = null,
     onResetMood: (() -> Unit)? = null,
     trackMood: MoodVector? = null,
+    /** Studio 2.0 mini-player: the floating wipe strip instead of the Material strip. */
+    studio: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val track = state.currentTrack ?: return
@@ -222,17 +225,20 @@ fun PlayerSheet(
         val drag = rememberDraggableState { delta -> scope.launch { sheet.dragTo(sheet.progress.value - delta / travel) } }
 
         Surface(
-            color = lerpColor(colors.surfaceContainerHigh, colors.surface, p),
-            shape = RoundedCornerShape(g.corner),
-            border = if (p < 0.98f) BorderStroke(1.dp, colors.outlineVariant.copy(alpha = (1f - p).coerceIn(0f, 1f))) else null,
-            tonalElevation = 0.dp, shadowElevation = lerp(3f, 0f, p).dp,
+            color = if (studio) lerpColor(Color.Transparent, colors.surface, p) else lerpColor(colors.surfaceContainerHigh, colors.surface, p),
+            shape = RoundedCornerShape(if (studio) lerp(18f, 0f, p).dp else g.corner),
+            border = if (!studio && p < 0.98f) BorderStroke(1.dp, colors.outlineVariant.copy(alpha = (1f - p).coerceIn(0f, 1f))) else null,
+            tonalElevation = 0.dp, shadowElevation = if (studio) 0.dp else lerp(3f, 0f, p).dp,
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
                 .fillMaxWidth().height(g.sheetHeight)
                 .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> scope.launch { sheet.settle(-velocity / travel) } })
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (p < 0.6f) MiniContent(state, track, actions, remoteName, Modifier.height(miniHeight).graphicsLayer { alpha = (1f - p * 2.2f).coerceIn(0f, 1f) },
-                    onOpen = sheet::expand, coverStart = 0.dp, onOpenDevices = onOpenDevices)
+                if (p < 0.6f) {
+                    val miniModifier = Modifier.height(miniHeight).graphicsLayer { alpha = (1f - p * 2.2f).coerceIn(0f, 1f) }
+                    if (studio) MiniContentStudio(state, track, actions, remoteName, miniModifier, onOpen = sheet::expand, onOpenDevices = onOpenDevices)
+                    else MiniContent(state, track, actions, remoteName, miniModifier, onOpen = sheet::expand, coverStart = 0.dp, onOpenDevices = onOpenDevices)
+                }
                 if (p > 0.02f) FullContent(state, track, actions, isFavorite, remoteName, onOpenDevices, onCollapse = sheet::collapse,
                     topInset = statusTop, bottomInset = navBottom, coverSize = cover, gapTop = g.gapTop, gap = g.gap,
                     sessionMood = sessionMood, onOpenMood = onOpenMood, onResetMood = onResetMood, trackMood = trackMood,
@@ -271,6 +277,34 @@ private fun CoverArtwork(track: Track, transition: cord.kasane.music.automix.Liv
     ) { _ ->
         cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, transition, Modifier.fillMaxSize(), shape = RoundedCornerShape(lerp(6f, 12f, progress).dp), minPixels = pixels)
     }
+}
+
+/** The Studio 2.0 floating mini-player. The artwork element of the sheet floats over its cover slot. */
+@Composable
+private fun MiniContentStudio(state: PlaybackUiState, track: Track, actions: PlayerActions, remoteName: String?, modifier: Modifier, onOpen: () -> Unit,
+    onOpenDevices: (() -> Unit)? = null) {
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val swipeX = remember(track.id) { Animatable(0f) }
+    var rowWidth by remember(track.id) { mutableFloatStateOf(1f) }
+    fun clock(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+    cord.kasane.studio.brand.StudioMiniPlayer(
+        title = track.title,
+        artist = state.errorMessage ?: remoteName?.let { "$it · ${track.artist}" } ?: track.artist,
+        position = clock(state.currentPositionMs), duration = clock(state.durationMs),
+        fraction = if (state.durationMs > 0) (state.currentPositionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f,
+        playing = state.isPlaying, loading = state.isLoading, canNext = state.canSkipNext, showTime = state.durationMs > 0,
+        subtitleIsError = state.errorMessage != null,
+        onOpen = onOpen, onPlayPause = actions.togglePlay, onNext = actions.next,
+        onDevices = if (remoteName != null) onOpenDevices else null,
+        height = 64.dp, cornerRadius = 0.dp, coverImage = {},
+        modifier = modifier.graphicsLayer { translationX = swipeX.value }
+            .onSizeChanged { rowWidth = it.width.toFloat().coerceAtLeast(1f) }
+            .swipeToSkip(enabled = true, canNext = state.canSkipNext, canPrev = state.canSkipPrevious, offsetX = swipeX,
+                minDistancePx = (rowWidth * 0.3f).coerceAtLeast(with(density) { 88.dp.toPx() }), flingPxPerSec = with(density) { 400.dp.toPx() },
+                haptics = haptics, scope = scope, onNext = actions.next, onPrevious = actions.previous),
+    )
 }
 
 @Composable

@@ -28,6 +28,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     private val surfaceTint = MutableStateFlow(prefs.getBoolean(TINT_SURFACES, false))
     private val amoled = MutableStateFlow(prefs.getBoolean(PURE_BLACK, false))
     private val offline = MutableStateFlow(prefs.getBoolean(OFFLINE_ONLY, false))
+    private val studioShell = MutableStateFlow(prefs.getBoolean(STUDIO2_SHELL, false))
     private val cacheOn = MutableStateFlow(prefs.getBoolean(CACHE_ENABLED, true))
     private val cacheLimit = MutableStateFlow(prefs.getInt(CACHE_LIMIT_MB, DEFAULT_CACHE_MB).coerceIn(MIN_CACHE_MB, MAX_CACHE_MB))
     private val location = MutableStateFlow(StorageLocation.fromKey(prefs.getString(CACHE_LOCATION, null)))
@@ -49,6 +50,8 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     val tintSurfaces: StateFlow<Boolean> = surfaceTint.asStateFlow()
     val pureBlack: StateFlow<Boolean> = amoled.asStateFlow()
     val offlineOnly: StateFlow<Boolean> = offline.asStateFlow()
+    /** Migration switch for the Studio 2.0 navigation bar and mini-player; removed when the migration ends. */
+    val studio2Shell: StateFlow<Boolean> = studioShell.asStateFlow()
     val cacheEnabled: StateFlow<Boolean> = cacheOn.asStateFlow()
     val cacheLimitMb: StateFlow<Int> = cacheLimit.asStateFlow()
     val cacheLocation: StateFlow<StorageLocation> = location.asStateFlow()
@@ -171,6 +174,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     fun setMonetStyle(value: MonetStyle) { prefs.edit().putString(MONET_STYLE, value.key).apply(); monet.value = value }
     fun setTintSurfaces(value: Boolean) { prefs.edit().putBoolean(TINT_SURFACES, value).apply(); surfaceTint.value = value }
     fun setPureBlack(value: Boolean) { prefs.edit().putBoolean(PURE_BLACK, value).apply(); amoled.value = value }
+    fun setStudio2Shell(value: Boolean) { prefs.edit().putBoolean(STUDIO2_SHELL, value).apply(); studioShell.value = value }
     fun setOfflineOnly(value: Boolean) { prefs.edit().putBoolean(OFFLINE_ONLY, value).apply(); offline.value = value }
     fun setCacheEnabled(value: Boolean) { prefs.edit().putBoolean(CACHE_ENABLED, value).apply(); cacheOn.value = value }
     fun setCacheLimitMb(value: Int) {
@@ -259,6 +263,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val TINT_SURFACES = "tintSurfaces"
         private const val PURE_BLACK = "pureBlack"
         private const val OFFLINE_ONLY = "offlineOnly"
+        private const val STUDIO2_SHELL = "studio2Shell"
         private const val CACHE_ENABLED = "cacheEnabled"
         private const val CACHE_LIMIT_MB = "cacheLimitMb"
         private const val CACHE_LOCATION = "cacheLocation"

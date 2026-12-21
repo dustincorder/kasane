@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,6 +131,8 @@ fun StudioShelfItem(
 /**
  * Floating mini-player: one strip crossed by the wipe. Left of the playback position the whole strip, title, artist and time
  * switch to the wipe colours together; there is no separate progress line. The wipe runs right to left in RTL.
+ * [subtitleIsError] shows a playback error in the subtitle line; [onDevices] adds the Connect device button while another
+ * device is playing; [loading] replaces the play glyph with a spinner.
  */
 @Composable
 fun StudioMiniPlayer(
@@ -146,40 +150,63 @@ fun StudioMiniPlayer(
     pauseLabel: String = "Pause",
     nextLabel: String = "Next",
     height: Dp = 64.dp,
+    loading: Boolean = false,
+    canNext: Boolean = true,
+    /** False while the duration is unknown: the strip then shows no time rather than "0:31 / 0:00". */
+    showTime: Boolean = true,
+    subtitleIsError: Boolean = false,
+    onDevices: (() -> Unit)? = null,
+    devicesLabel: String = "Devices",
+    cornerRadius: Dp = 18.dp,
     coverImage: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(cornerRadius)
     val f = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
+    val buttons = if (onDevices != null) 3 else 2
     Box(modifier.fillMaxWidth().height(height).clip(shape)) {
         @Composable
         fun strip(bg: Color, titleC: Color, sub: Color, faint: Color, m: Modifier) = Row(
             m.fillMaxSize().background(bg).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            StudioArt(height - 18.dp, shape = RoundedCornerShape(8.dp), image = coverImage)
+            StudioArt(height - 20.dp, shape = RoundedCornerShape(8.dp), image = coverImage)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = Studio.type.titleW.copy(color = titleC), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Row {
-                    BasicText(artist, Modifier.weight(1f, fill = false), style = Studio.type.body.copy(color = sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText("  ·  $position / $duration", style = Studio.type.small.copy(color = faint), maxLines = 1)
+                    BasicText(artist, Modifier.weight(1f, fill = false), style = Studio.type.body.copy(color = if (subtitleIsError) c.error else sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!subtitleIsError && showTime) BasicText("  ·  $position / $duration", style = Studio.type.small.copy(color = faint), maxLines = 1)
                 }
             }
-            StudioIcon(if (playing) KasaneIcons.Pause else KasaneIcons.Play, titleC, 26.dp, Modifier.size(48.dp).padding(11.dp))
-            StudioIcon(KasaneIcons.SkipNext, titleC, 24.dp, Modifier.size(48.dp).padding(12.dp))
+            if (onDevices != null) StudioIcon(KasaneIcons.Devices, titleC, 22.dp, Modifier.size(48.dp).padding(13.dp))
+            if (loading) StudioSpinner(titleC, Modifier.size(48.dp).padding(11.dp))
+            else StudioIcon(if (playing) KasaneIcons.Pause else KasaneIcons.Play, titleC, 26.dp, Modifier.size(48.dp).padding(11.dp))
+            StudioIcon(KasaneIcons.SkipNext, if (canNext) titleC else faint, 24.dp, Modifier.size(48.dp).padding(12.dp))
         }
         strip(c.control, c.inkPrimary, c.inkSecondary, c.inkFaint, Modifier)
         strip(c.wipeTint, c.sung, c.sung.copy(alpha = 0.78f), c.sung.copy(alpha = 0.6f), Modifier.drawWithContent {
             if (rtl) clipRect(left = size.width * (1 - f)) { this@drawWithContent.drawContent() } else clipRect(right = size.width * f) { this@drawWithContent.drawContent() }
         })
-        // One transparent hit layer over the strip: open on tap; the two transport controls keep their own targets.
+        // One transparent hit layer over the strip: open on tap; each transport control keeps its own 48 dp target.
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxSize().studioInteractive(onOpen, RoundedCornerShape(0.dp), Modifier, role = Role.Button, label = "$title, $artist"))
+            if (onDevices != null) Box(Modifier.size(48.dp).studioInteractive(onDevices, RoundedCornerShape(24.dp), Modifier, role = Role.Button, label = devicesLabel))
             Box(Modifier.size(48.dp).studioInteractive(onPlayPause, RoundedCornerShape(24.dp), Modifier, role = Role.Button, label = if (playing) pauseLabel else playLabel))
-            Box(Modifier.size(48.dp).studioInteractive(onNext, RoundedCornerShape(24.dp), Modifier, role = Role.Button, label = nextLabel))
+            Box(Modifier.size(48.dp).studioInteractive(onNext, RoundedCornerShape(24.dp), Modifier, enabled = canNext, role = Role.Button, label = nextLabel))
             Spacer(Modifier.width(6.dp))
         }
+    }
+}
+
+/** Small indeterminate spinner (an arc turning once a second). Only while something is loading. */
+@Composable
+fun StudioSpinner(color: Color, modifier: Modifier = Modifier) {
+    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "spinner")
+    val angle by turn.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
+    androidx.compose.foundation.Canvas(modifier) {
+        val st = 2.5.dp.toPx()
+        drawArc(color, angle, 270f, false, androidx.compose.ui.geometry.Offset(st / 2, st / 2), androidx.compose.ui.geometry.Size(size.width - st, size.height - st), style = androidx.compose.ui.graphics.drawscope.Stroke(st, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }

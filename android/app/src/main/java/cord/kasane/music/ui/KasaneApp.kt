@@ -254,6 +254,7 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         var showQueue by remember { mutableStateOf(false) }
         var navBarHeightPx by remember { mutableIntStateOf(0) }
+        val studio2Shell by app.settings.studio2Shell.collectAsState()
 
         val screenState = rememberSaveableStateHolder()
         var libraryOnline by rememberSaveable { mutableStateOf(false) }
@@ -690,6 +691,38 @@ private fun KasaneContent(app: KasaneApplication) {
                 }
             },
             bottomBar = {
+                val selectTab: (Int) -> Unit = { tabIndex ->
+                    if (tabIndex != 1) focusManager.clearFocus()
+                    val navigation = navigationAfterTabSelection(tabIndex)
+                    if (selectedTab == tabIndex) {
+                        // Re-tap on the active section returns to its root; other sections keep their stacks.
+                        setDetailStack(emptyList())
+                        if (tabIndex == 2) { libraryOnline = false; libraryFilter = "All" }
+                    } else {
+                        selectedTab = navigation.selectedTab
+                    }
+                    showSettings = false
+                    showProfile = false
+                    showDownloads = false
+                    showConnectSettings = false
+                    playerSheet.collapse()
+                }
+                if (studio2Shell) {
+                    val destinations = remember {
+                        listOf(
+                            cord.kasane.studio.components.StudioDestination("0", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled),
+                            cord.kasane.studio.components.StudioDestination("1", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled),
+                            cord.kasane.studio.components.StudioDestination("2", "Library", KasaneIcons.Library, KasaneIcons.LibraryFilled),
+                        )
+                    }
+                    Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
+                        cord.kasane.studio.components.StudioNavigationBar(
+                            destinations, selected = if (showSettings || showProfile || showDownloads) "" else selectedTab.toString(),
+                            onSelect = { selectTab(it.toInt()) },
+                            bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                        )
+                    }
+                } else
                 Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
                     val colors = MaterialTheme.colorScheme
                     Surface(
@@ -720,22 +753,7 @@ private fun KasaneContent(app: KasaneApplication) {
                                             .clickable(
                                                 role = androidx.compose.ui.semantics.Role.Tab,
                                                 onClickLabel = label,
-                                                onClick = {
-                                                    if (tabIndex != 1) focusManager.clearFocus()
-                                                    val navigation = navigationAfterTabSelection(tabIndex)
-                                                    if (selectedTab == tabIndex) {
-                                                        // Re-tap on the active section returns to its root; other sections keep their stacks.
-                                                        setDetailStack(emptyList())
-                                                        if (tabIndex == 2) { libraryOnline = false; libraryFilter = "All" }
-                                                    } else {
-                                                        selectedTab = navigation.selectedTab
-                                                    }
-                                                    showSettings = false
-                                                    showProfile = false
-                                                    showDownloads = false
-                                                    showConnectSettings = false
-                                                    playerSheet.collapse()
-                                                },
+                                                onClick = { selectTab(tabIndex) },
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -966,6 +984,7 @@ private fun KasaneContent(app: KasaneApplication) {
                 onOpenMood = { showMoodSheet = true },
                 onResetMood = app.profileManager::resetMoodToAuto,
                 trackMood = currentMood,
+                studio = studio2Shell,
                 actions = if (remoteActive) PlayerActions(
                     togglePlay = { remote!!.toggle() }, next = { remote!!.next() },
                     previous = { remote!!.previous() }, seekTo = { remote!!.seekTo(it) },
