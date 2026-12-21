@@ -5,6 +5,9 @@
 - Added a one-day debug APK artifact for pushes to `dev` and local KasaneDev install scripts.
 
 - Fixed:
+  - Android 8–14: Kasane crashed whenever audio analysis finished a track and kept crashing after
+    every restart. Shared analysis called `List.removeLast()`, which Android provides only from
+    API 35. A unit test now rejects Java 21 collection methods in the Android bytecode.
   - Linux: Kasane Nightly (or Kasane) appeared twice in the application menu after an in-app update
     of a copy installed with the one-line installer. `scripts/install.sh` now runs the archive's
     `install.sh`, so both paths share `~/.local/opt/<package>` and one desktop entry, and the

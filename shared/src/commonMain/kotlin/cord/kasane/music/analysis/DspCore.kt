@@ -712,7 +712,7 @@ class StreamingAnalyzer(
         val merged = mutableListOf<Segment>()
         for (s in out) {
             if (merged.isNotEmpty() && s.endSec - s.startSec < 4f && s.label != Segment.LBL_SILENCE) {
-                val prev = merged.removeLast()
+                val prev = merged.removeAt(merged.lastIndex)
                 merged += prev.copy(endSec = s.endSec) // absorb micro-segment into predecessor
             } else merged += s
         }
