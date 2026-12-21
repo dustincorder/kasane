@@ -1589,3 +1589,154 @@ pressing'а не масштабируется — если для какого-�
 - **Checked**: `OfflineManagerTest` now covers, under Robolectric with real `NetworkCallback` invocations and, for two cases, a real local socket that stalls after the response headers: a Wi-Fi-only download held on mobile resuming from `onAvailable`/`onCapabilitiesChanged` within seconds (not the 15 s poll), including `onAvailable` arriving while the network still reports metered; an active mobile download being re-queued and finished on Wi-Fi without ever turning `FAILED`; and `remove`/`cancelAll` during `resolve` and during a stalled write freeing the worker within about a second. All pass on the current code.
 - **Not covered**: a real handover between radios on a device, where the platform may deliver callbacks in a different order or delay validating the Wi-Fi network. If the symptom persists, capture `adb logcat -s KasanePlayback` around the switch.
 
+## Redesign survey findings (2026-12-21)
+
+Found while mapping every screen of both clients before the redesign. Confirmation levels:
+
+- **LIVE** — reproduced in the running Android app on the KasaneDev emulator (API 34, 360×640 dp, guest mode,
+  the `dev` branch at 6853936), driven with `agent-device`. Not checked on a physical device.
+- **RENDER** — seen in the desktop `--render` harness (offscreen composition), which does not prove a live window.
+- **CODE** — established by reading the source; not reproduced live.
+
+None of these were verified with a signed-in account or a second Connect device.
+
+## KI-109 — Android 8–14: crash loop when audio analysis finished a track (CLOSED, fixed in 4d152f0)
+
+- **Confirmation**: LIVE before and after the fix. Six `FATAL EXCEPTION: kasane-analysis` within five minutes on API 34:
+  `NoSuchMethodError: No interface method removeLast()Ljava/lang/Object; in class Ljava/util/List` at
+  `StreamingAnalyzer.structure(DspCore.kt:715)`. After the fix, the same steps (Smart Mix on, queue look-ahead and the
+  startup cache scan after a forced restart) analysed and persisted three tracks with no crash.
+- **Cause**: `merged.removeLast()` on a Kotlin `MutableList`. Compiled against compileSdk 37, Kotlin binds it to Java 21's
+  `java.util.List.removeLast()`, which Android provides only from API 35; `minSdk` is 26. Every finished analysis
+  (queue look-ahead, cache scan, local import) threw on Android 8–14, and the restarted services resumed the same
+  analysis, so the app crashed again 15–30 s after each start. Mi Pad 4 (API 36) and the JDK 21 unit tests have the
+  method, which is why it went unnoticed.
+- **Fix**: `removeAt(lastIndex)`. `SequencedCollectionApiTest` (`:app:testDebugUnitTest`) scans the Android bytecode of
+  `:app`, `:shared` and `:ui` for Java 21 `SequencedCollection`/`SequencedMap` calls; it failed on this call before the
+  fix. Every other `removeFirst`/`removeLast` in the project is on `kotlin.collections.ArrayDeque` and is safe.
+
+## KI-110 — Android: "Add a device" in the Connect sheet opens settings underneath Now Playing
+
+- **Confirmation**: LIVE (cause: CODE).
+- **Steps**: Now Playing → device button → Connect sheet → "Add a device". The sheet closes and Now Playing stays in
+  front; Settings → Kasane Connect is only visible after collapsing the player.
+- **Cause**: `KasaneApp.kt` sets `showSettings`/`showConnectSettings` without collapsing `PlayerSheet`.
+
+## KI-111 — Android phone landscape: Now Playing transport is off-screen
+
+- **Confirmation**: LIVE (rotated KasaneDev, 640×360 dp).
+- Now Playing shows artwork, title and the seek bar; play/pause, previous/next, lyrics, queue and the device button
+  are below the screen and the deck does not scroll. The title, the mini-player and detail headers also run under the
+  left system navigation bar (horizontal insets are not applied). Violates SCREEN_SPEC "Priority survival".
+
+## KI-112 — Android: "Save to local favorites" in the Now Playing menu does nothing
+
+- **Confirmation**: LIVE (entry shown to a guest), effect CODE.
+- `PlayerSheet.kt` passes `actions.toggleFavorite`, which is `cloud?.toggle(...)`; `cloud` is null for guests, so the
+  entry is a no-op. Local favourites were removed (FEATURE_MATRIX "Локальное избранное"), so the label is stale too.
+
+## KI-113 — Android Offline Only: Search keeps showing an online artist page
+
+- **Confirmation**: LIVE.
+- **Steps**: Search → open an artist → turn on Offline Only → return to Search. The cached artist page stays open with
+  Play/Shuffle/Mix; saved-music search appears only after tapping the Search tab again. SCREEN_SPEC §2 requires the
+  switch to saved-music search without dead online UI.
+
+## KI-114 — Android Offline Only: Library still offers cloud collections
+
+- **Confirmation**: LIVE.
+- Playlists/Albums/Artists chips and the "Your YouTube Music playlists" block (with the guest sign-in prompt) stay
+  visible in Offline Only. SCREEN_SPEC §3: cloud tabs show cached content or a clear "needs connection" state.
+
+## KI-115 — Android: playback cannot be stopped and the queue cannot be cleared
+
+- **Confirmation**: LIVE (swipe-down on the mini-player has no effect), CODE.
+- SCREEN_SPEC §5 specifies "Swipe-down = stop & clear". `PlayerSheet.kt` maps vertical drags to expand/collapse and
+  horizontal drags to skip; `QueueContent` has no clear action. The mini-player cannot be dismissed.
+
+## KI-116 — Desktop: "Liked songs" in Account opens Local files for a guest
+
+- **Confirmation**: CODE (the row is visible to guests in RENDER; the click was not exercised).
+- `App.kt` `onOpenLikes` sets `nav.libraryTab = 2`; for a guest, Library tabs are History (0), Saved (1), Local (2).
+  Library tabs are addressed by index whose meaning depends on the sign-in state.
+
+## KI-117 — Scrobbles are queued while scrobbling is Off and sent once a service is enabled
+
+- **Confirmation**: LIVE (message), CODE (cause).
+- With "Off" selected and the network up, Settings shows "1 scrobbles queued — will send when the network is back."
+- `Scrobbler.playbackProgress` enqueues and persists plays regardless of `submitter` (null = Off); `flushLoop` submits
+  the backlog as soon as a service is configured. Plays made while scrobbling was off would reach Last.fm/ListenBrainz
+  later, contrary to `ScrobbleProvider.OFF` ("nothing is sent"). `ScrobblingSection` shows the count in every mode.
+
+## KI-118 — Android: guest Home showed two shelves and loaded no continuation
+
+- **Confirmation**: LIVE observation; cause not investigated.
+- Guest, online: "Morning boost" and "The sound of autumn" only, nothing more after scrolling to the end and waiting.
+  The desktop RENDER in the same network showed more shelves and continuation loading. SCREEN_SPEC requires continuous
+  `FEmusic_home` pagination. The two clients may simply receive different responses; needs a request-level check.
+
+## KI-119 — Lyrics: "No lyrics available" while Sources lists candidates
+
+- **Confirmation**: LIVE observation; needs investigation.
+- "Sunrise In Your Eyes — Sofiane Pamart" (2:34): automatic resolution reports no lyrics, the Sources view lists four
+  LRCLIB "Line sync" candidates, one 2:34 long. Candidate titles are not shown, so it is unclear whether strict matching
+  (`LyricsMatch.relevant`) rejected them correctly.
+
+## KI-120 — Search has no top result or mixed results
+
+- **Confirmation**: LIVE (Android), RENDER and CODE (desktop).
+- Both clients open on the Songs filter; SCREEN_SPEC §2 specifies a "Top result" card followed by grouped results.
+  Desktop has no suggestions or recent searches (it shows "Recently played"). On Android the keyboard stays open after
+  Enter and covers the results.
+
+## KI-121 — Android settings expose model names, sizes and licences
+
+- **Confirmation**: LIVE.
+- Playback → Neural audio analysis lists "Discogs-EffNet + Mood/Theme · 20.8 MB · CC BY-NC-SA 4.0" and
+  "FireRedVAD AED (vocals) · 2.35 MB · Apache-2.0 / MIT" with two primary "View pack" buttons in one group
+  (UX_GUIDELINES §2; design-system: one primary action per region).
+
+## KI-122 — "Usage analytics" switch has no effect
+
+- **Confirmation**: LIVE.
+- The row says "nothing is collected yet; the choice is saved for when it exists". SCREEN_SPEC §8 forbids a setting
+  that changes nothing visible.
+
+## KI-123 — Android: Home avatar button has no accessible label
+
+- **Confirmation**: LIVE (absent from the accessibility tree), CODE.
+- `HomeScreen.kt` uses `clickable(onClickLabel = "Open profile")` on a `Box` without a content description or role.
+  It is the only entry to Profile on Android; TalkBack users and `agent-device` cannot address it by name.
+
+## KI-124 — Android: restored player shows 0:00 / 0:00
+
+- **Confirmation**: LIVE.
+- After the process restarts, Now Playing shows the restored track with position and duration 0:00 and no usable seek
+  bar until Play is pressed; the saved position is not visible.
+
+## KI-125 — Polling loops where events exist
+
+- **Confirmation**: CODE.
+- Desktop `App.kt` recomposes the window every 500 ms (`delay(500); tick++`) while a remote device is the target.
+  Android `PlaybackService` re-arms queue look-ahead analysis in a `delay(150)` loop and checks history/scrobble
+  thresholds every 5 s. AGENTS.md §3 asks for flows or callbacks instead of polling.
+
+## KI-126 — Normative UI documents contradict the code and each other
+
+- **Confirmation**: CODE.
+- `SCREEN_SPEC.md` (2026-12-06 sections) and `FEATURE_MATRIX.md` describe Material 3 Expressive
+  (`MaterialExpressiveTheme`, `ShortNavigationBar`, connected `ToggleButton`); `design-system.md` declares Kasane Studio
+  as its replacement. `design-system.md` lists `KasaneIconButton`, `KasaneSegmented`, `KasaneTextField`, `KasaneCard`,
+  `KasaneListRow` and `KasaneBadge`, which do not exist. `architecture/multiplatform.md` says desktop uses the shared
+  `QueueContent` (it has its own `QueueList`). `PRODUCT_SPEC.md` names a contract test `ItemRadioEndpointTest` that does
+  not exist. Library structure (SCREEN_SPEC §3), Settings groups (§8) and mini-player gestures (§5) differ from the
+  implementation on one or both clients.
+
+## KI-127 — Android: system Back from Connect opened via Settings is swallowed, then skips Settings
+
+- **Confirmation**: LIVE (cause: CODE).
+- **Steps**: Library → Settings → General → Kasane Connect → system Back → Back. The first press changes nothing
+  visible; the second returns straight to Library, skipping Settings and the General sub-screen. The header back arrow
+  works.
+- **Cause**: `KasaneApp.kt` renders `showConnectSettings` before `showSettings`, while `PredictiveBackHandler` clears
+  `showSettings` first; the Settings sub-screen lives in `remember` inside `SettingsScreen` and is lost.
