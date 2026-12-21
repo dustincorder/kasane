@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +56,7 @@ fun StudioWipeText(
         BasicText(text, style = style.copy(color = base), maxLines = maxLines, overflow = TextOverflow.Ellipsis, onTextLayout = { layout = it })
         BasicText(
             text, style = style.copy(color = fill), maxLines = maxLines, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.drawWithContent {
+            modifier = Modifier.clearAndSetSemantics { }.drawWithContent {
                 val l = layout
                 if (l == null) {
                     val f = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)

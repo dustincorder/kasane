@@ -64,7 +64,7 @@ class PlayerSheetRegressionTest {
             }
         }
         repeat(2) {
-            compose.onNodeWithText(track.title, useUnmergedTree = true).performClick()   // tap the mini-player
+            compose.onNodeWithText(track.title).performClick()   // tap the mini-player
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Minimize player").assertExists()
             assertTrue(sheet.progress.value <= 1f)
@@ -73,20 +73,20 @@ class PlayerSheetRegressionTest {
             assertTrue(sheet.progress.value >= 0f)
         }
         // Fast flings in both directions are where a spring would overshoot.
-        compose.onNodeWithText(track.title, useUnmergedTree = true).performTouchInput { swipeUp(durationMillis = 60) }
+        compose.onNodeWithText(track.title).performTouchInput { swipeUp(durationMillis = 60) }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Minimize player").assertExists()
         compose.onRoot().performTouchInput { swipeDown(startY = top + 200f, endY = bottom - 10f, durationMillis = 60) }
         compose.waitForIdle()
         // A slow drag that travels past halfway settles open; a short slow one settles back closed.
-        compose.onNodeWithText(track.title, useUnmergedTree = true).performTouchInput {
+        compose.onNodeWithText(track.title).performTouchInput {
             down(center); repeat(20) { advanceEventTime(40); moveBy(androidx.compose.ui.geometry.Offset(0f, -90f)) }; up()
         }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Minimize player").assertExists()
         compose.onNodeWithContentDescription("Minimize player").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(track.title, useUnmergedTree = true).performTouchInput { swipeUp(durationMillis = 400) }
+        compose.onNodeWithText(track.title).performTouchInput { swipeUp(durationMillis = 400) }
         compose.waitForIdle()
         assertTrue("sheet must rest at a bound", sheet.progress.value == 0f || sheet.progress.value == 1f)
     }

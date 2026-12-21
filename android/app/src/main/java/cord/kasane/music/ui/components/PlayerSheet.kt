@@ -345,7 +345,7 @@ private fun FullContent(
     Column(modifier.fillMaxSize().padding(bottom = bottomInset + 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // Title is centred on the screen, independent of how wide the action group is.
         Box(Modifier.fillMaxWidth().padding(top = topInset).height(56.dp).padding(horizontal = 4.dp)) {
-            IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) { Icon(KasaneIcons.ChevronDown, "Minimize player") }
+            cord.kasane.studio.components.StudioIconButton(KasaneIcons.ChevronDown, "Minimize player", onCollapse, modifier = Modifier.align(Alignment.CenterStart), tint = colors.onSurface)
             if (sessionMood != null && onOpenMood != null) {
                 SessionMoodChip(
                     session = sessionMood,
@@ -378,7 +378,7 @@ private fun FullContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(track.id, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "titles") { _ ->
                 Column {
-                    Text(track.title, style = LegacyTheme.typography.headlineLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = cord.kasane.studio.theme.Studio.type.stage.copy(color = colors.onSurface), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // Real metadata only: the track's own names, completed by the linked names YouTube supplied. Nothing generic.
                     val artistLink = links?.artist
                     val artistName = track.artist.takeIf { it.isNotBlank() } ?: artistLink?.title
@@ -411,34 +411,30 @@ private fun FullContent(
         val duration = state.durationMs
         val position = state.currentPositionMs.coerceIn(0, duration.coerceAtLeast(1))
         var scrub by remember(track.id) { mutableStateOf<Float?>(null) }
-        cord.kasane.ui.components.KasaneSlider(
-            expressive = true,
-            value = scrub ?: if (duration > 0) position.toFloat() / duration else 0f,
+        cord.kasane.studio.components.StudioSlider(
+            fraction = scrub ?: if (duration > 0) position.toFloat() / duration else 0f,
             enabled = duration > 0,
-            onValueChange = { scrub = it },
-            onValueChangeFinished = { scrub?.let { actions.seekTo((it * duration).toLong()) }; scrub = null },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Seek" },
+            onChange = { scrub = it },
+            onChangeFinished = { scrub?.let { actions.seekTo((it * duration).toLong()) }; scrub = null },
+            label = "Seek",
+            modifier = Modifier.fillMaxWidth(),
         )
         val shown = scrub?.let { (it * duration).toLong() } ?: position
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDuration(shown / 1000.0), style = LegacyTheme.typography.labelMediumMuted)
-            Text(if (state.isLoading && duration == 0L) "Buffering…" else formatDuration(duration / 1000.0), style = LegacyTheme.typography.labelMediumMuted)
+            Text(if (state.isLoading && duration == 0L) "Buffering…" else if (duration > 0) "−" + formatDuration((duration - shown).coerceAtLeast(0) / 1000.0) else formatDuration(0.0), style = LegacyTheme.typography.labelMediumMuted)
         }
         Spacer(Modifier.height(gap / 2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = actions.shuffle, modifier = Modifier.semantics { stateDescription = if (state.shuffleEnabled) "On" else "Off" }) {
-                Icon(KasaneIcons.Shuffle, "Shuffle", tint = if (state.shuffleEnabled) colors.onSurface else colors.onSurfaceVariant)
+            cord.kasane.studio.components.StudioIconButton(KasaneIcons.Shuffle, "Shuffle", actions.shuffle, toggled = state.shuffleEnabled, tint = colors.onSurfaceVariant, modifier = Modifier.semantics { stateDescription = if (state.shuffleEnabled) "On" else "Off" })
+            cord.kasane.studio.components.StudioIconButton(KasaneIcons.SkipPrevious, "Previous track", actions.previous, enabled = state.canSkipPrevious, tint = colors.onSurface, hit = 56.dp, glyph = 32.dp)
+            Box(contentAlignment = Alignment.Center) {
+                cord.kasane.studio.components.StudioPlayButton(state.isPlaying, actions.togglePlay, KasaneIcons.Play, KasaneIcons.Pause, "Play", "Pause", size = 76.dp)
+                if (state.isLoading) cord.kasane.studio.brand.StudioSpinner(androidx.compose.ui.graphics.Color.White, Modifier.size(34.dp))
             }
-            FilledTonalIconButton(onClick = actions.previous, enabled = state.canSkipPrevious, shapes = IconButtonDefaults.shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp)), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipPrevious, "Previous track", Modifier.size(34.dp)) }
-            cord.kasane.ui.components.KasaneMorphPlayButton(
-                isPlaying = state.isPlaying, isLoading = state.isLoading,
-                onClick = actions.togglePlay, size = 72.dp, iconSize = 36.dp,
-            )
-            FilledTonalIconButton(onClick = actions.next, enabled = state.canSkipNext, shapes = IconButtonDefaults.shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp)), modifier = Modifier.size(56.dp)) { Icon(KasaneIcons.SkipNext, "Next track", Modifier.size(34.dp)) }
-            IconButton(onClick = actions.repeat, modifier = Modifier.semantics { stateDescription = when (state.repeatMode) { 1 -> "Repeat one"; 2 -> "Repeat all"; else -> "Off" } }) {
-                Icon(if (state.repeatMode == 1) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat",
-                    tint = if (state.repeatMode != 0) colors.onSurface else colors.onSurfaceVariant)
-            }
+            cord.kasane.studio.components.StudioIconButton(KasaneIcons.SkipNext, "Next track", actions.next, enabled = state.canSkipNext, tint = colors.onSurface, hit = 56.dp, glyph = 32.dp)
+            cord.kasane.studio.components.StudioIconButton(if (state.repeatMode == 1) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat", actions.repeat, toggled = state.repeatMode != 0, tint = colors.onSurfaceVariant,
+                modifier = Modifier.semantics { stateDescription = when (state.repeatMode) { 1 -> "Repeat one"; 2 -> "Repeat all"; else -> "Off" } })
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -458,24 +454,16 @@ private fun FullContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Which device plays, bottom-left like Spotify; a tap opens Connect.
             if (onOpenDevices != null) {
-                FilledTonalIconButton(onClick = onOpenDevices, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes(RoundedCornerShape(8.dp), RoundedCornerShape(8.dp))) {
-                    Icon(KasaneIcons.Devices, remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone",
-                        tint = if (remoteName != null) colors.onSurface else colors.onSurfaceVariant)
-                }
+                cord.kasane.studio.components.StudioIconButton(KasaneIcons.Devices, remoteName ?: if (cord.kasane.music.connect.AndroidConnect.isTablet(LocalContext.current)) "This tablet" else "This phone",
+                    onOpenDevices, toggled = remoteName != null, tint = colors.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
             }
             actions.openLyrics?.let { open ->
-                cord.kasane.ui.components.KasaneButton(onClick = open,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.filledTonalButtonColors()) {
-                    Icon(KasaneIcons.Lyrics, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Lyrics", maxLines = 1)
-                }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.weight(1f))
+                cord.kasane.studio.components.StudioIconButton(KasaneIcons.Lyrics, "Lyrics", open, tint = colors.onSurfaceVariant)
             }
-            cord.kasane.ui.components.KasaneButton(onClick = actions.openQueue,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.filledTonalButtonColors()) {
-                Icon(KasaneIcons.QueueMusic, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                Text(if (state.queue.size > 1) "Up next · ${state.queue.size}" else "Up next", maxLines = 1)
-            }
+            if (actions.openLyrics == null) Spacer(Modifier.weight(1f))
+            cord.kasane.studio.components.StudioIconButton(KasaneIcons.QueueMusic, if (state.queue.size > 1) "Up next, ${state.queue.size} songs" else "Up next", actions.openQueue, tint = colors.onSurfaceVariant)
         }
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -196,7 +197,8 @@ fun StudioMiniPlayer(
             StudioIcon(KasaneIcons.SkipNext, if (canNext) titleC else faint, 24.dp, Modifier.size(48.dp).padding(12.dp))
         }
         strip(c.control, c.inkPrimary, c.inkSecondary, c.inkFaint, Modifier)
-        strip(c.wipeTint, c.sung, c.sung.copy(alpha = 0.78f), c.sung.copy(alpha = 0.6f), Modifier.drawWithContent {
+        // The wipe copy is decoration: assistive technology reads the base strip only.
+        strip(c.wipeTint, c.sung, c.sung.copy(alpha = 0.78f), c.sung.copy(alpha = 0.6f), Modifier.clearAndSetSemantics { }.drawWithContent {
             if (rtl) clipRect(left = size.width * (1 - f)) { this@drawWithContent.drawContent() } else clipRect(right = size.width * f) { this@drawWithContent.drawContent() }
         })
         // One transparent hit layer over the strip: open on tap; each transport control keeps its own 48 dp target.
