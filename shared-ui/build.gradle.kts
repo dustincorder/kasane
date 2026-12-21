@@ -22,6 +22,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":shared"))
+            api(project(":studio"))
             api(compose.runtime)
             api(compose.foundation)
             api(compose.components.resources)

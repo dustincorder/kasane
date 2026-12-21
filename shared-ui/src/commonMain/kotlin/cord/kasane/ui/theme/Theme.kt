@@ -6,8 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import cord.kasane.ui.resources.Res
-import cord.kasane.ui.resources.google_sans_flex
+import cord.kasane.studio.resources.Res
+import cord.kasane.studio.resources.google_sans_flex
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp

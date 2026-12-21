@@ -29,6 +29,10 @@ project(":shared").projectDir = file("../shared")
 include(":desktop")
 project(":desktop").projectDir = file("../desktop-compose")
 
+// Kasane Studio 2.0 design system: tokens, themes, type, motion, icons and components on Compose Foundation only.
+include(":studio")
+project(":studio").projectDir = file("../studio")
+
 // Shared Compose Multiplatform UI (theme, components, screens) used by Android and desktop.
 include(":ui")
 project(":ui").projectDir = file("../shared-ui")

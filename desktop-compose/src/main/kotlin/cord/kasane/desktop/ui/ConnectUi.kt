@@ -1,6 +1,6 @@
 package cord.kasane.desktop.ui
 import cord.kasane.ui.components.KasaneButtonShape
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement

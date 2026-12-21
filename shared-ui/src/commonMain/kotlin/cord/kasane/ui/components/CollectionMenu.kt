@@ -1,5 +1,5 @@
 package cord.kasane.ui.components
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.CatalogKind

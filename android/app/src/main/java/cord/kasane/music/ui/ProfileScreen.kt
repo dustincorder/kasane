@@ -1,6 +1,6 @@
 package cord.kasane.music.ui
 import cord.kasane.ui.components.KasaneButtonShape
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import cord.kasane.ui.components.KasaneButton as Button
 

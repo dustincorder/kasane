@@ -2,7 +2,7 @@ package cord.kasane.music.ui
 import cord.kasane.ui.components.kasaneSecondaryBorder
 import cord.kasane.ui.components.kasaneSecondaryIconColors
 import cord.kasane.ui.components.KasaneButtonShape
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background

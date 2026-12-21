@@ -1,5 +1,5 @@
 package cord.kasane.desktop.ui
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

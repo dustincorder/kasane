@@ -14,6 +14,7 @@ The Gradle project lives in `android/` and includes modules from sibling directo
 | Module | Path | Responsibility |
 |---|---|---|
 | `:shared` | `shared/` | Platform-independent logic. `commonMain`: models, InnerTube catalog parsing, queue policy, audio analysis, Automix planning, recommendation and profile logic, lyrics, metadata, offline policy, Connect protocol core. `jvmCommonMain`: OkHttp transport, stream resolvers, Connect runtime, scrobbling, diagnostics, local library scanning. |
+| `:studio` | `studio/` | Kasane Studio 2.0 design system on Compose Foundation (no Material 3): themes, colour roles, type, motion, icons, components. No dependency on `:shared`. |
 | `:ui` | `shared-ui/` | Compose components shared by both clients: theme, tokens, artwork, queue, Connect screens. (Target: screens and presenters; the design system moves to `:studio` — see `docs/STUDIO_2_MIGRATION.md`.) |
 | `:app` | `android/app/` | Android client: Media3 playback service, MediaSession, Room, Keystore, WebView sign-in, NSD, download manager. |
 | `:desktop` | `desktop-compose/` | Linux client: Compose Desktop, mpv audio engine over IPC, Secret Service, WebKitGTK sign-in helper, MPRIS, mDNS. |

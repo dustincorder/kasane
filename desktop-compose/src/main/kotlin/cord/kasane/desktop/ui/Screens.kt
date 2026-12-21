@@ -5,7 +5,7 @@ import cord.kasane.ui.components.kasaneSecondaryIconColors
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.KasaneBanner
 import cord.kasane.ui.components.KasaneTabs
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

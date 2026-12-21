@@ -1,6 +1,6 @@
 package cord.kasane.music.ui.components
 import cord.kasane.ui.components.KasaneButtonShape
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState

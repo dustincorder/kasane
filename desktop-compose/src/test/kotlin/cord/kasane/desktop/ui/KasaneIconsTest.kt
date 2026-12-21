@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.Bitmap
 import androidx.compose.ui.graphics.vector.VectorPath
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

@@ -1,4 +1,4 @@
-package cord.kasane.ui.icons
+package cord.kasane.studio.icons
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -208,4 +208,13 @@ object KasaneIcons {
     val Spa by lazy { stroke("Spa", "M12 22c4-4 6-8 6-12a6 6 0 0 0-12 0c0 4 2 8 6 12z", "M12 22c-4-1.5-8-4-9-8c3 0 6 1.5 9 4", "M12 22c4-1.5 8-4 9-8c-3 0-6 1.5-9 4") }
     val Target by lazy { stroke("Target", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12z", "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z") }
     val Ear by lazy { stroke("Ear", "M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0", "M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4") }
+
+    // Studio 2.0 additions
+    val PanelLeft by lazy { stroke("PanelLeft", "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M9 4v16") }
+    val PanelRight by lazy { stroke("PanelRight", "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M15 4v16") }
+    val CheckCircle by lazy { stroke("CheckCircle", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M8.5 12.5l2.5 2.5 4.5-5") }
+    val Blend by lazy { stroke("Blend", "M9 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M15 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14z") }
+    val Waves by lazy { stroke("Waves", "M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0 2 1.5 2 1.5", "M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0", "M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0") }
+    val Grid by lazy { stroke("Grid", "M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z") }
+    val ArrowUpDown by lazy { stroke("ArrowUpDown", "M21 16l-4 4-4-4", "M17 20V4", "M3 8l4-4 4 4", "M7 4v16") }
 }

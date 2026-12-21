@@ -1,5 +1,5 @@
 package cord.kasane.ui.screens
-import cord.kasane.ui.icons.KasaneIcons
+import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

@@ -1,0 +1,44 @@
+package cord.kasane.studio.theme
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+val LocalStudioColors = staticCompositionLocalOf { studioColors(StudioThemeMode.Dark) }
+val LocalStudioType = staticCompositionLocalOf<StudioType> { error("StudioTheme is not provided") }
+val LocalStudioMetrics = staticCompositionLocalOf { StudioMetrics.forInput(StudioInput.Touch) }
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/** Entry points for components: `Studio.colors`, `Studio.type`, `Studio.metrics`. */
+object Studio {
+    val colors: StudioColors @Composable @ReadOnlyComposable get() = LocalStudioColors.current
+    val type: StudioType @Composable @ReadOnlyComposable get() = LocalStudioType.current
+    val metrics: StudioMetrics @Composable @ReadOnlyComposable get() = LocalStudioMetrics.current
+    val reduceMotion: Boolean @Composable @ReadOnlyComposable get() = LocalReduceMotion.current
+}
+
+/**
+ * Provides the Studio theme. [accent] defaults to the stable channel (Teto Red); pass [StudioAccents.nightlyBlue] for the
+ * nightly channel or [accentFromSeed] for Monet and user choices.
+ */
+@Composable
+fun StudioTheme(
+    mode: StudioThemeMode = StudioThemeMode.Dark,
+    accent: StudioAccent = StudioAccents.tetoRed(mode),
+    scale: Float = 1f,
+    input: StudioInput = StudioInput.Touch,
+    reduceMotion: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val colors = studioColors(mode, accent)
+    val type = rememberStudioType(scale)
+    CompositionLocalProvider(
+        LocalStudioColors provides colors, LocalStudioType provides type, LocalStudioMetrics provides StudioMetrics.forInput(input),
+        LocalReduceMotion provides reduceMotion, content = content,
+    )
+}
+
+/** Text colour helpers kept next to the theme so components never reach for raw colours. */
+val StudioColors.transparent: Color get() = Color.Transparent
