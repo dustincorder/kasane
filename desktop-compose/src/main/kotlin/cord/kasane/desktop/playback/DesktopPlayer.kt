@@ -63,6 +63,31 @@ data class PlayerState(
     val canPrevious: Boolean get() = index > 0 || positionSec > 3
 }
 
+/** Maps the desktop owner's state to the platform-neutral player contract used by every player surface. */
+fun PlayerState.toPlayerUiState(remoteDeviceName: String? = null): cord.kasane.music.presentation.PlayerUiState =
+    cord.kasane.music.presentation.PlayerUiState(
+        track = current,
+        isPlaying = isPlaying,
+        isLoading = isLoading,
+        positionMs = (positionSec * 1000).toLong(),
+        durationMs = (durationSec * 1000).toLong(),
+        queue = queue,
+        queueIndex = index,
+        upcomingOrder = if (index in queue.indices) ((index + 1) until queue.size).toList() else emptyList(),
+        autoAddedIndices = queue.indices.filter { queue[it].id in autoAddedIds }.toSet(),
+        transitions = queue.indices.mapNotNull { i -> queueTransitionInfo[queue[i].id]?.let { i to it } }.toMap(),
+        liveTransition = liveTransition,
+        shuffle = shuffle,
+        repeat = when (repeat) { RepeatMode.ALL -> cord.kasane.music.presentation.PlayerRepeat.All; RepeatMode.ONE -> cord.kasane.music.presentation.PlayerRepeat.One; RepeatMode.OFF -> cord.kasane.music.presentation.PlayerRepeat.Off },
+        canSkipNext = canNext,
+        canSkipPrevious = canPrevious,
+        error = error,
+        notice = notice,
+        volume = volume,
+        introOffsetMs = introOffsetMs,
+        remoteDeviceName = remoteDeviceName,
+    )
+
 /**
  * The desktop playback owner: Kasane's queue semantics (shared [QueuePolicy]),
  * YouTube radio for single-track starts, and one URL at a time handed to mpv.

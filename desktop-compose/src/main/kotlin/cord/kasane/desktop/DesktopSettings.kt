@@ -74,7 +74,14 @@ data class Preferences(
     val scrobbleEnabled: Boolean = true,
     /** Per-app HTTP / SOCKS5 proxy configuration (credentials stay in this local file). */
     val proxy: cord.kasane.music.network.ProxyConfig = cord.kasane.music.network.ProxyConfig(),
-)
+    /** Studio 2.0 sidebar preference: Expanded, Compact (icons) or Hidden. The window only adapts the drawn state to it. */
+    val sidebar: cord.kasane.studio.layout.SidebarPref = cord.kasane.studio.layout.SidebarPref.Expanded,
+    /** Studio 2.0 Now Playing side panel preference: Shown or Hidden. */
+    val nowPlayingPanel: cord.kasane.studio.layout.NowPlayingPref = cord.kasane.studio.layout.NowPlayingPref.Hidden,
+) {
+    /** The two panel preferences as one value, as `adaptPanels` consumes it. */
+    val layout: cord.kasane.studio.layout.LayoutPrefs get() = cord.kasane.studio.layout.LayoutPrefs(sidebar, nowPlayingPanel)
+}
 
 /** The range the scale slider and Ctrl +/- allow. Values outside it — a hand-edited or corrupt
  *  settings.json — would feed the layout engine and the window manager absurd geometry
@@ -89,7 +96,8 @@ fun Preferences.sanitized(): Preferences = copy(
 )
 
 class DesktopSettings(private val file: File) {
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    // An unknown enum value (for example a panel state from a newer build) falls back to its default instead of discarding every setting.
+    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; coerceInputValues = true }
     private val _prefs = MutableStateFlow(runCatching { json.decodeFromString<Preferences>(file.readText()) }.getOrDefault(Preferences()).sanitized())
     val prefs: StateFlow<Preferences> = _prefs.asStateFlow()
 
@@ -114,6 +122,8 @@ class DesktopSettings(private val file: File) {
             scrobbleCustomType = config.customType, scrobbleCustomToken = config.customToken,
             scrobbleEnabled = config.enabled)
     }
+
+    fun setLayout(layout: cord.kasane.studio.layout.LayoutPrefs) = update { it.copy(sidebar = layout.sidebar, nowPlayingPanel = layout.nowPlayingPanel) }
 
     fun setProxy(config: cord.kasane.music.network.ProxyConfig) = update {
         it.copy(proxy = config.sanitized())
