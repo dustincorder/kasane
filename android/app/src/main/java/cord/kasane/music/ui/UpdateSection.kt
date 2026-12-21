@@ -1,5 +1,9 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.ui.components.KasaneButtonShape
@@ -13,7 +17,6 @@ import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -37,14 +40,14 @@ fun UpdateSection(updates: AndroidUpdates) {
             supportingContent = {
                 val buildBadge = if (cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER > 0)
                     " #${cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER}" else ""
-                Text(
+                StudioText(
                     "${cord.kasane.music.BuildConfig.VERSION_NAME}$buildBadge · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
         ListItem(
             headlineContent = { Text("Check for updates", style = Studio.type.title) },
-            supportingContent = { Text(when (val s = state) {
+            supportingContent = { StudioText(when (val s = state) {
                 AndroidUpdates.State.Idle -> "GitHub releases"
                 AndroidUpdates.State.Checking -> "Checking…"
                 AndroidUpdates.State.UpToDate -> "Up to date"
@@ -84,7 +87,7 @@ fun UpdateSection(updates: AndroidUpdates) {
                     cord.kasane.ui.components.ReleaseNotesView(notes, onOpenUrl = { runCatching { uriHandler.openUri(it) } })
                 }
                 if (available.asset == null)
-                    Text("No Android package attached to this release.",
+                    StudioText("No Android package attached to this release.",
                         style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                 TextButton(shape = KasaneButtonShape, onClick = { runCatching { uriHandler.openUri(available.release.htmlUrl) } }) { Text("View on GitHub") }
             }

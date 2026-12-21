@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -381,7 +383,7 @@ private fun FullContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(track.id, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "titles") { _ ->
                 Column {
-                    Text(track.title, style = cord.kasane.studio.theme.Studio.type.stage.copy(color = colors.inkPrimary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    StudioText(track.title, style = cord.kasane.studio.theme.Studio.type.stage.copy(color = colors.inkPrimary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // Real metadata only: the track's own names, completed by the linked names YouTube supplied. Nothing generic.
                     val artistLink = links?.artist
                     val artistName = track.artist.takeIf { it.isNotBlank() } ?: artistLink?.title
@@ -390,7 +392,7 @@ private fun FullContent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (artistName != null) PlayerLinkText(artistName, artistLink, "Open artist $artistName", navigation?.open, Modifier.weight(1f, fill = false))
                         if (albumName != null) {
-                            if (artistName != null) Text(" · ", style = Studio.type.body.copy(color = colors.inkSecondary))
+                            if (artistName != null) StudioText(" · ", style = Studio.type.body.copy(color = colors.inkSecondary))
                             PlayerLinkText(albumName, albumLink, "Open album $albumName", navigation?.open, Modifier.weight(1f, fill = false))
                         }
                         if (trackMood != null) {
@@ -404,7 +406,7 @@ private fun FullContent(
         }
         if (state.errorMessage != null) Surface(color = colors.error.copy(alpha = 0.16f), shape = StudioShapes.round12, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text(state.errorMessage, style = Studio.type.body, color = colors.error)
+                StudioText(state.errorMessage, style = Studio.type.body, color = colors.error)
                 Row { TextButton(shape = KasaneButtonShape, onClick = actions.retry) { Text("Retry") }; TextButton(shape = KasaneButtonShape, onClick = actions.dismissError) { Text("Dismiss") } }
             }
         } else state.noticeMessage?.let {
@@ -424,8 +426,8 @@ private fun FullContent(
         )
         val shown = scrub?.let { (it * duration).toLong() } ?: position
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration(shown / 1000.0), style = Studio.type.label.copy(color = Studio.colors.inkSecondary))
-            Text(if (state.isLoading && duration == 0L) "Buffering…" else if (duration > 0) "−" + formatDuration((duration - shown).coerceAtLeast(0) / 1000.0) else formatDuration(0.0), style = Studio.type.label.copy(color = Studio.colors.inkSecondary))
+            StudioText(formatDuration(shown / 1000.0), style = Studio.type.label.copy(color = Studio.colors.inkSecondary))
+            StudioText(if (state.isLoading && duration == 0L) "Buffering…" else if (duration > 0) "−" + formatDuration((duration - shown).coerceAtLeast(0) / 1000.0) else formatDuration(0.0), style = Studio.type.label.copy(color = Studio.colors.inkSecondary))
         }
         Spacer(Modifier.height(gap / 2))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -504,7 +506,7 @@ private fun PlayerLinkText(text: String, link: CatalogItem?, clickLabel: String,
     val colors = Studio.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    Text(
+    StudioText(
         text,
         style = Studio.type.body.copy(color = if (link != null && pressed) colors.inkPrimary else colors.inkSecondary),
         maxLines = 1,

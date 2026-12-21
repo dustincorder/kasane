@@ -1,12 +1,13 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,6 +59,6 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
 @Composable
 private fun ArtworkUnavailable() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Icon(KasaneIcons.MusicNote, null, tint = Studio.colors.inkSecondary)
+        StudioIcon(KasaneIcons.MusicNote, Studio.colors.inkSecondary)
     }
 }

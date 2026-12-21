@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
@@ -21,7 +25,6 @@ import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.SegmentedButton
 import cord.kasane.studio.compat.SegmentedButtonDefaults
 import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -110,7 +113,7 @@ fun ProxySection(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
+        StudioText(
             "Route Kasane traffic through HTTP, SOCKS5 (e.g. Xray, Mihomo, qWDTT) or built-in sing-box (VLESS, Hysteria2, TUIC, custom JSON).",
             style = Studio.type.small,
             color = Studio.colors.inkSecondary,
@@ -262,13 +265,13 @@ fun ProxySection(
                 Text(headline, style = Studio.type.title)
 
                 sbState.outboundSummary?.let { summary ->
-                    Text(summary, style = Studio.type.small, color = Studio.colors.inkSecondary)
+                    StudioText(summary, style = Studio.type.small, color = Studio.colors.inkSecondary)
                 }
                 sbState.error?.let { err ->
-                    Text(err, style = Studio.type.small, color = Studio.colors.error)
+                    StudioText(err, style = Studio.type.small, color = Studio.colors.error)
                 }
                 sbState.unsupportedReason?.takeIf { !sbState.installed && !sbState.supported }?.let { reason ->
-                    Text(reason, style = Studio.type.small, color = Studio.colors.inkSecondary)
+                    StudioText(reason, style = Studio.type.small, color = Studio.colors.inkSecondary)
                 }
 
                 if (sbState.busy && sbState.progress != null) {
@@ -323,7 +326,7 @@ fun ProxySection(
                 supportingText = {
                     when (preview) {
                         is SingBoxBuildResult.Success -> Text(preview.outboundSummary)
-                        is SingBoxBuildResult.Error -> Text(preview.message, color = Studio.colors.error)
+                        is SingBoxBuildResult.Error -> StudioText(preview.message, color = Studio.colors.error)
                         null -> Text("Supports VLESS (Reality/WS/gRPC), Hysteria2, TUIC, Trojan, Shadowsocks, VMess, AnyTLS, or JSON.")
                     }
                 },
@@ -371,7 +374,7 @@ fun ProxySection(
                     }
                 }
             }
-            Text(
+            StudioText(
                 when (proxyScope) {
                     ProxyScope.ALL -> "Proxies catalog, playback streams, artwork, lyrics and updates."
                     ProxyScope.YOUTUBE_ONLY -> "Proxies YouTube Music & googlevideo.com; keeps lyrics, MusicBrainz and GitHub direct."
@@ -445,7 +448,7 @@ fun ProxySection(
         }
 
         status?.let {
-            Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
+            StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
         }
     }
 }

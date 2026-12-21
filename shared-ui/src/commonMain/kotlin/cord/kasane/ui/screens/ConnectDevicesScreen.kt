@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
@@ -22,7 +26,6 @@ import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,12 +80,12 @@ fun ConnectDevicesContent(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
+                        StudioText(
                             "Use Kasane Connect",
                             style = Studio.type.title,
                             color = if (enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary,
                         )
-                        Text(
+                        StudioText(
                             "Control and move playback on the same network · This device: ${actions.localName}",
                             style = Studio.type.small,
                             color = if (enabled) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
@@ -111,7 +114,7 @@ fun ConnectDevicesContent(
             item { Header("Pair manually") }
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Enter another device's IP address if multicast discovery is blocked on your network.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+                    StudioText("Enter another device's IP address if multicast discovery is blocked on your network.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                     Row(
                         Modifier.widthIn(max = 420.dp).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -143,7 +146,7 @@ fun ConnectDevicesContent(
     }
 }
 
-@Composable private fun Header(text: String) = Text(text, style = Studio.type.label,
+@Composable private fun Header(text: String) = StudioText(text, style = Studio.type.label,
     color = Studio.colors.sung, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
-@Composable private fun Hint(text: String) = Text(text, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+@Composable private fun Hint(text: String) = StudioText(text, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
 

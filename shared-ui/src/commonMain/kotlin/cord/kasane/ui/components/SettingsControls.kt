@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.animation.animateColorAsState
@@ -23,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -136,13 +137,13 @@ fun KasaneSettingsSwitch(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
+            StudioText(
                 text = title,
                 style = Studio.type.title,
                 color = if (enabled) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
             )
             if (summary.isNotBlank()) {
-                Text(
+                StudioText(
                     text = summary,
                     style = Studio.type.small,
                     color = if (enabled) colors.inkSecondary else colors.inkSecondary.copy(alpha = 0.38f),

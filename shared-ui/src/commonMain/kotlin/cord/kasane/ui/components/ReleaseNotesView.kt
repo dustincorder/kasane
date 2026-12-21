@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.background
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -45,7 +46,7 @@ fun ReleaseNotesView(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         blocks.forEachIndexed { index, block ->
             when (block) {
-                is Block.Heading -> Text(
+                is Block.Heading -> StudioText(
                     text = spansToText(block.spans, colors.inkPrimary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
                     style = typography.title,
                     color = colors.inkPrimary,
@@ -53,7 +54,7 @@ fun ReleaseNotesView(
                 )
                 is Block.Bullet -> Row(Modifier.padding(start = (block.depth * 12).dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.padding(top = 7.dp).size(4.dp).clip(CircleShape).background(colors.inkSecondary.copy(alpha = 0.6f)))
-                    Text(
+                    StudioText(
                         text = spansToText(block.spans, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
                         style = typography.small,
                         color = colors.inkSecondary,
@@ -64,14 +65,14 @@ fun ReleaseNotesView(
                     val sha = remember(block.url, block.shortSha) {
                         listOf(Span.Link(block.shortSha, block.url))
                     }
-                    Text(
+                    StudioText(
                         text = spansToText(sha, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
                         style = typography.tiny.copy(fontFeatureSettings = "tnum"),
                         color = colors.inkSecondary,
                         maxLines = 1,
                         softWrap = false,
                     )
-                    Text(
+                    StudioText(
                         text = block.subject,
                         style = typography.small,
                         color = colors.inkPrimary,
@@ -80,14 +81,14 @@ fun ReleaseNotesView(
                 }
                 is Block.Quote -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.width(2.dp).fillMaxHeight().background(colors.line))
-                    Text(
+                    StudioText(
                         text = spansToText(block.spans, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
                         style = typography.small,
                         color = colors.inkSecondary,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                is Block.Paragraph -> Text(
+                is Block.Paragraph -> StudioText(
                     text = spansToText(block.spans, colors.inkSecondary, colors.inkPrimary, colors.control, linkStyles, onOpenUrl),
                     style = typography.small,
                     color = colors.inkSecondary,

@@ -37,7 +37,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -50,17 +54,45 @@ import cord.kasane.studio.icons.KasaneIcons
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
-/** Text in a Studio role. [style] is one of `Studio.type`; [color] defaults to the primary ink. */
+/**
+ * Text in a Studio role. [style] is one of `Studio.type`; the colour is [color] if given, else the style's own colour,
+ * else the primary ink.
+ */
 @Composable
 fun StudioText(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = Studio.type.body,
-    color: Color = Studio.colors.inkPrimary,
+    color: Color = Color.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
     textAlign: TextAlign? = null,
-) = BasicText(text, modifier, style.copy(color = color, textAlign = textAlign ?: TextAlign.Unspecified), overflow = overflow, maxLines = maxLines)
+    fontWeight: FontWeight? = null,
+    textDecoration: TextDecoration? = null,
+    softWrap: Boolean = true,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+) = StudioText(AnnotatedString(text), modifier, style, color, maxLines, overflow, textAlign, fontWeight, textDecoration, softWrap, minLines, onTextLayout)
+
+@Composable
+fun StudioText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    style: TextStyle = Studio.type.body,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+    textAlign: TextAlign? = null,
+    fontWeight: FontWeight? = null,
+    textDecoration: TextDecoration? = null,
+    softWrap: Boolean = true,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
+    val ink = if (color != Color.Unspecified) color else if (style.color != Color.Unspecified) style.color else Studio.colors.inkPrimary
+    val merged = style.copy(color = ink, textAlign = textAlign ?: style.textAlign, fontWeight = fontWeight ?: style.fontWeight, textDecoration = textDecoration ?: style.textDecoration)
+    BasicText(text, modifier, merged, onTextLayout, overflow, softWrap, maxLines, minLines)
+}
 
 /** Secondary line under a title: body role in the secondary ink. */
 @Composable

@@ -1,5 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -26,12 +30,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.LocalMinimumInteractiveComponentSize
 import cord.kasane.studio.compat.Slider
 import cord.kasane.studio.compat.SliderDefaults
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -174,12 +176,7 @@ fun SharedAccountAvatar(
             modifier = ringModifier.size(size),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = KasaneIcons.Person,
-                    contentDescription = null,
-                    tint = Studio.colors.inkSecondary,
-                    modifier = Modifier.size(size * 0.56f),
-                )
+                StudioIcon(KasaneIcons.Person, Studio.colors.inkSecondary, modifier = Modifier.size(size * 0.56f))
             }
         }
     }

@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.kasaneSecondaryBorder
@@ -162,7 +165,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 recentSearches.forEach { recent ->
                     ListItem(
                         headlineContent = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Icon(KasaneIcons.History, null, tint = Studio.colors.inkSecondary) },
+                        leadingContent = { StudioIcon(KasaneIcons.History, Studio.colors.inkSecondary) },
                         trailingContent = { IconButton(onClick = { onRemoveRecent(recent) }) { Icon(KasaneIcons.Close, "Remove $recent from recent searches", Modifier.size(20.dp)) } },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() })
@@ -171,13 +174,13 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             showSuggestions -> suggestions.forEach { suggestion ->
                 ListItem(
                     headlineContent = { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingContent = { Icon(KasaneIcons.Search, null, tint = Studio.colors.inkSecondary) },
+                    leadingContent = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() })
             }
             loading && items.isEmpty() -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
             error != null -> {
-                Text(error!!, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
+                StudioText(error!!, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
                 TextButton(shape = KasaneButtonShape, onClick = { revision++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Retry search") }
             }
             items.isEmpty() -> SearchHint(
@@ -246,7 +249,7 @@ internal fun creditsFor(item: CatalogItem, page: CatalogPage?, owner: cord.kasan
 @Composable
 private fun CreatorLine(credits: Credits, start: Boolean, onOpen: (CatalogItem) -> Unit) {
     if (credits.generated) {
-        Text("Made by YouTube Music", style = Studio.type.body, color = Studio.colors.inkPrimary)
+        StudioText("Made by YouTube Music", style = Studio.type.body, color = Studio.colors.inkPrimary)
         return
     }
     if (credits.creators.isEmpty()) return
@@ -260,7 +263,7 @@ private fun CreatorLine(credits: Credits, start: Boolean, onOpen: (CatalogItem) 
                     if (link != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open ${creator.name}") { onOpen(link) } else Modifier)
                     .padding(horizontal = 4.dp)) {
                 if (!creator.avatar.isNullOrBlank()) TrackArtwork(creator.avatar, Modifier.size(24.dp), shape = androidx.compose.foundation.shape.CircleShape).also { Spacer(Modifier.width(6.dp)) }
-                Text(creator.name, style = Studio.type.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                StudioText(creator.name, style = Studio.type.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = Studio.colors.inkPrimary)
             }
         }
@@ -272,7 +275,7 @@ private fun ExpandableDescription(description: String?) {
     if (description.isNullOrBlank()) return
     var open by remember { mutableStateOf(false) }
     Column {
-        Text(description, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        StudioText(description, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
         TextButton(shape = KasaneButtonShape, onClick = { open = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("Read more") }
     }
     if (open) AlertDialog(
@@ -329,10 +332,10 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
             }
             if (entries.isNotEmpty()) {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(KasaneIcons.MoreVert, "More options for ${item.title}", tint = Studio.colors.inkSecondary)
+                    StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, contentDescription = "More options for ${item.title}")
                 }
             } else {
-                Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
             }
         }
         CollectionContextMenu(item, menuOpen, { menuOpen = false })
@@ -470,13 +473,13 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
         ModalBottomSheet(onDismissRequest = { destinationPick = null }, containerColor = Studio.colors.raised) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
                 Text("Add all tracks to playlist", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                if (options.isEmpty()) Text("No editable playlists were returned.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary),
+                if (options.isEmpty()) StudioText("No editable playlists were returned.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary),
                     color = Studio.colors.inkSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 LazyColumn {
                     items(options, key = { it.id }) { destination ->
                         ListItem(headlineContent = { Text(destination.title) },
                             leadingContent = { if (destination.artwork != null) TrackArtwork(destination.artwork, Modifier.size(44.dp))
-                                else Icon(KasaneIcons.PlaylistPlay, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(44.dp).padding(8.dp)) },
+                                else StudioIcon(KasaneIcons.PlaylistPlay, Studio.colors.inkSecondary, modifier = Modifier.size(44.dp).padding(8.dp)) },
                             supportingContent = if (destination.alreadyAdded) ({ Text("Some tracks already in this playlist") }) else null,
                             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                             modifier = Modifier.heightIn(min = 56.dp).clickable {
@@ -564,11 +567,11 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         Text(title, style = Studio.type.h2, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         CreatorLine(creditsFor(item, page, owner), start, onOpen)
                         // Type and year, then YouTube's own count and length; our own count only when YouTube sent none.
-                        if (subtitle.isNotBlank()) Text(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val stats = page?.stats.orEmpty().ifBlank {
                             if (tracks.isEmpty()) "" else plural(tracks.size, "track") + tracks.sumOf { it.durationSeconds }.let { if (it > 0) " · ${formatDuration(it)}" else "" }
                         }
-                        if (stats.isNotBlank()) Text(stats, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), textAlign = align)
+                        if (stats.isNotBlank()) StudioText(stats, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), textAlign = align)
                     }
                 }
                 // Playback controls span the full width: equally reachable by either thumb, and the primary action is the widest.
@@ -589,7 +592,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                     bulkStatus?.let { (message, busy) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                            Text(message, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            StudioText(message, style = Studio.type.label.copy(color = Studio.colors.inkSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -606,11 +609,11 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                         0.3f to androidx.compose.ui.graphics.Color.Transparent, 1f to Studio.colors.ground)))
                                     IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
                                         .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape)) {
-                                        Icon(KasaneIcons.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White)
+                                        StudioIcon(KasaneIcons.ArrowBack, androidx.compose.ui.graphics.Color.White, contentDescription = "Back")
                                     }
                                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                                        Text(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkPrimary)
-                                        if (subtitle.isNotBlank()) Text(subtitle, style = Studio.type.body, color = Studio.colors.inkSecondary)
+                                        StudioText(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkPrimary)
+                                        if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body, color = Studio.colors.inkSecondary)
                                     }
                                 }
                                 Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -625,7 +628,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                     TrackArtwork(art, Modifier.size(144.dp), shape = StudioShapes.round12, minPixels = 544)
                                     Column(Modifier.weight(1f)) {
                                         Text(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        if (subtitle.isNotBlank()) Text(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
+                                        if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
                                     }
                                 }
                                 Box(Modifier.widthIn(max = 520.dp)) { actions() }
@@ -677,7 +680,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             }
             if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp)) }
             if (error != null) item {
-                Text(error, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp))
+                StudioText(error, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp))
                 TextButton(shape = KasaneButtonShape, onClick = if (page != null && page.continuation != null) onLoadMore else onRetry, enabled = !loadingMore) { Text("Retry") }
             }
             if (!loading && page != null && page.shelves.isEmpty() && error == null) item {
@@ -700,7 +703,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             }
             if (findActive || (sortable && sortMode != "default")) {
                 if (displayedTracks.isEmpty() && page != null) item {
-                    Text("Nothing matches “$findQuery”.", color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp))
+                    StudioText("Nothing matches “$findQuery”.", color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp))
                 }
                 itemsIndexed(displayedTracks, key = { position, it -> "custom:$position:${it.id}" }) { position, track ->
                     TrackRow(track, onClick = { onPlay(displayedTracks.drop(position), false) },
@@ -715,7 +718,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                         val track = entry.track()?.withCover(albumCover) ?: return@itemsIndexed
                         TrackRow(track, onClick = { onPlay(shownTracks.dropWhile { it.id != track.id }, false) },
                             onAddToQueue = { onQueue(track) }, leading = if (item.kind == CatalogKind.ALBUM) ({
-                                Text("${position + 1}", style = Studio.type.label.copy(color = Studio.colors.inkSecondary), modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                StudioText("${position + 1}", style = Studio.type.label.copy(color = Studio.colors.inkSecondary), modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }) else null)
                     }
                 } else item { CatalogShelfRow(shelf, onOpen) }

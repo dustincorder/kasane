@@ -12,10 +12,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Tinted vector icon. The glyph is decorative for accessibility: the control that owns it carries the label.
+ * Tinted vector icon. The glyph is decorative for accessibility unless [contentDescription] is given: the control that owns it carries the label.
  * Stroke weight belongs to the vector (see KasaneIcons); selection uses the filled variants.
  */
 @Composable
-fun StudioIcon(icon: ImageVector, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier) {
-    Image(rememberVectorPainter(icon), contentDescription = null, modifier = modifier.size(size), colorFilter = ColorFilter.tint(tint))
+fun StudioIcon(icon: ImageVector, tint: Color, size: Dp = 24.dp, modifier: Modifier = Modifier, contentDescription: String? = null) {
+    Image(rememberVectorPainter(icon), contentDescription = contentDescription, modifier = modifier.size(size), colorFilter = ColorFilter.tint(tint))
 }

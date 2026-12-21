@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
@@ -14,8 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.AlertDialog
-import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,9 +52,9 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
             }
         }
     } else TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
-        Icon(KasaneIcons.GraphicEq, null, Modifier.size(16.dp), tint = Studio.colors.inkSecondary)
+        StudioIcon(KasaneIcons.GraphicEq, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(
+        StudioText(
             workSummary(state),
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,

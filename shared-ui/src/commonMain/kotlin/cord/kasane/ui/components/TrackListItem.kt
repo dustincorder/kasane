@@ -1,5 +1,10 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
@@ -26,9 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.CircularProgressIndicator
 import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -125,15 +128,15 @@ fun TrackListItem(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isLoading) CircularProgressIndicator(color = colors.sung, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.sung, modifier = Modifier.size(22.dp))
+                else StudioIcon(KasaneIcons.GraphicEq, colors.sung, modifier = Modifier.size(22.dp), contentDescription = "Playing")
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = Studio.type.title,
+            StudioText(track.title, style = Studio.type.title,
                 color = if (isPlaying || isLoading) colors.sung else colors.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
+                StudioText(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() }, track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
                     style = Studio.type.small,
                     color = colors.inkSecondary,
@@ -151,7 +154,7 @@ fun TrackListItem(
         }
         if (menu.isNotEmpty()) Box {
             IconButton(onClick = { menuOpen = true }) {
-                Icon(KasaneIcons.MoreVert, "More options for ${track.title}", tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
+                StudioIcon(KasaneIcons.MoreVert, colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "More options for ${track.title}")
             }
             DropdownMenu(
                 expanded = menuOpen,
@@ -164,7 +167,7 @@ fun TrackListItem(
                     DropdownMenuItem(
                         text = { Text(e.label, style = Studio.type.body) },
                         leadingIcon = e.icon?.let { icon ->
-                            { Icon(icon, null, Modifier.size(20.dp), tint = colors.inkSecondary) }
+                            { StudioIcon(icon, colors.inkSecondary, modifier = Modifier.size(20.dp)) }
                         },
                         enabled = e.enabled,
                         onClick = { menuOpen = false; e.action() },

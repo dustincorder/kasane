@@ -1,10 +1,11 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.size
-import cord.kasane.studio.compat.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -30,9 +31,9 @@ val LocalOfflineActions = staticCompositionLocalOf<OfflineActions?> { null }
 fun OfflineBadgeIcon(badge: OfflineBadge) {
     val colors = Studio.colors
     when (badge) {
-        OfflineBadge.SAVED -> Icon(KasaneIcons.DownloadDone, badge.label, Modifier.size(14.dp), tint = colors.inkSecondary)
-        OfflineBadge.DOWNLOADING -> Icon(KasaneIcons.Downloading, badge.label, Modifier.size(14.dp), tint = colors.inkSecondary)
-        OfflineBadge.FAILED -> Icon(KasaneIcons.ErrorOutline, badge.label, Modifier.size(14.dp), tint = colors.error)
-        OfflineBadge.CACHED -> Icon(KasaneIcons.CloudOff, badge.label, Modifier.size(14.dp), tint = colors.inkSecondary)
+        OfflineBadge.SAVED -> StudioIcon(KasaneIcons.DownloadDone, colors.inkSecondary, modifier = Modifier.size(14.dp), contentDescription = badge.label)
+        OfflineBadge.DOWNLOADING -> StudioIcon(KasaneIcons.Downloading, colors.inkSecondary, modifier = Modifier.size(14.dp), contentDescription = badge.label)
+        OfflineBadge.FAILED -> StudioIcon(KasaneIcons.ErrorOutline, colors.error, modifier = Modifier.size(14.dp), contentDescription = badge.label)
+        OfflineBadge.CACHED -> StudioIcon(KasaneIcons.CloudOff, colors.inkSecondary, modifier = Modifier.size(14.dp), contentDescription = badge.label)
     }
 }

@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -30,8 +33,7 @@ fun AccountAvatar(avatar: String?, size: androidx.compose.ui.unit.Dp) {
     if (avatar != null) TrackArtwork(avatar, Modifier.size(size), shape = CircleShape)
     else Surface(shape = CircleShape, color = Studio.colors.control, modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(KasaneIcons.Person, null, tint = Studio.colors.inkSecondary,
-                modifier = Modifier.size(size * 0.58f))
+            StudioIcon(KasaneIcons.Person, Studio.colors.inkSecondary, modifier = Modifier.size(size * 0.58f))
         }
     }
 }
@@ -58,7 +60,7 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
                 Text("Finish sign-in in the YouTube Music window…", style = Studio.type.small)
                 TextButton(shape = KasaneButtonShape, onClick = onCancel) { Text("Cancel") }
             }
-            AccountState.Expired -> Text("Your YouTube Music session expired. Sign in again to reconnect this channel.",
+            AccountState.Expired -> StudioText("Your YouTube Music session expired. Sign in again to reconnect this channel.",
                 color = Studio.colors.error, style = Studio.type.body)
             is AccountState.Unavailable -> {
                 Text(state.message, style = Studio.type.body)
@@ -103,8 +105,8 @@ fun ProfileScreen(
                 { label, icon, open ->
                     ListItem(
                         headlineContent = { Text(label, style = Studio.type.title) },
-                        leadingContent = { Icon(icon, null, tint = Studio.colors.inkSecondary) },
-                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
+                        leadingContent = { StudioIcon(icon, Studio.colors.inkSecondary) },
+                        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $label", onClick = open))
                 }
@@ -112,9 +114,9 @@ fun ProfileScreen(
             row("History", KasaneIcons.History, onOpenHistory)
             ListItem(
                 headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
-                supportingContent = { Text(if (connectOn) "On" else "Off", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-                leadingContent = { Icon(KasaneIcons.Devices, null, tint = Studio.colors.inkSecondary) },
-                trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
+                supportingContent = { StudioText(if (connectOn) "On" else "Off", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+                leadingContent = { StudioIcon(KasaneIcons.Devices, Studio.colors.inkSecondary) },
+                trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open devices", onClick = onOpenConnect))
             row("Settings", KasaneIcons.Settings, onOpenSettings)

@@ -1,5 +1,12 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
@@ -28,10 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -223,13 +228,8 @@ fun SessionMoodChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = leadIcon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
+            StudioIcon(leadIcon, iconTint, modifier = Modifier.size(16.dp))
+            StudioText(
                 text = summary.chipLabel,
                 style = Studio.type.label.copy(
                     fontWeight = if (manual) FontWeight.SemiBold else FontWeight.Medium,
@@ -247,12 +247,7 @@ fun SessionMoodChip(
                         .clickable(onClickLabel = "Reset mood to automatic", onClick = onResetToAuto),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = KasaneIcons.Close,
-                        contentDescription = "Reset mood to automatic",
-                        tint = contentColor.copy(alpha = 0.8f),
-                        modifier = Modifier.size(14.dp),
-                    )
+                    StudioIcon(KasaneIcons.Close, contentColor.copy(alpha = 0.8f), modifier = Modifier.size(14.dp), contentDescription = "Reset mood to automatic")
                 }
             }
         }
@@ -288,13 +283,8 @@ fun TrackMoodTag(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(
-                imageVector = moods.first().icon,
-                contentDescription = null,
-                tint = colors.inkSecondary,
-                modifier = Modifier.size(if (compact) 12.dp else 14.dp),
-            )
-            Text(
+            StudioIcon(moods.first().icon, colors.inkSecondary, modifier = Modifier.size(if (compact) 12.dp else 14.dp))
+            StudioText(
                 text = label,
                 style = Studio.type.tiny,
                 color = colors.inkSecondary,
@@ -384,19 +374,14 @@ fun MoodSelectorContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = if (manual) KasaneIcons.Tune else KasaneIcons.GraphicEq,
-                        contentDescription = null,
-                        tint = colors.inkSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    StudioIcon(if (manual) KasaneIcons.Tune else KasaneIcons.GraphicEq, colors.inkSecondary, modifier = Modifier.size(20.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(
+                        StudioText(
                             text = if (manual) "Manual mood override" else "Automatic session mood",
                             style = Studio.type.title,
                             color = colors.inkPrimary,
                         )
-                        Text(
+                        StudioText(
                             text = summary.detailLabel,
                             style = Studio.type.small,
                             color = colors.inkSecondary,
@@ -441,7 +426,7 @@ fun MoodSelectorContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
+            StudioText(
                 text = "Choose a mood or blend up to 3",
                 style = Studio.type.label,
                 color = colors.inkSecondary,
@@ -468,7 +453,7 @@ fun MoodSelectorContent(
         if (manual && selectedWeights.size >= 2) {
             HorizontalDivider(color = colors.line)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
+                StudioText(
                     text = "Mix balance",
                     style = Studio.type.label,
                     color = colors.inkSecondary,
@@ -481,12 +466,7 @@ fun MoodSelectorContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(
-                            mood.icon,
-                            contentDescription = null,
-                            tint = colors.inkSecondary,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        StudioIcon(mood.icon, colors.inkSecondary, modifier = Modifier.size(16.dp))
                         Text(
                             mood.displayName,
                             style = Studio.type.small,
@@ -499,7 +479,7 @@ fun MoodSelectorContent(
                             onValueChange = { updateWeight(mood, it) },
                             modifier = Modifier.weight(1f),
                         )
-                        Text(
+                        StudioText(
                             "$pct%",
                             style = Studio.type.tiny,
                             color = colors.inkSecondary,
@@ -510,7 +490,7 @@ fun MoodSelectorContent(
             }
         }
 
-        Text(
+        StudioText(
             text = "Musical mood reflects listening direction — computed locally on this device from audio features and completed plays.",
             style = Studio.type.small,
             color = colors.inkSecondary,
@@ -552,16 +532,16 @@ private fun MoodCategoryTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(mood.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            StudioIcon(mood.icon, iconTint, modifier = Modifier.size(18.dp))
             Column {
-                Text(
+                StudioText(
                     text = mood.displayName,
                     style = Studio.type.label.copy(
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
                     color = titleColor,
                 )
-                Text(
+                StudioText(
                     text = mood.shortDescription,
                     style = Studio.type.tiny,
                     color = colors.inkSecondary,

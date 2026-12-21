@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.ui.library.arranged
@@ -93,7 +96,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
             }
         } else {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp), color = Studio.colors.sung)
-            error?.let { Text(it, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
+            error?.let { StudioText(it, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp)); TextButton(shape = KasaneButtonShape, onClick = { revision++ }) { Text("Retry") } }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
             // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.
             val entries = buildList {
@@ -111,7 +114,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
             val pinned = if (entries.firstOrNull()?.id == YtmLikedSongs.id) 1 else 0
             val shown = remember(entries, query, sort) { entries.arranged(query, sort, { it.title }, { it.displaySubtitle }, pinned) }
             if (entries.isNotEmpty()) cord.kasane.ui.library.LibraryToolbar(query, { query = it }, sort, { sortName = it.name }, layout, onLayout, "Search this list")
-            if (entries.isNotEmpty() && shown.isEmpty()) Text("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
+            if (entries.isNotEmpty() && shown.isEmpty()) StudioText("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
             if (layout == cord.kasane.ui.library.LibraryLayout.Grid) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 androidx.compose.foundation.lazy.grid.GridCells.Adaptive(148.dp), Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -150,19 +153,19 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                                     cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(52.dp), RoundedCornerShape(8.dp))
                                 } else Box(Modifier.size(52.dp).background(Studio.colors.control, RoundedCornerShape(8.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     if (!item.artwork.isNullOrBlank()) TrackArtwork(item.artwork, Modifier.fillMaxSize())
-                                    else Icon(KasaneIcons.Library, contentDescription = null, tint = Studio.colors.inkSecondary)
+                                    else StudioIcon(KasaneIcons.Library, Studio.colors.inkSecondary)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                     Text(item.title, style = Studio.type.title, maxLines = 1)
-                                    Text(item.displaySubtitle,
+                                    StudioText(item.displaySubtitle,
                                         color = Studio.colors.inkSecondary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1)
                                 }
                                 if (menuEntries.isNotEmpty()) {
                                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                                        Icon(KasaneIcons.MoreVert, contentDescription = "More options for ${item.title}", tint = Studio.colors.inkSecondary)
+                                        StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, contentDescription = "More options for ${item.title}")
                                     }
                                 } else {
-                                    Icon(KasaneIcons.ChevronRight, contentDescription = null, tint = Studio.colors.inkSecondary)
+                                    StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                                 }
                             }
                             CollectionContextMenu(item, menuOpen, { menuOpen = false })

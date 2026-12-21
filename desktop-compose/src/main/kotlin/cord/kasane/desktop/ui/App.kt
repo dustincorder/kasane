@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -42,10 +49,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import cord.kasane.studio.compat.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -845,7 +850,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             localState.notice?.let { notice ->
                 Surface(shape = StudioShapes.round12, color = Studio.colors.inkPrimary,
                     modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp)) {
-                    Text(notice, color = Studio.colors.ground, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                    StudioText(notice, color = Studio.colors.ground, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                 }
             }
         }
@@ -889,14 +894,9 @@ private fun StudioRailItem(
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = if (showLabel) null else label,
-                tint = if (selected) colors.inkPrimary else colors.inkSecondary,
-                modifier = Modifier.size(18.dp),
-            )
+            StudioIcon(icon, if (selected) colors.inkPrimary else colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = if (showLabel) null else label)
             if (showLabel) {
-                Text(
+                StudioText(
                     text = label,
                     style = Studio.type.label,
                     color = if (selected) colors.inkPrimary else colors.inkSecondary,
@@ -943,14 +943,9 @@ private fun StudioBottomNavItem(
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = if (showLabel) null else label,
-                tint = if (selected) colors.inkPrimary else colors.inkSecondary,
-                modifier = Modifier.size(18.dp),
-            )
+            StudioIcon(icon, if (selected) colors.inkPrimary else colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = if (showLabel) null else label)
             if (showLabel) {
-                Text(
+                StudioText(
                     text = label,
                     style = Studio.type.label,
                     color = if (selected) colors.inkPrimary else colors.inkSecondary,

@@ -1,5 +1,8 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -124,7 +127,7 @@ fun CollectionContextMenu(
                     Text(item.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val sub = item.displaySubtitle
                     if (sub.isNotBlank()) {
-                        Text(sub, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        StudioText(sub, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -133,7 +136,7 @@ fun CollectionContextMenu(
                 group.forEach { entry ->
                     ListItem(
                         headlineContent = { Text(entry.label, style = Studio.type.body) },
-                        leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = Studio.colors.inkSecondary) } },
+                        leadingContent = entry.icon?.let { icon -> { StudioIcon(icon, Studio.colors.inkSecondary) } },
                         colors = ListItemDefaults.colors(
                             containerColor = androidx.compose.ui.graphics.Color.Transparent,
                             headlineColor = if (entry.enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary.copy(alpha = 0.38f),
@@ -234,7 +237,7 @@ fun TrackActions(track: Track, entries: List<MenuEntry>, onDismiss: () -> Unit) 
             TrackArtwork(track.thumbnailUri, Modifier.size(52.dp))
             Column(Modifier.padding(start = 14.dp)) {
                 Text(track.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                StudioText(track.artist, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
@@ -242,7 +245,7 @@ fun TrackActions(track: Track, entries: List<MenuEntry>, onDismiss: () -> Unit) 
             group.forEach { entry ->
                 ListItem(
                     headlineContent = { Text(entry.label, style = Studio.type.body) },
-                    leadingContent = entry.icon?.let { icon -> { Icon(icon, null, tint = Studio.colors.inkSecondary) } },
+                    leadingContent = entry.icon?.let { icon -> { StudioIcon(icon, Studio.colors.inkSecondary) } },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         headlineColor = if (entry.enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary.copy(alpha = 0.38f)),
                     modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() })

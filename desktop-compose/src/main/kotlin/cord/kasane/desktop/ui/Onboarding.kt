@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.ui.components.KasaneButtonShape
@@ -18,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.ui.components.KasaneButton as Button
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -131,7 +134,7 @@ private fun ColumnScope.WelcomeActions(
         when (state) {
             AccountState.SigningIn -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(
+                StudioText(
                     when (phase) {
                         cord.kasane.music.auth.SignInPhase.STARTING -> "Preparing the sign-in window…"
                         cord.kasane.music.auth.SignInPhase.VALIDATING -> "Checking your YouTube Music account…"
@@ -161,13 +164,13 @@ private fun ColumnScope.WelcomeActions(
                 ) {
                     Text(if (state is AccountState.SignedIn) "Continue" else "Continue as a guest")
                 }
-                Text(
+                StudioText(
                     "You can connect or switch accounts anytime in Profile.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 if (state is AccountState.Unavailable) {
-                    Text(
+                    StudioText(
                         state.message,
                         style = Studio.type.small,
                         color = Studio.colors.error,

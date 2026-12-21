@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.music.home.HomeComposer
@@ -653,10 +656,10 @@ private fun KasaneContent(app: KasaneApplication) {
                         action = {
                             Row {
                                 TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.retryPlayback() }) {
-                                    Text("Retry", color = Studio.colors.fill)
+                                    StudioText("Retry", color = Studio.colors.fill)
                                 }
                                 TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearError() }) {
-                                    Text("Dismiss", color = Studio.colors.fill)
+                                    StudioText("Dismiss", color = Studio.colors.fill)
                                 }
                             }
                         },
@@ -670,7 +673,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         contentColor = Studio.colors.ground,
                         action = {
                             TextButton(shape = KasaneButtonShape, onClick = { app.playbackManager.clearNotice() }) {
-                                Text("Dismiss", color = Studio.colors.fill)
+                                StudioText("Dismiss", color = Studio.colors.fill)
                             }
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
@@ -683,7 +686,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         contentColor = Studio.colors.ground,
                         action = {
                             TextButton(shape = KasaneButtonShape, onClick = { appNotice = null }) {
-                                Text("Dismiss", color = Studio.colors.fill)
+                                StudioText("Dismiss", color = Studio.colors.fill)
                             }
                         },
                         modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
@@ -1047,7 +1050,7 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Library", style = Studio.type.h2, modifier = Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) { Icon(KasaneIcons.Settings, "Settings", tint = Studio.colors.inkSecondary) }
+            IconButton(onClick = onOpenSettings) { StudioIcon(KasaneIcons.Settings, Studio.colors.inkSecondary, contentDescription = "Settings") }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("All", "History", "Local files", "Playlists", "Albums", "Artists")) { item ->
@@ -1076,7 +1079,7 @@ fun LibraryScreen(
                         onFilter("Local files")
                     }
                     HorizontalDivider(Modifier.padding(top = 8.dp), color = Studio.colors.line)
-                    Text("Your YouTube Music playlists", style = Studio.type.label, color = Studio.colors.inkSecondary,
+                    StudioText("Your YouTube Music playlists", style = Studio.type.label, color = Studio.colors.inkSecondary,
                         modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp))
                     AccountLibraryScreen(accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
                         modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
@@ -1090,12 +1093,12 @@ fun LibraryScreen(
 @Composable
 private fun LibraryCollectionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(22.dp))
+        StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(title, style = Studio.type.title)
             Text(subtitle, style = Studio.type.small)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
     }
 }
 

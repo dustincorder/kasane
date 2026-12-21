@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
@@ -57,9 +59,9 @@ fun StorageContent(
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
-                Text("${OfflinePolicy.formatBytes(usage.tempBytes)} of ${OfflinePolicy.limitLabel(limitMb)}", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+                StudioText("${OfflinePolicy.formatBytes(usage.tempBytes)} of ${OfflinePolicy.limitLabel(limitMb)}", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             }
-            Text("Audio kept automatically from songs you streamed, so they replay without data. " +
+            StudioText("Audio kept automatically from songs you streamed, so they replay without data. " +
                 (if (usage.replayableCount == 0) "No complete song is cached yet; partly played songs only replay once fully heard. "
                 else "${plural(usage.replayableCount, "song")} can replay offline now. ") +
                 "These are not in Saved music and are removed oldest-first when the cache is full.",
@@ -81,7 +83,7 @@ fun StorageContent(
                 SegmentedButton(location == StorageLocation.INTERNAL, { onLocation(StorageLocation.INTERNAL) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Internal") }
                 SegmentedButton(location == StorageLocation.EXTERNAL, { onLocation(StorageLocation.EXTERNAL) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("External app storage") }
             }
-            if (!locationApplied) Text("Applies the next time Kasane starts.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+            if (!locationApplied) StudioText("Applies the next time Kasane starts.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
         }
     }
     HorizontalDivider(color = Studio.colors.line)
@@ -89,7 +91,7 @@ fun StorageContent(
         SettingsSwitchRow("Offline Only", "Play only saved and cached music", offlineOnly, onChange = onOfflineOnly)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Download network", style = Studio.type.title)
-            Text(
+            StudioText(
                 if (wifiOnly) "Downloads wait for Wi-Fi" else "Downloads can use mobile data and Wi-Fi",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
             )
@@ -100,7 +102,7 @@ fun StorageContent(
         }
         TextButton(shape = KasaneButtonShape, onClick = { help = !help }, modifier = Modifier.padding(horizontal = 12.dp)) { Text(if (help) "Hide details" else "How offline music works") }
         AnimatedVisibility(help) {
-            Text("Saved music is what you chose to keep. It stays until you remove it, and only tracks YouTube delivers as a plain audio file can be saved. " +
+            StudioText("Saved music is what you chose to keep. It stays until you remove it, and only tracks YouTube delivers as a plain audio file can be saved. " +
                 "The temporary cache holds songs you streamed and removes the least recently played first when it is full; clearing it never touches saved music. " +
                 "Saved music always lives in Kasane's private internal storage. You can also import your own audio files from Library → Local files.",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))

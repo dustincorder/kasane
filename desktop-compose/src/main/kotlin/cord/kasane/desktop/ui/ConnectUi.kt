@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -23,13 +30,11 @@ import cord.kasane.studio.compat.Button
 import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Slider
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -63,8 +68,7 @@ fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
     val name = target?.let { id -> devices.firstOrNull { it.id == id }?.name }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(KasaneIcons.Devices, if (name != null) "Playing on $name" else "Connect to a device",
-                tint = if (name != null) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
+            StudioIcon(KasaneIcons.Devices, if (name != null) Studio.colors.inkPrimary else Studio.colors.inkSecondary, contentDescription = if (name != null) "Playing on $name" else "Connect to a device")
         }
         DropdownMenu(
             expanded = open,
@@ -96,9 +100,9 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                     Column(Modifier.weight(1f)) {
                         Text(current?.name ?: "${remote.manager.localDeviceName} (this computer)", style = Studio.type.title, fontWeight = FontWeight.SemiBold)
                         val line = if (current != null) states[current.id]?.track?.let { "${it.title} — ${it.artist}" } else local.current?.let { "${it.title} — ${it.artist}" }
-                        Text(line ?: "Ready", style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        StudioText(line ?: "Ready", style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Icon(deviceIcon(current?.platform ?: "linux"), null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(28.dp))
+                    StudioIcon(deviceIcon(current?.platform ?: "linux"), Studio.colors.inkSecondary, modifier = Modifier.size(28.dp))
                 }
                 var dragged by remember(target) { mutableStateOf<Float?>(null) }
                 // Remote volume applies live during the drag — coalesced so the wire is not flooded.
@@ -106,7 +110,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                 val volume = dragged ?: if (current != null) states[current.id]?.volume ?: 1f else local.volume
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
+                    StudioIcon(KasaneIcons.VolumeDown, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -114,7 +118,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                         onValueChangeFinished = { if (current != null) dragged?.let(remote::setVolume); dragged = null },
                         modifier = Modifier.weight(1f),
                     )
-                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
+                    StudioIcon(KasaneIcons.VolumeUp, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                     Text("${(volume * 100).toInt()}%", style = Studio.type.label, modifier = Modifier.width(42.dp))
                 }
             }
@@ -126,9 +130,9 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                 onDisconnect = { d.id?.let(remote.manager::disconnect) },
                 onForget = { app.scope.launchCatching { d.id?.let { remote.manager.unpair(it) } } }) { remote.transferTo(d.id); onPicked() }
         }
-        if (online.isEmpty()) Text("No other devices are online. Open Kasane on a paired phone, tablet or computer on this network.",
+        if (online.isEmpty()) StudioText("No other devices are online. Open Kasane on a paired phone, tablet or computer on this network.",
             style = Studio.type.small, color = Studio.colors.inkSecondary, modifier = Modifier.padding(vertical = 8.dp))
-        error?.let { Text(it, style = Studio.type.small, color = Studio.colors.error) }
+        error?.let { StudioText(it, style = Studio.type.small, color = Studio.colors.error) }
         TextButton(shape = KasaneButtonShape, onClick = onAddDevice) { Text("Add a device…") }
     }
 }
@@ -144,7 +148,7 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
         Column(Modifier.weight(1f)) {
             Text(name, style = Studio.type.body)
             val line = if (busy) "Moving playback…" else subtitle
-            if (line != null) Text(line, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (line != null) StudioText(line, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onDisconnect != null || onForget != null) Box {
             IconButton(onClick = { menu = true }) { Icon(KasaneIcons.MoreVert, "Device options") }
@@ -162,7 +166,7 @@ fun ConnectSettings(app: DesktopApp) {
     val connect = app.connect
     val prefs by app.settings.prefs.collectAsState()
     if (connect == null) {
-        Text("Kasane Connect could not start: ${app.connectError}", color = Studio.colors.error, style = Studio.type.body)
+        StudioText("Kasane Connect could not start: ${app.connectError}", color = Studio.colors.error, style = Studio.type.body)
         return
     }
     val devices by connect.manager.devices.collectAsState()
@@ -177,7 +181,7 @@ fun ConnectSettings(app: DesktopApp) {
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
         // The list scrolls with the settings page, so it gets a fixed viewport instead of an unbounded height.
         ConnectDevicesContent(devices, prefs.connectEnabled, { app.setConnectEnabled(it) }, actions, Modifier.weight(1f))
-        error?.let { Text(it, style = Studio.type.small, color = Studio.colors.error) }
+        error?.let { StudioText(it, style = Studio.type.small, color = Studio.colors.error) }
     }
 }
 

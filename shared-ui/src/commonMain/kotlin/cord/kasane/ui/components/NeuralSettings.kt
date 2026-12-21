@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.layout.*
@@ -111,6 +113,6 @@ private fun ModelPackCard(
             val progress = state.progress
             if (progress == null) KasaneWavyProgressIndicator() else KasaneWavyProgressIndicator(progress = { progress })
         }
-        state.error?.let { Text(it, color = Studio.colors.error, style = Studio.type.small) }
+        state.error?.let { StudioText(it, color = Studio.colors.error, style = Studio.type.small) }
     }
 }

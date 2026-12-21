@@ -1,6 +1,7 @@
 package cord.kasane.desktop.ui
 
-import cord.kasane.studio.compat.Text
+import cord.kasane.studio.components.StudioText
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -89,7 +90,7 @@ class NowPlayingStateTest {
                         onToggleQueue = { queueOpen = !queueOpen; if (queueOpen) lyricsOpen = false },
                         lyricsOpen = lyricsOpen,
                         onToggleLyrics = { lyricsOpen = !lyricsOpen; if (lyricsOpen) queueOpen = false },
-                        lyricsContent = { Text("Lyrics pane") },
+                        lyricsContent = { StudioText("Lyrics pane") },
                     )
                 }
             }

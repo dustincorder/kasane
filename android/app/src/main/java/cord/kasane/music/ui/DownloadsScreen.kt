@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.kasaneSecondaryBorder
@@ -168,7 +170,7 @@ fun DownloadRow(
             Text(track?.title ?: record.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track?.artist.orEmpty(), style = Studio.type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when (state) {
-                AudioState.SAVED -> Text("Saved · ${OfflinePolicy.formatBytes(record.contentLength)}", style = Studio.type.label,
+                AudioState.SAVED -> StudioText("Saved · ${OfflinePolicy.formatBytes(record.contentLength)}", style = Studio.type.label,
                     color = Studio.colors.inkSecondary)
                 AudioState.DOWNLOADING -> {
                     val fraction = progress?.fraction ?: 0f
@@ -176,7 +178,7 @@ fun DownloadRow(
                     Text("Downloading · ${(fraction * 100).toInt()}%", style = Studio.type.label)
                 }
                 AudioState.QUEUED -> Text(record.failure ?: "Waiting in queue", style = Studio.type.label)
-                AudioState.FAILED -> Text(record.failure ?: "Download failed", style = Studio.type.label,
+                AudioState.FAILED -> StudioText(record.failure ?: "Download failed", style = Studio.type.label,
                     color = Studio.colors.error)
                 AudioState.CACHED -> Unit
             }

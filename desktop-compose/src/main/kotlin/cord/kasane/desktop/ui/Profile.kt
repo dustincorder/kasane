@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -29,14 +36,12 @@ import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
 import cord.kasane.studio.compat.MenuDefaults
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -140,7 +145,7 @@ fun ProfileMenu(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
+                    StudioText(
                         subtitle,
                         style = Studio.type.small,
                         color = Studio.colors.inkSecondary,
@@ -221,7 +226,7 @@ fun ProfileScreen(
                                 AccountState.Expired -> "Your session expired. Sign in again to reconnect."
                                 is AccountState.Unavailable -> "Couldn't sign in. Check your connection and try again."
                             }
-                            Text(
+                            StudioText(
                                 detail,
                                 style = Studio.type.body,
                                 color = if (state is AccountState.Expired) Studio.colors.error
@@ -233,7 +238,7 @@ fun ProfileScreen(
                     when (state) {
                         AccountState.Checking -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Verifying session…", style = Studio.type.small, color = Studio.colors.inkSecondary)
+                            StudioText("Verifying session…", style = Studio.type.small, color = Studio.colors.inkSecondary)
                         }
                         AccountState.SigningIn -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -301,11 +306,11 @@ fun ProfileScreen(
 private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title, style = Studio.type.title) },
-        supportingContent = { Text(supporting, style = Studio.type.small, color = Studio.colors.inkSecondary) },
+        supportingContent = { StudioText(supporting, style = Studio.type.small, color = Studio.colors.inkSecondary) },
         leadingContent = {
-            Icon(icon, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
+            StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
         },
-        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
+        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )

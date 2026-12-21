@@ -1,6 +1,8 @@
 package cord.kasane.ui.components
 
 import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.components.*
+import androidx.compose.ui.draw.clip
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -29,18 +31,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -182,31 +172,19 @@ fun KasaneEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Surface(
-                color = colors.control,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .size(48.dp)
-                    .border(1.dp, colors.line, RoundedCornerShape(10.dp)),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = colors.inkSecondary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(colors.control).border(1.dp, colors.line, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) { StudioIcon(icon, colors.inkSecondary, 24.dp) }
             Spacer(Modifier.height(if (tight) 10.dp else 16.dp))
-            Text(
+            StudioText(
                 text = title,
                 style = if (tight) Studio.type.h2 else Studio.type.h2,
                 color = colors.inkPrimary,
                 textAlign = TextAlign.Center,
             )
             if (subtitle.isNotBlank()) {
-                Text(
+                StudioText(
                     text = subtitle,
                     style = Studio.type.body,
                     color = colors.inkSecondary,
@@ -223,22 +201,10 @@ fun KasaneEmptyState(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (actionLabel != null && onAction != null) {
-                        cord.kasane.studio.compat.Button(
-                            onClick = onAction,
-                            shapes = cord.kasane.studio.compat.ButtonDefaults.shapes(KasaneButtonShape, KasaneButtonShape),
-                            modifier = Modifier.heightIn(min = 44.dp),
-                        ) {
-                            Text(actionLabel, style = Studio.type.label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                        }
+                        StudioButton(actionLabel, onAction, kind = StudioButtonKind.Paper)
                     }
                     if (secondaryActionLabel != null && onSecondaryAction != null) {
-                        OutlinedButton(
-                            onClick = onSecondaryAction,
-                            shape = StudioShapes.round8,
-                            modifier = Modifier.heightIn(min = 44.dp),
-                        ) {
-                            Text(secondaryActionLabel)
-                        }
+                        StudioButton(secondaryActionLabel, onSecondaryAction)
                     }
                 }
             }
@@ -333,12 +299,12 @@ fun KasaneOnboardingScaffold(
                         Column(Modifier.widthIn(max = 440.dp)) {
                             KasaneSpiralMark(Modifier.size(60.dp))
                             Spacer(Modifier.height(22.dp))
-                            Text(
+                            StudioText(
                                 "Kasane",
                                 style = Studio.type.h1.copy(fontWeight = FontWeight.Bold),
                                 color = colors.inkPrimary,
                             )
-                            Text(
+                            StudioText(
                                 "Your YouTube Music, offline-first.",
                                 style = Studio.type.title,
                                 color = colors.inkSecondary,
@@ -357,23 +323,21 @@ fun KasaneOnboardingScaffold(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (onBackToWelcome != null) {
-                                    IconButton(onClick = onBackToWelcome, modifier = Modifier.size(36.dp)) {
-                                        Icon(KasaneIcons.ArrowBack, contentDescription = "Back")
-                                    }
+                StudioIconButton(KasaneIcons.ArrowBack, "Back", onBackToWelcome)
                                     Spacer(Modifier.width(6.dp))
                                 }
-                                Text(
+                                StudioText(
                                     "Set up Kasane",
                                     style = Studio.type.h1.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
-                            Text(
+                            StudioText(
                                 "Everything here stays adjustable in Settings.",
                                 style = Studio.type.small,
                                 color = colors.inkSecondary,
                                 modifier = Modifier.padding(start = if (onBackToWelcome != null) 42.dp else 0.dp, top = 2.dp, bottom = 16.dp),
                             )
-                            HorizontalDivider(color = colors.line)
+                            StudioDivider()
                             Column(
                                 modifier = Modifier
                                     .weight(1f, fill = false)
@@ -382,13 +346,7 @@ fun KasaneOnboardingScaffold(
                                 setupControls()
                             }
                             Spacer(Modifier.height(24.dp))
-                            Button(
-                                onClick = onFinish,
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().heightIn(min = 48.dp),
-                            ) {
-                                Text("Start listening")
-                            }
+                            StudioButton("Start listening", onFinish, Modifier.widthIn(max = 320.dp).fillMaxWidth(), kind = StudioButtonKind.Paper)
                         }
                     }
                 }
@@ -444,12 +402,12 @@ fun KasaneOnboardingScaffold(
                     ) {
                         KasaneSpiralMark(Modifier.size(if (short) 38.dp else 44.dp))
                         Spacer(Modifier.height(if (short) 8.dp else 12.dp))
-                        Text(
+                        StudioText(
                             "Kasane",
                             style = Studio.type.h1.copy(fontWeight = FontWeight.Bold),
                             color = colors.inkPrimary,
                         )
-                        Text(
+                        StudioText(
                             "Your YouTube Music, offline-first.",
                             style = Studio.type.body,
                             color = colors.inkSecondary,
@@ -468,23 +426,21 @@ fun KasaneOnboardingScaffold(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onBackToWelcome != null) {
-                            IconButton(onClick = onBackToWelcome, modifier = Modifier.size(36.dp)) {
-                                Icon(KasaneIcons.ArrowBack, contentDescription = "Back")
-                            }
+                            StudioIconButton(KasaneIcons.ArrowBack, "Back", onBackToWelcome)
                             Spacer(Modifier.width(4.dp))
                         }
-                        Text(
+                        StudioText(
                             "Set up Kasane",
                             style = Studio.type.h2.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
-                    Text(
+                    StudioText(
                         "Everything here stays adjustable in Settings.",
                         style = Studio.type.small,
                         color = colors.inkSecondary,
                         modifier = Modifier.padding(start = if (onBackToWelcome != null) 40.dp else 0.dp, bottom = 14.dp),
                     )
-                    HorizontalDivider(color = colors.line)
+                    StudioDivider()
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -494,13 +450,7 @@ fun KasaneOnboardingScaffold(
                         setupControls()
                     }
                     Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = onFinish,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text("Start listening")
-                    }
+                    StudioButton("Start listening", onFinish, Modifier.fillMaxWidth(), kind = StudioButtonKind.Paper)
                 }
             }
         }
@@ -515,15 +465,12 @@ fun KasaneBrandSplash(modifier: Modifier = Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             KasaneSpiralMark(Modifier.size(72.dp))
             Spacer(Modifier.height(14.dp))
-            Text(
+            StudioText(
                 "Kasane",
                 style = Studio.type.h1.copy(fontWeight = FontWeight.Bold),
                 color = colors.inkPrimary,
             )
-            LinearProgressIndicator(
-                modifier = Modifier.padding(top = 20.dp).width(128.dp),
-                color = colors.sung,
-            )
+            StudioProgressBar(null, Modifier.padding(top = 20.dp).width(128.dp))
         }
     }
 }

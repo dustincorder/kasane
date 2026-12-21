@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -50,11 +57,9 @@ import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledIconButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.MenuDefaults
 import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -384,14 +389,9 @@ fun TrackDropdownMenu(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (item.icon != null) {
-                                    Icon(
-                                        imageVector = item.icon!!,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(19.dp),
-                                        tint = if (item.enabled) colors.inkSecondary else colors.inkPrimary.copy(alpha = 0.38f),
-                                    )
+                                    StudioIcon(item.icon!!, if (item.enabled) colors.inkSecondary else colors.inkPrimary.copy(alpha = 0.38f), modifier = Modifier.size(19.dp))
                                 }
-                                Text(
+                                StudioText(
                                     text = item.label,
                                     style = Studio.type.body,
                                     color = if (item.enabled) colors.inkPrimary else colors.inkPrimary.copy(alpha = 0.38f),
@@ -429,12 +429,7 @@ fun TrackDropdownMenu(
                                 ),
                             contentAlignment = Alignment.TopCenter,
                         ) {
-                            Icon(
-                                KasaneIcons.ChevronUp,
-                                contentDescription = "More items above",
-                                modifier = Modifier.size(14.dp),
-                                tint = colors.inkSecondary,
-                            )
+                            StudioIcon(KasaneIcons.ChevronUp, colors.inkSecondary, modifier = Modifier.size(14.dp), contentDescription = "More items above")
                         }
                     }
                     if (scrollState.canScrollForward) {
@@ -450,12 +445,7 @@ fun TrackDropdownMenu(
                                 ),
                             contentAlignment = Alignment.BottomCenter,
                         ) {
-                            Icon(
-                                KasaneIcons.ChevronDown,
-                                contentDescription = "Scroll for more items",
-                                modifier = Modifier.size(14.dp),
-                                tint = colors.inkSecondary,
-                            )
+                            StudioIcon(KasaneIcons.ChevronDown, colors.inkSecondary, modifier = Modifier.size(14.dp), contentDescription = "Scroll for more items")
                         }
                     }
                 }
@@ -548,9 +538,9 @@ fun TrackRow(
             if (index != null) {
                 Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
                     when {
-                        current -> Icon(KasaneIcons.GraphicEq, "Playing", Modifier.size(18.dp), tint = colors.sung)
-                        hovered -> Icon(KasaneIcons.Play, "Play", Modifier.size(18.dp), tint = colors.inkPrimary)
-                        else -> Text("${index + 1}", style = Studio.type.small, color = colors.inkSecondary)
+                        current -> StudioIcon(KasaneIcons.GraphicEq, colors.sung, modifier = Modifier.size(18.dp), contentDescription = "Playing")
+                        hovered -> StudioIcon(KasaneIcons.Play, colors.inkPrimary, modifier = Modifier.size(18.dp), contentDescription = "Play")
+                        else -> StudioText("${index + 1}", style = Studio.type.small, color = colors.inkSecondary)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -565,13 +555,13 @@ fun TrackRow(
                             .background(Color.Black.copy(alpha = 0.5f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(KasaneIcons.GraphicEq, "Playing", tint = colors.sung, modifier = Modifier.size(20.dp))
+                        StudioIcon(KasaneIcons.GraphicEq, colors.sung, modifier = Modifier.size(20.dp), contentDescription = "Playing")
                     }
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
+                StudioText(
                     track.title,
                     style = Studio.type.title,
                     maxLines = 1,
@@ -619,16 +609,11 @@ fun TrackRow(
                     enabled = !actions.isLikePending(track.id),
                     modifier = Modifier.size(34.dp),
                 ) {
-                    Icon(
-                        if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite,
-                        if (liked) "Unlike" else "Like",
-                        tint = if (liked) colors.inkPrimary else colors.inkSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    StudioIcon(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) colors.inkPrimary else colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = if (liked) "Unlike" else "Like")
                 }
             }
             if (track.durationSeconds > 0) {
-                Text(
+                StudioText(
                     formatTime(track.durationSeconds),
                     style = Studio.type.label,
                     color = colors.inkSecondary,
@@ -640,12 +625,7 @@ fun TrackRow(
             LaunchedEffect(menuOpen) { if (menuOpen) actions.loadLinks(track) }
             Box {
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        KasaneIcons.MoreVert,
-                        "More options for ${track.title}",
-                        Modifier.size(18.dp),
-                        tint = colors.inkSecondary,
-                    )
+                    StudioIcon(KasaneIcons.MoreVert, colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "More options for ${track.title}")
                 }
                 TrackDropdownMenu(
                     entries = trackMenuItems(track, actions, includePlay = false, extraTop = menuExtras),
@@ -661,11 +641,11 @@ fun TrackRow(
 private fun BylineSegment(name: String, link: CatalogItem?, style: TextStyle, onOpen: (CatalogItem) -> Unit) {
     val colors = Studio.colors
     if (link == null) {
-        Text(name, style = style, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        StudioText(name, style = style, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     } else {
         val segHover = remember { MutableInteractionSource() }
         val segHovered by segHover.collectIsHoveredAsState()
-        Text(
+        StudioText(
             name,
             style = style.copy(textDecoration = if (segHovered) TextDecoration.Underline else null),
             color = if (segHovered) colors.inkPrimary else colors.inkSecondary,
@@ -714,7 +694,7 @@ fun TrackByline(
                 if (albumLink != null) pop()
             }
         }
-        Text(line, modifier, style = style, color = Studio.colors.inkSecondary,
+        StudioText(line, modifier, style = style, color = Studio.colors.inkSecondary,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         return
     }
@@ -726,7 +706,7 @@ fun TrackByline(
             modifier = modifier,
             content = {
                 BylineSegment(cleanArtist, links?.artist, style, onOpen)
-                Text(" · ", style = style, color = Studio.colors.inkSecondary, maxLines = 1, softWrap = false)
+                StudioText(" · ", style = style, color = Studio.colors.inkSecondary, maxLines = 1, softWrap = false)
                 BylineSegment(cleanAlbum, links?.album, style, onOpen)
             },
         ) { measurables, constraints ->
@@ -862,7 +842,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                                 onClick = { overflowOpen = true },
                                 modifier = Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.45f)),
                             ) {
-                                Icon(KasaneIcons.MoreVert, "More actions", Modifier.size(18.dp), tint = Color.White)
+                                StudioIcon(KasaneIcons.MoreVert, Color.White, modifier = Modifier.size(18.dp), contentDescription = "More actions")
                             }
                         }
                         TrackDropdownMenu(
@@ -882,7 +862,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
             )
             if (item.subtitle.isNotBlank()) {
-                Text(
+                StudioText(
                     item.displaySubtitle,
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
@@ -949,7 +929,7 @@ fun DesktopShelfHeader(
                 border = BorderStroke(1.dp, colors.line),
                 modifier = Modifier.height(32.dp),
             ) {
-                Text(actionLabel, style = Studio.type.label, color = colors.inkPrimary)
+                StudioText(actionLabel, style = Studio.type.label, color = colors.inkPrimary)
             }
         }
         if (showArrows) {
@@ -999,12 +979,7 @@ private fun CarouselStepButton(
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) colors.inkPrimary else colors.inkSecondary.copy(alpha = 0.35f),
-            modifier = Modifier.size(18.dp),
-        )
+        StudioIcon(icon, if (enabled) colors.inkPrimary else colors.inkSecondary.copy(alpha = 0.35f), modifier = Modifier.size(18.dp), contentDescription = contentDescription)
     }
 }
 
@@ -1114,7 +1089,7 @@ private fun QuickPickCoverTile(
                     .padding(start = 10.dp, end = if (hovered) 48.dp else 10.dp, bottom = 9.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
+                    StudioText(
                         item.title,
                         style = Studio.type.title,
                         color = Color.White,
@@ -1123,16 +1098,11 @@ private fun QuickPickCoverTile(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (track == null) {
-                        Icon(
-                            KasaneIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp),
-                        )
+                        StudioIcon(KasaneIcons.ChevronRight, Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
                     }
                 }
                 if (item.subtitle.isNotBlank()) {
-                    Text(
+                    StudioText(
                         item.displaySubtitle,
                         style = Studio.type.tiny,
                         color = Color.White.copy(alpha = 0.74f),
@@ -1158,7 +1128,7 @@ private fun QuickPickCoverTile(
                             onClick = { overflowOpen = true },
                             modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.48f)),
                         ) {
-                            Icon(KasaneIcons.MoreVert, "More actions", Modifier.size(16.dp), tint = Color.White)
+                            StudioIcon(KasaneIcons.MoreVert, Color.White, modifier = Modifier.size(16.dp), contentDescription = "More actions")
                         }
                     }
                     TrackDropdownMenu(
@@ -1183,7 +1153,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 fun Message(text: String, modifier: Modifier = Modifier) =
-    Text(text, style = Studio.type.body, color = Studio.colors.inkSecondary, modifier = modifier.padding(24.dp))
+    StudioText(text, style = Studio.type.body, color = Studio.colors.inkSecondary, modifier = modifier.padding(24.dp))
 
 /**
  * The service's cover grid on Home ("Speed dial"): two rows of square artwork tiles with carousel paging. Every item keeps its

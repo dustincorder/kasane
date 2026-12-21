@@ -1,5 +1,12 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
@@ -19,10 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.SwipeToDismissBox
 import cord.kasane.studio.compat.SwipeToDismissBoxValue
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,14 +104,14 @@ fun QueueContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
-            Text(
+            StudioText(
                 if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
                 style = Studio.type.label.copy(color = Studio.colors.inkSecondary),
             )
             headerTrailing?.invoke()
         }
         if (state.queue.isEmpty()) {
-            Text("Nothing is queued. Play a song and Kasane builds a radio from it.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
+            StudioText("Nothing is queued. Play a song and Kasane builds a radio from it.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
             return@Column
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -140,7 +145,7 @@ fun QueueContent(
                     })
                     SwipeToDismissBox(dismiss, enableDismissFromStartToEnd = false, backgroundContent = {
                         Box(Modifier.fillMaxSize().background(Studio.colors.error.copy(alpha = 0.16f)).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
-                            Text("Remove", style = Studio.type.label, color = Studio.colors.error)
+                            StudioText("Remove", style = Studio.type.label, color = Studio.colors.error)
                         }
                     }) {
                         val rowTransition = state.transitionInfo[queueIndex]
@@ -162,14 +167,13 @@ fun QueueContent(
                             },
                             modifier = Modifier.background(if (dragging) Studio.colors.track else Studio.colors.ground),
                             trailing = if (reorderable) ({
-                                Icon(KasaneIcons.DragHandle, "Reorder ${track.title}", tint = Studio.colors.inkSecondary,
-                                    modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
+                                StudioIcon(KasaneIcons.DragHandle, Studio.colors.inkSecondary, modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
                                         onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                         onDragStopped = {
                                             val start = dragStartIndex; dragStartIndex = null
                                             val now = upNext.indexOf(queueIndex)
                                             if (start != null && now >= 0) onMove(start, sections.currentIndex + 1 + now)
-                                        }))
+                                        }), contentDescription = "Reorder ${track.title}")
                             }) else null,
                         )
                     }
@@ -194,5 +198,5 @@ fun QueueContent(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = Studio.type.label, color = Studio.colors.inkSecondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+    StudioText(text, style = Studio.type.label, color = Studio.colors.inkSecondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
 }

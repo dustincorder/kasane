@@ -1,5 +1,8 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -13,9 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,21 +56,16 @@ fun BackgroundWorkContent(
         if (a.active) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        KasaneIcons.GraphicEq,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = colors.inkSecondary,
-                    )
+                    StudioIcon(KasaneIcons.GraphicEq, colors.inkSecondary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Music analysis", style = Studio.type.title)
+                        StudioText("Music analysis", style = Studio.type.title)
                         val countLine = buildString {
                             append("${a.completed} of ${a.total} tracks")
                             if (a.failed > 0) append(" · ${a.failed} skipped")
                             if (a.paused) append(" · Paused")
                         }
-                        Text(
+                        StudioText(
                             text = countLine,
                             style = Studio.type.small,
                             color = colors.inkSecondary,
@@ -81,7 +77,7 @@ fun BackgroundWorkContent(
                             else -> null
                         }
                         if (activeDetail != null) {
-                            Text(
+                            StudioText(
                                 text = activeDetail,
                                 style = Studio.type.label,
                                 color = if (a.paused || a.currentTrackLabel() == null) colors.inkSecondary else colors.inkPrimary,
@@ -120,24 +116,19 @@ fun BackgroundWorkContent(
 
         if (state.downloads.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Saving for offline", style = Studio.type.title)
+                StudioText("Saving for offline", style = Studio.type.title)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.downloads.take(8).forEach { d ->
                         val frac = d.fraction
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                KasaneIcons.CloudDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp),
-                                tint = colors.inkSecondary,
-                            )
+                            StudioIcon(KasaneIcons.CloudDownload, colors.inkSecondary, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 val label = buildString {
                                     append(d.title.ifBlank { "Track" })
                                     if (d.artist.isNotBlank()) append(" — ${d.artist}")
                                 }
-                                Text(
+                                StudioText(
                                     text = label,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -160,7 +151,7 @@ fun BackgroundWorkContent(
                             }
                             frac?.let {
                                 Spacer(Modifier.width(10.dp))
-                                Text(
+                                StudioText(
                                     "${(it * 100).toInt()}%",
                                     style = Studio.type.tiny,
                                     color = colors.inkSecondary,
@@ -173,7 +164,7 @@ fun BackgroundWorkContent(
         }
 
         if (!a.active && state.downloads.isEmpty()) {
-            Text(
+            StudioText(
                 "All background tasks finished.",
                 style = Studio.type.body,
                 color = colors.inkSecondary,

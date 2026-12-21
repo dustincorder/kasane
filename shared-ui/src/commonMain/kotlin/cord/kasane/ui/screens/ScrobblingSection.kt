@@ -1,5 +1,9 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.ui.components.KasaneButtonShape
@@ -14,7 +18,6 @@ import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.SegmentedButton
 import cord.kasane.studio.compat.SegmentedButtonDefaults
 import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,7 +79,7 @@ fun ScrobblingSection(
         }
 
         when (config.service) {
-            ScrobbleService.OFF -> Text("Plays are not reported anywhere.",
+            ScrobbleService.OFF -> StudioText("Plays are not reported anywhere.",
                 style = Studio.type.small, color = Studio.colors.inkSecondary)
             ScrobbleService.LASTFM -> if (config.lastfmReady) {
                 ConnectedActions(config, onToggleEnabled, onTestConnection, onDisconnect,
@@ -86,7 +89,7 @@ fun ScrobblingSection(
                 var apiSecret by remember { mutableStateOf(config.lastfmApiSecret) }
                 var username by remember { mutableStateOf("") }
                 var password by remember { mutableStateOf("") }
-                Text("Enter your own Last.fm API account (last.fm/api/account/create) and sign in.",
+                StudioText("Enter your own Last.fm API account (last.fm/api/account/create) and sign in.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("API key") })
@@ -111,7 +114,7 @@ fun ScrobblingSection(
                     serviceName = "ListenBrainz", scope, busy, { busy = it })
             } else {
                 var token by remember { mutableStateOf("") }
-                Text("Paste the user token from listenbrainz.org/profile.",
+                StudioText("Paste the user token from listenbrainz.org/profile.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("User token") }, visualTransformation = PasswordVisualTransformation())
@@ -127,7 +130,7 @@ fun ScrobblingSection(
                 var url by remember { mutableStateOf(config.customUrl) }
                 var type by remember { mutableStateOf(config.customType) }
                 var token by remember { mutableStateOf(config.customToken) }
-                Text("Self-hosted server: ListenBrainz-compatible covers Maloja and other LB-API servers; Last.fm-compatible uses your Last.fm credentials above against the custom host; webhook POSTs a simple JSON document per event.",
+                StudioText("Self-hosted server: ListenBrainz-compatible covers Maloja and other LB-API servers; Last.fm-compatible uses your Last.fm credentials above against the custom host; webhook POSTs a simple JSON document per event.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
                 OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Server URL (https://host or https://host/apis/listenbrainz)") })
@@ -143,13 +146,13 @@ fun ScrobblingSection(
                     label = { Text(if (type == "webhook") "Bearer token (optional)" else "API token / key") },
                     visualTransformation = PasswordVisualTransformation())
                 Button(shape = KasaneButtonShape, enabled = url.isNotBlank(), onClick = { onSaveCustom(url.trim(), type, token.trim()) }) { Text("Save") }
-                if (config.customReady) Text("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",
+                if (config.customReady) StudioText("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
         }
 
-        error?.let { Text(it, style = Studio.type.small, color = Studio.colors.error) }
-        if (pendingCount > 0) Text("$pendingCount scrobbles queued — will send when the network is back.",
+        error?.let { StudioText(it, style = Studio.type.small, color = Studio.colors.error) }
+        if (pendingCount > 0) StudioText("$pendingCount scrobbles queued — will send when the network is back.",
             style = Studio.type.small, color = Studio.colors.inkSecondary)
     }
 }
@@ -168,7 +171,7 @@ private fun ConnectedActions(
     setBusy: (Boolean) -> Unit,
 ) {
     var testResult by remember { mutableStateOf<String?>(null) }
-    Text(
+    StudioText(
         if (config.enabled) "Connected to $serviceName — scrobbles go out after half the track or 4 minutes."
         else "Connected to $serviceName — scrobbling is paused.",
         style = Studio.type.small, color = Studio.colors.inkSecondary)
@@ -193,5 +196,5 @@ private fun ConnectedActions(
         }
         TextButton(shape = KasaneButtonShape, onClick = onDisconnect) { Text("Disconnect") }
     }
-    testResult?.let { Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary) }
+    testResult?.let { StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary) }
 }

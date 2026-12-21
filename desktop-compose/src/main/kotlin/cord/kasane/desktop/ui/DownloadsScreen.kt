@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
@@ -28,13 +35,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import cord.kasane.ui.components.KasaneButton as Button
 import cord.kasane.studio.compat.FilterChip
 import cord.kasane.studio.compat.FilledTonalIconButton
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -124,7 +129,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(KasaneIcons.DownloadDone, null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
+                        StudioIcon(KasaneIcons.DownloadDone, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "${usage.savedCount} saved · ${DesktopOffline.formatBytes(usage.savedBytes)}",
@@ -132,7 +137,7 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
+                            StudioText(
                                 "Temporary cache ${DesktopOffline.formatBytes(usage.tempBytes)} of ${DesktopOffline.formatBytes(usage.tempLimitBytes)}" +
                                     if (usage.replayableCount > 0) " · ${usage.replayableCount} songs replay offline" else "",
                                 style = Studio.type.small,
@@ -361,12 +366,12 @@ private fun BrowseHeader(title: String, subtitle: String?, onBack: () -> Unit, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-            Icon(KasaneIcons.ArrowBack, "Back", Modifier.size(20.dp), tint = Studio.colors.inkSecondary)
+            StudioIcon(KasaneIcons.ArrowBack, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Back")
         }
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
             Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
+                StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
         }
         onPlayAll?.let {
@@ -392,21 +397,21 @@ private fun GroupRow(icon: ImageVector, artwork: String?, title: String, subtitl
             if (artwork != null) {
                 Artwork(artwork, 44.dp, StudioShapes.round8)
             } else {
-                Icon(icon, null, Modifier.size(22.dp), tint = Studio.colors.inkSecondary)
+                StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(subtitle, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
     }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(
+    StudioText(
         text,
         style = Studio.type.label,
         color = Studio.colors.inkSecondary,
@@ -436,7 +441,7 @@ private fun DownloadRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(track?.title ?: row.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
+            StudioText(
                 when (row.state) {
                     "downloading" -> "Downloading · ${((progress?.fraction ?: 0f) * 100).toInt()}%"
                     "queued" -> row.failure ?: "Queued"
@@ -467,7 +472,7 @@ private fun DownloadRow(
                 }
             }
             else -> IconButton(onClick = { app.offline.remove(row.videoId) }, modifier = Modifier.size(34.dp)) {
-                Icon(KasaneIcons.Delete, if (row.pinned) "Remove from offline" else "Remove cached copy", Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.Delete, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = if (row.pinned) "Remove from offline" else "Remove cached copy")
             }
         }
     }

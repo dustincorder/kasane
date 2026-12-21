@@ -1,5 +1,8 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -25,14 +28,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
 import cord.kasane.studio.compat.SegmentedButton
 import cord.kasane.studio.compat.SegmentedButtonDefaults
 import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,7 +63,7 @@ import kotlin.math.min
 @Composable
 fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(
+        StudioText(
             title,
             style = Studio.type.label,
             color = Studio.colors.inkSecondary,
@@ -118,14 +119,14 @@ fun AppearanceSection(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Theme", style = Studio.type.title)
-                            Text("Follow system appearance or stay in light or dark mode.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+                            StudioText("Theme", style = Studio.type.title)
+                            StudioText("Follow system appearance or stay in light or dark mode.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                         }
                         ThemeSegmentedControl(mode, onMode, Modifier.width(276.dp))
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Theme", style = Studio.type.title)
+                        StudioText("Theme", style = Studio.type.title)
                         ThemeSegmentedControl(mode, onMode, Modifier.widthIn(max = 340.dp).fillMaxWidth())
                     }
                 }
@@ -143,9 +144,9 @@ fun AppearanceSection(
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Accent color", style = Studio.type.title)
+                    StudioText("Accent color", style = Studio.type.title)
                     if (automaticHint.isNotBlank()) {
-                        Text(automaticHint, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+                        StudioText(automaticHint, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                     }
                 }
 
@@ -161,7 +162,7 @@ fun AppearanceSection(
                                 customOpen = false
                                 onBrand()
                             },
-                            leadingIcon = { Icon(KasaneIcons.Palette, null, Modifier.size(16.dp)) },
+                            leadingIcon = { StudioIcon(KasaneIcons.Palette, Studio.colors.inkBody, modifier = Modifier.size(16.dp)) },
                         )
                     }
                     KasaneChoiceChip(
@@ -171,7 +172,7 @@ fun AppearanceSection(
                             customOpen = false
                             onAuto()
                         },
-                        leadingIcon = { Icon(KasaneIcons.Sparkles, null, Modifier.size(16.dp)) },
+                        leadingIcon = { StudioIcon(KasaneIcons.Sparkles, Studio.colors.inkBody, modifier = Modifier.size(16.dp)) },
                     )
                     KasaneChoiceChip(
                         label = "Custom",
@@ -183,7 +184,7 @@ fun AppearanceSection(
                                 onAccent(accent)
                             }
                         },
-                        leadingIcon = { Icon(KasaneIcons.Tune, null, Modifier.size(16.dp)) },
+                        leadingIcon = { StudioIcon(KasaneIcons.Tune, Studio.colors.inkBody, modifier = Modifier.size(16.dp)) },
                     )
                 }
 
@@ -210,12 +211,7 @@ fun AppearanceSection(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {
-                                Icon(
-                                    KasaneIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
-                                )
+                                StudioIcon(KasaneIcons.Check, if (color.luminance() > 0.5f) Color.Black else Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -240,7 +236,7 @@ fun AppearanceSection(
                                     .background(customPreview)
                                     .border(1.dp, colors.line, CircleShape),
                             )
-                            Text("Hue", style = Studio.type.label, color = colors.inkSecondary, modifier = Modifier.width(56.dp))
+                            StudioText("Hue", style = Studio.type.label, color = colors.inkSecondary, modifier = Modifier.width(56.dp))
                             KasaneSlider(
                                 value = hue,
                                 onValueChange = {
@@ -257,7 +253,7 @@ fun AppearanceSection(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Spacer(Modifier.size(28.dp))
-                            Text("Chroma", style = Studio.type.label, color = colors.inkSecondary, modifier = Modifier.width(56.dp))
+                            StudioText("Chroma", style = Studio.type.label, color = colors.inkSecondary, modifier = Modifier.width(56.dp))
                             KasaneSlider(
                                 value = sat,
                                 onValueChange = {
@@ -283,8 +279,8 @@ fun AppearanceSection(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Monet palette style", style = Studio.type.title)
-                            Text(monetStyle.summary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+                            StudioText("Monet palette style", style = Studio.type.title)
+                            StudioText(monetStyle.summary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                         }
                         // Live active palette swatch pill
                         Row(

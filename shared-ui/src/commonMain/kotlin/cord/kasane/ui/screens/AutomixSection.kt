@@ -1,5 +1,10 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -26,11 +31,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.RadioButton
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -199,7 +202,7 @@ fun AutomixSection(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Seamless transitions", style = Studio.type.title)
-                Text(
+                StudioText(
                     if (isEnabled) "Active: ${automixSummary(settings)}"
                     else "Turn on to blend tracks without gaps or pauses",
                     style = Studio.type.small,
@@ -219,7 +222,7 @@ fun AutomixSection(
 
         // 5-mode picker with plain-English 1-line explanations
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
+            StudioText(
                 "Transition mode",
                 style = Studio.type.label,
                 color = colors.inkSecondary,
@@ -242,12 +245,12 @@ fun AutomixSection(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
+                        StudioText(
                             mode.displayTitle,
                             style = Studio.type.title,
                             color = colors.inkPrimary,
                         )
-                        Text(
+                        StudioText(
                             mode.plainDescription,
                             style = Studio.type.small,
                             color = colors.inkSecondary,
@@ -267,14 +270,14 @@ fun AutomixSection(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Crossfade length", style = Studio.type.title)
-                        Text(
+                        StudioText(
                             if (settings.mode == MixMode.CROSSFADE) "Fixed overlap time between consecutive songs"
                             else "Target overlap window when blending song intros and outros",
                             style = Studio.type.small,
                             color = colors.inkSecondary,
                         )
                     }
-                    Text(
+                    StudioText(
                         "$displaySec s",
                         style = Studio.type.title.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.inkPrimary,
@@ -314,7 +317,7 @@ fun AutomixSection(
                         )
                     }
                 }
-                Text(
+                StudioText(
                     settings.vibe.plainDescription,
                     style = Studio.type.small,
                     color = colors.inkSecondary,
@@ -336,7 +339,7 @@ fun AutomixSection(
                         )
                     }
                 }
-                Text(
+                StudioText(
                     settings.aggression.plainDescription,
                     style = Studio.type.small,
                     color = colors.inkSecondary,
@@ -359,7 +362,7 @@ fun AutomixSection(
                             )
                         }
                     }
-                    Text(
+                    StudioText(
                         settings.moodStrictness.plainDescription,
                         style = Studio.type.small,
                         color = colors.inkSecondary,
@@ -382,7 +385,7 @@ fun AutomixSection(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Offline library only", style = Studio.type.title)
-                    Text(
+                    StudioText(
                         if (offlineOnly) "Picks strictly from downloaded and imported local tracks — works offline"
                         else "Uses downloaded, local, and YouTube Music radio tracks",
                         style = Studio.type.small,
@@ -427,13 +430,8 @@ fun AutomixStatusPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                KasaneIcons.CompareArrows,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp),
-                tint = if (active) colors.inkPrimary else colors.inkSecondary,
-            )
-            Text(
+            StudioIcon(KasaneIcons.CompareArrows, if (active) colors.inkPrimary else colors.inkSecondary, modifier = Modifier.size(15.dp))
+            StudioText(
                 if (active) automixSummary(settings) else "Mix · Off",
                 style = Studio.type.label,
                 color = if (active) colors.inkPrimary else colors.inkSecondary,
@@ -672,7 +670,7 @@ fun QueueTransitionBadges(
                 shape = RoundedCornerShape(6.dp),
                 border = BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)),
             ) {
-                Text(
+                StudioText(
                     "$bpmValue BPM",
                     style = Studio.type.tiny,
                     color = colors.inkSecondary,
@@ -702,13 +700,8 @@ fun QueueTransitionBadges(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Icon(
-                        KasaneIcons.CompareArrows,
-                        contentDescription = null,
-                        modifier = Modifier.size(11.dp),
-                        tint = fg,
-                    )
-                    Text(
+                    StudioIcon(KasaneIcons.CompareArrows, fg, modifier = Modifier.size(11.dp))
+                    StudioText(
                         pillText,
                         style = Studio.type.tiny,
                         color = fg,
@@ -750,7 +743,7 @@ fun QueueTransitionExplainDialog(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!trackArtist.isNullOrBlank()) {
-                    Text(
+                    StudioText(
                         text = trackArtist,
                         style = Studio.type.small,
                         color = colors.inkSecondary,
@@ -774,13 +767,8 @@ fun QueueTransitionExplainDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            KasaneIcons.CompareArrows,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = colors.inkSecondary,
-                        )
-                        Text(
+                        StudioIcon(KasaneIcons.CompareArrows, colors.inkSecondary, modifier = Modifier.size(16.dp))
+                        StudioText(
                             text = explanation.headline,
                             style = Studio.type.label,
                             color = colors.inkPrimary,
@@ -790,13 +778,13 @@ fun QueueTransitionExplainDialog(
 
                 if (explanation.whyLines.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
+                        StudioText(
                             text = if (info.autoAdded) "Why this song" else "Musical fit",
                             style = Studio.type.label,
                             color = colors.inkSecondary,
                         )
                         explanation.whyLines.forEach { line ->
-                            Text(
+                            StudioText(
                                 text = "• $line",
                                 style = Studio.type.small,
                                 color = colors.inkPrimary,
@@ -806,12 +794,12 @@ fun QueueTransitionExplainDialog(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
+                    StudioText(
                         text = "How it mixes",
                         style = Studio.type.label,
                         color = colors.inkSecondary,
                     )
-                    Text(
+                    StudioText(
                         text = explanation.howLine,
                         style = Studio.type.small,
                         color = colors.inkPrimary,

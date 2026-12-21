@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -32,11 +39,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import cord.kasane.studio.compat.CircularProgressIndicator
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import cord.kasane.studio.compat.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -146,16 +151,14 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Lyrics", style = Studio.type.label, color = Studio.colors.inkSecondary)
+                        StudioText("Lyrics", style = Studio.type.label, color = Studio.colors.inkSecondary)
                         Text(shown?.let { "${it.title} — ${it.artist}" } ?: "", style = Studio.type.title,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (hasTranslations) {
                         IconButton(onClick = { showTranslations = !showTranslations }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Translate, "Show translations",
-                                modifier = Modifier.size(20.dp),
-                                tint = if (showTranslations) Studio.colors.inkPrimary
-                                    else Studio.colors.inkSecondary)
+                            StudioIcon(KasaneIcons.Translate, if (showTranslations) Studio.colors.inkPrimary
+                                    else Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Show translations")
                         }
                     }
                     TextButton(shape = KasaneButtonShape, onClick = {
@@ -167,7 +170,7 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                         }
                     }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.size(width = 64.dp, height = 36.dp)) {
-                        Text("Sources", style = Studio.type.label,
+                        StudioText("Sources", style = Studio.type.label,
                             color = if (sourcesOpen) Studio.colors.inkPrimary
                                 else Studio.colors.inkSecondary,
                             maxLines = 1, softWrap = false)
@@ -269,10 +272,10 @@ private fun SourcesView(
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("Checking sources…", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+                StudioText("Checking sources…", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             }
         } else if (sources.isEmpty()) {
-            Text("No sources found — try editing the search.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
+            StudioText("No sources found — try editing the search.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                 modifier = Modifier.padding(vertical = 6.dp))
         } else {
             LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -309,7 +312,7 @@ private fun SourceRow(
             Column(Modifier.weight(1f)) {
                 Text(candidate.providerLabel + candidate.mergedSources.size.let { if (it > 0) " (+$it)" else "" },
                     style = Studio.type.body)
-                Text(
+                StudioText(
                     listOfNotNull(
                         (doc?.syncKind ?: candidate.syncHint)?.let(::syncLabel),
                         candidate.durationMs?.takeIf { it > 0 }?.let(::durationLabel),
@@ -324,23 +327,23 @@ private fun SourceRow(
             }
             if (candidate.uncertain) RatingBadge("Possible match")
             if (isCurrent) {
-                Text("Current", style = Studio.type.label,
+                StudioText("Current", style = Studio.type.label,
                     color = Studio.colors.inkPrimary, modifier = Modifier.padding(start = 8.dp))
             }
         }
         candidate.attribution?.let {
-            Text(it, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(it, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (expanded) {
             if (candidate.mergedSources.isNotEmpty()) {
-                Text("Identical record also found on ${candidate.mergedSources.joinToString(", ")}",
+                StudioText("Identical record also found on ${candidate.mergedSources.joinToString(", ")}",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(top = 6.dp))
             }
             if (doc == null || !doc.usable) {
-                Text("Couldn't read this record.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
+                StudioText("Couldn't read this record.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.padding(top = 6.dp))
             } else {
-                Text(
+                StudioText(
                     doc.lines.filter { it.text.isNotBlank() }.take(6).joinToString("\n") { it.text },
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
@@ -361,7 +364,7 @@ private fun SourceRow(
 @Composable
 private fun RatingBadge(label: String) {
     Surface(color = Studio.colors.track, shape = StudioShapes.round4) {
-        Text(label, style = Studio.type.tiny,
+        StudioText(label, style = Studio.type.tiny,
             color = Studio.colors.inkSecondary,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
@@ -435,7 +438,7 @@ private fun SyncedList(
 @Composable
 private fun BreakRow(targetAlpha: Float) {
     val alphaState = animateFloatAsState(targetAlpha, KasaneMotion.effectsDefault(), label = "breakAlpha")
-    Text(
+    StudioText(
         "• • •",
         style = Studio.type.h2,
         color = Studio.colors.sung,
@@ -502,15 +505,15 @@ private fun LineRow(
                 style = Studio.type.h2.copy(fontWeight = lineWeight),
             )
         } else {
-            Text(
+            StudioText(
                 text = line.text.ifBlank { joinedWords(line.words).ifBlank { "♪" } },
                 style = Studio.type.h2.copy(fontWeight = lineWeight),
                 color = if (isActive || !document.hasTiming) colors.inkPrimary else colors.inkSecondary,
             )
         }
         if (showTranslations) {
-            line.romanizedText?.let { Text(it, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) }
-            line.translatedText?.let { Text(it, style = Studio.type.body.copy(color = Studio.colors.inkSecondary)) }
+            line.romanizedText?.let { StudioText(it, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) }
+            line.translatedText?.let { StudioText(it, style = Studio.type.body.copy(color = Studio.colors.inkSecondary)) }
         }
     }
 }

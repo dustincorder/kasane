@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -102,7 +105,7 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryDayHeader(title: String) {
-    Text(title, style = Studio.type.label, color = Studio.colors.inkSecondary,
+    StudioText(title, style = Studio.type.label, color = Studio.colors.inkSecondary,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
 }
 
@@ -117,9 +120,9 @@ private fun HistoryDivider() {
 private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title, style = Studio.type.title, maxLines = 1) },
-        supportingContent = if (subtitle.isNotBlank()) ({ Text(subtitle, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1) }) else null,
+        supportingContent = if (subtitle.isNotBlank()) ({ StudioText(subtitle, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1) }) else null,
         leadingContent = { TrackArtwork(artwork, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp)) },
-        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
+        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $title", onClick = onClick))
 }

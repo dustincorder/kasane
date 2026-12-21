@@ -1,5 +1,12 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
@@ -65,13 +72,11 @@ import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.OutlinedIconButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Tab
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import cord.kasane.studio.compat.TextField
 import cord.kasane.studio.compat.TextFieldDefaults
@@ -447,18 +452,13 @@ fun SearchScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Icon(
-                                        KasaneIcons.Search,
-                                        contentDescription = null,
-                                        tint = Studio.colors.inkSecondary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                                    StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                                     Column {
                                         Text(
                                             "Explore YouTube Music",
                                             style = Studio.type.title,
                                         )
-                                        Text(
+                                        StudioText(
                                             "Type an artist, song, or album above — or jump into a mood below.",
                                             style = Studio.type.small,
                                             color = Studio.colors.inkSecondary,
@@ -662,7 +662,7 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(item.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
+                StudioText(
                     item.displaySubtitle,
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
@@ -673,12 +673,12 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             if (entries.isNotEmpty()) {
                 Box {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(34.dp)) {
-                        Icon(KasaneIcons.MoreVert, "More options for ${item.title}", Modifier.size(18.dp), tint = Studio.colors.inkSecondary)
+                        StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "More options for ${item.title}")
                     }
                     TrackDropdownMenu(entries = entries, expanded = menuOpen, onDismiss = { menuOpen = false })
                 }
             } else {
-                Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
             }
         }
     }
@@ -733,7 +733,7 @@ private fun LibraryOverview(saved: Int, local: Int, signedIn: Boolean, onTab: (L
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 12.dp)) {
         cord.kasane.studio.components.StudioGroup(pad = 20.dp) {
             @Composable fun row(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, to: LibraryTab, last: Boolean = false) =
-                cord.kasane.studio.components.StudioRow(title, summary = summary, leading = icon, onClick = { onTab(to) }, divider = !last) { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) }
+                cord.kasane.studio.components.StudioRow(title, summary = summary, leading = icon, onClick = { onTab(to) }, divider = !last) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
             row("Saved music", if (saved == 0) "Nothing saved yet" else "$saved ${if (saved == 1) "song" else "songs"} · available offline", KasaneIcons.DownloadDone, LibraryTab.Saved)
             row("History", "Songs you played recently", KasaneIcons.History, LibraryTab.History)
             if (signedIn) {
@@ -743,7 +743,7 @@ private fun LibraryOverview(saved: Int, local: Int, signedIn: Boolean, onTab: (L
             }
             row("Local files", if (local == 0) "Import a folder, ZIP or audio files" else "$local ${if (local == 1) "track" else "tracks"} on this computer", KasaneIcons.Folder, LibraryTab.LocalFiles, last = true)
         }
-        if (!signedIn) Text("Sign in to see your YouTube Music playlists, albums and artists here.", Modifier.padding(top = 16.dp, start = 28.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
+        if (!signedIn) StudioText("Sign in to see your YouTube Music playlists, albums and artists here.", Modifier.padding(top = 16.dp, start = 28.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
     }
 }
 
@@ -812,13 +812,13 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
             FilledTonalButton(onClick = { pick("zip") }, enabled = !busy, shape = StudioShapes.round8) { Text("Zip archive") }
         }
         summary?.let {
-            Text(it, style = Studio.type.small,
+            StudioText(it, style = Studio.type.small,
                 color = Studio.colors.inkSecondary,
                 modifier = Modifier.padding(horizontal = 12.dp))
         }
         when {
             tracks.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No local music yet — import files, a folder or a zip archive.",
+                StudioText("No local music yet — import files, a folder or a zip archive.",
                     style = Studio.type.body, color = Studio.colors.inkSecondary)
             }
             else -> {
@@ -885,7 +885,7 @@ private fun HistoryTab(
         ) {
             merged.forEach { section ->
                 item(key = "day|${section.label}") {
-                    Text(
+                    StudioText(
                         section.label,
                         style = Studio.type.label,
                         color = Studio.colors.inkSecondary,
@@ -954,10 +954,10 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotBlank()) Text(subtitle, style = Studio.type.small,
+            if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.small,
                 color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
     }
 }
 
@@ -994,7 +994,7 @@ private fun AccountCollectionList(
             )
         } else Column(Modifier.fillMaxSize()) {
             cord.kasane.ui.library.LibraryToolbar(query, { query = it }, sort, { sort = it }, layout, onLayout, "Search this list", pad = 24.dp)
-            if (shown.isEmpty()) Text("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 28.dp, vertical = 12.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
+            if (shown.isEmpty()) StudioText("Nothing matches \"${query.trim()}\"", Modifier.padding(horizontal = 28.dp, vertical = 12.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
             else if (layout == cord.kasane.ui.library.LibraryLayout.List && tracks.size == shown.size) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     itemsIndexed(tracks, key = { i, it -> "$i:${it.id}" }) { i, track ->
@@ -1035,7 +1035,7 @@ private fun CollectionListRow(item: CatalogItem, actions: Actions) {
             else Artwork(item.artwork, 48.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else StudioShapes.round8)
             Column(Modifier.weight(1f)) {
                 Text(item.title, style = Studio.type.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(item.displaySubtitle, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                StudioText(item.displaySubtitle, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }
@@ -1210,12 +1210,12 @@ private fun BrowseContent(
                             Text("Save offline", style = Studio.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
+                            StudioIcon(KasaneIcons.Search, if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Find in collection")
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary)
+                                    StudioIcon(KasaneIcons.Sort, if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Sort playlist")
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1234,7 +1234,7 @@ private fun BrowseContent(
                         }
                         Box {
                             IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = Studio.colors.inkSecondary)
+                                StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Collection options")
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1281,12 +1281,12 @@ private fun BrowseContent(
                     Spacer(Modifier.weight(1f))
                     if (tracks.isNotEmpty()) {
                         IconButton(onClick = { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(KasaneIcons.Search, "Find in collection", Modifier.size(19.dp), tint = if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
+                            StudioIcon(KasaneIcons.Search, if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Find in collection")
                         }
                         if (playlist) {
                             Box {
                                 IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(36.dp)) {
-                                    Icon(KasaneIcons.Sort, "Sort playlist", Modifier.size(19.dp), tint = if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary)
+                                    StudioIcon(KasaneIcons.Sort, if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Sort playlist")
                                 }
                                 DropdownMenu(
                                     expanded = sortMenu,
@@ -1305,7 +1305,7 @@ private fun BrowseContent(
                         }
                         Box {
                             IconButton(onClick = { overflowMenu = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(KasaneIcons.MoreVert, "Collection options", Modifier.size(19.dp), tint = Studio.colors.inkSecondary)
+                                StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Collection options")
                             }
                             TrackDropdownMenu(bulkEntries, overflowMenu, { overflowMenu = false })
                         }
@@ -1330,7 +1330,7 @@ private fun BrowseContent(
             bulkStatus?.let {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Text(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
+                    StudioText(it, style = Studio.type.small, color = Studio.colors.inkSecondary)
                 }
             }
         }
@@ -1347,11 +1347,11 @@ private fun BrowseContent(
             if (firstPage.creators.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     firstPage.creators.forEachIndexed { idx, creator ->
-                        if (idx > 0) Text("·", style = Studio.type.body, color = Studio.colors.inkSecondary)
+                        if (idx > 0) StudioText("·", style = Studio.type.body, color = Studio.colors.inkSecondary)
                         val link = creator.browseId?.let { CatalogItem(it, CatalogKind.ARTIST, creator.name, artwork = creator.avatar) }
                         val creatorHover = remember { MutableInteractionSource() }
                         val creatorHovered by creatorHover.collectIsHoveredAsState()
-                        Text(
+                        StudioText(
                             creator.name,
                             style = Studio.type.title.copy(
                                 textDecoration = if (link != null && creatorHovered) androidx.compose.ui.text.style.TextDecoration.Underline else null,
@@ -1368,16 +1368,16 @@ private fun BrowseContent(
                     }
                 }
             } else if (firstPage.subtitle.isNotBlank()) {
-                Text(firstPage.subtitle, style = Studio.type.body, color = Studio.colors.inkSecondary)
+                StudioText(firstPage.subtitle, style = Studio.type.body, color = Studio.colors.inkSecondary)
             }
             val facts = listOf(firstPage.stats, firstPage.listeners).filter(String::isNotBlank).joinToString(" · ")
             if (facts.isNotBlank()) {
-                Text(facts, style = Studio.type.small, color = Studio.colors.inkSecondary)
+                StudioText(facts, style = Studio.type.small, color = Studio.colors.inkSecondary)
             }
             if (firstPage.description.isNotBlank()) {
                 var expanded by remember { mutableStateOf(false) }
                 var expandable by remember { mutableStateOf(false) }
-                Text(
+                StudioText(
                     firstPage.description,
                     style = Studio.type.small,
                     maxLines = if (expanded) Int.MAX_VALUE else 3,
@@ -1473,7 +1473,7 @@ private fun BrowseContent(
                             Column(Modifier.weight(1f)) {
                                 Text(firstPage.title.ifBlank { item.title }, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (firstPage.subtitle.isNotBlank()) {
-                                    Text(firstPage.subtitle, style = Studio.type.tiny, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    StudioText(firstPage.subtitle, style = Studio.type.tiny, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             if (tracks.isNotEmpty()) {
@@ -1559,7 +1559,7 @@ private fun BrowseContent(
             text = {
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     if (options.isEmpty()) item {
-                        Text(
+                        StudioText(
                             "No editable playlists were returned.",
                             style = Studio.type.body,
                             color = Studio.colors.inkSecondary,
@@ -1586,7 +1586,7 @@ private fun BrowseContent(
                             Column(Modifier.weight(1f)) {
                                 Text(destination.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (destination.alreadyAdded) {
-                                    Text("Some tracks already added", style = Studio.type.small, color = Studio.colors.inkSecondary)
+                                    StudioText("Some tracks already added", style = Studio.type.small, color = Studio.colors.inkSecondary)
                                 }
                             }
                         }

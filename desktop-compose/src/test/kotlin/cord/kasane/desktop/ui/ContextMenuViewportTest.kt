@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -10,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -90,7 +93,7 @@ class ContextMenuViewportTest {
                         Box(Modifier.fillMaxSize()) {
                             Column(Modifier.padding(24.dp)) {
                                 Text("Home · Song mixes ($name)", style = Studio.type.h2)
-                                Text("Anchor at (${ax.value.toInt()}, ${ay.value.toInt()}) in ${w}x${h}", style = Studio.type.body, color = Studio.colors.inkSecondary)
+                                StudioText("Anchor at (${ax.value.toInt()}, ${ay.value.toInt()}) in ${w}x${h}", style = Studio.type.body, color = Studio.colors.inkSecondary)
                             }
                             Box(Modifier.offset(x = ax, y = ay).size(1.dp)) {
                                 TrackDropdownMenu(

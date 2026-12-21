@@ -1,5 +1,8 @@
 package cord.kasane.music.locallibrary
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -59,7 +62,7 @@ fun LocalLibraryScreen(
             confirm = false
             selecting = false
             selected = emptySet()
-        }) { Text("Remove", color = Studio.colors.error) } },
+        }) { StudioText("Remove", color = Studio.colors.error) } },
         dismissButton = { TextButton(shape = KasaneButtonShape, onClick = { confirm = false }) { Text("Cancel") } },
     )
     Column(Modifier.fillMaxSize()) {
@@ -89,12 +92,12 @@ fun LocalLibraryScreen(
         }
         }
         when (val s = importState) {
-            is ImportUiState.Running -> Text(
+            is ImportUiState.Running -> StudioText(
                 "Updating local library…",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
-            is ImportUiState.Done -> Text(
+            is ImportUiState.Done -> StudioText(
                 buildString {
                     append("Imported ${s.result.imported}")
                     s.result.note?.let { append(" · $it") }
@@ -109,11 +112,10 @@ fun LocalLibraryScreen(
         if (tracks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(KasaneIcons.FolderOpen, null, tint = Studio.colors.inkSecondary,
-                        modifier = Modifier.size(40.dp))
+                    StudioIcon(KasaneIcons.FolderOpen, Studio.colors.inkSecondary, modifier = Modifier.size(40.dp))
                     Text("No local music yet", style = Studio.type.title,
                         modifier = Modifier.padding(top = 12.dp))
-                    Text("Import mp3, flac, ogg or m4a files, a folder, or a zip archive.\nThey play offline and feed your mixes like any other music.",
+                    StudioText("Import mp3, flac, ogg or m4a files, a folder, or a zip archive.\nThey play offline and feed your mixes like any other music.",
                         style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                         modifier = Modifier.padding(top = 6.dp, start = 32.dp, end = 32.dp))
                 }

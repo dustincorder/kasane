@@ -1,8 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.studio.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -130,7 +131,7 @@ fun WordSyncedLyricText(
 
     var spans by remember(line.words) { mutableStateOf<List<WordVisualSpan>>(emptyList()) }
 
-    Text(
+    StudioText(
         text = prepared.first,
         style = style,
         color = upcomingColor,

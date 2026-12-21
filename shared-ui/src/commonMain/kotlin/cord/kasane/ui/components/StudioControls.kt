@@ -1,5 +1,10 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.BorderStroke
@@ -20,9 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import cord.kasane.studio.compat.ButtonColors
 import cord.kasane.studio.compat.ButtonDefaults
@@ -62,8 +65,8 @@ fun KasaneBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(icon, null, Modifier.size(16.dp), tint = if (isError) colors.error else colors.inkSecondary)
-            Text(
+            StudioIcon(icon, if (isError) colors.error else colors.inkSecondary, modifier = Modifier.size(16.dp))
+            StudioText(
                 text,
                 style = Studio.type.body,
                 color = colors.inkPrimary,
@@ -112,7 +115,7 @@ fun KasaneTabs(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
+                        StudioText(
                             label,
                             style = Studio.type.label,
                             color = if (selected) colors.inkPrimary else colors.inkSecondary,

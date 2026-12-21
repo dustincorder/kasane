@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.ui.components.KasaneButton as Button
@@ -136,7 +138,7 @@ private fun ColumnScope.WelcomeStepActions(
         when (state) {
             AccountState.SigningIn -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(
+                StudioText(
                     when (phase) {
                         cord.kasane.music.auth.SignInPhase.STARTING -> "Preparing the sign-in window…"
                         cord.kasane.music.auth.SignInPhase.VALIDATING -> "Checking your YouTube Music account…"
@@ -163,7 +165,7 @@ private fun ColumnScope.WelcomeStepActions(
                 ) {
                     Text(if (state is AccountState.SignedIn) "Continue" else "Continue as a guest")
                 }
-                Text(
+                StudioText(
                     "You can connect or switch accounts anytime in Profile.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.padding(top = 12.dp),

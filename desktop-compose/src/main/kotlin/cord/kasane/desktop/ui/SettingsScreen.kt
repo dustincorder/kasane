@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
@@ -36,14 +41,12 @@ import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.ButtonDefaults
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
 import cord.kasane.studio.compat.OutlinedButton
 import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -145,13 +148,8 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Icon(
-                                    destination.icon(),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(19.dp),
-                                    tint = if (active) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
-                                )
-                                Text(
+                                StudioIcon(destination.icon(), if (active) Studio.colors.inkPrimary else Studio.colors.inkSecondary, modifier = Modifier.size(19.dp))
+                                StudioText(
                                     destination.title,
                                     style = if (active) Studio.type.label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else Studio.type.label,
                                     color = if (active) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
@@ -177,7 +175,7 @@ fun SettingsScreen(
                         )
                     },
                     supportingContent = {
-                        Text(
+                        StudioText(
                             if (signedIn != null) "YouTube Music channel connected" else "Sign in to sync your liked songs, playlists, and history",
                             style = Studio.type.small,
                             color = Studio.colors.inkSecondary,
@@ -185,11 +183,7 @@ fun SettingsScreen(
                     },
                     leadingContent = { AccountAvatar(account, 40.dp) },
                     trailingContent = {
-                        Icon(
-                            KasaneIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = Studio.colors.inkSecondary,
-                        )
+                        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onAccount),
@@ -204,7 +198,7 @@ fun SettingsScreen(
                     ListItem(
                         headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
                         supportingContent = {
-                            Text(
+                            StudioText(
                                 when {
                                     app.connect == null -> "Unavailable"
                                     prefs.connectEnabled -> "On · ${app.connect.identity.deviceName}"
@@ -215,14 +209,10 @@ fun SettingsScreen(
                             )
                         },
                         leadingContent = {
-                            Icon(KasaneIcons.Devices, null, tint = Studio.colors.inkSecondary)
+                            StudioIcon(KasaneIcons.Devices, Studio.colors.inkSecondary)
                         },
                         trailingContent = {
-                            Icon(
-                                KasaneIcons.ChevronRight,
-                                contentDescription = null,
-                                tint = Studio.colors.inkSecondary,
-                            )
+                            StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onConnect),
@@ -320,7 +310,7 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text("Saved music", style = Studio.type.title) },
                     supportingContent = {
-                        Text(
+                        StudioText(
                             buildString {
                                 append("${usage.savedCount} saved · ${fmt(usage.savedBytes)}")
                                 if (activeDownloads > 0) append(" · $activeDownloads downloading")
@@ -330,7 +320,7 @@ fun SettingsScreen(
                         )
                     },
                     leadingContent = {
-                        Icon(KasaneIcons.DownloadDone, null, tint = Studio.colors.inkSecondary)
+                        StudioIcon(KasaneIcons.DownloadDone, Studio.colors.inkSecondary)
                     },
                     trailingContent = if (onManageSaved != null) {
                         {
@@ -360,7 +350,7 @@ fun SettingsScreen(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
-                        Text(
+                        StudioText(
                             "${fmt(usage.tempBytes)} of ${fmt(usage.tempLimitBytes)}",
                             style = Studio.type.small,
                             color = Studio.colors.inkSecondary,
@@ -371,7 +361,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (prefs.cacheEnabled) {
-                        Text(
+                        StudioText(
                             "Maximum cache size",
                             style = Studio.type.label,
                             color = Studio.colors.inkSecondary,
@@ -480,7 +470,7 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(cord.kasane.desktop.BuildInfo.appName, style = Studio.type.title) },
                     supportingContent = {
-                        Text(
+                        StudioText(
                             "${cord.kasane.desktop.BuildInfo.version} · Desktop" +
                                 if (cord.kasane.desktop.BuildInfo.isNightly) " · Nightly" else "",
                             style = Studio.type.small,
@@ -488,7 +478,7 @@ fun SettingsScreen(
                         )
                     },
                     leadingContent = {
-                        Icon(KasaneIcons.Info, null, tint = Studio.colors.inkSecondary)
+                        StudioIcon(KasaneIcons.Info, Studio.colors.inkSecondary)
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
@@ -567,7 +557,7 @@ private fun SettingsRootList(
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             cord.kasane.studio.components.StudioSearchField(query, { query = it }, "Search settings", Modifier.padding(bottom = 12.dp), clearLabel = "Clear search")
-            if (query.isNotBlank() && results.isEmpty()) Text("No settings match \"${query.trim()}\"", Modifier.padding(8.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
+            if (query.isNotBlank() && results.isEmpty()) StudioText("No settings match \"${query.trim()}\"", Modifier.padding(8.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
             val rows: List<Pair<SettingsTopic, Pair<String, String>>> =
                 if (query.isNotBlank()) results.map { it.topic to (it.title to it.topic.title) }
                 else SettingsTopic.entries.filter { SettingsPlatform.Desktop in it.platforms }.map { it to (it.title to summaries.getValue(it)) }
@@ -589,17 +579,17 @@ private fun SettingsRootList(
                         ListItem(
                             headlineContent = { Text(texts.first, style = Studio.type.title) },
                             supportingContent = {
-                                Text(
+                                StudioText(
                                     texts.second,
                                     style = Studio.type.small,
                                     color = Studio.colors.inkSecondary,
                                 )
                             },
                             leadingContent = {
-                                Icon(dest.icon(), null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
+                                StudioIcon(dest.icon(), Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
                             },
                             trailingContent = {
-                                Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+                                StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier
@@ -681,14 +671,14 @@ internal fun DiagnosticsSection(app: DesktopApp) {
         ListItem(
             headlineContent = { Text("Kasane quit unexpectedly last time", style = Studio.type.title) },
             supportingContent = {
-                Text(
+                StudioText(
                     "A crash report is saved on this device — send it or include it in an export.",
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.Warning, null, tint = Studio.colors.error)
+                StudioIcon(KasaneIcons.Warning, Studio.colors.error)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
@@ -717,14 +707,14 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     ListItem(
         headlineContent = { Text("Export diagnostics", style = Studio.type.title) },
         supportingContent = {
-            Text(
+            StudioText(
                 "Logs, crash reports and settings as a zip — personal data is removed",
                 style = Studio.type.small,
                 color = Studio.colors.inkSecondary,
             )
         },
         leadingContent = {
-            Icon(KasaneIcons.Download, null, tint = Studio.colors.inkSecondary)
+            StudioIcon(KasaneIcons.Download, Studio.colors.inkSecondary)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clip(StudioShapes.round8).clickable {
@@ -749,14 +739,14 @@ internal fun DiagnosticsSection(app: DesktopApp) {
         ListItem(
             headlineContent = { Text("Send diagnostics", style = Studio.type.title) },
             supportingContent = {
-                Text(
+                StudioText(
                     "Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.Upload, null, tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.Upload, Studio.colors.inkSecondary)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clip(StudioShapes.round8).clickable {
@@ -766,14 +756,14 @@ internal fun DiagnosticsSection(app: DesktopApp) {
         ListItem(
             headlineContent = { Text("Send logs to GlitchTip", style = Studio.type.title) },
             supportingContent = {
-                Text(
+                StudioText(
                     "Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.Upload, null, tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.Upload, Studio.colors.inkSecondary)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clip(StudioShapes.round8).clickable {
@@ -784,7 +774,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
             },
         )
     } else if (diag.diagnosticsEnabled) {
-        Text(
+        StudioText(
             "Direct crash upload is not configured in this build — use Export diagnostics above to save a redacted .zip bundle.",
             style = Studio.type.small,
             color = Studio.colors.inkSecondary,
@@ -796,17 +786,17 @@ internal fun DiagnosticsSection(app: DesktopApp) {
         ListItem(
             headlineContent = { Text("Preview bundle contents", style = Studio.type.title) },
             supportingContent = {
-                Text(
+                StudioText(
                     "See exactly what an exported bundle contains — sensitive data already removed",
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
                 )
             },
             leadingContent = {
-                Icon(KasaneIcons.FileSearch, null, tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.FileSearch, Studio.colors.inkSecondary)
             },
             trailingContent = {
-                Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary)
+                StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clip(StudioShapes.round8).clickable { previewOpen = true },
@@ -816,14 +806,14 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     ListItem(
         headlineContent = { Text("Delete local diagnostics", style = Studio.type.title) },
         supportingContent = {
-            Text(
+            StudioText(
                 "Remove every log and crash report stored on this device",
                 style = Studio.type.small,
                 color = Studio.colors.inkSecondary,
             )
         },
         leadingContent = {
-            Icon(KasaneIcons.Delete, null, tint = Studio.colors.inkSecondary)
+            StudioIcon(KasaneIcons.Delete, Studio.colors.inkSecondary)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clip(StudioShapes.round8).clickable {
@@ -847,7 +837,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
         title = { Text("Diagnostics bundle") },
         text = {
             Column(Modifier.height(320.dp).width(420.dp)) {
-                Text(
+                StudioText(
                     "Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
@@ -858,7 +848,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
                         ListItem(
                             headlineContent = { Text(f.name, style = Studio.type.body) },
                             supportingContent = {
-                                Text(
+                                StudioText(
                                     if (f.sizeBytes >= 0) DesktopOffline.formatBytes(f.sizeBytes) else "generated at export",
                                     style = Studio.type.small,
                                     color = Studio.colors.inkSecondary,
@@ -897,7 +887,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Interface scale", style = Studio.type.title)
-            Text(
+            StudioText(
                 "Ctrl + / Ctrl − to adjust · Ctrl + 0 to reset",
                 style = Studio.type.small,
                 color = Studio.colors.inkSecondary,
@@ -952,7 +942,7 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
         headlineContent = { Text("Updates", style = Studio.type.title) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(supporting, style = Studio.type.small,
+                StudioText(supporting, style = Studio.type.small,
                     color = Studio.colors.inkSecondary)
                 if (state is cord.kasane.desktop.update.DesktopUpdates.State.Downloading && state.totalBytes > 0)
                     LinearProgressIndicator(

@@ -1,5 +1,12 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
@@ -13,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -59,7 +64,7 @@ fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject:
                 Text(if (prompt.incoming) "Check that this code matches the one on ${prompt.peerName}, then confirm."
                     else "Waiting for ${prompt.peerName}. Confirm there if this code matches.")
                 Spacer(Modifier.height(12.dp))
-                Text(prompt.code.chunked(3).joinToString(" "), style = Studio.type.h1,
+                StudioText(prompt.code.chunked(3).joinToString(" "), style = Studio.type.h1,
                     fontWeight = FontWeight.Bold, color = Studio.colors.inkPrimary)
             }
         },
@@ -73,11 +78,11 @@ fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject:
 @Composable
 fun DeviceRow(device: ConnectDeviceView, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(deviceIcon(device.platform), null, tint = Studio.colors.inkSecondary)
+        StudioIcon(deviceIcon(device.platform), Studio.colors.inkSecondary)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(device.name, style = Studio.type.body)
-            Text(device.lastError ?: deviceStateLabel(device), style = Studio.type.small,
+            StudioText(device.lastError ?: deviceStateLabel(device), style = Studio.type.small,
                 color = if (device.lastError != null) Studio.colors.error else Studio.colors.inkSecondary)
         }
         trailing?.invoke()

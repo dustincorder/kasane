@@ -1,5 +1,10 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.components.KasaneButtonShape
@@ -19,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.CircularProgressIndicator
-import cord.kasane.studio.compat.Icon
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -43,7 +46,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
             Column {
                 Text("Add to playlist", style = Studio.type.h2)
                 state.track?.let {
-                    Text(it.title, style = Studio.type.small,
+                    StudioText(it.title, style = Studio.type.small,
                         color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -58,7 +61,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                             Text("Loading your playlists…", style = Studio.type.body)
                         }
                     state.options.isEmpty() && state.error == null ->
-                        Text("You have no editable playlists.", style = Studio.type.body,
+                        StudioText("You have no editable playlists.", style = Studio.type.body,
                             color = Studio.colors.inkSecondary)
                     else -> LazyColumn {
                         items(state.options, key = { it.id }) { option ->
@@ -72,15 +75,14 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                                 Artwork(option.artwork, 40.dp, StudioShapes.round4)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(option.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    StudioText(option.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         color = if (option.alreadyAdded) Studio.colors.inkSecondary else Studio.colors.inkPrimary)
-                                    if (option.privacy.isNotBlank()) Text(option.privacy.lowercase().replaceFirstChar { it.uppercase() },
+                                    if (option.privacy.isNotBlank()) StudioText(option.privacy.lowercase().replaceFirstChar { it.uppercase() },
                                         style = Studio.type.small, color = Studio.colors.inkSecondary)
                                 }
                                 when {
                                     pending -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    option.alreadyAdded -> Icon(KasaneIcons.Check, "Already in ${option.title}",
-                                        tint = Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
+                                    option.alreadyAdded -> StudioIcon(KasaneIcons.Check, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Already in ${option.title}")
                                 }
                             }
                         }
@@ -88,7 +90,7 @@ fun PlaylistPickerDialog(picker: DesktopPlaylistPicker) {
                 }
                 state.error?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text(it, style = Studio.type.small, color = Studio.colors.error)
+                    StudioText(it, style = Studio.type.small, color = Studio.colors.error)
                 }
             }
         },

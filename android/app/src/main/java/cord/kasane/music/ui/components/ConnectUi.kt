@@ -1,5 +1,12 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.compat.Icon
+
+import cord.kasane.studio.compat.Text
+
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
@@ -39,11 +46,9 @@ import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.studio.compat.Button
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Icon
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ModalBottomSheet
 import cord.kasane.studio.compat.OutlinedTextField
-import cord.kasane.studio.compat.Text
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -105,7 +110,7 @@ fun ConnectSheet(
                     onForget = { d.id?.let(remote::unpair) })
             }
             if (online.isEmpty()) {
-                Text("No other devices are online. Open Kasane on another paired device on this network.",
+                StudioText("No other devices are online. Open Kasane on another paired device on this network.",
                     style = Studio.type.body, color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(vertical = 12.dp))
             }
@@ -151,16 +156,16 @@ private fun CurrentDeviceCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(name, style = Studio.type.title, fontWeight = FontWeight.SemiBold)
-                    Text(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
+                    StudioText(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
                         style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1)
                 }
-                Icon(deviceIcon(platform), null, tint = Studio.colors.inkSecondary, modifier = Modifier.size(32.dp))
+                StudioIcon(deviceIcon(platform), Studio.colors.inkSecondary, modifier = Modifier.size(32.dp))
             }
             val volume = if (local) localVolume else dragged ?: remoteVolume
             if (volume != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(KasaneIcons.VolumeDown, null, Modifier.size(20.dp), tint = Studio.colors.inkSecondary)
+                    StudioIcon(KasaneIcons.VolumeDown, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                     cord.kasane.ui.components.KasaneSlider(
                         value = volume,
                         compact = true,
@@ -178,7 +183,7 @@ private fun CurrentDeviceCard(
                         },
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    Icon(KasaneIcons.VolumeUp, null, Modifier.size(20.dp), tint = Studio.colors.inkSecondary)
+                    StudioIcon(KasaneIcons.VolumeUp, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                     Text("${(volume * 100).roundToInt()}%", style = Studio.type.label,
                         modifier = Modifier.padding(start = 8.dp).width(44.dp))
                 }

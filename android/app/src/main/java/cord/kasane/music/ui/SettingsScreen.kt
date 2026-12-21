@@ -1,5 +1,8 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioIcon
+
 import cord.kasane.studio.theme.Studio
 
 import cord.kasane.ui.settings.SettingsIndex
@@ -34,7 +37,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(title, style = Studio.type.label, color = Studio.colors.inkSecondary,
+        StudioText(title, style = Studio.type.label, color = Studio.colors.inkSecondary,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         content()
     }
@@ -160,7 +163,7 @@ fun SettingsScreen(
                 val connectOn by app.settings.connectEnabled.collectAsState()
                 ListItem(
                     headlineContent = { Text("Kasane Connect", style = Studio.type.title) },
-                    supportingContent = { Text(if (connectOn) "On" else "Off", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+                    supportingContent = { StudioText(if (connectOn) "On" else "Off", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
                     leadingContent = { Icon(KasaneIcons.Devices, null) },
                     trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -235,13 +238,13 @@ fun SettingsScreen(
             SettingsSection("Local data") {
                 ListItem(
                     headlineContent = { Text("Export local data", style = Studio.type.title) },
-                    supportingContent = { Text("Favorites, history and settings as JSON", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+                    supportingContent = { StudioText("Favorites, history and settings as JSON", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
                     trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Export local data", onClick = onExportLocalData))
                 ListItem(
                     headlineContent = { Text("Clear listening history", style = Studio.type.title) },
-                    supportingContent = { Text("Also resets Home picks built from your plays", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+                    supportingContent = { StudioText("Also resets Home picks built from your plays", style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
                     colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                     modifier = Modifier.clickable(onClickLabel = "Clear listening history") { confirmClear = true })
             }
@@ -316,13 +319,13 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
             cord.kasane.studio.components.StudioSearchField(query, { query = it }, "Search settings", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), clearLabel = "Clear search")
             val results = remember(query) { SettingsIndex.search(query, SettingsPlatform.Android) }
             if (query.isNotBlank()) {
-                if (results.isEmpty()) Text("No settings match \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 16.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
+                if (results.isEmpty()) StudioText("No settings match \"${query.trim()}\"", Modifier.padding(horizontal = 20.dp, vertical = 16.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
                 results.forEach { e ->
                     ListItem(
                         headlineContent = { Text(e.title, style = Studio.type.title) },
-                        supportingContent = { Text(e.topic.title, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-                        leadingContent = { Icon(e.topic.icon(), null, tint = Studio.colors.inkSecondary) },
-                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
+                        supportingContent = { StudioText(e.topic.title, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+                        leadingContent = { StudioIcon(e.topic.icon(), Studio.colors.inkSecondary) },
+                        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${e.topic.title}") { onOpen(e.topic) })
                 }
@@ -343,9 +346,9 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
                     val summary = summaries.getValue(dest)
                     ListItem(
                         headlineContent = { Text(dest.title, style = Studio.type.title) },
-                        supportingContent = if (summary.isNotBlank()) ({ Text(summary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) }) else null,
-                        leadingContent = { Icon(dest.icon(), null, tint = Studio.colors.inkSecondary) },
-                        trailingContent = { Icon(KasaneIcons.ChevronRight, null, tint = Studio.colors.inkSecondary) },
+                        supportingContent = if (summary.isNotBlank()) ({ StudioText(summary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) }) else null,
+                        leadingContent = { StudioIcon(dest.icon(), Studio.colors.inkSecondary) },
+                        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
                         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                         modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) })
                 }
@@ -369,9 +372,9 @@ private fun DiagnosticsSection(app: KasaneApplication) {
     if (diag.pendingCrashes > 0) {
         ListItem(
             headlineContent = { Text("Kasane closed unexpectedly last time", style = Studio.type.title) },
-            supportingContent = { Text("A crash report is saved on this device — send it or include it in an export.",
+            supportingContent = { StudioText("A crash report is saved on this device — send it or include it in an export.",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-            leadingContent = { Icon(KasaneIcons.Warning, null, tint = Studio.colors.error) },
+            leadingContent = { StudioIcon(KasaneIcons.Warning, Studio.colors.error) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         )
     }
@@ -398,9 +401,9 @@ private fun DiagnosticsSection(app: KasaneApplication) {
 
     ListItem(
         headlineContent = { Text("Export diagnostics", style = Studio.type.title) },
-        supportingContent = { Text("Logs, crash reports and settings as a zip — personal data is removed",
+        supportingContent = { StudioText("Logs, crash reports and settings as a zip — personal data is removed",
             style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-        leadingContent = { Icon(KasaneIcons.Download, null, tint = Studio.colors.inkSecondary) },
+        leadingContent = { StudioIcon(KasaneIcons.Download, Studio.colors.inkSecondary) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClickLabel = "Export diagnostics") {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -415,9 +418,9 @@ private fun DiagnosticsSection(app: KasaneApplication) {
     if (diag.diagnosticsEnabled && diag.dsnConfigured) {
         ListItem(
             headlineContent = { Text("Send diagnostics", style = Studio.type.title) },
-            supportingContent = { Text("Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
+            supportingContent = { StudioText("Send saved crash reports now" + (diag.lastSendResult?.let { " · $it" } ?: ""),
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-            leadingContent = { Icon(KasaneIcons.Upload, null, tint = Studio.colors.inkSecondary) },
+            leadingContent = { StudioIcon(KasaneIcons.Upload, Studio.colors.inkSecondary) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier.clickable(onClickLabel = "Send diagnostics") {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendPending() }
@@ -425,9 +428,9 @@ private fun DiagnosticsSection(app: KasaneApplication) {
         )
         ListItem(
             headlineContent = { Text("Send logs to GlitchTip", style = Studio.type.title) },
-            supportingContent = { Text("Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
+            supportingContent = { StudioText("Upload recent redacted logs (max 1 per 10 min, 5/day)" + (diag.lastSendResult?.let { " · $it" } ?: ""),
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-            leadingContent = { Icon(KasaneIcons.Upload, null, tint = Studio.colors.inkSecondary) },
+            leadingContent = { StudioIcon(KasaneIcons.Upload, Studio.colors.inkSecondary) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier.clickable(onClickLabel = "Send logs to GlitchTip") {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { app.diagnostics.sendLogs() }
@@ -438,9 +441,9 @@ private fun DiagnosticsSection(app: KasaneApplication) {
     if (cord.kasane.music.BuildConfig.UPDATE_CHANNEL == "nightly") {
         ListItem(
             headlineContent = { Text("Preview bundle contents", style = Studio.type.title) },
-            supportingContent = { Text("See exactly what an exported bundle contains — sensitive data already removed",
+            supportingContent = { StudioText("See exactly what an exported bundle contains — sensitive data already removed",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-            leadingContent = { Icon(KasaneIcons.FileSearch, null, tint = Studio.colors.inkSecondary) },
+            leadingContent = { StudioIcon(KasaneIcons.FileSearch, Studio.colors.inkSecondary) },
             trailingContent = { Icon(KasaneIcons.ChevronRight, null) },
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             modifier = Modifier.clickable(onClickLabel = "Preview bundle contents") { previewOpen = true },
@@ -449,9 +452,9 @@ private fun DiagnosticsSection(app: KasaneApplication) {
 
     ListItem(
         headlineContent = { Text("Delete local diagnostics", style = Studio.type.title) },
-        supportingContent = { Text("Remove every log and crash report stored on this device",
+        supportingContent = { StudioText("Remove every log and crash report stored on this device",
             style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
-        leadingContent = { Icon(KasaneIcons.Delete, null, tint = Studio.colors.inkSecondary) },
+        leadingContent = { StudioIcon(KasaneIcons.Delete, Studio.colors.inkSecondary) },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClickLabel = "Delete local diagnostics") { app.diagnostics.deleteAll() },
     )
@@ -469,7 +472,7 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
         title = { Text("Diagnostics bundle") },
         text = {
             Column(Modifier.height(320.dp).fillMaxWidth()) {
-                Text("Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
+                StudioText("Every file below is cleaned before it is packed — tokens, cookie values and personal paths never leave this device.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()) {
@@ -478,7 +481,7 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
                         ListItem(
                             headlineContent = { Text(f.name, style = Studio.type.body) },
                             supportingContent = {
-                                Text(if (f.sizeBytes >= 0) cord.kasane.music.offline.OfflinePolicy.formatBytes(f.sizeBytes)
+                                StudioText(if (f.sizeBytes >= 0) cord.kasane.music.offline.OfflinePolicy.formatBytes(f.sizeBytes)
                                     else "generated at export", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
                             },
                             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -495,7 +498,7 @@ private fun BundlePreviewDialog(app: KasaneApplication, onDismiss: () -> Unit) {
             onDismissRequest = { entry = null },
             title = { Text(name, style = Studio.type.title) },
             text = {
-                Text(app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
+                StudioText(app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
                     style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
                     modifier = Modifier.height(320.dp).fillMaxWidth().verticalScroll(rememberScrollState()))
             },
@@ -540,13 +543,9 @@ private fun AutomixSettingsRows(app: cord.kasane.music.KasaneApplication) {
     )
     ListItem(
         headlineContent = { Text("Automix", style = Studio.type.title) },
-        supportingContent = { Text(cord.kasane.ui.screens.automixSummary(current), style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
+        supportingContent = { StudioText(cord.kasane.ui.screens.automixSummary(current), style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) },
         trailingContent = {
-            Icon(
-                KasaneIcons.ChevronRight,
-                contentDescription = null,
-                tint = Studio.colors.inkSecondary,
-            )
+            StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
         },
         colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         modifier = Modifier.clickable(onClickLabel = "Automix settings") { open = true },
