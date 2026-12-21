@@ -120,7 +120,7 @@ fun SettingsScreen(
         Row(Modifier.fillMaxSize()) {
             if (wide && group != null) {
                 Column(
-                    Modifier.width(236.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 16.dp),
+                    Modifier.width(268.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(

@@ -76,6 +76,8 @@ scripts/verify.sh kotlin     # cd android && ./gradlew :shared:jvmTest :desktop:
 | `KASANE_GUEST_PLAYBACK_LIVE=1`, `KASANE_GUEST_PLAYBACK_FULL_LIVE=1` | чтение реальных аудио-байтов |
 | `KASANE_ARTWORK_LIVE=1`, `KASANE_LIVE_FIXTURE_DIR=<dir>` | обложки; захват фикстур |
 
+Живое окно `:desktop:run` требует JDK с `libawt_xawt.so`: системный `openjdk-21-jre-headless` Debian его не содержит, и приложение падает с `HeadlessException`. Запускайте с полным JDK (например Temurin 17).
+
 Headless-режимы Compose desktop (сеть, mpv без звука): `./gradlew :desktop:run --args="--smoke"`,
 `--connect-smoke`, `--playback-smoke` (persistence: play → имитация kill → restore-проверка),
 `--render DIR`. Масштаб UI: `--reset-scale` сбрасывает сохранённый масштаб в 100 %,
