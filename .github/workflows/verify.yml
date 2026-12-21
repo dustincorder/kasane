@@ -1,0 +1,74 @@
+name: Verify
+
+# Unit tests of every module. Heavy, so they run here and not on the developer's laptop.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci && npm run build:verifier
+        working-directory: .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          dependency-graph: disabled
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/robolectric
+          key: robolectric-sdk34-35-i7-v1
+      - name: Prepare verified Robolectric SDKs
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/robolectric"
+          mkdir -p "$dir"
+          cd "$dir"
+          fetch() {
+            local jar="android-all-instrumented-$1.jar"
+            local path="org/robolectric/android-all-instrumented/$1/$jar"
+            if ! echo "$2  $jar" | sha256sum --check --status 2>/dev/null; then
+              curl -fsSL --retry 3 -o "$jar" "https://repo.maven.apache.org/maven2/$path" ||
+                curl -fsSL --retry 3 -o "$jar" "https://maven-central.storage-download.googleapis.com/maven2/$path"
+            fi
+            echo "$2  $jar" | sha256sum --check
+          }
+          fetch 14-robolectric-10818077-i7 3fdac2d463f431c6b8d83b9d0ca739e795de75fffedee648c6761bd4bd864701
+          fetch 15-robolectric-12650502-i7 33c2d7cc4186d4605269d5d411fa1818972c5b30a9f70bfbbd3d430b076af52f
+          echo "KASANE_ROBOLECTRIC_DIR=$dir" >> "$GITHUB_ENV"
+      - name: Install Desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg mpv libsecret-1-0 dbus-daemon gnome-keyring
+      - name: Verify clients with a temporary Secret Service
+        run: |
+          dbus-run-session -- bash -eu <<'SCRIPT'
+          export XDG_DATA_HOME="$(mktemp -d "$RUNNER_TEMP/keyring.XXXXXX")"
+          head -c 32 /dev/urandom | base64 | gnome-keyring-daemon --unlock --components=secrets
+          ./gradlew --no-daemon :shared:jvmTest :studio:jvmTest :desktop:test :app:testDebugUnitTest
+          SCRIPT
