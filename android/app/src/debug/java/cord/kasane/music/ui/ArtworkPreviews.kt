@@ -1,6 +1,7 @@
 package cord.kasane.music.ui
 
 import android.graphics.BitmapFactory
+import cord.kasane.music.home.HomeSection
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*

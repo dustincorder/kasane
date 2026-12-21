@@ -1,4 +1,7 @@
 package cord.kasane.music.ui
+
+import cord.kasane.music.home.HomeComposer
+import cord.kasane.music.home.HomeSection
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.KasaneBanner
 import cord.kasane.studio.icons.KasaneIcons
@@ -437,29 +440,10 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         val offlinePack = if (offlineOnly) app.neural.state.collectAsState().value else null
         val offlineProfile = if (offlineOnly) app.profileManager.profile.collectAsState().value else null
-        val homeSections = if (!offlineOnly) remember(homeShelves, chipShelves, selectedChip) {
-            HomeComposer.build(if (selectedChip != null) chipShelves else homeShelves, emptyList(), emptyList(), false)
-        } else androidx.compose.runtime.produceState<List<HomeSection>>(emptyList(), topPlayed, history, recentlySaved,
-            offlinePack?.enabled, offlinePack?.count, offlineProfile, sessionMood, likedIds, localTracks) {
-            value = withContext(Dispatchers.Default) {
-                val collection = (recentlySaved + localTracks).distinctBy { it.id }
-                val nowMs = System.currentTimeMillis()
-                // Signals for the offline recommender: plays/recency from Room stats and history,
-                // addedAt from the saved records' first appearance, likes from the cloud mirror.
-                // Room has no skips column — the signal stays zero until the schema grows one.
-                val lastPlayed = history.groupBy { it.trackId }.mapValues { e -> e.value.maxOf { it.playedAt } }
-                val recSignals = topPlayed.associate { stat ->
-                    stat.trackId to cord.kasane.music.recommend.TrackSignal(stat.trackId, plays = stat.plays,
-                        lastPlayedAt = stat.lastPlayed, liked = stat.trackId in likedIds)
-                }
-                val signals = recSignals + collection.filter { it.id !in recSignals }.associate {
-                    it.id to cord.kasane.music.recommend.TrackSignal(it.id, lastPlayedAt = lastPlayed[it.id] ?: 0L,
-                        liked = it.id in likedIds)
-                }
-                HomeComposer.build(emptyList(), history, collection, true, signals = signals, now = nowMs,
-                    taste = app.profileManager.taste())
-            }
-        }.value
+        val homeSections = remember(homeShelves, chipShelves, selectedChip, offlineOnly, recentlySaved, localTracks) {
+            if (offlineOnly) HomeComposer.build(emptyList(), (recentlySaved + localTracks).distinctBy { it.id }, offlineOnly = true)
+            else HomeComposer.build(if (selectedChip != null) chipShelves else homeShelves)
+        }
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.
         LaunchedEffect(selectedChip, accountState, offlineOnly) {
             val params = selectedChip

@@ -1,4 +1,8 @@
 package cord.kasane.desktop.ui
+
+import cord.kasane.music.home.HomeComposer
+import cord.kasane.music.home.HomeSection
+import cord.kasane.music.home.cardItems
 import cord.kasane.ui.components.kasaneSecondaryButtonColors
 import cord.kasane.ui.components.kasaneSecondaryBorder
 import cord.kasane.ui.components.kasaneSecondaryIconColors
@@ -315,15 +319,16 @@ fun HomeScreen(
 
 /** One Home block, shared by the online feed and the offline view. */
 @Composable
-private fun HomeSectionBlock(section: DesktopHomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
+private fun HomeSectionBlock(section: HomeSection, actions: Actions, currentId: String?, onMore: (String) -> Unit, onShowAllSaved: (() -> Unit)? = null) {
     when (section) {
-        is DesktopHomeSection.Grid -> QuickPicksGridSection(section.title, section.items, actions, currentId, section.more, onMore)
-        is DesktopHomeSection.Cards -> ShelfRow(CatalogShelf(section.title, section.items, section.more), actions, onMore)
-        is DesktopHomeSection.TrackRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
+        is HomeSection.Grid -> QuickPicksGridSection(section.title, section.items, actions, currentId, section.more, onMore)
+        is HomeSection.SongRows -> TrackRowsSection(section.title, section.tracks, actions, currentId, section.more, onMore)
         // Downloads is a playlist: any card queues the whole saved collection in shelf order;
         // the shelf is a capped preview — "Show all" opens the full Downloaded screen.
-        is DesktopHomeSection.SavedOffline -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true, onShowAll = onShowAllSaved)
-        is DesktopHomeSection.OfflineShelf -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true)
+        is HomeSection.OfflineMusic -> TrackShelf(section.title, section.tracks, actions, asPlaylist = true, onShowAll = onShowAllSaved)
+        // Every other card-like section keeps its items and draws as cover cards.
+        is HomeSection.Mixed, is HomeSection.Collections, is HomeSection.Artists, is HomeSection.Videos ->
+            ShelfRow(CatalogShelf(section.title, checkNotNull(section.cardItems), section.more), actions, onMore)
     }
 }
 

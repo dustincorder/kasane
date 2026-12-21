@@ -1,4 +1,6 @@
 package cord.kasane.music.ui
+
+import cord.kasane.music.home.HomeSection
 import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -148,7 +150,7 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             }
             sections.forEach { section ->
-                if (section is HomeSection.OfflinePlaylist) {
+                if (section is HomeSection.OfflineMusic) {
                     val q = offlineFilter.trim()
                     val filtered = if (q.isEmpty()) section.tracks else section.tracks.filter {
                         it.title.contains(q, ignoreCase = true) ||
@@ -230,14 +232,6 @@ fun HomeScreen(
                     when (section) {
                         is HomeSection.Grid -> CoverGrid(section, currentTrackId, actions)
                         is HomeSection.SongRows -> SongRows(section, currentTrackId, actions)
-                        is HomeSection.RecentTracks -> Shelf(section.title) {
-                            items(section.tracks, key = { it.id }) { ArtworkTile(it, 132.dp, currentTrackId == it.id) { actions.playTrack(it) } }
-                        }
-                        is HomeSection.SavedOffline -> Shelf(section.title, "See all", actions.openSaved) {
-                            items(section.tracks, key = { it.id }) { track ->
-                                ArtworkTile(track, 132.dp, currentTrackId == track.id) { actions.playList(section.tracks, section.tracks.indexOf(track)) }
-                            }
-                        }
                         is HomeSection.Mixed -> Shelf(section.title, more = section.more, onMore = { actions.openShelf(section.title, it) }) {
                             items(section.items, key = { "${it.kind}:${it.id}" }) { item ->
                                 val track = item.track()
@@ -254,7 +248,7 @@ fun HomeScreen(
                         is HomeSection.Videos -> Shelf(section.title, more = section.more, onMore = { actions.openShelf(section.title, it) }) {
                             items(section.items, key = { it.id }) { WideCard(it.artwork, it.title, it.subtitle) { actions.open(it) } }
                         }
-                        is HomeSection.OfflinePlaylist -> Unit
+                        is HomeSection.OfflineMusic -> Unit
                     }
                 }
             }
@@ -382,7 +376,7 @@ private fun SongRows(section: HomeSection.SongRows, currentTrackId: String?, act
     val width = LocalConfiguration.current.screenWidthDp.dp
     val state = rememberLazyListState()
     Column {
-        if (section.more != null) SectionHeader(section.title, "See all") { actions.openShelf(section.title, section.more) } else SectionHeader(section.title)
+        section.more?.let { more -> SectionHeader(section.title, "See all") { actions.openShelf(section.title, more) } } ?: SectionHeader(section.title)
         LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(end = 16.dp)) {
             items(section.tracks.chunked(4), key = { column -> column.first().id }) { column ->
                 Column(Modifier.width((width - 40.dp).coerceAtMost(460.dp))) {
