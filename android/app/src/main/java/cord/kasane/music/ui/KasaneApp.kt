@@ -265,7 +265,9 @@ private fun KasaneContent(app: KasaneApplication) {
         val setDetailStack: (List<CatalogItem>) -> Unit = { stack ->
             detailStacks = detailStacks.mapIndexed { i, s -> if (i == selectedTab) stack else s }
         }
-        var homeShelves by remember { mutableStateOf<List<CatalogShelf>>(emptyList()) }
+        val homePager = remember { cord.kasane.music.presentation.ShelfPager({ token -> app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), token) }) }
+        val homePaging by homePager.state.collectAsState()
+        val homeShelves = homePaging.shelves
         var showSettings by remember { mutableStateOf(false) }
         var showProfile by remember { mutableStateOf(false) }
         var showDownloads by remember { mutableStateOf(false) }
@@ -421,15 +423,11 @@ private fun KasaneContent(app: KasaneApplication) {
         var activeHomeScope by remember { mutableStateOf<String?>(null) }
         var homeChips by remember { mutableStateOf<List<cord.kasane.music.model.CatalogChip>>(emptyList()) }
         var selectedChip by remember { mutableStateOf<String?>(null) }
-        var chipShelves by remember { mutableStateOf<List<CatalogShelf>>(emptyList()) }
-        var chipContinuation by remember { mutableStateOf<String?>(null) }
+        val chipPager = remember { cord.kasane.music.presentation.ShelfPager({ token -> app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), token) }) }
+        val chipPaging by chipPager.state.collectAsState()
+        val chipShelves = chipPaging.shelves
         var chipLoading by remember { mutableStateOf(false) }
-        var chipLoadingMore by remember { mutableStateOf(false) }
         var chipError by remember { mutableStateOf<String?>(null) }
-        var homeContinuation by remember { mutableStateOf<String?>(null) }
-        var isHomeLoadingMore by remember { mutableStateOf(false) }
-        val seenHomeTokens = remember { mutableSetOf<String>() }
-        val seenChipTokens = remember { mutableSetOf<String>() }
         // Artist and album links for Now Playing: fetched once per song when playback did not already bring them.
         val currentTrackId = playbackState.currentTrack?.takeIf { !it.isLocal }?.id
         val knownLinks by app.ytProvider.catalog.trackLinks.collectAsState()
@@ -447,22 +445,13 @@ private fun KasaneContent(app: KasaneApplication) {
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.
         LaunchedEffect(selectedChip, accountState, offlineOnly) {
             val params = selectedChip
-            chipShelves = emptyList(); chipContinuation = null; chipError = null; seenChipTokens.clear()
+            chipPager.reset(emptyList(), null); chipError = null
             if (params == null || offlineOnly) { chipLoading = false; return@LaunchedEffect }
             chipLoading = true
             try {
-                val first = app.ytProvider.catalog.homeFiltered(app.accountRepository.session(), params)
-                chipShelves = first.shelves
-                chipContinuation = first.continuation
-                // Eagerly fetch batch 2 when initial mood response has <= 5 shelves so Home feels full immediately.
-                val firstToken = first.continuation
-                if (first.shelves.size <= 5 && firstToken != null && seenChipTokens.add(firstToken)) {
-                    runCatching { app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), firstToken) }
-                        .getOrNull()?.let { second ->
-                            if (second.shelves.isNotEmpty()) chipShelves = chipShelves + second.shelves
-                            chipContinuation = second.continuation?.takeIf { it !in seenChipTokens && second.shelves.isNotEmpty() }
-                        }
-                }
+                chipPager.reset(app.ytProvider.catalog.homeFiltered(app.accountRepository.session(), params))
+                // Eagerly fetch batch 2 when the initial mood response has <= 5 shelves so Home feels full immediately.
+                chipPager.prefetchIfShort()
             }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { chipError = "Couldn't load this mood. Check your connection and try again." }
@@ -471,16 +460,13 @@ private fun KasaneContent(app: KasaneApplication) {
         LaunchedEffect(homeRevision, accountState, catalogScope, offlineOnly) {
             if (activeHomeScope != catalogScope) {
                 activeHomeScope = catalogScope
-                homeShelves = emptyList()
+                homePager.reset(emptyList(), null)
                 homeRecommendations = emptyList()
-                homeContinuation = null
-                seenHomeTokens.clear()
             }
             val saved = app.catalogCache.read(catalogScope, cord.kasane.music.data.CachedCatalogRepository.HOME_KEY)
             if (saved != null) {
-                homeShelves = saved.page.shelves
+                homePager.reset(saved.page.shelves, saved.page.continuation)
                 homeRecommendations = saved.page.tracks
-                homeContinuation = saved.page.continuation
                 if (saved.page.chips.isNotEmpty()) homeChips = saved.page.chips
             }
             // Offline Only: the saved feed and local sections are all Home shows; never touch the network.
@@ -489,75 +475,29 @@ private fun KasaneContent(app: KasaneApplication) {
             val shouldRefresh = homeRevision != handledHomeRevision || isStale
             if (!shouldRefresh) {
                 isHomeLoading = false; homeError = null
-                val cachedToken = homeContinuation
-                if (homeShelves.size <= 5 && cachedToken != null && seenHomeTokens.add(cachedToken)) {
-                    runCatching { app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), cachedToken) }
-                        .getOrNull()?.let { second ->
-                            if (second.shelves.isNotEmpty()) homeShelves = homeShelves + second.shelves
-                            homeContinuation = second.continuation?.takeIf { it !in seenHomeTokens && second.shelves.isNotEmpty() }
-                        }
-                }
+                homePager.prefetchIfShort()
                 return@LaunchedEffect
             }
             isHomeLoading = saved == null
             isHomeRefreshing = saved != null
             homeError = null
-            seenHomeTokens.clear()
             try {
                 val homePage = app.cachedCatalog.home(
                     catalogScope,
                     app.accountRepository.session(),
                     force = homeRevision != handledHomeRevision,
                 ) ?: return@LaunchedEffect
-                homeShelves = homePage.shelves
+                homePager.reset(homePage)
                 homeRecommendations = homePage.tracks
-                homeContinuation = homePage.continuation
                 if (homePage.chips.isNotEmpty()) homeChips = homePage.chips
-                val firstToken = homePage.continuation
-                if (homePage.shelves.size <= 5 && firstToken != null && seenHomeTokens.add(firstToken)) {
-                    runCatching { app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), firstToken) }
-                        .getOrNull()?.let { second ->
-                            if (second.shelves.isNotEmpty()) homeShelves = homeShelves + second.shelves
-                            homeContinuation = second.continuation?.takeIf { it !in seenHomeTokens && second.shelves.isNotEmpty() }
-                        }
-                }
+                homePager.prefetchIfShort()
             } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
                 homeError = "Recommendations unavailable. Check your connection and try again."
             } finally { isHomeLoading = false; isHomeRefreshing = false; handledHomeRevision = homeRevision }
         }
         val loadMoreHome: () -> Unit = {
-            if (!offlineOnly) {
-                if (selectedChip != null) {
-                    val token = chipContinuation
-                    if (token != null && !chipLoadingMore && seenChipTokens.size < 10 && seenChipTokens.add(token)) {
-                        chipLoadingMore = true
-                        scope.launch {
-                            try {
-                                val more = app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), token)
-                                if (more.shelves.isNotEmpty()) chipShelves = chipShelves + more.shelves
-                                chipContinuation = more.continuation?.takeIf { it !in seenChipTokens && more.shelves.isNotEmpty() }
-                            } catch (e: CancellationException) { throw e
-                            } catch (_: Exception) { chipContinuation = null
-                            } finally { chipLoadingMore = false }
-                        }
-                    }
-                } else {
-                    val token = homeContinuation
-                    if (token != null && !isHomeLoadingMore && seenHomeTokens.size < 10 && seenHomeTokens.add(token)) {
-                        isHomeLoadingMore = true
-                        scope.launch {
-                            try {
-                                val more = app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), token)
-                                if (more.shelves.isNotEmpty()) homeShelves = homeShelves + more.shelves
-                                homeContinuation = more.continuation?.takeIf { it !in seenHomeTokens && more.shelves.isNotEmpty() }
-                            } catch (e: CancellationException) { throw e
-                            } catch (_: Exception) { homeContinuation = null
-                            } finally { isHomeLoadingMore = false }
-                        }
-                    }
-                }
-            }
+            if (!offlineOnly) scope.launch { (if (selectedChip != null) chipPager else homePager).loadMore() }
         }
         if (showLoginDialog) {
             LaunchedEffect(Unit) { app.accountRepository.signInWindowOpen() }
@@ -933,8 +873,8 @@ private fun KasaneContent(app: KasaneApplication) {
                         sessionMood = sessionMood,
                         onOpenMood = { showMoodSheet = true },
                         onResetMood = app.profileManager::resetMoodToAuto,
-                        hasMore = !offlineOnly && (if (selectedChip != null) chipContinuation != null else homeContinuation != null),
-                        loadingMore = if (selectedChip != null) chipLoadingMore else isHomeLoadingMore,
+                        hasMore = !offlineOnly && (if (selectedChip != null) chipPaging.next != null else homePaging.next != null),
+                        loadingMore = if (selectedChip != null) chipPaging.loadingMore else homePaging.loadingMore,
                         onLoadMore = loadMoreHome)
                     1 -> if (offlineOnly) OfflineSearchScreen(app.database.trackDao(), playbackState.currentTrack?.id) { routePlayTrack(it) }
                     else CatalogSearchScreen(

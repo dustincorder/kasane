@@ -204,40 +204,15 @@ fun HomeScreen(
         return
     }
     LoadContent(l, retry) { page ->
-        var extraShelves by remember(page) { mutableStateOf<List<CatalogShelf>>(emptyList()) }
-        var nextContinuation by remember(page) { mutableStateOf(page.continuation) }
-        var loadingMore by remember(page) { mutableStateOf(false) }
-        val seenTokens = remember(page) { mutableSetOf<String>() }
-        var pagesFetched by remember(page) { mutableIntStateOf(0) }
-        val listState = rememberLazyListState()
-
-        suspend fun loadNextBatch() {
-            val token = nextContinuation ?: return
-            if (loadingMore || pagesFetched >= 10 || !seenTokens.add(token)) return
-            loadingMore = true
-            try {
-                val morePage = app.catalog.homeContinuation(app.account.session(), token)
-                if (morePage.shelves.isNotEmpty()) {
-                    extraShelves = extraShelves + morePage.shelves
-                }
-                pagesFetched++
-                nextContinuation = morePage.continuation?.takeIf { it !in seenTokens && morePage.shelves.isNotEmpty() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                nextContinuation = null
-            } finally {
-                loadingMore = false
-            }
+        val pager = remember(page) {
+            cord.kasane.music.presentation.ShelfPager({ token -> app.catalog.homeContinuation(app.account.session(), token) }).also { it.reset(page) }
         }
+        val paging by pager.state.collectAsState()
+        val listState = rememberLazyListState()
 
         // YouTube Music's initial FEmusic_home response only carries ~3 shelves + a continuation token.
         // Prefetch the second batch immediately so Home feels rich on arrival, then continue on scroll.
-        LaunchedEffect(page) {
-            if (page.shelves.size <= 5 && page.continuation != null) {
-                loadNextBatch()
-            }
-        }
+        LaunchedEffect(pager) { pager.prefetchIfShort() }
 
         val nearBottom by remember {
             derivedStateOf {
@@ -247,13 +222,11 @@ fun HomeScreen(
                 total > 0 && lastVisible >= total - 3
             }
         }
-        LaunchedEffect(nearBottom, nextContinuation, extraShelves.size) {
-            if (nearBottom && nextContinuation != null && !loadingMore) {
-                loadNextBatch()
-            }
+        LaunchedEffect(nearBottom, paging.next, paging.shelves.size) {
+            if (nearBottom && paging.next != null && !paging.loadingMore) pager.loadMore()
         }
 
-        val allRemoteShelves = remember(page.shelves, extraShelves) { page.shelves + extraShelves }
+        val allRemoteShelves = paging.shelves
         val sections = remember(allRemoteShelves) { HomeComposer.build(allRemoteShelves) }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 28.dp)) {
             item {
@@ -295,7 +268,7 @@ fun HomeScreen(
             sections.forEach { section ->
                 item(key = section.key) { HomeSectionBlock(section, actions, currentId, onMore, onShowAllSaved) }
             }
-            if (loadingMore) {
+            if (paging.loadingMore) {
                 item(key = "home-loading-more") {
                     Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
