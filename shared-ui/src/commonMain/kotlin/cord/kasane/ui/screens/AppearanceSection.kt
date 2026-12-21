@@ -29,13 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.SegmentedButton
-import cord.kasane.studio.compat.SegmentedButtonDefaults
-import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
-import cord.kasane.studio.compat.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf

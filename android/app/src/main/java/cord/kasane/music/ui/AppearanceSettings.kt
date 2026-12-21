@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import cord.kasane.studio.theme.Studio
 
 import android.os.Build
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview

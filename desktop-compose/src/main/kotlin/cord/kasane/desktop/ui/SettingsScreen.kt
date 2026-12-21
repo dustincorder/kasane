@@ -49,17 +49,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.AlertDialog
-import cord.kasane.studio.compat.ButtonDefaults
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.ListItem
 import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

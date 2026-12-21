@@ -56,14 +56,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.onPointerEvent
 import kotlinx.coroutines.launch
-import cord.kasane.studio.compat.DropdownMenu
-import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledIconButton
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.MenuDefaults
-import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf

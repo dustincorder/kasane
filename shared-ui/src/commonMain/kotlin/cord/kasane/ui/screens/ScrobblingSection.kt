@@ -1,5 +1,7 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioSegmented
+
 import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioButton
@@ -18,12 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.OutlinedTextField
-import cord.kasane.studio.compat.SegmentedButton
-import cord.kasane.studio.compat.SegmentedButtonDefaults
-import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,22 +62,15 @@ fun ScrobblingSection(
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ScrobbleService.entries.forEachIndexed { i, service ->
-                SegmentedButton(
-                    selected = config.service == service,
-                    onClick = { onSelectService(service) },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = ScrobbleService.entries.size),
-                ) {
-                    Text(when (service) {
-                        ScrobbleService.OFF -> "Off"
-                        ScrobbleService.LASTFM -> "Last.fm"
-                        ScrobbleService.LISTENBRAINZ -> "ListenBrainz"
-                        ScrobbleService.CUSTOM -> "Custom"
-                    }, style = Studio.type.label)
-                }
-            }
-        }
+        StudioSegmented(
+            ScrobbleService.entries.map { service -> when (service) {
+                ScrobbleService.OFF -> "Off"
+                ScrobbleService.LASTFM -> "Last.fm"
+                ScrobbleService.LISTENBRAINZ -> "ListenBrainz"
+                ScrobbleService.CUSTOM -> "Custom"
+            } },
+            ScrobbleService.entries.indexOf(config.service), { onSelectService(ScrobbleService.entries[it]) }, Modifier.fillMaxWidth(),
+        )
 
         when (config.service) {
             ScrobbleService.OFF -> StudioText("Plays are not reported anywhere.",
@@ -132,14 +121,8 @@ fun ScrobblingSection(
                 StudioText("Self-hosted server: ListenBrainz-compatible covers Maloja and other LB-API servers; Last.fm-compatible uses your Last.fm credentials above against the custom host; webhook POSTs a simple JSON document per event.",
                     style = Studio.type.small, color = Studio.colors.inkSecondary)
                 StudioTextField(url, { url = it }, "Server URL (https://host or https://host/apis/listenbrainz)", modifier = Modifier.fillMaxWidth(), singleLine = true)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("listenbrainz" to "ListenBrainz API", "lastfm" to "Last.fm API", "webhook" to "Webhook").forEachIndexed { i, (key, label) ->
-                        SegmentedButton(selected = type == key, onClick = { type = key },
-                            shape = SegmentedButtonDefaults.itemShape(index = i, count = 3)) {
-                            Text(label, style = Studio.type.tiny)
-                        }
-                    }
-                }
+                val kinds = listOf("listenbrainz" to "ListenBrainz API", "lastfm" to "Last.fm API", "webhook" to "Webhook")
+                StudioSegmented(kinds.map { it.second }, kinds.indexOfFirst { it.first == type }.coerceAtLeast(0), { type = kinds[it].first }, Modifier.fillMaxWidth())
                 StudioTextField(token, { token = it }, if (type == "webhook") "Bearer token (optional)" else "API token / key", modifier = Modifier.fillMaxWidth(), singleLine = true, password = true)
                 StudioButton("Save", { onSaveCustom(url.trim(), type, token.trim()) }, kind = StudioButtonKind.Paper, enabled = url.isNotBlank())
                 if (config.customReady) StudioText("Custom endpoint saved — scrobbles go out after half the track or 4 minutes.",

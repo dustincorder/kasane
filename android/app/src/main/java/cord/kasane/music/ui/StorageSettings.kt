@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioSegmented
+
 import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioRow
@@ -88,10 +90,7 @@ fun StorageContent(
         SettingsSwitchRow("Cache streamed songs", "Replay recent songs without the network", cacheOn, onChange = onCacheOn)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Cache location", style = Studio.type.title)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(location == StorageLocation.INTERNAL, { onLocation(StorageLocation.INTERNAL) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Internal") }
-                SegmentedButton(location == StorageLocation.EXTERNAL, { onLocation(StorageLocation.EXTERNAL) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("External app storage") }
-            }
+            StudioSegmented(listOf("Internal", "External app storage"), listOf(location == StorageLocation.INTERNAL, location == StorageLocation.EXTERNAL).indexOfFirst { it }.coerceAtLeast(0), { i -> listOf<() -> Unit>({ onLocation(StorageLocation.INTERNAL) }, { onLocation(StorageLocation.EXTERNAL) })[i]() }, modifier = Modifier.fillMaxWidth())
             if (!locationApplied) StudioText("Applies the next time Kasane starts.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
         }
     }
@@ -104,10 +103,7 @@ fun StorageContent(
                 if (wifiOnly) "Downloads wait for Wi-Fi" else "Downloads can use mobile data and Wi-Fi",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(wifiOnly, { onWifiOnly(true) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("Wi-Fi only") }
-                SegmentedButton(!wifiOnly, { onWifiOnly(false) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("Wi-Fi & mobile") }
-            }
+            StudioSegmented(listOf("Wi-Fi only", "Wi-Fi & mobile"), listOf(wifiOnly, !wifiOnly).indexOfFirst { it }.coerceAtLeast(0), { i -> listOf<() -> Unit>({ onWifiOnly(true) }, { onWifiOnly(false) })[i]() }, modifier = Modifier.fillMaxWidth())
         }
         StudioButton(if (help) "Hide details" else "How offline music works", { help = !help }, modifier = Modifier.padding(horizontal = 12.dp), kind = StudioButtonKind.Quiet)
         AnimatedVisibility(help) {

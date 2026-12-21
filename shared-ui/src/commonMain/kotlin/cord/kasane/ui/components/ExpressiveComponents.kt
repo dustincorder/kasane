@@ -27,12 +27,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import cord.kasane.studio.compat.Button
 import cord.kasane.studio.compat.ButtonDefaults
-import cord.kasane.studio.compat.CircularProgressIndicator
 import cord.kasane.studio.compat.FilledIconButton
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.FilledTonalIconButton
 import cord.kasane.studio.compat.IconButtonDefaults
-import cord.kasane.studio.compat.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember

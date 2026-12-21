@@ -42,13 +42,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.FilterChip
-import cord.kasane.studio.compat.FilledTonalIconButton
-import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.OutlinedTextField
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

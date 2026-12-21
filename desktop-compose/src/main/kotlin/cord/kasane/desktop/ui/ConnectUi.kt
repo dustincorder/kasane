@@ -31,17 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import cord.kasane.studio.compat.AlertDialog
-import cord.kasane.studio.compat.Button
 import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.OutlinedTextField
-import cord.kasane.studio.compat.Slider
-import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

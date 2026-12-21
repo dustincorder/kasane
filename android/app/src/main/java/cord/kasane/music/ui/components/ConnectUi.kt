@@ -32,11 +32,8 @@ import cord.kasane.studio.compat.TopAppBarDefaults
 import androidx.compose.foundation.layout.Box
 import cord.kasane.studio.compat.DropdownMenu
 import cord.kasane.studio.compat.DropdownMenuItem
-import cord.kasane.studio.compat.IconButton
 import cord.kasane.studio.compat.ListItemDefaults
 import cord.kasane.studio.compat.Slider
-import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Switch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -54,13 +51,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.AlertDialog
-import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.HorizontalDivider
 import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.ModalBottomSheet
-import cord.kasane.studio.compat.OutlinedTextField
 import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState

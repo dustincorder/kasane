@@ -33,13 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import cord.kasane.studio.compat.AlertDialog
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.OutlinedTextField
-import cord.kasane.studio.compat.Surface
 import cord.kasane.studio.compat.Switch
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

@@ -9,9 +9,6 @@ import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import cord.kasane.studio.compat.ModalBottomSheet
-import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview

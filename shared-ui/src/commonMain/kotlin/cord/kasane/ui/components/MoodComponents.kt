@@ -36,9 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment

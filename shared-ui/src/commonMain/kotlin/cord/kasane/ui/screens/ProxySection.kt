@@ -1,5 +1,7 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.StudioSegmented
+
 import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioProgressBar
@@ -23,14 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.FilterChip
-import cord.kasane.studio.compat.LinearProgressIndicator
-import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.OutlinedTextField
-import cord.kasane.studio.compat.SegmentedButton
-import cord.kasane.studio.compat.SegmentedButtonDefaults
-import cord.kasane.studio.compat.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -125,202 +119,33 @@ fun ProxySection(
             color = Studio.colors.inkSecondary,
         )
 
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ProxyMode.entries.forEachIndexed { idx, entry ->
-                SegmentedButton(
-                    selected = mode == entry,
-                    onClick = {
-                        mode = entry
-                        status = null
-                        if (entry == ProxyMode.DIRECT) {
-                            onSave(draftConfig().copy(mode = ProxyMode.DIRECT))
-                        }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = ProxyMode.entries.size),
-                ) {
-                    Text(
-                        when (entry) {
-                            ProxyMode.DIRECT -> "Direct"
-                            ProxyMode.HTTP -> "HTTP"
-                            ProxyMode.SOCKS5 -> "SOCKS5"
-                            ProxyMode.SING_BOX -> "sing-box"
-                        }
-                    )
-                }
-            }
-        }
-
-        if (mode == ProxyMode.HTTP || mode == ProxyMode.SOCKS5) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = mode == ProxyMode.SOCKS5 && host == "127.0.0.1" && portText == "10808",
-                    onClick = {
-                        mode = ProxyMode.SOCKS5
-                        host = "127.0.0.1"
-                        portText = "10808"
-                        status = null
-                    },
-                    label = { Text("Xray / v2rayNG (10808)") },
-                )
-                FilterChip(
-                    selected = mode == ProxyMode.HTTP && host == "127.0.0.1" && portText == "7890",
-                    onClick = {
-                        mode = ProxyMode.HTTP
-                        host = "127.0.0.1"
-                        portText = "7890"
-                        status = null
-                    },
-                    label = { Text("Mihomo / Clash (7890)") },
-                )
-                FilterChip(
-                    selected = mode == ProxyMode.SOCKS5 && host == "127.0.0.1" && portText == "2080",
-                    onClick = {
-                        mode = ProxyMode.SOCKS5
-                        host = "127.0.0.1"
-                        portText = "2080"
-                        status = null
-                    },
-                    label = { Text("sing-box (2080)") },
-                )
-                FilterChip(
-                    selected = mode == ProxyMode.SOCKS5 && host == "127.0.0.1" && portText == "1080",
-                    onClick = {
-                        mode = ProxyMode.SOCKS5
-                        host = "127.0.0.1"
-                        portText = "1080"
-                        status = null
-                    },
-                    label = { Text("qWDTT / TURN (1080)") },
-                )
-            }
-
-            StudioTextField(uriPaste, { raw ->
-                    uriPaste = raw
-                    ProxyConfig.parseProxyUri(raw, proxyScope, bypassHosts)?.let { parsed ->
-                        mode = parsed.mode
-                        host = parsed.host
-                        portText = parsed.port.toString()
-                        username = parsed.username
-                        password = parsed.password
-                        status = "Parsed ${parsed.mode.key}://${parsed.host}:${parsed.port}."
-                    }
-                }, "Quick paste (optional)", modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = "socks5://user:pass@127.0.0.1:10808")
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioTextField(host, { host = it; status = null }, "Host", modifier = Modifier.weight(2f), singleLine = true, placeholder = "127.0.0.1")
-                StudioTextField(portText, { portText = it.filter(Char::isDigit).take(5); status = null }, "Port", modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            }
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioTextField(username, { username = it; status = null }, "Username (optional)", modifier = Modifier.weight(1f), singleLine = true)
-                StudioTextField(password, { password = it; status = null }, "Password (optional)", modifier = Modifier.weight(1f), singleLine = true, password = true)
-            }
-        } else if (mode == ProxyMode.SING_BOX) {
-            val shape = StudioShapes.round12
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(Studio.colors.raised)
-                    .kasaneBorder(shape)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val headline = when {
-                    sbState.busy && sbState.progress != null -> "Downloading sing-box v${sbState.version ?: ""}..."
-                    sbState.busy -> "Starting sing-box..."
-                    sbState.running -> "Running on 127.0.0.1:${sbState.activePort ?: singBoxPortText}"
-                    sbState.installed -> "Core installed${sbState.version?.let { " (v$it)" } ?: ""}"
-                    sbState.supported -> "Core not installed (v${sbState.version ?: "1.14.9"})"
-                    else -> "Core unavailable on this build"
-                }
-                Text(headline, style = Studio.type.title)
-
-                sbState.outboundSummary?.let { summary ->
-                    StudioText(summary, style = Studio.type.small, color = Studio.colors.inkSecondary)
-                }
-                sbState.error?.let { err ->
-                    StudioText(err, style = Studio.type.small, color = Studio.colors.error)
-                }
-                sbState.unsupportedReason?.takeIf { !sbState.installed && !sbState.supported }?.let { reason ->
-                    StudioText(reason, style = Studio.type.small, color = Studio.colors.inkSecondary)
-                }
-
-                if (sbState.busy && sbState.progress != null) {
-                    StudioProgressBar((sbState.progress ?: 0f).coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
-                }
-
-                if (singBox != null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (!sbState.installed && sbState.supported && !sbState.bundled) {
-                            StudioButton("Download sing-box (v${sbState.version ?: "1.14.9"})", singBox::install, kind = StudioButtonKind.Paper, enabled = !sbState.busy)
-                        }
-                        if (sbState.running) {
-                            StudioButton("Restart", singBox::restart, kind = StudioButtonKind.Quiet, enabled = !sbState.busy)
-                            StudioButton("Stop", singBox::stop, kind = StudioButtonKind.Quiet, enabled = !sbState.busy)
-                        }
-                        if (sbState.installed && !sbState.bundled) {
-                            StudioButton("Remove core", singBox::removeCore, kind = StudioButtonKind.Quiet, enabled = !sbState.busy)
-                        }
-                    }
-                }
-            }
-
-            val preview = remember(singBoxProfile, singBoxPortText, proxyScope, bypassHosts) {
-                if (singBoxProfile.isBlank()) null
-                else SingBoxConfigBuilder.buildConfig(
-                    profile = singBoxProfile,
-                    localPort = singBoxPortText.toIntOrNull() ?: 20808,
-                    scope = proxyScope,
-                    bypassHosts = bypassHosts,
-                )
-            }
-
-            OutlinedTextField(
-                value = singBoxProfile,
-                onValueChange = { singBoxProfile = it; status = null },
-                label = { Text("Share URI or sing-box JSON") },
-                placeholder = { Text("vless://... | hy2://... | tuic://... | trojan://... | ss://... | anytls://... | { ... }") },
-                textStyle = Studio.type.small.copy(fontFamily = FontFamily.Monospace),
-                minLines = 3,
-                maxLines = 6,
-                supportingText = {
-                    when (preview) {
-                        is SingBoxBuildResult.Success -> Text(preview.outboundSummary)
-                        is SingBoxBuildResult.Error -> StudioText(preview.message, color = Studio.colors.error)
-                        null -> Text("Supports VLESS (Reality/WS/gRPC), Hysteria2, TUIC, Trojan, Shadowsocks, VMess, AnyTLS, or JSON.")
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioTextField(singBoxPortText, { singBoxPortText = it.filter(Char::isDigit).take(5); status = null }, "Local SOCKS5 port", modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                if (showCustomBinaryPath) {
-                    StudioTextField(singBoxBinary, { singBoxBinary = it; status = null }, "Custom binary path (optional)", modifier = Modifier.weight(2f), singleLine = true, placeholder = "/usr/bin/sing-box")
-                }
-            }
-        }
+        StudioSegmented(
+            ProxyMode.entries.map { entry -> when (entry) {
+                ProxyMode.DIRECT -> "Direct"
+                ProxyMode.HTTP -> "HTTP"
+                ProxyMode.SOCKS5 -> "SOCKS5"
+                ProxyMode.SING_BOX -> "sing-box"
+            } },
+            ProxyMode.entries.indexOf(mode),
+            { idx ->
+                val entry = ProxyMode.entries[idx]
+                mode = entry
+                status = null
+                if (entry == ProxyMode.DIRECT) onSave(draftConfig().copy(mode = ProxyMode.DIRECT))
+            },
+            Modifier.fillMaxWidth(),
+        )
 
         if (mode != ProxyMode.DIRECT) {
             Text("Routing scope", style = Studio.type.label)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ProxyScope.entries.forEachIndexed { idx, entry ->
-                    SegmentedButton(
-                        selected = proxyScope == entry,
-                        onClick = { proxyScope = entry; status = null },
-                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = ProxyScope.entries.size),
-                    ) {
-                        Text(
-                            when (entry) {
-                                ProxyScope.ALL -> "All"
-                                ProxyScope.YOUTUBE_ONLY -> "YouTube"
-                                ProxyScope.API_ONLY -> "API only"
-                            }
-                        )
-                    }
-                }
-            }
+            StudioSegmented(
+                ProxyScope.entries.map { entry -> when (entry) {
+                    ProxyScope.ALL -> "All"
+                    ProxyScope.YOUTUBE_ONLY -> "YouTube"
+                    ProxyScope.API_ONLY -> "API only"
+                } },
+                ProxyScope.entries.indexOf(proxyScope), { proxyScope = ProxyScope.entries[it]; status = null }, Modifier.fillMaxWidth(),
+            )
             StudioText(
                 when (proxyScope) {
                     ProxyScope.ALL -> "Proxies catalog, playback streams, artwork, lyrics and updates."

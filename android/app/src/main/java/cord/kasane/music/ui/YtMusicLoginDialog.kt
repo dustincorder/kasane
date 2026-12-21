@@ -9,7 +9,6 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -43,13 +42,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.ButtonDefaults
-import cord.kasane.studio.compat.CircularProgressIndicator
-import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.LinearProgressIndicator
 import cord.kasane.studio.compat.RadioButton
 import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect

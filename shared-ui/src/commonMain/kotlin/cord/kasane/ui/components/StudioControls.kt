@@ -30,9 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.HorizontalDivider
-import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.TextButton
 import cord.kasane.studio.compat.ButtonColors
 import cord.kasane.studio.compat.ButtonDefaults
 import cord.kasane.studio.compat.IconButtonColors
