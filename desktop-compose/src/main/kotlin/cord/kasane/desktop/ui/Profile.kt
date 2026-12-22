@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioMenuEntry
+
+import cord.kasane.studio.components.StudioMenu
+
 import cord.kasane.studio.components.StudioRow
 
 import cord.kasane.studio.compat.Text
@@ -30,7 +34,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,10 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.DropdownMenu
-import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.IconButton
-import cord.kasane.studio.compat.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,30 +74,7 @@ internal fun AccountAvatar(state: AccountState, size: Dp, selected: Boolean = fa
     SharedAccountAvatar(avatarUrl = avatar, size = size, selected = selected)
 }
 
-@Composable
-private fun ProfileMenuItem(label: String, icon: ImageVector, onClick: () -> Unit) {
-    val colors = Studio.colors
-    DropdownMenuItem(
-        text = { Text(label, style = Studio.type.body) },
-        leadingIcon = {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
-            }
-        },
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-        colors = MenuDefaults.itemColors(
-            textColor = colors.inkPrimary,
-            leadingIconColor = colors.inkSecondary,
-        ),
-        onClick = onClick,
-    )
-}
-
-/**
- * Rail header avatar with a Material 3 profile menu.
- * Header avatar center (10 + 16 = 26dp) and label edge (10 + 32 + 8 = 50dp) align with
- * DropdownMenuItem icon centers (14 + 12 = 26dp) and labels (14 + 24 + 12 = 50dp).
- */
+/** Account avatar and shortcuts to personal sections. */
 @Composable
 fun ProfileMenu(
     app: DesktopApp,
@@ -121,51 +98,49 @@ fun ProfileMenu(
         ) {
             AccountAvatar(state, 32.dp, selected = selected)
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { open = false },
-            shape = StudioShapes.round12,
-            containerColor = Studio.colors.control,
-            tonalElevation = 3.dp,
+        if (expanded) StudioMenu(
+            entries = buildList {
+                add(StudioMenuEntry("Account", onAccount, icon = KasaneIcons.AccountCircle))
+                add(StudioMenuEntry("History", onHistory, icon = KasaneIcons.History))
+                add(StudioMenuEntry("Downloads", onDownloads, icon = KasaneIcons.Download))
+                if (app.connect != null) add(StudioMenuEntry("Kasane Connect", onConnect, icon = KasaneIcons.Devices))
+                add(StudioMenuEntry("Settings", onSettings, icon = KasaneIcons.Settings))
+            },
+            onDismiss = { open = false },
             modifier = Modifier.width(252.dp),
-        ) {
-            val signedIn = state as? AccountState.SignedIn
-            val name = signedIn?.identity?.name
-                ?: if (app.account.session() != null) "Account" else "Guest"
-            val subtitle = if (signedIn != null) "YouTube Music" else "Not signed in"
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { open = false; onAccount() }
-                    .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AccountAvatar(state, 32.dp)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        name,
-                        style = Studio.type.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    StudioText(
-                        subtitle,
-                        style = Studio.type.small,
-                        color = Studio.colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            header = {
+                val signedIn = state as? AccountState.SignedIn
+                val name = signedIn?.identity?.name
+                    ?: if (app.account.session() != null) "Account" else "Guest"
+                val subtitle = if (signedIn != null) "YouTube Music" else "Not signed in"
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { open = false; onAccount() }
+                        .padding(start = 10.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AccountAvatar(state, 32.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        StudioText(
+                            name,
+                            style = Studio.type.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        StudioText(
+                            subtitle,
+                            style = Studio.type.small,
+                            color = Studio.colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
-            StudioDivider(Modifier.padding(vertical = 4.dp))
-            ProfileMenuItem("Account", KasaneIcons.AccountCircle) { open = false; onAccount() }
-            ProfileMenuItem("History", KasaneIcons.History) { open = false; onHistory() }
-            ProfileMenuItem("Downloads", KasaneIcons.Download) { open = false; onDownloads() }
-            if (app.connect != null) ProfileMenuItem("Kasane Connect", KasaneIcons.Devices) { open = false; onConnect() }
-            StudioDivider(Modifier.padding(vertical = 4.dp))
-            ProfileMenuItem("Settings", KasaneIcons.Settings) { open = false; onSettings() }
-        }
+                StudioDivider(Modifier.padding(vertical = 4.dp))
+            },
+        )
     }
 }
 

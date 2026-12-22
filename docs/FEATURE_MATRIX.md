@@ -29,6 +29,13 @@ reuse fixed FFT coefficients for DSP and Discogs-EffNet. See [analysis performan
 `U/` = `shared-ui/src/commonMain/kotlin/cord/kasane/ui/`, `C/` = `desktop-compose/src/main/kotlin/cord/kasane/desktop/`,
 `T/` = `src-tauri/src/`, `R/` = `crates/`.
 
+## Studio navigation
+
+| Surface | Android | Desktop |
+|---|---|---|
+| Track and device action menus | Studio menu with touch targets | Studio menus and the anchored device picker |
+| Back from Connect settings | Returns to the calling overlay and restores the active Settings topic. Device verification pending. | Connect settings are shown inside the Devices topic. |
+
 ## Каталог и поиск
 
 | Функция | Android | Tauri | Compose desktop | Различия и проблемы | Проверка | Перенос |

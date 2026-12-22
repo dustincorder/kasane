@@ -13,6 +13,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
 import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioTopBar
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
@@ -79,10 +80,7 @@ internal fun SettingsTopic.icon(): ImageVector = when (this) {
 @Composable
 internal fun SettingsSubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopAppBar(
-            title = { Text(title) },
-            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground))
+        StudioTopBar(title, onBack = onBack)
         Column(
             Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
             content = content,
@@ -103,7 +101,7 @@ fun SettingsScreen(
     onManageSaved: () -> Unit,
     onOpenConnect: () -> Unit = {},
 ) {
-    var destination by remember { mutableStateOf<SettingsDestination?>(null) }
+    var destination by rememberSaveable { mutableStateOf<SettingsDestination?>(null) }
     // A submenu is a navigation level: system back returns to the settings root, not out of Settings.
     androidx.activity.compose.BackHandler(enabled = destination != null) { destination = null }
     val scope = rememberCoroutineScope()
@@ -301,10 +299,7 @@ fun SettingsScreen(
 internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, storageSummary: String,
     onBack: () -> Unit, onOpen: (SettingsDestination) -> Unit) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopAppBar(
-            title = { Text("Settings") },
-            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground))
+        StudioTopBar("Settings", onBack = onBack)
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             var query by rememberSaveable { mutableStateOf("") }
             cord.kasane.studio.components.StudioSearchField(query, { query = it }, "Search settings", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), clearLabel = "Clear search")

@@ -1,5 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioMenuEntry
+
+import cord.kasane.studio.components.StudioMenu
+
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioIconButton
 
@@ -31,8 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.DropdownMenu
-import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -155,24 +157,12 @@ fun TrackListItem(
         }
         if (menu.isNotEmpty()) Box {
             StudioIconButton(KasaneIcons.MoreVert, "More options for ${track.title}", { menuOpen = true }, tint = colors.inkSecondary)
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                shape = StudioShapes.round12,
-                containerColor = colors.control,
-                border = BorderStroke(1.dp, colors.line),
-            ) {
-                menu.forEach { e ->
-                    DropdownMenuItem(
-                        text = { Text(e.label, style = Studio.type.body) },
-                        leadingIcon = e.icon?.let { icon ->
-                            { StudioIcon(icon, colors.inkSecondary, modifier = Modifier.size(20.dp)) }
-                        },
-                        enabled = e.enabled,
-                        onClick = { menuOpen = false; e.action() },
-                    )
-                }
-            }
+            if (menuOpen) StudioMenu(
+                entries = menu.map { entry ->
+                    StudioMenuEntry(entry.label, entry.action, enabled = entry.enabled, icon = entry.icon)
+                },
+                onDismiss = { menuOpen = false },
+            )
         }
         trailing?.invoke()
     }

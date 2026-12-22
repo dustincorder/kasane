@@ -16,6 +16,10 @@ panel, persisted, animated). Presenters for the individual screens are written t
 `UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Evidence base: the redesign survey (screens, states, UI-to-logic bindings,
 rewrite boundaries) and the approved prototypes (`design/studio-2.0/README.md`).
 
+Android secondary screens use Studio top bars. Track and device action menus and the Desktop account and sort menus use
+Studio overlays. Android's account-related overlays use the shared Back stack. Remaining compatibility callers and
+visual verification are tracked by the stages below.
+
 Goals, in priority order: (1) no loss of functionality or platform parity, (2) UI and business logic separated by explicit
 contracts, (3) every screen migrated in small, shippable, reversible steps, (4) Material 3 removed completely, (5) Android
 phone/tablet, Desktop and Android TV delivered as separate, verifiable stages.

@@ -1742,6 +1742,11 @@ None of these were verified with a signed-in account or a second Connect device.
 - **Cause**: `KasaneApp.kt` renders `showConnectSettings` before `showSettings`, while `PredictiveBackHandler` clears
   `showSettings` first; the Settings sub-screen lives in `remember` inside `SettingsScreen` and is lost.
 
+- **Fix pending device verification.** The header arrow and system Back pop the same Android overlay stack, and Settings
+  retains its open topic while Connect is visible. Verify through Settings → Devices → Kasane Connect with system Back,
+  then repeat with the header arrow. Both paths should return to Devices.
+
+
 ## KI-128 — Desktop: the JVM crashes (SIGSEGV in libc) when `SecretServiceStore` is created, intermittently
 
 - **Confirmation**: LIVE on the developer machine (Debian 13, Temurin 17): five of nine `:desktop:test` runs after a reboot died

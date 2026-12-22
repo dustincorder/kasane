@@ -3,6 +3,7 @@ package cord.kasane.studio
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -47,6 +48,20 @@ class StudioSidebarMenuTest {
         rule.mainClock.advanceTimeBy(700)
         rule.onNodeWithText("Home").assertExists()
         rule.onNodeWithText("Ctrl 1").assertExists()
+    }
+
+    @Test fun menuShowsItsHeaderAndDisablesUnavailableActions() {
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Touch) {
+                StudioMenu(
+                    entries = listOf(StudioMenuEntry("Remove", {}, enabled = false, icon = KasaneIcons.History)),
+                    onDismiss = {},
+                    header = { cord.kasane.studio.components.StudioText("Saved music") },
+                )
+            }
+        }
+        rule.onNodeWithText("Saved music").assertExists()
+        rule.onNodeWithText("Remove").assertIsNotEnabled()
     }
 
     @Test fun menuRunsTheChosenEntryAndDismisses() {

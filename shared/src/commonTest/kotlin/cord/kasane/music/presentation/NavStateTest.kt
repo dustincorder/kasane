@@ -37,6 +37,18 @@ class NavStateTest {
         assertEquals(TopLevel.Library, once.top)
     }
 
+    @Test fun nestedAccountOverlaysReturnToTheirCallerInOrder() {
+        val library = NavState(top = TopLevel.Library)
+        val profile = library.openOverlay(Route.Profile)
+        val settings = profile.openOverlay(Route.Settings(SettingsGroup.Devices))
+        val connect = settings.openOverlay(Route.Connect)
+
+        assertEquals(settings, connect.back())
+        assertEquals(profile, settings.back())
+        assertEquals(profile, profile.openOverlay(Route.Saved).back())
+        assertEquals(library, profile.back())
+    }
+
     @Test fun backOnTheHomeRootDoesNothingAndNeverExits() {
         assertNull(NavState().back())
     }

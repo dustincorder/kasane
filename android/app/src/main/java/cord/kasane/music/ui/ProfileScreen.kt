@@ -12,6 +12,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
 import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioTopBar
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
@@ -103,10 +104,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Profile") },
-            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground))
+        StudioTopBar("Profile", onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             AccountBlock(state, onSignIn, onSignOut, onRetry, onCancel, avatarSize = 64.dp)

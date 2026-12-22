@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Android: Back from Kasane Connect returns to the screen that opened it and restores the active Settings topic.
+- Android and Desktop: menus use Studio controls for track and device actions. Desktop also uses the Studio menu for account shortcuts and collection sorting.
+
 - Desktop: the sidebar can be expanded, icons-only or hidden and the Now Playing panel shown or hidden independently (toolbar buttons, `Ctrl+B`, `Ctrl+Shift+B`, `Ctrl+J`, right-click menu on the sidebar button); the choice is remembered and the window adapts the drawn layout to its width without overwriting it; width changes animate and compact items show tooltips.
 - Android: a Studio 2.0 navigation bar and floating mini-player with the wipe (internal switch, off by default).
 - Documentation: approved Kasane Studio 2.0 as the design system (Compose Foundation, no Material 3; Dark, Light and AMOLED themes; platform compositions for phone, tablet, desktop and Android TV; collapsible desktop panels) and added the migration plan (`docs/STUDIO_2_MIGRATION.md`). No behaviour change yet.

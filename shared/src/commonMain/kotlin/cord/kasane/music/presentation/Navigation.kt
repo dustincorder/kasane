@@ -16,6 +16,7 @@ sealed interface Route {
     data object Profile : Route
     data class Settings(val group: SettingsGroup? = null) : Route
     data object Connect : Route
+    data object Saved : Route
     data class TrackDetails(val trackId: String) : Route
 }
 

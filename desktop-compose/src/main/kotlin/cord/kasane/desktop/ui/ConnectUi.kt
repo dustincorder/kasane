@@ -1,5 +1,11 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioPopover
+
+import cord.kasane.studio.components.StudioMenuEntry
+
+import cord.kasane.studio.components.StudioMenu
+
 import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.studioSurface
@@ -31,8 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import cord.kasane.studio.compat.DropdownMenu
-import cord.kasane.studio.compat.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,12 +69,7 @@ fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
     val name = target?.let { id -> devices.firstOrNull { it.id == id }?.name }
     Box {
         StudioIconButton(KasaneIcons.Devices, if (name != null) "Playing on $name" else "Connect to a device", { open = true }, tint = if (name != null) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = StudioShapes.round12,
-            containerColor = Studio.colors.control,
-        ) {
+        if (open) StudioPopover(onDismiss = { open = false }, modifier = Modifier.width(340.dp)) {
             ConnectPanel(app, remote, onAddDevice = { open = false; onAddDevice() }, onPicked = { open = false })
         }
     }
@@ -147,10 +146,13 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
         }
         if (onDisconnect != null || onForget != null) Box {
             StudioIconButton(KasaneIcons.MoreVert, "Device options", { menu = true }, tint = Studio.colors.inkSecondary)
-            DropdownMenu(menu, { menu = false }) {
-                onDisconnect?.let { DropdownMenuItem({ Text("Disconnect") }, { menu = false; it() }) }
-                onForget?.let { DropdownMenuItem({ Text("Forget device") }, { menu = false; it() }) }
-            }
+            if (menu) StudioMenu(
+                entries = buildList {
+                    onDisconnect?.let { add(StudioMenuEntry("Disconnect", it)) }
+                    onForget?.let { add(StudioMenuEntry("Forget device", it)) }
+                },
+                onDismiss = { menu = false },
+            )
         }
     }
 }

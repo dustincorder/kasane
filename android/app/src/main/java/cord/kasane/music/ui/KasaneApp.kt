@@ -61,6 +61,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import cord.kasane.music.presentation.NavState
+import cord.kasane.music.presentation.Route
 import cord.kasane.music.KasaneApplication
 import cord.kasane.music.auth.AccountSession
 import cord.kasane.music.auth.AccountChannel
@@ -286,10 +288,21 @@ private fun KasaneContent(app: KasaneApplication) {
         val homePager = remember { cord.kasane.music.presentation.ShelfPager({ token -> app.ytProvider.catalog.homeContinuation(app.accountRepository.session(), token) }) }
         val homePaging by homePager.state.collectAsState()
         val homeShelves = homePaging.shelves
-        var showSettings by remember { mutableStateOf(false) }
-        var showProfile by remember { mutableStateOf(false) }
-        var showDownloads by remember { mutableStateOf(false) }
-        var showConnectSettings by remember { mutableStateOf(false) }
+        var overlayNavigation by remember { mutableStateOf(NavState()) }
+        val overlay = overlayNavigation.overlays.lastOrNull()
+        fun openOverlay(route: Route) {
+            overlayNavigation = overlayNavigation.openOverlay(route)
+        }
+        fun closeOverlay() {
+            if (overlayNavigation.overlays.isNotEmpty()) {
+                if (overlayNavigation.overlays.last() is Route.Settings) screenState.removeState("settings")
+                overlayNavigation = checkNotNull(overlayNavigation.back())
+            }
+        }
+        fun clearOverlays() {
+            screenState.removeState("settings")
+            overlayNavigation = NavState()
+        }
         var pendingSave by remember { mutableStateOf<List<Track>?>(null) }
         val offlineOnly by app.settings.offlineOnly.collectAsState()
         val recentSearches by app.searchHistory.recent.collectAsState()
@@ -589,25 +602,22 @@ private fun KasaneContent(app: KasaneApplication) {
 
         var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
         // AndroidX supplies predictive progress and dispatches the same path for completed legacy Back.
-        PredictiveBackHandler(enabled = isNowPlayingOpen || showSettings || showProfile || showDownloads || showConnectSettings ||
+        PredictiveBackHandler(enabled = isNowPlayingOpen || overlay != null ||
             detailStack.isNotEmpty() || (selectedTab == 2 && libraryFilter != "All") || selectedTab != 0) { progress ->
             try {
                 progress.collect { event -> predictiveBackProgress = event.progress }
                 predictiveBackProgress = 0f
-            val navigation = navigationAfterBack(selectedTab, isNowPlayingOpen, detailStack.size)
-            when {
-                showDownloads && !isNowPlayingOpen -> showDownloads = false
-                showSettings && !isNowPlayingOpen -> showSettings = false
-                showConnectSettings && !isNowPlayingOpen -> showConnectSettings = false
-                showProfile && !isNowPlayingOpen -> showProfile = false
-                isNowPlayingOpen -> playerSheet.collapse()
-                detailStack.isNotEmpty() -> setDetailStack(detailStack.take(navigation.detailDepth))
-                selectedTab == 2 && libraryFilter != "All" -> { libraryFilter = "All"; libraryOnline = false }
-                selectedTab != 0 -> {
-                    focusManager.clearFocus()
-                    selectedTab = navigation.selectedTab
+                val navigation = navigationAfterBack(selectedTab, isNowPlayingOpen, detailStack.size)
+                when {
+                    isNowPlayingOpen -> playerSheet.collapse()
+                    overlay != null -> closeOverlay()
+                    detailStack.isNotEmpty() -> setDetailStack(detailStack.take(navigation.detailDepth))
+                    selectedTab == 2 && libraryFilter != "All" -> { libraryFilter = "All"; libraryOnline = false }
+                    selectedTab != 0 -> {
+                        focusManager.clearFocus()
+                        selectedTab = navigation.selectedTab
+                    }
                 }
-            }
             } catch (cancelled: CancellationException) {
                 predictiveBackProgress = 0f
                 throw cancelled
@@ -705,10 +715,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     } else {
                         selectedTab = navigation.selectedTab
                     }
-                    showSettings = false
-                    showProfile = false
-                    showDownloads = false
-                    showConnectSettings = false
+                    clearOverlays()
                     playerSheet.collapse()
                 }
                     val destinations = remember {
@@ -720,7 +727,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     }
                     Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
                         cord.kasane.studio.components.StudioNavigationBar(
-                            destinations, selected = if (showSettings || showProfile || showDownloads) "" else selectedTab.toString(),
+                            destinations, selected = if (overlay != null) "" else selectedTab.toString(),
                             onSelect = { selectTab(it.toInt()) },
                             bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                         )
@@ -737,39 +744,41 @@ private fun KasaneContent(app: KasaneApplication) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = if (displayedState.currentTrack != null) 76.dp else 0.dp)) {
-                if (showConnectSettings) {
+                if (overlay == Route.Connect) {
                     val connectOn by app.settings.connectEnabled.collectAsState()
                     cord.kasane.music.ui.components.ConnectDevicesScreen(remote, connectOn, app.settings::setConnectEnabled,
                         localName = remote?.manager?.localDeviceName ?: cord.kasane.music.connect.AndroidConnect.deviceName(app),
-                        onBack = { showConnectSettings = false })
-                } else if (showDownloads) {
+                        onBack = ::closeOverlay)
+                } else if (overlay == Route.Saved) {
                     // Saved bytes only exist on this device, so saved music always plays locally
                     // (a remote Connect target could not read this file anyway).
-                    DownloadsScreen(app, onBack = { showDownloads = false },
+                    DownloadsScreen(app, onBack = ::closeOverlay,
                         onPlay = { tracks, index -> app.playbackManager.playTracksAt(tracks, index) })
-                } else if (showSettings) {
-                    SettingsScreen(
-                        app = app, state = accountState,
-                        onBack = { showSettings = false },
-                        onSignIn = startWebSessionLogin,
-                        onSignOut = { scope.launch {
-                            app.accountRepository.signOut()
-                            app.settings.setSessionMode(cord.kasane.music.auth.SessionMode.UNDECIDED)
-                            clearYtMusicWebSession()
-                        } },
-                        onRetry = { scope.launch { app.accountRepository.restore() } },
-                        onCancel = {
-                            app.accountRepository.cancelSignIn()
-                            showLoginDialog = false
-                            clearYtMusicWebSession()
-                        },
-                        onExportLocalData = { exportLocalData.launch("kasane-local-data.json") },
-                        onManageSaved = { showDownloads = true },
-                        onOpenConnect = { showConnectSettings = true })
-                } else if (showProfile) {
+                } else if (overlay is Route.Settings) {
+                    screenState.SaveableStateProvider("settings") {
+                        SettingsScreen(
+                            app = app, state = accountState,
+                            onBack = ::closeOverlay,
+                            onSignIn = startWebSessionLogin,
+                            onSignOut = { scope.launch {
+                                app.accountRepository.signOut()
+                                app.settings.setSessionMode(cord.kasane.music.auth.SessionMode.UNDECIDED)
+                                clearYtMusicWebSession()
+                            } },
+                            onRetry = { scope.launch { app.accountRepository.restore() } },
+                            onCancel = {
+                                app.accountRepository.cancelSignIn()
+                                showLoginDialog = false
+                                clearYtMusicWebSession()
+                            },
+                            onExportLocalData = { exportLocalData.launch("kasane-local-data.json") },
+                            onManageSaved = { openOverlay(Route.Saved) },
+                            onOpenConnect = { openOverlay(Route.Connect) })
+                    }
+                } else if (overlay == Route.Profile) {
                     val connectOn by app.settings.connectEnabled.collectAsState()
                     ProfileScreen(accountState, connectOn,
-                        onBack = { showProfile = false },
+                        onBack = ::closeOverlay,
                         onSignIn = startWebSessionLogin,
                         onSignOut = { scope.launch {
                             app.accountRepository.signOut()
@@ -782,14 +791,14 @@ private fun KasaneContent(app: KasaneApplication) {
                             showLoginDialog = false
                             clearYtMusicWebSession()
                         },
-                        onOpenDownloads = { showDownloads = true },
+                        onOpenDownloads = { openOverlay(Route.Saved) },
                         onOpenHistory = {
-                            showProfile = false
+                            clearOverlays()
                             selectedTab = 2
                             libraryFilter = "History"; libraryOnline = false
                         },
-                        onOpenConnect = { showConnectSettings = true },
-                        onOpenSettings = { showSettings = true })
+                        onOpenConnect = { openOverlay(Route.Connect) },
+                        onOpenSettings = { openOverlay(Route.Settings()) })
                 } else if (detailStack.isNotEmpty()) {
                     val detail = detailStack.last()
                     screenState.SaveableStateProvider("detail:${detail.kind}:${detail.id}") {
@@ -821,8 +830,8 @@ private fun KasaneContent(app: KasaneApplication) {
                             playTrack = { routePlayTrack(it) },
                             playList = { tracks, index -> routePlayList(tracks.drop(index.coerceAtLeast(0)), false) },
                             startRadio = { t -> if (remoteActive && !t.isLocal) remote!!.playTrack(t) else app.playbackManager.startRadio(t) },
-                            open = openCatalog, openSearch = { selectedTab = 1 }, openProfile = { showProfile = true },
-                            openSaved = { showDownloads = true }, refresh = { homeRevision++ },
+                            open = openCatalog, openSearch = { selectedTab = 1 }, openProfile = { openOverlay(Route.Profile) },
+                            openSaved = { openOverlay(Route.Saved) }, refresh = { homeRevision++ },
                             goOnline = { app.settings.setOfflineOnly(false) },
                             openShelf = { title, id -> openCatalog(CatalogItem(id, cord.kasane.music.model.CatalogKind.PLAYLIST, title)) }),
                         accountAvatar = (accountState as? AccountState.SignedIn)?.identity?.avatar,
@@ -850,9 +859,9 @@ private fun KasaneContent(app: KasaneApplication) {
                         session = app.accountRepository.session(),
                         historyCount = history.size,
                         savedCount = savedCount,
-                        onOpenDownloads = { showDownloads = true },
+                        onOpenDownloads = { openOverlay(Route.Saved) },
                         layout = libraryLayout, onLayout = app.settings::setLibraryLayout,
-                        onOpenSettings = { showSettings = true },
+                        onOpenSettings = { openOverlay(Route.Settings()) },
                         onCatalogOpen = { entry -> entry.track()?.let { routePlayTrack(it) }
                             ?: run { setDetailStack(detailStack + entry) } },
                         onAddToQueue = { routeAddToQueue(it) },
@@ -990,7 +999,7 @@ private fun KasaneContent(app: KasaneApplication) {
             cord.kasane.music.ui.components.ConnectSheet(devicesRemote,
                 localName = devicesRemote.manager.localDeviceName,
                 localTrack = playbackState.currentTrack?.let { t -> listOf(t.title, t.artist).filter(String::isNotBlank).joinToString(" — ") },
-                onAddDevice = { showSettings = true; showConnectSettings = true },
+                onAddDevice = { openOverlay(Route.Settings()); openOverlay(Route.Connect) },
                 onDismiss = { showDevices = false })
         }
         remotePrompts.firstOrNull()?.let { prompt ->

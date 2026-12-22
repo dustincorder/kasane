@@ -15,6 +15,7 @@ import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
 import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioTopBar
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
@@ -91,12 +92,7 @@ fun DownloadsContent(
             (it.failure?.contains("unmetered", true) == true || it.failure?.contains("Wi-Fi", true) == true)
     }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Saved music") },
-            navigationIcon = { StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary) },
-            actions = { if (active > 0) StudioButton("Cancel all", onCancelAll, kind = StudioButtonKind.Quiet) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Studio.colors.ground),
-        )
+        StudioTopBar("Saved music", onBack = onBack, actions = { if (active > 0) StudioButton("Cancel all", onCancelAll, kind = StudioButtonKind.Quiet) })
         Text(
             "${usage.savedCount} saved · ${OfflinePolicy.formatBytes(usage.savedBytes)} on this device" +
                 if (offlineOnly) " · Offline Only is on" else "",

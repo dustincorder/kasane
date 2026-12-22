@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioMenuEntry
+
+import cord.kasane.studio.components.StudioMenu
+
 import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioSearchField
@@ -79,8 +83,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.DropdownMenu
-import cord.kasane.studio.compat.DropdownMenuItem
 import cord.kasane.studio.compat.FilledTonalButton
 import cord.kasane.studio.compat.OutlinedIconButton
 import cord.kasane.studio.compat.OutlinedButton
@@ -1199,19 +1201,13 @@ private fun BrowseContent(
                         if (playlist) {
                             Box {
                                 StudioIconButton(KasaneIcons.Sort, "Sort playlist", { sortMenu = true }, modifier = Modifier.size(36.dp), tint = if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary)
-                                DropdownMenu(
-                                    expanded = sortMenu,
-                                    onDismissRequest = { sortMenu = false },
-                                    shape = StudioShapes.round12,
-                                    containerColor = Studio.colors.control,
-                                ) {
-                                    listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label) },
-                                            onClick = { sortMode = mode; sortMenu = false },
-                                        )
-                                    }
-                                }
+                                if (sortMenu) StudioMenu(
+                                    entries = listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album")
+                                        .map { (mode, label) ->
+                                            StudioMenuEntry(label, { sortMode = mode }, checked = sortMode == mode)
+                                        },
+                                    onDismiss = { sortMenu = false },
+                                )
                             }
                         }
                         Box {
@@ -1264,19 +1260,13 @@ private fun BrowseContent(
                         if (playlist) {
                             Box {
                                 StudioIconButton(KasaneIcons.Sort, "Sort playlist", { sortMenu = true }, modifier = Modifier.size(36.dp), tint = if (sortMode != "default") Studio.colors.inkPrimary else Studio.colors.inkSecondary)
-                                DropdownMenu(
-                                    expanded = sortMenu,
-                                    onDismissRequest = { sortMenu = false },
-                                    shape = StudioShapes.round12,
-                                    containerColor = Studio.colors.control,
-                                ) {
-                                    listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
-                                        DropdownMenuItem(
-                                            text = { Text(label) },
-                                            onClick = { sortMode = mode; sortMenu = false },
-                                        )
-                                    }
-                                }
+                                if (sortMenu) StudioMenu(
+                                    entries = listOf("default" to "Playlist order", "title" to "Title", "artist" to "Artist", "album" to "Album")
+                                        .map { (mode, label) ->
+                                            StudioMenuEntry(label, { sortMode = mode }, checked = sortMode == mode)
+                                        },
+                                    onDismiss = { sortMenu = false },
+                                )
                             }
                         }
                         Box {
