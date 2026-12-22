@@ -1,5 +1,9 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioButtonKind
+
+import cord.kasane.studio.components.StudioButton
+
 import cord.kasane.studio.components.StudioSheet
 
 
@@ -7,7 +11,6 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Column
@@ -21,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,16 +42,7 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     val state by bus.state.collectAsState()
     if (state.idle) return
     var details by remember { mutableStateOf(false) }
-    TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-        StudioIcon(KasaneIcons.GraphicEq, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        StudioText(
-            formatBackgroundWorkSummary(state),
-            maxLines = 1,
-            color = Studio.colors.inkSecondary,
-            style = Studio.type.label,
-        )
-    }
+    StudioButton(formatBackgroundWorkSummary(state), { details = true }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.GraphicEq, modifier = Modifier.heightIn(min = 48.dp))
     if (details) BackgroundWorkSheet(state) { details = false }
 }
 

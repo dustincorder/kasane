@@ -1,12 +1,13 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioInteractive
+
 import cord.kasane.studio.components.StudioMenuEntry
 
 import cord.kasane.studio.components.StudioMenu
 
 import cord.kasane.studio.components.StudioRow
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioIconButton
@@ -25,7 +26,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,11 +89,10 @@ fun ProfileMenu(
     var open by remember { mutableStateOf(false) }
     val expanded = open || forceOpen
     Box(Modifier.padding(top = 8.dp, bottom = 2.dp)) {
-        IconButton(
-            onClick = { open = true },
-            modifier = Modifier
-                .size(44.dp)
-                .semantics { contentDescription = "Account menu" },
+        Box(
+            Modifier.size(44.dp).studioInteractive({ open = true }, StudioShapes.circle, label = "Account menu",
+                hoverFill = Studio.colors.control),
+            contentAlignment = Alignment.Center,
         ) {
             AccountAvatar(state, 32.dp, selected = selected)
         }
@@ -167,7 +165,7 @@ fun ProfileScreen(
             } else {
                 Spacer(Modifier.width(12.dp))
             }
-            Text("Account", style = Studio.type.h2)
+            StudioText("Account", style = Studio.type.h2)
         }
 
         Column(
@@ -182,7 +180,7 @@ fun ProfileScreen(
                         AccountAvatar(state, 60.dp)
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
+                            StudioText(
                                 (state as? AccountState.SignedIn)?.identity?.name
                                     ?: if (app.account.session() != null) "Account" else "Listening as a guest",
                                 style = Studio.type.h2,

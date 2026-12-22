@@ -113,16 +113,24 @@ fun StudioRow(
     onClick: (() -> Unit)? = null,
     divider: Boolean = true,
     leading: ImageVector? = null,
+    leadingAccessory: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
 ) {
     val c = Studio.colors
     Column(modifier) {
         Row(
-            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.studioInteractive(onClick, RoundedCornerShape(0.dp), Modifier, role = Role.Button, hoverFill = c.control) else Modifier)
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.studioInteractive(onClick, RoundedCornerShape(0.dp), Modifier, enabled = enabled, role = Role.Button, hoverFill = c.control) else Modifier)
                 .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (leading != null) { StudioIcon(leading, c.inkBody, 20.dp); Spacer(Modifier.width(12.dp)) }
+            if (leadingAccessory != null) {
+                leadingAccessory()
+                Spacer(Modifier.width(12.dp))
+            } else if (leading != null) {
+                StudioIcon(leading, c.inkBody, 20.dp)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = Studio.type.title.copy(color = c.inkPrimary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (summary != null) { Spacer(Modifier.height(2.dp)); BasicText(summary, style = Studio.type.body.copy(color = c.inkSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis) }

@@ -1,5 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.StudioDialog
+
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
@@ -19,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import cord.kasane.studio.compat.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,23 +57,21 @@ fun deviceStateLabel(device: ConnectDeviceView): String = when (device.state) {
  */
 @Composable
 fun PairingDialog(prompt: ConnectPairingPrompt, onConfirm: () -> Unit, onReject: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onReject,
-        icon = { StudioIcon(KasaneIcons.Devices, Studio.colors.inkSecondary) },
-        title = { StudioText(if (prompt.incoming) "Pair with ${prompt.peerName}?" else "Confirm on ${prompt.peerName}") },
-        text = {
-            Column {
-                StudioText(if (prompt.incoming) "Check that this code matches the one on ${prompt.peerName}, then confirm."
-                    else "Waiting for ${prompt.peerName}. Confirm there if this code matches.")
-                Spacer(Modifier.height(12.dp))
-                StudioText(prompt.code.chunked(3).joinToString(" "), style = Studio.type.h1,
-                    fontWeight = FontWeight.Bold, color = Studio.colors.inkPrimary)
-            }
-        },
-        confirmButton = { if (prompt.incoming) StudioButton("Confirm", onConfirm, kind = StudioButtonKind.Paper) },
-        dismissButton = { StudioButton(if (prompt.incoming) "Reject" else "Cancel", onReject, kind = StudioButtonKind.Quiet) },
-        shape = StudioShapes.round24,
-    )
+    StudioDialog(
+        title = if (prompt.incoming) "Pair with ${prompt.peerName}?" else "Confirm on ${prompt.peerName}",
+        onDismiss = onReject,
+        confirm = if (prompt.incoming) StudioDialogAction("Confirm", onConfirm, StudioButtonKind.Paper) else null,
+        dismiss = StudioDialogAction(if (prompt.incoming) "Reject" else "Cancel", onReject),
+        icon = KasaneIcons.Devices,
+    ) {
+        Column {
+            StudioText(if (prompt.incoming) "Check that this code matches the one on ${prompt.peerName}, then confirm."
+                else "Waiting for ${prompt.peerName}. Confirm there if this code matches.")
+            Spacer(Modifier.height(12.dp))
+            StudioText(prompt.code.chunked(3).joinToString(" "), style = Studio.type.h1,
+                fontWeight = FontWeight.Bold, color = Studio.colors.inkPrimary)
+        }
+    }
 }
 
 /** One device in a list: icon, name and an honest state line. [trailing] holds the actions. */

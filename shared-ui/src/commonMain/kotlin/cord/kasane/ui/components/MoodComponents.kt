@@ -1,5 +1,9 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioButtonKind
+
+import cord.kasane.studio.components.StudioButton
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -35,7 +39,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.FilledTonalButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -375,16 +378,7 @@ fun MoodSelectorContent(
                         )
                     }
                     if (manual) {
-                        FilledTonalButton(
-                            onClick = onResetToAuto,
-                            shape = StudioShapes.round8,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier.height(34.dp),
-                        ) {
-                            StudioIcon(KasaneIcons.Refresh, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            StudioText("Auto", style = Studio.type.label)
-                        }
+                        StudioButton("Auto", onResetToAuto, kind = StudioButtonKind.Quiet, icon = KasaneIcons.Refresh, height = 34.dp)
                     }
                 }
 

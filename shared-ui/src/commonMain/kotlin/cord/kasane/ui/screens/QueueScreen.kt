@@ -12,6 +12,9 @@ import cord.kasane.studio.icons.KasaneIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,19 +27,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import cord.kasane.studio.compat.SwipeToDismissBox
-import cord.kasane.studio.compat.SwipeToDismissBoxValue
-import cord.kasane.studio.compat.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.automix.AutomixTools
 import cord.kasane.music.model.Track
@@ -138,13 +143,9 @@ fun QueueContent(
                         if (reorderable && position < upNext.lastIndex) add(MenuEntry("Move down", icon = KasaneIcons.ArrowDown) { onMove(queueIndex, queueIndex + 1) })
                         add(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle) { onRemove(queueIndex) })
                     }
-                    val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
-                        if (value == SwipeToDismissBoxValue.EndToStart) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onRemove(queueIndex); true } else false
-                    })
-                    SwipeToDismissBox(dismiss, enableDismissFromStartToEnd = false, backgroundContent = {
-                        Box(Modifier.fillMaxSize().background(Studio.colors.error.copy(alpha = 0.16f)).padding(end = 24.dp), contentAlignment = Alignment.CenterEnd) {
-                            StudioText("Remove", style = Studio.type.label, color = Studio.colors.error)
-                        }
+                    QueueRemovalSwipe(onRemove = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onRemove(queueIndex)
                     }) {
                         val rowTransition = state.transitionInfo[queueIndex]
                             ?: if (queueIndex in state.autoAddedIndices) AutomixTools.QueueTransitionInfo(autoAdded = true) else null
@@ -197,4 +198,33 @@ fun QueueContent(
 @Composable
 private fun SectionLabel(text: String) {
     StudioText(text, style = Studio.type.label, color = Studio.colors.inkSecondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+}
+
+@Composable
+private fun QueueRemovalSwipe(onRemove: () -> Unit, content: @Composable () -> Unit) {
+    var distance by remember { mutableFloatStateOf(0f) }
+    var rowWidth by remember { mutableFloatStateOf(0f) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val dragState = rememberDraggableState { delta ->
+        distance = (distance + delta).coerceIn(0f, rowWidth)
+    }
+    Box {
+        if (distance > 0f) {
+            Box(
+                Modifier.matchParentSize().background(Studio.colors.error.copy(alpha = 0.16f)).padding(end = 24.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                StudioText("Remove", style = Studio.type.label, color = Studio.colors.error)
+            }
+        }
+        Box(
+            Modifier.onSizeChanged { rowWidth = it.width.toFloat() }
+                .graphicsLayer { translationX = if (rtl) distance else -distance }
+                .draggable(dragState, Orientation.Horizontal, reverseDirection = !rtl, onDragStopped = {
+                    val remove = distance > rowWidth * 0.4f
+                    distance = 0f
+                    if (remove) onRemove()
+                }),
+        ) { content() }
+    }
 }

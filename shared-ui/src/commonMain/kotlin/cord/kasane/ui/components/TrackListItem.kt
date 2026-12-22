@@ -1,5 +1,7 @@
 package cord.kasane.ui.components
 
+import androidx.compose.foundation.LocalIndication
+
 import cord.kasane.studio.components.StudioMenuEntry
 
 import cord.kasane.studio.components.StudioMenu
@@ -7,7 +9,6 @@ import cord.kasane.studio.components.StudioMenu
 import cord.kasane.studio.brand.StudioSpinner
 import cord.kasane.studio.components.StudioIconButton
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +111,7 @@ fun TrackListItem(
             )
             .hoverable(interaction)
             .combinedClickable(
-                indication = ripple(), interactionSource = interaction,
+                indication = LocalIndication.current, interactionSource = interaction,
                 onClickLabel = "Play ${track.title}", onClick = onClick, onLongClickLabel = "Open menu",
                 onLongClick = { if (menu.isNotEmpty()) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menuOpen = true } })
             .semantics { customActions = menu.filter { it.enabled }.map { e -> CustomAccessibilityAction(e.label) { e.action(); true } } }

@@ -9,21 +9,17 @@ import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,16 +37,14 @@ import cord.kasane.music.update.AndroidUpdates
 fun UpdateSection(updates: AndroidUpdates) {
     val state by updates.state.collectAsState()
     Column {
-        ListItem(
-            headlineContent = { Text("Version", style = Studio.type.title) },
-            supportingContent = {
-                val buildBadge = if (cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER > 0)
-                    " #${cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER}" else ""
-                StudioText(
-                    "${cord.kasane.music.BuildConfig.VERSION_NAME}$buildBadge · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
-                    style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
-            },
-            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent))
+        val buildBadge = if (cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER > 0) {
+            " #${cord.kasane.music.BuildConfig.NIGHTLY_BUILD_NUMBER}"
+        } else ""
+        StudioRow(
+            "Version",
+            summary = "${cord.kasane.music.BuildConfig.VERSION_NAME}$buildBadge · ${cord.kasane.music.BuildConfig.UPDATE_CHANNEL} · Android",
+            divider = false,
+        )
         StudioRow("Check for updates", modifier = Modifier.fillMaxWidth(), summary = when (val s = state) {
                 AndroidUpdates.State.Idle -> "GitHub releases"
                 AndroidUpdates.State.Checking -> "Checking…"

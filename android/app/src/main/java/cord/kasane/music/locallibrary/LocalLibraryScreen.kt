@@ -1,5 +1,7 @@
 package cord.kasane.music.locallibrary
 
+import cord.kasane.studio.components.StudioCheckbox
+
 import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioSearchField
@@ -17,14 +19,12 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -70,7 +70,7 @@ fun LocalLibraryScreen(
             confirm = false
             selecting = false
             selected = emptySet()
-        }, StudioButtonKind.Quiet, !busy), dismiss = StudioDialogAction("Cancel", { confirm = false }, StudioButtonKind.Quiet)) { Text("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") }
+        }, StudioButtonKind.Quiet, !busy), dismiss = StudioDialogAction("Cancel", { confirm = false }, StudioButtonKind.Quiet)) { StudioText("Only Kasane’s copies and their imported playlist entries will be removed. Original files and backups stay untouched.") }
     Column(Modifier.fillMaxSize()) {
         if (selecting) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -112,7 +112,7 @@ fun LocalLibraryScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     StudioIcon(KasaneIcons.FolderOpen, Studio.colors.inkSecondary, modifier = Modifier.size(40.dp))
-                    Text("No local music yet", style = Studio.type.title,
+                    StudioText("No local music yet", style = Studio.type.title,
                         modifier = Modifier.padding(top = 12.dp))
                     StudioText("Import mp3, flac, ogg or m4a files, a folder, or a zip archive.\nThey play offline and feed your mixes like any other music.",
                         style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
@@ -136,11 +136,12 @@ fun LocalLibraryScreen(
                     if (queue.isNotEmpty()) StudioButton("Play ${playlist.name} (${queue.size})", { onPlayList(queue) }, kind = StudioButtonKind.Quiet)
                 }
                 items(shown, key = { it.id }) { track ->
-                    if (selecting) ListItem(
-                        headlineContent = { Text(track.title) },
-                        supportingContent = { Text(track.artist) },
-                        leadingContent = { Checkbox(track.id in selected, null) },
-                        modifier = Modifier.toggleable(track.id in selected) { toggle(track.id) },
+                    if (selecting) StudioCheckbox(
+                        checked = track.id in selected,
+                        onCheckedChange = { toggle(track.id) },
+                        label = track.title,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        summary = track.artist,
                     ) else TrackRow(
                         track = track,
                         isPlaying = currentTrackId == track.id && isPlaying,

@@ -12,9 +12,7 @@ import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.*
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import cord.kasane.music.audio.SavedEqualizerPreset
 import cord.kasane.music.audio.EqualizerPresets

@@ -17,7 +17,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import cord.kasane.ui.components.KasaneButton as Button
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,8 +57,8 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         AccountAvatar(account?.avatar, avatarSize)
         Column {
-            Text(account?.name ?: "Listening as a guest", style = Studio.type.title)
-            Text(if (account == null) "Search, explore and play without an account." else "YouTube Music channel connected",
+            StudioText(account?.name ?: "Listening as a guest", style = Studio.type.title)
+            StudioText(if (account == null) "Search, explore and play without an account." else "YouTube Music channel connected",
                 style = Studio.type.small)
         }
     }
@@ -69,13 +67,13 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
             AccountState.Checking -> StudioProgressBar(null, Modifier.fillMaxWidth())
             AccountState.SigningIn -> {
                 StudioProgressBar(null, Modifier.fillMaxWidth())
-                Text("Finish sign-in in the YouTube Music window…", style = Studio.type.small)
+                StudioText("Finish sign-in in the YouTube Music window…", style = Studio.type.small)
                 StudioButton("Cancel", onCancel, kind = StudioButtonKind.Quiet)
             }
             AccountState.Expired -> StudioText("Your YouTube Music session expired. Sign in again to reconnect this channel.",
                 color = Studio.colors.error, style = Studio.type.body)
             is AccountState.Unavailable -> {
-                Text(state.message, style = Studio.type.body)
+                StudioText(state.message, style = Studio.type.body)
                 StudioButton("Check saved session", onRetry, kind = StudioButtonKind.Quiet)
             }
             else -> Unit

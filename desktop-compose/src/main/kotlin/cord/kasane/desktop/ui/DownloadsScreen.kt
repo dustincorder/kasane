@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -153,16 +152,8 @@ fun DownloadsScreen(app: DesktopApp, actions: Actions, onOpenSearch: (() -> Unit
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (saved.isNotEmpty()) {
-                                Button(onClick = { actions.playList(savedTracks) }, shape = StudioShapes.round8) {
-                                    StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    StudioText("Play saved", maxLines = 1, softWrap = false)
-                                }
-                                OutlinedButton(onClick = { actions.playList(savedTracks, shuffle = true) }, shape = StudioShapes.round8) {
-                                    StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    StudioText("Shuffle", maxLines = 1, softWrap = false)
-                                }
+                                StudioButton("Play saved", { actions.playList(savedTracks) }, kind = StudioButtonKind.Paper, icon = KasaneIcons.Play)
+                                StudioButton("Shuffle", { actions.playList(savedTracks, shuffle = true) }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.Shuffle)
                             }
                             if (busy.isNotEmpty()) {
                                 StudioButton("Cancel all", { app.offline.cancelAll() }, kind = StudioButtonKind.Quiet)

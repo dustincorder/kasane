@@ -1,5 +1,13 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.layout.Box
+
+import cord.kasane.studio.components.studioSurface
+
+import cord.kasane.studio.components.StudioIconButton
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -12,7 +20,6 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,23 +54,11 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     BoxWithConstraints {
     if (maxWidth < 112.dp) {
         androidx.compose.foundation.TooltipArea(tooltip = {
-            cord.kasane.studio.compat.Surface { StudioText(workSummary(state)) }
+            Box(Modifier.studioSurface(Studio.colors.raised).padding(6.dp)) { StudioText(workSummary(state)) }
         }) {
-            cord.kasane.studio.compat.IconButton(onClick = { details = true }, modifier = Modifier.size(32.dp)) {
-                StudioIcon(KasaneIcons.GraphicEq, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp), contentDescription = workSummary(state))
-            }
+            StudioIconButton(KasaneIcons.GraphicEq, workSummary(state), { details = true }, hit = 32.dp, glyph = 16.dp)
         }
-    } else TextButton(shape = KasaneButtonShape, onClick = { details = true }, modifier = Modifier.heightIn(max = 36.dp)) {
-        StudioIcon(KasaneIcons.GraphicEq, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        StudioText(
-            workSummary(state),
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-            color = Studio.colors.inkSecondary,
-            style = Studio.type.label,
-        )
-    }
+    } else StudioButton(workSummary(state), { details = true }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.GraphicEq, modifier = Modifier.heightIn(max = 36.dp))
     }
     if (details) BackgroundWorkDialog(state) { details = false }
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.studio.compat.Surface
 import androidx.compose.ui.test.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue

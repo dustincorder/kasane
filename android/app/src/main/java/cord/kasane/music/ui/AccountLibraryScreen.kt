@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioPullToRefresh
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioProgressBar
@@ -15,7 +17,6 @@ import cord.kasane.studio.theme.Studio
 import cord.kasane.ui.library.arranged
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.runtime.saveable.rememberSaveable
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -23,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.*
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -89,7 +89,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
         catch (e: Exception) { error = e.message ?: "Could not load your account library." }
         finally { loading = false; handledRevision = revision; onRefreshState?.invoke(false) }
     }
-    cord.kasane.studio.compat.PullToRefreshBox(isRefreshing = loading && page != null, onRefresh = { revision++ }, modifier = modifier.fillMaxSize()) {
+    StudioPullToRefresh(refreshing = loading && page != null, onRefresh = { revision++ }, modifier = modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         if (state !is AccountState.SignedIn) {
             Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {

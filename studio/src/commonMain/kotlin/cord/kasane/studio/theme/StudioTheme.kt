@@ -5,10 +5,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import cord.kasane.studio.compat.LocalLegacyColors
-import cord.kasane.studio.compat.LocalLegacyTypography
-import cord.kasane.studio.compat.buildLegacyTypography
-import cord.kasane.studio.compat.toLegacy
 
 val LocalStudioColors = staticCompositionLocalOf { studioColors(StudioThemeMode.Dark) }
 val LocalStudioType = staticCompositionLocalOf<StudioType> { error("StudioTheme is not provided") }
@@ -40,14 +36,9 @@ fun StudioTheme(
 ) {
     val colors = androidx.compose.runtime.remember(mode, accent, tintHue) { studioColors(mode, accent, tintHue) }
     val type = rememberStudioType(scale)
-    val legacyColors = androidx.compose.runtime.remember(colors) { colors.toLegacy() }
-    val legacyType = androidx.compose.runtime.remember(type, colors.inkSecondary) { buildLegacyTypography(type, colors) }
     CompositionLocalProvider(
-        LocalLegacyColors provides legacyColors, LocalLegacyTypography provides legacyType,
         LocalStudioColors provides colors, LocalStudioType provides type, LocalStudioMetrics provides StudioMetrics.forInput(input),
         LocalReduceMotion provides reduceMotion,
-        cord.kasane.studio.compat.LocalContentColor provides colors.inkPrimary,
-        cord.kasane.studio.compat.LocalTextStyle provides type.body,
         content = content,
     )
 }

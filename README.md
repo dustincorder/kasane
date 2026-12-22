@@ -22,6 +22,9 @@ Nightly uses separate app data on Android and Linux, so it can coexist with the 
 - **Linux x86-64:** choose the Nightly `.tar.gz` or use the one-line installer below.
 - **Windows x86-64:** the portable ZIP is experimental. See [Windows limitations](docs/windows-support.md).
 
+Android and Linux share the Compose Foundation-based Kasane Studio design system, with Dark, Light and AMOLED
+themes. On Android, the Search field stays at the bottom of the Search screen. [Screen specifications](docs/SCREEN_SPEC.md)
+
 ## Quick install (Desktop)
 
 **Linux (x86-64, works in `sh`, `bash`, `zsh`):**

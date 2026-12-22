@@ -33,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -164,21 +167,26 @@ data class StudioDialogAction(val text: String, val onClick: () -> Unit, val kin
 fun StudioDialog(
     title: String,
     onDismiss: () -> Unit,
-    confirm: StudioDialogAction,
+    confirm: StudioDialogAction?,
     modifier: Modifier = Modifier,
     dismiss: StudioDialogAction? = null,
     dismissible: Boolean = true,
+    icon: ImageVector? = null,
+    summary: String? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Studio.colors
     val shape = RoundedCornerShape(StudioShapes.card + 4.dp)
     Dialog(onDismiss, DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible, usePlatformDefaultWidth = false)) {
         Column(modifier.padding(24.dp).widthIn(min = 280.dp, max = 520.dp).clip(shape).background(c.raised, shape).border(1.dp, c.lineStrong, shape).padding(24.dp)) {
-            StudioText(title, Modifier.padding(bottom = 12.dp).semantics { heading() }, Studio.type.h2)
+            if (icon != null) StudioIcon(icon, c.inkSecondary, modifier = Modifier.padding(bottom = 8.dp))
+            StudioText(title, Modifier.semantics { heading() }, Studio.type.h2, maxLines = 2)
+            if (summary != null) StudioCaption(summary, Modifier.padding(top = 4.dp), maxLines = 2)
+            Spacer(Modifier.height(12.dp))
             Column(Modifier.weight(1f, fill = false).padding(bottom = 20.dp), content = body)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                 if (dismiss != null) StudioButton(dismiss.text, dismiss.onClick, kind = dismiss.kind, enabled = dismiss.enabled)
-                StudioButton(confirm.text, confirm.onClick, kind = confirm.kind, enabled = confirm.enabled)
+                if (confirm != null) StudioButton(confirm.text, confirm.onClick, kind = confirm.kind, enabled = confirm.enabled)
             }
         }
     }
@@ -186,10 +194,11 @@ fun StudioDialog(
 
 /** Check box with an optional label; the whole row is the target. */
 @Composable
-fun StudioCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun StudioCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, summary: String? = null) {
     val c = Studio.colors
     Row(
-        modifier.heightIn(min = 48.dp).studioInteractive({ onCheckedChange(!checked) }, RoundedCornerShape(8.dp), Modifier, enabled, Role.Checkbox, label, hoverFill = c.control).padding(horizontal = 4.dp),
+        modifier.heightIn(min = 48.dp).studioInteractive({ onCheckedChange(!checked) }, RoundedCornerShape(8.dp), Modifier, enabled, Role.Checkbox, hoverFill = c.control)
+            .semantics { toggleableState = ToggleableState(checked) }.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shape = RoundedCornerShape(5.dp)
@@ -197,7 +206,10 @@ fun StudioCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: 
             if (checked) StudioIcon(KasaneIcons.Check, c.ground, 14.dp)
         }
         Spacer(Modifier.width(12.dp))
-        StudioText(label, Modifier.weight(1f), Studio.type.body, if (enabled) c.inkPrimary else c.inkFaint)
+        Column(Modifier.weight(1f)) {
+            StudioText(label, style = Studio.type.body, color = if (enabled) c.inkPrimary else c.inkFaint, maxLines = 1)
+            if (!summary.isNullOrBlank()) StudioCaption(summary, maxLines = 1)
+        }
     }
 }
 

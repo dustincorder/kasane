@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioRow
+
 import cord.kasane.studio.components.StudioSheet
 
 import cord.kasane.studio.components.studioSurface
@@ -12,7 +14,6 @@ import cord.kasane.studio.components.StudioIcon
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
-import cord.kasane.studio.compat.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -125,7 +126,7 @@ fun CollectionContextMenu(
                     TrackArtwork(item.artwork, Modifier.size(52.dp))
                 }
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text(item.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    StudioText(item.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val sub = item.displaySubtitle
                     if (sub.isNotBlank()) {
                         StudioText(sub, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -135,14 +136,12 @@ fun CollectionContextMenu(
             entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
                 StudioDivider(Modifier.padding(vertical = 6.dp))
                 group.forEach { entry ->
-                    ListItem(
-                        headlineContent = { Text(entry.label, style = Studio.type.body) },
-                        leadingContent = entry.icon?.let { icon -> { StudioIcon(icon, Studio.colors.inkSecondary) } },
-                        colors = ListItemDefaults.colors(
-                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            headlineColor = if (entry.enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary.copy(alpha = 0.38f),
-                        ),
-                        modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() },
+                    StudioRow(
+                        entry.label,
+                        divider = false,
+                        leading = entry.icon,
+                        enabled = entry.enabled,
+                        onClick = { onDismiss(); entry.action() },
                     )
                 }
             }
@@ -232,19 +231,20 @@ fun TrackActions(track: Track, entries: List<MenuEntry>, onDismiss: () -> Unit) 
         Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TrackArtwork(track.thumbnailUri, Modifier.size(52.dp))
             Column(Modifier.padding(start = 14.dp)) {
-                Text(track.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                StudioText(track.title, style = Studio.type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 StudioText(track.artist, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         entries.groupBy { it.group }.toSortedMap().values.forEach { group ->
             StudioDivider(Modifier.padding(vertical = 6.dp))
             group.forEach { entry ->
-                ListItem(
-                    headlineContent = { Text(entry.label, style = Studio.type.body) },
-                    leadingContent = entry.icon?.let { icon -> { StudioIcon(icon, Studio.colors.inkSecondary) } },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        headlineColor = if (entry.enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary.copy(alpha = 0.38f)),
-                    modifier = Modifier.heightIn(min = 52.dp).clickable(enabled = entry.enabled) { onDismiss(); entry.action() })
+                StudioRow(
+                    entry.label,
+                    divider = false,
+                    leading = entry.icon,
+                    enabled = entry.enabled,
+                    onClick = { onDismiss(); entry.action() },
+                )
             }
         }
     }
@@ -274,7 +274,7 @@ fun TrackContextMenuPreview() {
         CompositionLocalProvider(LocalCloudLikes provides cloud, LocalTrackActions provides TrackActions({}, {}, {}, {}),
             LocalPlaylistPicker provides playlists,
             LocalTrackNavigation provides TrackNavigation(links, {})) {
-            Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                 Box(Modifier.padding(top = 24.dp, start = 16.dp)) {
                     TrackContextMenu(track, true, {}, {}, onLocalFavorite = {}, localFavorite = false)
                 }

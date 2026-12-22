@@ -4,9 +4,9 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The migration is finished: no Kotlin source and no build file in the repository may use Material 3. */
+/** Studio UI must stay free of Material and the retired compatibility package. */
 class NoMaterialImportsTest {
-    private val forbiddenImports = listOf("androidx.compose.material3", "androidx.compose.material.", "androidx.compose.material.icons", "org.jetbrains.compose.material", "com.materialkolor.Dynamic", "com.materialkolor.PaletteStyle")
+    private val forbiddenImports = listOf("androidx.compose.material3", "androidx.compose.material.", "androidx.compose.material.icons", "org.jetbrains.compose.material", "com.materialkolor.Dynamic", "com.materialkolor.PaletteStyle", "cord.kasane.studio.compat")
     private val forbiddenDependencies = listOf("compose.material3:material3", "compose.material:material", "material-icons", "com.materialkolor:material-kolor")
 
     private fun repoRoot(): File {
@@ -22,7 +22,7 @@ class NoMaterialImportsTest {
         }
     }
 
-    @Test fun noSourceImportsMaterial() {
+    @Test fun noSourceImportsMaterialOrStudioCompat() {
         val offenders = sources().flatMap { f ->
             f.readLines().withIndex().filter { (_, line) -> line.trimStart().startsWith("import ") && forbiddenImports.any { line.contains(it) } }
                 .map { "${f.relativeTo(repoRoot())}:${it.index + 1} ${it.value.trim()}" }

@@ -1,5 +1,11 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.StudioDialog
+
+import cord.kasane.studio.components.StudioRadio
+
 import cord.kasane.studio.components.StudioSheet
 
 import cord.kasane.studio.components.StudioTextField
@@ -23,9 +29,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.kasaneSecondaryBorder
-import cord.kasane.ui.components.kasaneSecondaryIconColors
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.activity.compose.BackHandler
@@ -35,9 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -47,7 +47,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -74,7 +73,7 @@ private object MessageDigestCompat {
 @Composable
 fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
     Column {
-        if (shelf.title.isNotBlank()) Text(shelf.title, style = Studio.type.h2,
+        if (shelf.title.isNotBlank()) StudioText(shelf.title, style = Studio.type.h2,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(HomeFeedPolicy.uniqueShelfItems(shelf.items), key = { "${it.kind}:${it.id}" }) { item ->
@@ -91,9 +90,9 @@ fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
                     Box {
                         Column(Modifier.width(148.dp).clip(StudioShapes.round12).then(gestureMod)) {
                             TrackArtwork(item.artwork, Modifier.size(148.dp))
-                            Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            StudioText(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = Studio.type.title, modifier = Modifier.padding(top = 8.dp))
-                            Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            StudioText(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 style = Studio.type.small)
                         }
                         CollectionContextMenu(item, menuOpen, { menuOpen = false })
@@ -154,85 +153,84 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
         } finally { loading = false; handledRevision = revision }
     }
     Column(Modifier.fillMaxSize().background(Studio.colors.ground)) {
-        TextField(query, { query = it; submitted = false }, singleLine = true, shape = StudioShapes.round12,
-            placeholder = { Text("Search songs, albums, artists") }, leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-            trailingIcon = { if (query.isNotEmpty()) StudioIconButton(KasaneIcons.Close, "Clear search", { query = "" }, tint = Studio.colors.inkSecondary) },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Studio.colors.control,
-                unfocusedContainerColor = Studio.colors.control,
-                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).focusRequester(requester).onFocusChanged { focused = it.isFocused },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onCommitSearch(query); submitted = true; revision++; focus.clearFocus() }))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(CatalogKind.entries) { kind ->
-                KasaneChoiceChip(kind.label, category == kind, { category = kind })
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        val showSuggestions = query.isNotBlank() && focused && !submitted && suggestions.isNotEmpty()
-        when {
-            query.isBlank() && recentSearches.isEmpty() -> SearchHint("Search YouTube Music", "Songs, albums, artists, playlists and videos.")
-            query.isBlank() -> {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Recent searches", style = Studio.type.title, modifier = Modifier.weight(1f))
-                    StudioButton("Clear", onClearRecent, kind = StudioButtonKind.Quiet)
-                }
-                recentSearches.forEach { recent ->
-                    StudioRow(recent, modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() }, divider = false, leading = KasaneIcons.History) { StudioIconButton(KasaneIcons.Close, "Remove $recent from recent searches", { onRemoveRecent(recent) }, tint = Studio.colors.inkSecondary) }
+        Column(Modifier.weight(1f).fillMaxWidth()) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(CatalogKind.entries) { kind ->
+                    KasaneChoiceChip(kind.label, category == kind, { category = kind })
                 }
             }
-            showSuggestions -> suggestions.forEach { suggestion ->
-                StudioRow(suggestion, modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() }, divider = false, leading = KasaneIcons.Search)
-            }
-            loading && items.isEmpty() -> StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp))
-            error != null -> {
-                StudioText(error!!, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
-                StudioButton("Retry search", { revision++ }, modifier = Modifier.padding(horizontal = 8.dp), kind = StudioButtonKind.Quiet)
-            }
-            items.isEmpty() -> SearchHint(
-                "No results for “${query.trim()}”",
-                "Check the spelling or try a different ${category.label.lowercase().removeSuffix("s")} search.",
-                actionLabel = "Clear search",
-                onAction = { query = "" },
-            )
-        }
-        if (loading && items.isNotEmpty() && !showSuggestions) StudioProgressBar(null, Modifier.fillMaxWidth())
-        if (!showSuggestions && query.isNotBlank()) LazyColumn(Modifier.weight(1f)) {
-            // Continuation pages can repeat items; duplicate keys would crash the list.
-            items(items.distinctBy { it.kind to it.id }, key = { "${it.kind}:${it.id}" }) { item ->
-                val track = item.track()
-                if (track != null) TrackRow(track, isPlaying = track.id == currentTrackId,
-                    onClick = { onCommitSearch(query); onOpen(item); focus.clearFocus() }, onPlayNext = onPlayNext?.let { action -> { action(track) } }, onAddToQueue = { onQueue(track) },
-                    onToggleFavorite = { onFavorite(track) }, isFavorite = track.id in favoriteIds)
-                else CatalogResult(item) { onCommitSearch(query); onOpen(item); focus.clearFocus() }
-            }
-            if (continuation != null && items.size < 2000) item {
-                StudioButton(if (loadingMore) "Loading…" else "More results", {
-                    val token = continuation ?: return@StudioButton
-                    val expected = generation
-                    loadingMore = true
-                    scope.launch {
-                        try {
-                            val next = cachedCatalog?.search(cacheScope, query, category, token) ?: catalog.search(query, category, token)
-                            if (expected == generation) {
-                                if (cachedCatalog != null) {
-                                    items = next.shelves.flatMap { it.items }
-                                    continuation = next.continuation?.takeUnless { it == token }
-                                } else {
-                                    items = (items + next.shelves.flatMap { it.items }).distinctBy { it.kind to it.id }
-                                    continuation = next.continuation?.takeUnless { it == token }
-                                }
-                            }
-                        } catch (e: CancellationException) { throw e
-                        } catch (e: Exception) { if (expected == generation) error = e.message
-                        } finally { loadingMore = false }
+            Spacer(Modifier.height(4.dp))
+            val showSuggestions = query.isNotBlank() && focused && !submitted && suggestions.isNotEmpty()
+            when {
+                query.isBlank() && recentSearches.isEmpty() -> SearchHint("Search YouTube Music", "Songs, albums, artists, playlists and videos.")
+                query.isBlank() -> {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StudioText("Recent searches", style = Studio.type.title, modifier = Modifier.weight(1f))
+                        StudioButton("Clear", onClearRecent, kind = StudioButtonKind.Quiet)
                     }
-                }, kind = StudioButtonKind.Quiet, enabled = !loadingMore)
+                    recentSearches.forEach { recent ->
+                        StudioRow(recent, modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() }, divider = false, leading = KasaneIcons.History) { StudioIconButton(KasaneIcons.Close, "Remove $recent from recent searches", { onRemoveRecent(recent) }, tint = Studio.colors.inkSecondary) }
+                    }
+                }
+                showSuggestions -> suggestions.forEach { suggestion ->
+                    StudioRow(suggestion, modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() }, divider = false, leading = KasaneIcons.Search)
+                }
+                loading && items.isEmpty() -> StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp))
+                error != null -> {
+                    StudioText(error!!, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
+                    StudioButton("Retry search", { revision++ }, modifier = Modifier.padding(horizontal = 8.dp), kind = StudioButtonKind.Quiet)
+                }
+                items.isEmpty() -> SearchHint(
+                    "No results for “${query.trim()}”",
+                    "Check the spelling or try a different ${category.label.lowercase().removeSuffix("s")} search.",
+                    actionLabel = "Clear search",
+                    onAction = { query = "" },
+                )
+            }
+            if (loading && items.isNotEmpty() && !showSuggestions) StudioProgressBar(null, Modifier.fillMaxWidth())
+            if (!showSuggestions && query.isNotBlank()) LazyColumn(Modifier.weight(1f)) {
+                // Continuation pages can repeat items; duplicate keys would crash the list.
+                items(items.distinctBy { it.kind to it.id }, key = { "${it.kind}:${it.id}" }) { item ->
+                    val track = item.track()
+                    if (track != null) TrackRow(track, isPlaying = track.id == currentTrackId,
+                        onClick = { onCommitSearch(query); onOpen(item); focus.clearFocus() }, onPlayNext = onPlayNext?.let { action -> { action(track) } }, onAddToQueue = { onQueue(track) },
+                        onToggleFavorite = { onFavorite(track) }, isFavorite = track.id in favoriteIds)
+                    else CatalogResult(item) { onCommitSearch(query); onOpen(item); focus.clearFocus() }
+                }
+                if (continuation != null && items.size < 2000) item {
+                    StudioButton(if (loadingMore) "Loading…" else "More results", {
+                        val token = continuation ?: return@StudioButton
+                        val expected = generation
+                        loadingMore = true
+                        scope.launch {
+                            try {
+                                val next = cachedCatalog?.search(cacheScope, query, category, token) ?: catalog.search(query, category, token)
+                                if (expected == generation) {
+                                    if (cachedCatalog != null) {
+                                        items = next.shelves.flatMap { it.items }
+                                        continuation = next.continuation?.takeUnless { it == token }
+                                    } else {
+                                        items = (items + next.shelves.flatMap { it.items }).distinctBy { it.kind to it.id }
+                                        continuation = next.continuation?.takeUnless { it == token }
+                                    }
+                                }
+                            } catch (e: CancellationException) { throw e
+                            } catch (e: Exception) { if (expected == generation) error = e.message
+                            } finally { loadingMore = false }
+                        }
+                    }, kind = StudioButtonKind.Quiet, enabled = !loadingMore)
+                }
             }
         }
+        StudioSearchField(
+            value = query,
+            onValueChange = { query = it; submitted = false },
+            placeholder = "Search songs, albums, artists",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            clearLabel = "Clear search",
+            onSearch = { onCommitSearch(query); submitted = true; revision++; focus.clearFocus() },
+            fieldModifier = Modifier.focusRequester(requester).onFocusChanged { focused = it.isFocused },
+        )
     }
 }
 
@@ -265,7 +263,7 @@ private fun CreatorLine(credits: Credits, start: Boolean, onOpen: (CatalogItem) 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, if (start) Alignment.Start else Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         credits.creators.forEachIndexed { index, creator ->
-            if (index > 0) Text(if (index == credits.creators.lastIndex) "&" else ",", style = Studio.type.body)
+            if (index > 0) StudioText(if (index == credits.creators.lastIndex) "&" else ",", style = Studio.type.body)
             val link = creator.browseId?.let { CatalogItem(it, CatalogKind.ARTIST, creator.name, artwork = creator.avatar) }
             Row(verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.heightIn(min = 36.dp).clip(StudioShapes.round8).then(
@@ -287,10 +285,13 @@ private fun ExpandableDescription(description: String?) {
         StudioText(description, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
         StudioButton("Read more", { open = true }, modifier = Modifier.heightIn(min = 36.dp), kind = StudioButtonKind.Quiet)
     }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        confirmButton = { StudioButton("Close", { open = false }, kind = StudioButtonKind.Quiet) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(description, style = Studio.type.body) } })
+    if (open) StudioDialog(
+        title = "Description",
+        onDismiss = { open = false },
+        confirm = StudioDialogAction("Close", { open = false }),
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) { StudioText(description, style = Studio.type.body) }
+    }
 }
 
 /** YouTube artwork URLs carry their size; a wide banner is only used when the source really is wide. */
@@ -336,8 +337,8 @@ private fun CatalogResult(item: CatalogItem, onClick: () -> Unit) {
         ) {
             TrackArtwork(item.artwork, Modifier.size(52.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.title)
-                Text(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.small)
+                StudioText(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.title)
+                StudioText(item.displaySubtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.small)
             }
             if (entries.isNotEmpty()) {
                 StudioIconButton(KasaneIcons.MoreVert, "More options for ${item.title}", { menuOpen = true }, modifier = Modifier.size(48.dp), tint = Studio.colors.inkSecondary)
@@ -479,21 +480,23 @@ fun CatalogDetailScreen(item: CatalogItem, catalog: OnlineCatalog, onBack: () ->
     destinationPick?.let { options ->
         StudioSheet(onDismiss = { destinationPick = null }, containerColor = Studio.colors.raised) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
-                Text("Add all tracks to playlist", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                StudioText("Add all tracks to playlist", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 if (options.isEmpty()) StudioText("No editable playlists were returned.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary),
                     color = Studio.colors.inkSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                 LazyColumn {
                     items(options, key = { it.id }) { destination ->
-                        ListItem(headlineContent = { Text(destination.title) },
-                            leadingContent = { if (destination.artwork != null) TrackArtwork(destination.artwork, Modifier.size(44.dp))
+                        StudioRow(
+                            destination.title,
+                            divider = false,
+                            summary = ("Some tracks already in this playlist").takeIf { destination.alreadyAdded },
+                            leadingAccessory = { if (destination.artwork != null) TrackArtwork(destination.artwork, Modifier.size(44.dp))
                                 else StudioIcon(KasaneIcons.PlaylistPlay, Studio.colors.inkSecondary, modifier = Modifier.size(44.dp).padding(8.dp)) },
-                            supportingContent = if (destination.alreadyAdded) ({ Text("Some tracks already in this playlist") }) else null,
-                            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                             modifier = Modifier.heightIn(min = 56.dp).clickable {
                                 val target = destination.id
                                 destinationPick = null
                                 bulk("add") { tracks -> bulkAddToPlaylist?.invoke(tracks, target); "Added ${tracks.size} tracks." }
-                            })
+                            },
+                        )
                     }
                 }
             }
@@ -549,7 +552,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
         // Over a wide artist banner the back button sits on the image itself; the bar only appears once collapsed.
         if (!bannerArtist || heroGone) Row(verticalAlignment = Alignment.CenterVertically) {
             StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
-            Text(if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
+            StudioText(if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
                 style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -571,7 +574,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 val info: @Composable (Boolean) -> Unit = { start ->
                     val align = if (start) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center
                     Column(horizontalAlignment = if (start) Alignment.Start else Alignment.CenterHorizontally) {
-                        Text(title, style = Studio.type.h2, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        StudioText(title, style = Studio.type.h2, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         CreatorLine(creditsFor(item, page, owner), start, onOpen)
                         // Type and year, then YouTube's own count and length; our own count only when YouTube sent none.
                         if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary), textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -592,9 +595,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                             onRadio = if (page?.radioPlaylistId != null) onMix else null,
                             modifier = Modifier.weight(1f), height = 48.dp,
                         )
-                        OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), onClick = { more = true }, modifier = Modifier.size(48.dp), shape = StudioShapes.round12) {
-                            StudioIcon(KasaneIcons.MoreVert, Studio.colors.inkSecondary, contentDescription = "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}")
-                        }
+                        StudioIconButton(KasaneIcons.MoreVert, "More actions for this ${item.kind.label.removeSuffix("s").lowercase()}", { more = true }, modifier = Modifier.size(48.dp), tint = Studio.colors.inkSecondary)
                     }
                     bulkStatus?.let { (message, busy) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -632,7 +633,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     TrackArtwork(art, Modifier.size(144.dp), shape = StudioShapes.round12, minPixels = 544)
                                     Column(Modifier.weight(1f)) {
-                                        Text(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        StudioText(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
                                     }
                                 }
@@ -671,12 +672,14 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 }
                 if (sortSheet) StudioSheet(onDismiss = { sortSheet = false }, containerColor = Studio.colors.raised) {
                     Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
-                        Text("Sort by", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                        StudioText("Sort by", style = Studio.type.h2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                         listOf("default" to "Default order", "title" to "Title", "artist" to "Artist", "album" to "Album").forEach { (mode, label) ->
-                            ListItem(headlineContent = { Text(label) },
-                                leadingContent = { RadioButton(selected = sortMode == mode, onClick = null) },
-                                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                                modifier = Modifier.heightIn(min = 48.dp).clickable { sortMode = mode; sortSheet = false })
+                            StudioRow(
+                                label,
+                                divider = false,
+                                leadingAccessory = { StudioRadio(selected = sortMode == mode) },
+                                modifier = Modifier.heightIn(min = 48.dp).clickable { sortMode = mode; sortSheet = false },
+                            )
                         }
                     }
                 }
@@ -711,7 +714,7 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
             } else page?.shelves?.forEachIndexed { index, shelf ->
                 val playable = shelf.items.all { it.track() != null }
                 if (playable) {
-                    if (shelf.title.isNotBlank()) item { Text(shelf.title, style = Studio.type.title, modifier = Modifier.padding(20.dp)) }
+                    if (shelf.title.isNotBlank()) item { StudioText(shelf.title, style = Studio.type.title, modifier = Modifier.padding(20.dp)) }
                     // A playlist may legitimately contain the same video twice, so the position is part of the key.
                     itemsIndexed(shelf.items, key = { position, it -> "$index:$position:${it.kind}:${it.id}" }) { position, entry ->
                         val track = entry.track()?.withCover(albumCover) ?: return@itemsIndexed

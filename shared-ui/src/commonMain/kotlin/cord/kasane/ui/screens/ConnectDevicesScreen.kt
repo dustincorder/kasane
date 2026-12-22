@@ -20,7 +20,6 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import cord.kasane.studio.compat.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

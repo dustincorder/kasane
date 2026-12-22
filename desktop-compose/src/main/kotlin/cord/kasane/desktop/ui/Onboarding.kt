@@ -9,7 +9,6 @@ import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

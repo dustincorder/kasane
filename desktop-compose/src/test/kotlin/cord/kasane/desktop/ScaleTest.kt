@@ -1,8 +1,9 @@
 package cord.kasane.desktop
 
+import cord.kasane.studio.components.StudioText
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import cord.kasane.studio.compat.Text
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,7 +72,7 @@ class ScaleTest {
             val scene = ImageComposeScene(800, 600, Density(1f)) {
                 ScaledDensity(detected, user) {
                     Box(Modifier.size(100.dp).onGloballyPositioned { box = it.size.width })
-                    Box { Text("Kasane", fontSize = 20.sp, modifier = Modifier.onGloballyPositioned { textHeight = it.size.height }) }
+                    Box { StudioText("Kasane", style = androidx.compose.ui.text.TextStyle(fontSize = 20.sp), modifier = Modifier.onGloballyPositioned { textHeight = it.size.height }) }
                 }
             }
             scene.render(0); scene.render(16_000_000); scene.close()

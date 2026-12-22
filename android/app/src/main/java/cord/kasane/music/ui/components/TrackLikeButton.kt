@@ -1,5 +1,13 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.theme.StudioShapes
+
+import androidx.compose.ui.Alignment
+
+import androidx.compose.foundation.layout.Box
+
+import cord.kasane.studio.components.studioInteractive
+
 import cord.kasane.studio.brand.StudioSpinner
 
 import cord.kasane.studio.components.StudioIcon
@@ -7,7 +15,6 @@ import cord.kasane.studio.components.StudioIcon
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.icons.KasaneIcons
 
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -37,8 +44,16 @@ fun TrackLikeButton(track: Track, localFavorite: Boolean, onLocalToggle: () -> U
     // Likes exist only as YouTube Music ratings — without a signed-in online session the action is unavailable.
     val label = if (cloud == null) "Likes need a signed-in YouTube Music session" else if (unknown) "YouTube Music like status unknown; like this track"
         else if (liked) "Remove YouTube Music like" else "Like on YouTube Music"
-    IconButton(modifier = Modifier.semantics { contentDescription = label; stateDescription = if (cloud == null) "Unavailable" else state.name },
-        enabled = cloud != null && track.id !in pending, onClick = { if (cloud != null) cloud.toggle(track.id) else onLocalToggle() }) {
+    Box(
+        Modifier.size(Studio.metrics.iconButtonHit).studioInteractive(
+            { if (cloud != null) cloud.toggle(track.id) else onLocalToggle() },
+            StudioShapes.circle,
+            enabled = cloud != null && track.id !in pending,
+            label = label,
+            hoverFill = Studio.colors.control,
+        ).semantics { stateDescription = if (cloud == null) "Unavailable" else state.name },
+        contentAlignment = Alignment.Center,
+    ) {
         if (cloud != null && state == CloudLikeState.LOADING) StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
         else StudioIcon(if (unknown) KasaneIcons.QuestionMark else if (cloud != null && state == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled
             else if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary)

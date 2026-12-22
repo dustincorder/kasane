@@ -16,10 +16,10 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 
 import cord.kasane.music.home.HomeComposer
 import cord.kasane.music.home.HomeSection
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.KasaneBanner
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -335,7 +334,7 @@ private fun KasaneContent(app: KasaneApplication) {
             save = { tracks -> if (app.settings.offlineNoticeAccepted.value) runSave(tracks) else pendingSave = tracks },
             remove = app.offline::remove, retry = app.offline::retry) }
         pendingSave?.let { tracks ->
-            StudioDialog(title = "Save offline", onDismiss = { pendingSave = null }, confirm = StudioDialogAction("Save", { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { pendingSave = null }, StudioButtonKind.Quiet)) { Text("Saved audio stays inside Kasane. It is not exported or shared. Whether a track can be saved depends on YouTube: some tracks stream in formats that cannot be stored, and saved copies may stop working if YouTube or its terms change. Only save music you are allowed to keep offline; Kasane does not grant any download rights.") }
+            StudioDialog(title = "Save offline", onDismiss = { pendingSave = null }, confirm = StudioDialogAction("Save", { app.settings.acceptOfflineNotice(); pendingSave = null; runSave(tracks) }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { pendingSave = null }, StudioButtonKind.Quiet)) { StudioText("Saved audio stays inside Kasane. It is not exported or shared. Whether a track can be saved depends on YouTube: some tracks stream in formats that cannot be stored, and saved copies may stop working if YouTube or its terms change. Only save music you are allowed to keep offline; Kasane does not grant any download rights.") }
         }
         // Likes are YTM-synced ratings only — there is no local favorites system.
         val cloud = cord.kasane.music.ui.components.LocalCloudLikes.current
@@ -659,52 +658,225 @@ private fun KasaneContent(app: KasaneApplication) {
             cord.kasane.music.ui.components.LocalOfflineActions provides offlineActions,
             cord.kasane.music.ui.components.LocalCollectionActions provides collectionActions) {
         Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = Modifier.graphicsLayer {
+        Column(
+            Modifier.fillMaxSize().background(Studio.colors.ground).graphicsLayer {
                 translationX = size.width * predictiveBackProgress * 0.08f
             },
-            containerColor = Studio.colors.ground,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = {
-                if (playbackState.errorMessage != null) {
-                    Snackbar(
-                        containerColor = Studio.colors.inkPrimary,
-                        contentColor = Studio.colors.ground,
-                        action = {
-                            Row {
-                                StudioButton("Retry", { app.playbackManager.retryPlayback() }, kind = StudioButtonKind.Quiet)
-                                StudioButton("Dismiss", { app.playbackManager.clearError() }, kind = StudioButtonKind.Quiet)
+        ) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                val innerPadding = WindowInsets.safeDrawing.asPaddingValues()
+                Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+                    if (offlineOnly) KasaneBanner(
+                        text = "Offline Only · playing saved and cached music",
+                        icon = KasaneIcons.CloudOff,
+                        actionLabel = "Turn off",
+                        onAction = { app.settings.setOfflineOnly(false) },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = if (displayedState.currentTrack != null) 76.dp else 0.dp)) {
+                        if (overlay == Route.Connect) {
+                            val connectOn by app.settings.connectEnabled.collectAsState()
+                            cord.kasane.music.ui.components.ConnectDevicesScreen(remote, connectOn, app.settings::setConnectEnabled,
+                                localName = remote?.manager?.localDeviceName ?: cord.kasane.music.connect.AndroidConnect.deviceName(app),
+                                onBack = ::closeOverlay)
+                        } else if (overlay == Route.Saved) {
+                            // Saved bytes only exist on this device, so saved music always plays locally
+                            // (a remote Connect target could not read this file anyway).
+                            DownloadsScreen(app, onBack = ::closeOverlay,
+                                onPlay = { tracks, index -> app.playbackManager.playTracksAt(tracks, index) })
+                        } else if (overlay is Route.Settings) {
+                            screenState.SaveableStateProvider("settings") {
+                                SettingsScreen(
+                                    app = app, state = accountState,
+                                    onBack = ::closeOverlay,
+                                    onSignIn = startWebSessionLogin,
+                                    onSignOut = { scope.launch {
+                                        app.accountRepository.signOut()
+                                        app.settings.setSessionMode(cord.kasane.music.auth.SessionMode.UNDECIDED)
+                                        clearYtMusicWebSession()
+                                    } },
+                                    onRetry = { scope.launch { app.accountRepository.restore() } },
+                                    onCancel = {
+                                        app.accountRepository.cancelSignIn()
+                                        showLoginDialog = false
+                                        clearYtMusicWebSession()
+                                    },
+                                    onExportLocalData = { exportLocalData.launch("kasane-local-data.json") },
+                                    onManageSaved = { openOverlay(Route.Saved) },
+                                    onOpenConnect = { openOverlay(Route.Connect) })
                             }
-                        },
-                        modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
-                    ) {
-                        Text(playbackState.errorMessage!!)
-                    }
-                } else if (playbackState.noticeMessage != null) {
-                    Snackbar(
-                        containerColor = Studio.colors.inkPrimary,
-                        contentColor = Studio.colors.ground,
-                        action = {
-                            StudioButton("Dismiss", { app.playbackManager.clearNotice() }, kind = StudioButtonKind.Quiet)
-                        },
-                        modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
-                    ) {
-                        Text(playbackState.noticeMessage!!)
-                    }
-                } else appNotice?.let { message ->
-                    Snackbar(
-                        containerColor = Studio.colors.inkPrimary,
-                        contentColor = Studio.colors.ground,
-                        action = {
-                            StudioButton("Dismiss", { appNotice = null }, kind = StudioButtonKind.Quiet)
-                        },
-                        modifier = Modifier.padding(16.dp).padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
-                    ) {
-                        Text(message)
+                        } else if (overlay == Route.Profile) {
+                            val connectOn by app.settings.connectEnabled.collectAsState()
+                            ProfileScreen(accountState, connectOn,
+                                onBack = ::closeOverlay,
+                                onSignIn = startWebSessionLogin,
+                                onSignOut = { scope.launch {
+                                    app.accountRepository.signOut()
+                                    app.settings.setSessionMode(cord.kasane.music.auth.SessionMode.UNDECIDED)
+                                    clearYtMusicWebSession()
+                                } },
+                                onRetry = { scope.launch { app.accountRepository.restore() } },
+                                onCancel = {
+                                    app.accountRepository.cancelSignIn()
+                                    showLoginDialog = false
+                                    clearYtMusicWebSession()
+                                },
+                                onOpenDownloads = { openOverlay(Route.Saved) },
+                                onOpenHistory = {
+                                    clearOverlays()
+                                    selectedTab = 2
+                                    libraryFilter = "History"; libraryOnline = false
+                                },
+                                onOpenConnect = { openOverlay(Route.Connect) },
+                                onOpenSettings = { openOverlay(Route.Settings()) })
+                        } else if (detailStack.isNotEmpty()) {
+                            val detail = detailStack.last()
+                            screenState.SaveableStateProvider("detail:${detail.kind}:${detail.id}") {
+                                CatalogDetailScreen(detail, app.ytProvider.catalog,
+                                    { setDetailStack(detailStack.dropLast(1)) }, openCatalog,
+                                    { tracks, shuffle -> routePlayList(tracks, shuffle) },
+                                    { routeAddToQueue(it) }, app.cachedCatalog, catalogScope,
+                                    app.accountRepository.session().takeIf { accountState is AccountState.SignedIn },
+                                    (accountState as? AccountState.SignedIn)?.identity,
+                                    onPlayNext = if (remoteActive) null else ({ tracks -> app.playbackManager.playAllNext(tracks) }),
+                                    onAddAllToQueue = if (remoteActive) null else ({ tracks -> app.playbackManager.addAllToQueue(tracks) }),
+                                    onSaveAll = { tracks -> if (app.settings.offlineNoticeAccepted.value) runSave(tracks) else pendingSave = tracks },
+                                    bulkAddToPlaylist = { tracks, playlistId ->
+                                        val session = app.accountRepository.session()
+                                        if (session != null) tracks.forEach { app.ytProvider.catalog.addVideoToPlaylist(session, playlistId, it.id) }
+                                    })
+                            }
+                        } else Crossfade(selectedTab, animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(), label = "tabSwitch") { tab ->
+                        screenState.SaveableStateProvider(tab) {
+                        when (tab) {
+                            0 -> HomeScreen(
+                                playingFraction = { if (playbackState.durationMs > 0) (playbackState.currentPositionMs.toFloat() / playbackState.durationMs).coerceIn(0f, 1f) else 0f },
+                                sections = homeSections, loading = if (selectedChip != null) chipLoading else isHomeLoading,
+                                refreshing = isHomeRefreshing, error = if (selectedChip != null) chipError else homeError,
+                                chips = if (offlineOnly) emptyList() else homeChips, selectedChip = selectedChip,
+                                onChip = { selectedChip = it?.params },
+                                offlineOnly = offlineOnly, currentTrackId = playbackState.currentTrack?.id,
+                                actions = HomeActions(
+                                    playTrack = { routePlayTrack(it) },
+                                    playList = { tracks, index -> routePlayList(tracks.drop(index.coerceAtLeast(0)), false) },
+                                    startRadio = { t -> if (remoteActive && !t.isLocal) remote!!.playTrack(t) else app.playbackManager.startRadio(t) },
+                                    open = openCatalog, openSearch = { selectedTab = 1 }, openProfile = { openOverlay(Route.Profile) },
+                                    openSaved = { openOverlay(Route.Saved) }, refresh = { homeRevision++ },
+                                    goOnline = { app.settings.setOfflineOnly(false) },
+                                    openShelf = { title, id -> openCatalog(CatalogItem(id, cord.kasane.music.model.CatalogKind.PLAYLIST, title)) }),
+                                accountAvatar = (accountState as? AccountState.SignedIn)?.identity?.avatar,
+                                sessionMood = sessionMood,
+                                onOpenMood = { showMoodSheet = true },
+                                onResetMood = app.profileManager::resetMoodToAuto,
+                                hasMore = !offlineOnly && (if (selectedChip != null) chipPaging.next != null else homePaging.next != null),
+                                loadingMore = if (selectedChip != null) chipPaging.loadingMore else homePaging.loadingMore,
+                                onLoadMore = loadMoreHome)
+                            1 -> if (offlineOnly) OfflineSearchScreen(app.database.trackDao(), playbackState.currentTrack?.id) { routePlayTrack(it) }
+                            else CatalogSearchScreen(
+                                app.ytProvider.catalog, openCatalog, playbackState.currentTrack?.id, likedIds,
+                                { track -> cloud?.toggle(track.id) }, { routeAddToQueue(it) }, { t -> if (remoteActive && !t.isLocal) remote!!.playNext(t) else app.playbackManager.playNextInQueue(t) },
+                                cachedCatalog = app.cachedCatalog, cacheScope = catalogScope,
+                                recentSearches = recentSearches, onCommitSearch = app.searchHistory::add,
+                                onRemoveRecent = app.searchHistory::remove, onClearRecent = app.searchHistory::clear)
+                            2 -> LibraryScreen(
+                                accountState = accountState,
+                                accountProvider = app.accountLibraryProvider,
+                                filter = libraryFilter,
+                                onFilter = { libraryFilter = it; libraryOnline = it in setOf("Playlists", "Albums", "Artists") },
+                                onSignIn = startWebSessionLogin,
+                                onExpired = { scope.launch { app.accountRepository.expire() } },
+                                cachedCatalog = app.cachedCatalog,
+                                session = app.accountRepository.session(),
+                                historyCount = history.size,
+                                savedCount = savedCount,
+                                onOpenDownloads = { openOverlay(Route.Saved) },
+                                layout = libraryLayout, onLayout = app.settings::setLibraryLayout,
+                                onOpenSettings = { openOverlay(Route.Settings()) },
+                                onCatalogOpen = { entry -> entry.track()?.let { routePlayTrack(it) }
+                                    ?: run { setDetailStack(detailStack + entry) } },
+                                onAddToQueue = { routeAddToQueue(it) },
+                                localContent = {
+                                    cord.kasane.music.locallibrary.LocalLibraryScreen(
+                                        tracks = localTracks,
+                                        playlists = app.localLibrary.playlists.collectAsState().value,
+                                        onPlayList = { routePlayList(it, false) },
+                                        currentTrackId = playbackState.currentTrack?.id,
+                                        isPlaying = playbackState.isPlaying,
+                                        isLoading = playbackState.isLoading,
+                                        favoriteIds = likedIds,
+                                        importState = importUiState,
+                                        onImportFiles = { importFilesLauncher.launch(arrayOf("audio/*")) },
+                                        onImportFolder = { importFolderLauncher.launch(null) },
+                                        // "*/*" on purpose: OEM document providers report zip under half a dozen
+        // inconsistent mime types (or none for adb-pushed files) — a strict filter greys out
+        // perfectly good archives. The import itself skips non-zip/non-audio honestly.
+                                        onImportZip = { importZipLauncher.launch(arrayOf("*/*")) },
+                                        onRemove = { ids ->
+                                            scope.launch {
+                                                importUiState = cord.kasane.music.locallibrary.ImportUiState.Running
+                                                try {
+                                                    val count = app.localLibrary.removeCopies(ids)
+                                                    appNotice = "Removed $count of ${ids.size} imported copies"
+                                                } catch (e: java.io.IOException) {
+                                                    appNotice = "Could not save changes to the local library"
+                                                } finally {
+                                                    importUiState = cord.kasane.music.locallibrary.ImportUiState.Idle
+                                                }
+                                            }
+                                        },
+                                        onPlay = { routePlayTrack(it) },
+                                        onAddToQueue = { routeAddToQueue(it) },
+                                        onToggleFavorite = { track -> cloud?.toggle(track.id) },
+                                    )
+                                },
+                                historyContent = { HistoryScreen(
+                                    local = history,
+                                    remote = remoteHistory,
+                                    currentTrackId = playbackState.currentTrack?.id,
+                                    isPlaying = playbackState.isPlaying,
+                                    isLoading = playbackState.isLoading,
+                                    favoriteIds = likedIds,
+                                    onPlay = { routePlayTrack(it) },
+                                    onAddToQueue = { routeAddToQueue(it) },
+                                    onToggleFavorite = { track -> cloud?.toggle(track.id) },
+                                    onOpenCatalog = openCatalog,
+                                    onRelaunchMix = { item -> app.playbackManager.startRadio(Track(item.trackId,
+                                        item.title.removePrefix("Mix — "), item.artist, thumbnailUri = item.thumbnailUri)) }
+                                ) }
+                            )
+                        }
+                        }
+                        }
                     }
                 }
-            },
-            bottomBar = {
+                val playbackError = playbackState.errorMessage
+                val playbackNotice = playbackState.noticeMessage
+                val message = playbackError ?: playbackNotice ?: appNotice
+                if (message != null) {
+                    val dismiss = when {
+                        playbackError != null -> app.playbackManager::clearError
+                        playbackNotice != null -> app.playbackManager::clearNotice
+                        else -> { { appNotice = null } }
+                    }
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                            .padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
+                            .studioSurface(Studio.colors.raised, StudioShapes.round12)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        StudioText(message, color = Studio.colors.inkBody)
+                        Row(
+                            Modifier.align(Alignment.End).padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (playbackError != null) {
+                                StudioButton("Retry", { app.playbackManager.retryPlayback() }, kind = StudioButtonKind.Quiet)
+                            }
+                            StudioButton("Dismiss", dismiss, kind = StudioButtonKind.Quiet)
+                        }
+                    }
+                }
+            }
                 val selectTab: (Int) -> Unit = { tabIndex ->
                     if (tabIndex != 1) focusManager.clearFocus()
                     val navigation = navigationAfterTabSelection(tabIndex)
@@ -718,207 +890,20 @@ private fun KasaneContent(app: KasaneApplication) {
                     clearOverlays()
                     playerSheet.collapse()
                 }
-                    val destinations = remember {
-                        listOf(
-                            cord.kasane.studio.components.StudioDestination("0", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled),
-                            cord.kasane.studio.components.StudioDestination("1", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled),
-                            cord.kasane.studio.components.StudioDestination("2", "Library", KasaneIcons.Library, KasaneIcons.LibraryFilled),
-                        )
-                    }
-                    Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
-                        cord.kasane.studio.components.StudioNavigationBar(
-                            destinations, selected = if (overlay != null) "" else selectedTab.toString(),
-                            onSelect = { selectTab(it.toInt()) },
-                            bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                        )
-                    }
-            }
-        ) { innerPadding ->
-          // consumeWindowInsets: the Scaffold already padded the status bar, so nested TopAppBars must not add it again.
-          Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).background(Studio.colors.ground)) {
-            if (offlineOnly) KasaneBanner(
-                text = "Offline Only · playing saved and cached music",
-                icon = KasaneIcons.CloudOff,
-                actionLabel = "Turn off",
-                onAction = { app.settings.setOfflineOnly(false) },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = if (displayedState.currentTrack != null) 76.dp else 0.dp)) {
-                if (overlay == Route.Connect) {
-                    val connectOn by app.settings.connectEnabled.collectAsState()
-                    cord.kasane.music.ui.components.ConnectDevicesScreen(remote, connectOn, app.settings::setConnectEnabled,
-                        localName = remote?.manager?.localDeviceName ?: cord.kasane.music.connect.AndroidConnect.deviceName(app),
-                        onBack = ::closeOverlay)
-                } else if (overlay == Route.Saved) {
-                    // Saved bytes only exist on this device, so saved music always plays locally
-                    // (a remote Connect target could not read this file anyway).
-                    DownloadsScreen(app, onBack = ::closeOverlay,
-                        onPlay = { tracks, index -> app.playbackManager.playTracksAt(tracks, index) })
-                } else if (overlay is Route.Settings) {
-                    screenState.SaveableStateProvider("settings") {
-                        SettingsScreen(
-                            app = app, state = accountState,
-                            onBack = ::closeOverlay,
-                            onSignIn = startWebSessionLogin,
-                            onSignOut = { scope.launch {
-                                app.accountRepository.signOut()
-                                app.settings.setSessionMode(cord.kasane.music.auth.SessionMode.UNDECIDED)
-                                clearYtMusicWebSession()
-                            } },
-                            onRetry = { scope.launch { app.accountRepository.restore() } },
-                            onCancel = {
-                                app.accountRepository.cancelSignIn()
-                                showLoginDialog = false
-                                clearYtMusicWebSession()
-                            },
-                            onExportLocalData = { exportLocalData.launch("kasane-local-data.json") },
-                            onManageSaved = { openOverlay(Route.Saved) },
-                            onOpenConnect = { openOverlay(Route.Connect) })
-                    }
-                } else if (overlay == Route.Profile) {
-                    val connectOn by app.settings.connectEnabled.collectAsState()
-                    ProfileScreen(accountState, connectOn,
-                        onBack = ::closeOverlay,
-                        onSignIn = startWebSessionLogin,
-                        onSignOut = { scope.launch {
-                            app.accountRepository.signOut()
-                            app.settings.setSessionMode(cord.kasane.music.auth.SessionMode.UNDECIDED)
-                            clearYtMusicWebSession()
-                        } },
-                        onRetry = { scope.launch { app.accountRepository.restore() } },
-                        onCancel = {
-                            app.accountRepository.cancelSignIn()
-                            showLoginDialog = false
-                            clearYtMusicWebSession()
-                        },
-                        onOpenDownloads = { openOverlay(Route.Saved) },
-                        onOpenHistory = {
-                            clearOverlays()
-                            selectedTab = 2
-                            libraryFilter = "History"; libraryOnline = false
-                        },
-                        onOpenConnect = { openOverlay(Route.Connect) },
-                        onOpenSettings = { openOverlay(Route.Settings()) })
-                } else if (detailStack.isNotEmpty()) {
-                    val detail = detailStack.last()
-                    screenState.SaveableStateProvider("detail:${detail.kind}:${detail.id}") {
-                        CatalogDetailScreen(detail, app.ytProvider.catalog,
-                            { setDetailStack(detailStack.dropLast(1)) }, openCatalog,
-                            { tracks, shuffle -> routePlayList(tracks, shuffle) },
-                            { routeAddToQueue(it) }, app.cachedCatalog, catalogScope,
-                            app.accountRepository.session().takeIf { accountState is AccountState.SignedIn },
-                            (accountState as? AccountState.SignedIn)?.identity,
-                            onPlayNext = if (remoteActive) null else ({ tracks -> app.playbackManager.playAllNext(tracks) }),
-                            onAddAllToQueue = if (remoteActive) null else ({ tracks -> app.playbackManager.addAllToQueue(tracks) }),
-                            onSaveAll = { tracks -> if (app.settings.offlineNoticeAccepted.value) runSave(tracks) else pendingSave = tracks },
-                            bulkAddToPlaylist = { tracks, playlistId ->
-                                val session = app.accountRepository.session()
-                                if (session != null) tracks.forEach { app.ytProvider.catalog.addVideoToPlaylist(session, playlistId, it.id) }
-                            })
-                    }
-                } else Crossfade(selectedTab, animationSpec = cord.kasane.ui.theme.KasaneMotion.effectsDefault(), label = "tabSwitch") { tab ->
-                screenState.SaveableStateProvider(tab) {
-                when (tab) {
-                    0 -> HomeScreen(
-                        playingFraction = { if (playbackState.durationMs > 0) (playbackState.currentPositionMs.toFloat() / playbackState.durationMs).coerceIn(0f, 1f) else 0f },
-                        sections = homeSections, loading = if (selectedChip != null) chipLoading else isHomeLoading,
-                        refreshing = isHomeRefreshing, error = if (selectedChip != null) chipError else homeError,
-                        chips = if (offlineOnly) emptyList() else homeChips, selectedChip = selectedChip,
-                        onChip = { selectedChip = it?.params },
-                        offlineOnly = offlineOnly, currentTrackId = playbackState.currentTrack?.id,
-                        actions = HomeActions(
-                            playTrack = { routePlayTrack(it) },
-                            playList = { tracks, index -> routePlayList(tracks.drop(index.coerceAtLeast(0)), false) },
-                            startRadio = { t -> if (remoteActive && !t.isLocal) remote!!.playTrack(t) else app.playbackManager.startRadio(t) },
-                            open = openCatalog, openSearch = { selectedTab = 1 }, openProfile = { openOverlay(Route.Profile) },
-                            openSaved = { openOverlay(Route.Saved) }, refresh = { homeRevision++ },
-                            goOnline = { app.settings.setOfflineOnly(false) },
-                            openShelf = { title, id -> openCatalog(CatalogItem(id, cord.kasane.music.model.CatalogKind.PLAYLIST, title)) }),
-                        accountAvatar = (accountState as? AccountState.SignedIn)?.identity?.avatar,
-                        sessionMood = sessionMood,
-                        onOpenMood = { showMoodSheet = true },
-                        onResetMood = app.profileManager::resetMoodToAuto,
-                        hasMore = !offlineOnly && (if (selectedChip != null) chipPaging.next != null else homePaging.next != null),
-                        loadingMore = if (selectedChip != null) chipPaging.loadingMore else homePaging.loadingMore,
-                        onLoadMore = loadMoreHome)
-                    1 -> if (offlineOnly) OfflineSearchScreen(app.database.trackDao(), playbackState.currentTrack?.id) { routePlayTrack(it) }
-                    else CatalogSearchScreen(
-                        app.ytProvider.catalog, openCatalog, playbackState.currentTrack?.id, likedIds,
-                        { track -> cloud?.toggle(track.id) }, { routeAddToQueue(it) }, { t -> if (remoteActive && !t.isLocal) remote!!.playNext(t) else app.playbackManager.playNextInQueue(t) },
-                        cachedCatalog = app.cachedCatalog, cacheScope = catalogScope,
-                        recentSearches = recentSearches, onCommitSearch = app.searchHistory::add,
-                        onRemoveRecent = app.searchHistory::remove, onClearRecent = app.searchHistory::clear)
-                    2 -> LibraryScreen(
-                        accountState = accountState,
-                        accountProvider = app.accountLibraryProvider,
-                        filter = libraryFilter,
-                        onFilter = { libraryFilter = it; libraryOnline = it in setOf("Playlists", "Albums", "Artists") },
-                        onSignIn = startWebSessionLogin,
-                        onExpired = { scope.launch { app.accountRepository.expire() } },
-                        cachedCatalog = app.cachedCatalog,
-                        session = app.accountRepository.session(),
-                        historyCount = history.size,
-                        savedCount = savedCount,
-                        onOpenDownloads = { openOverlay(Route.Saved) },
-                        layout = libraryLayout, onLayout = app.settings::setLibraryLayout,
-                        onOpenSettings = { openOverlay(Route.Settings()) },
-                        onCatalogOpen = { entry -> entry.track()?.let { routePlayTrack(it) }
-                            ?: run { setDetailStack(detailStack + entry) } },
-                        onAddToQueue = { routeAddToQueue(it) },
-                        localContent = {
-                            cord.kasane.music.locallibrary.LocalLibraryScreen(
-                                tracks = localTracks,
-                                playlists = app.localLibrary.playlists.collectAsState().value,
-                                onPlayList = { routePlayList(it, false) },
-                                currentTrackId = playbackState.currentTrack?.id,
-                                isPlaying = playbackState.isPlaying,
-                                isLoading = playbackState.isLoading,
-                                favoriteIds = likedIds,
-                                importState = importUiState,
-                                onImportFiles = { importFilesLauncher.launch(arrayOf("audio/*")) },
-                                onImportFolder = { importFolderLauncher.launch(null) },
-                                // "*/*" on purpose: OEM document providers report zip under half a dozen
-// inconsistent mime types (or none for adb-pushed files) — a strict filter greys out
-// perfectly good archives. The import itself skips non-zip/non-audio honestly.
-                                onImportZip = { importZipLauncher.launch(arrayOf("*/*")) },
-                                onRemove = { ids ->
-                                    scope.launch {
-                                        importUiState = cord.kasane.music.locallibrary.ImportUiState.Running
-                                        try {
-                                            val count = app.localLibrary.removeCopies(ids)
-                                            appNotice = "Removed $count of ${ids.size} imported copies"
-                                        } catch (e: java.io.IOException) {
-                                            appNotice = "Could not save changes to the local library"
-                                        } finally {
-                                            importUiState = cord.kasane.music.locallibrary.ImportUiState.Idle
-                                        }
-                                    }
-                                },
-                                onPlay = { routePlayTrack(it) },
-                                onAddToQueue = { routeAddToQueue(it) },
-                                onToggleFavorite = { track -> cloud?.toggle(track.id) },
-                            )
-                        },
-                        historyContent = { HistoryScreen(
-                            local = history,
-                            remote = remoteHistory,
-                            currentTrackId = playbackState.currentTrack?.id,
-                            isPlaying = playbackState.isPlaying,
-                            isLoading = playbackState.isLoading,
-                            favoriteIds = likedIds,
-                            onPlay = { routePlayTrack(it) },
-                            onAddToQueue = { routeAddToQueue(it) },
-                            onToggleFavorite = { track -> cloud?.toggle(track.id) },
-                            onOpenCatalog = openCatalog,
-                            onRelaunchMix = { item -> app.playbackManager.startRadio(Track(item.trackId,
-                                item.title.removePrefix("Mix — "), item.artist, thumbnailUri = item.thumbnailUri)) }
-                        ) }
+                val destinations = remember {
+                    listOf(
+                        cord.kasane.studio.components.StudioDestination("0", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled),
+                        cord.kasane.studio.components.StudioDestination("1", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled),
+                        cord.kasane.studio.components.StudioDestination("2", "Library", KasaneIcons.Library, KasaneIcons.LibraryFilled),
                     )
                 }
+                Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
+                    cord.kasane.studio.components.StudioNavigationBar(
+                        destinations, selected = if (overlay != null) "" else selectedTab.toString(),
+                        onSelect = { selectTab(it.toInt()) },
+                        bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    )
                 }
-                }
-            }
-          }
         }
         val current = displayedState.currentTrack
         if (current != null) {
@@ -981,7 +966,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         .navigationBarsPadding()
                         .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 ) {
-                    Text(
+                    StudioText(
                         "Listening mood",
                         style = Studio.type.h2,
                         modifier = Modifier.padding(bottom = 12.dp),
@@ -1017,9 +1002,9 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         if (welcomeVisible && accountState is AccountState.Checking) {
             // A stored session is being validated — hold a neutral screen so onboarding never flashes for it.
-            Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) { OnboardingSplash() }
+            Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) { OnboardingSplash() }
         } else if (welcomeVisible && cord.kasane.music.auth.SessionPolicy.showsOnboarding(onboardingDone, accountState)) {
-            Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+            Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                 val signInPhase by app.accountRepository.signInPhase.collectAsState()
                 OnboardingScreen(accountState, app.settings, signInPhase,
                     onSignIn = startWebSessionLogin,
@@ -1053,7 +1038,7 @@ fun LibraryScreen(
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Library", style = Studio.type.h2, modifier = Modifier.weight(1f))
+            StudioText("Library", style = Studio.type.h2, modifier = Modifier.weight(1f))
             StudioIconButton(KasaneIcons.Settings, "Settings", onOpenSettings, tint = Studio.colors.inkSecondary)
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1099,8 +1084,8 @@ private fun LibraryCollectionRow(title: String, subtitle: String, icon: androidx
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, style = Studio.type.title)
-            Text(subtitle, style = Studio.type.small)
+            StudioText(title, style = Studio.type.title)
+            StudioText(subtitle, style = Studio.type.small)
         }
         StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
     }

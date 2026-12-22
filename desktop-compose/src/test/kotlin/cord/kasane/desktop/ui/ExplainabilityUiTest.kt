@@ -1,10 +1,11 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import cord.kasane.studio.compat.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -145,7 +146,7 @@ class ExplainabilityUiTest {
         )
         val bgScene = ImageComposeScene(680, 480, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+                Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                     BackgroundWorkDialog(bgState, onDismiss = {})
                 }
             }
@@ -174,7 +175,7 @@ class ExplainabilityUiTest {
         )
         val expScene = ImageComposeScene(680, 500, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+                Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         QueueTransitionExplainDialog(
                             info = analyzed,
@@ -203,7 +204,7 @@ class ExplainabilityUiTest {
         )
         val pendingScene = ImageComposeScene(680, 440, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+                Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         QueueTransitionExplainDialog(
                             info = pending,

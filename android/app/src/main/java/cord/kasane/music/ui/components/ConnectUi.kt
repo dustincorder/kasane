@@ -1,12 +1,13 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.StudioRow
+
 import cord.kasane.studio.components.StudioMenuEntry
 
 import cord.kasane.studio.components.StudioMenu
 
 import cord.kasane.studio.components.StudioSheet
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioIconButton
 
@@ -25,7 +26,6 @@ import cord.kasane.studio.components.StudioTopBar
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -33,8 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
-import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.Slider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -52,8 +50,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,7 +87,7 @@ fun ConnectSheet(
     StudioSheet(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-            Text("Connect", style = Studio.type.h2)
+            StudioText("Connect", style = Studio.type.h2)
             Spacer(Modifier.height(12.dp))
             val frame = current?.let(states::get)
             CurrentDeviceCard(
@@ -118,9 +114,7 @@ fun ConnectSheet(
                     style = Studio.type.body, color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(vertical = 12.dp))
             }
-            TextButton(shape = KasaneButtonShape, onClick = { onDismiss(); onAddDevice() }) {
-                StudioIcon(KasaneIcons.Add, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Add a device")
-            }
+            StudioButton("Add a device", { onDismiss(); onAddDevice() }, icon = KasaneIcons.Add)
         }
     }
 }
@@ -158,7 +152,7 @@ private fun CurrentDeviceCard(
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = Studio.type.title, fontWeight = FontWeight.SemiBold)
+                    StudioText(name, style = Studio.type.title, fontWeight = FontWeight.SemiBold)
                     StudioText(nowPlaying ?: if (local) localDeviceLabel() else "Ready",
                         style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1)
                 }
@@ -187,7 +181,7 @@ private fun CurrentDeviceCard(
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
                     StudioIcon(KasaneIcons.VolumeUp, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
-                    Text("${(volume * 100).roundToInt()}%", style = Studio.type.label,
+                    StudioText("${(volume * 100).roundToInt()}%", style = Studio.type.label,
                         modifier = Modifier.padding(start = 8.dp).width(44.dp))
                 }
             }
@@ -202,11 +196,14 @@ private fun DeviceListRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text(name) },
-        supportingContent = subtitle?.let { { Text(it, maxLines = 1) } },
-        leadingContent = { StudioIcon(deviceIcon(platform), Studio.colors.inkSecondary) },
-        trailingContent = if (onDisconnect != null || onForget != null) { {
+    StudioRow(
+        name,
+        divider = false,
+        summary = subtitle,
+        leading = deviceIcon(platform),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+    ) {
+        if (onDisconnect != null || onForget != null) {
             Box {
                 StudioIconButton(KasaneIcons.MoreVert, "Device options", { menu = true }, tint = Studio.colors.inkSecondary)
                 if (menu) StudioMenu(
@@ -217,12 +214,10 @@ private fun DeviceListRow(
                     onDismiss = { menu = false },
                 )
             }
-        } } else null,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+        }
+    }
     if (confirmForget && onForget != null) {
-        StudioDialog(title = "Forget $name?", onDismiss = { confirmForget = false }, confirm = StudioDialogAction("Forget", { confirmForget = false; onForget() }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { confirmForget = false }, StudioButtonKind.Quiet)) { Text("It will have to be paired again with a code before it can control or play.") }
+        StudioDialog(title = "Forget $name?", onDismiss = { confirmForget = false }, confirm = StudioDialogAction("Forget", { confirmForget = false; onForget() }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Cancel", { confirmForget = false }, StudioButtonKind.Quiet)) { StudioText("It will have to be paired again with a code before it can control or play.") }
     }
 }
 

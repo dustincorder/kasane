@@ -1,6 +1,5 @@
 package cord.kasane.desktop.ui
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioIconButton
 
@@ -21,7 +20,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
@@ -59,7 +57,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -481,7 +478,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
 
     val prefs by app.settings.prefs.collectAsState()
     val accountState by app.account.state.collectAsState()
-    Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+    Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
         // A stored session being validated must not flash the first-run flow — hold a splash.
         if (!prefs.onboardingDone && accountState == AccountState.Checking) {
             OnboardingSplash()
@@ -956,7 +953,7 @@ internal fun SubScreenHeader(title: String, onBack: () -> Unit) {
     ) {
         StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
         Spacer(Modifier.width(4.dp))
-        Text(title, style = Studio.type.h2)
+        StudioText(title, style = Studio.type.h2)
     }
 }
 

@@ -1,5 +1,13 @@
 package cord.kasane.music.ui
 
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.foundation.selection.selectableGroup
+
+import androidx.compose.foundation.selection.selectable
+
+import cord.kasane.studio.components.StudioRadio
+
 import cord.kasane.studio.components.studioSurface
 import androidx.compose.foundation.layout.Box
 
@@ -14,7 +22,6 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import android.annotation.SuppressLint
@@ -42,8 +49,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.RadioButton
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,7 +121,7 @@ fun YtMusicLoginDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+        Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StudioIconButton(KasaneIcons.Close, "Close sign in", onDismiss, tint = Studio.colors.inkPrimary)
@@ -322,11 +327,11 @@ fun YtMusicLoginDialog(
                         StudioSpinner(Studio.colors.sung); StudioText("Checking your YouTube session…", color = Studio.colors.inkSecondary, modifier = Modifier.padding(12.dp))
                     } else {
                         errorMessage?.let { StudioText(it, color = Studio.colors.error, modifier = Modifier.padding(horizontal = 16.dp)) }
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth().selectableGroup()) {
                             items(channels, key = { channel -> channel.pageId ?: channel.dataSyncId ?: channel.title }) { channel ->
                                 val key = channel.pageId ?: channel.dataSyncId ?: channel.title
-                                Row(Modifier.fillMaxWidth().clickable { selectedKey = key }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = selectedKey == key, onClick = { selectedKey = key })
+                                Row(Modifier.fillMaxWidth().selectable(selectedKey == key, role = Role.RadioButton) { selectedKey = key }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    StudioRadio(selected = selectedKey == key)
                                     Column(Modifier.padding(start = 8.dp)) {
                                         StudioText(channel.title, color = Studio.colors.inkPrimary)
                                         channel.subtitle?.let { StudioText(it, color = Studio.colors.inkSecondary, style = Studio.type.small) }

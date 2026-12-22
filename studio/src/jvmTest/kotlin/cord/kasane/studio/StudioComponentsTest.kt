@@ -23,10 +23,13 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,9 @@ import cord.kasane.studio.brand.StudioStateMark
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioChip
+import cord.kasane.studio.components.StudioCheckbox
+import cord.kasane.studio.components.StudioSearchField
+import cord.kasane.studio.components.StudioTabs
 import cord.kasane.studio.components.StudioGroup
 import cord.kasane.studio.components.StudioIconButton
 import cord.kasane.studio.components.StudioRow
@@ -98,6 +104,35 @@ class StudioComponentsTest {
         rule.onNodeWithContentDescription("Autoplay").assertIsOff().performClick()
         rule.onNodeWithContentDescription("Autoplay").assertIsOn()
         assertEquals(true, on)
+    }
+
+    @Test fun searchFieldReportsEditingSubmitAndClear() {
+        var query by mutableStateOf("")
+        var submitted: String? = null
+        themed {
+            StudioSearchField(query, { query = it }, "Search music", onSearch = { submitted = query })
+        }
+        rule.onNode(hasSetTextAction()).performTextInput("artist")
+        rule.onNode(hasSetTextAction()).performImeAction()
+        assertEquals("artist", submitted)
+        rule.onNodeWithContentDescription("Clear").performClick()
+        assertEquals("", query)
+    }
+
+    @Test fun checkboxExposesSelectionForTheLabelledRow() {
+        var checked by mutableStateOf(false)
+        themed { StudioCheckbox(checked, { checked = it }, "Song", summary = "Artist") }
+        rule.onNodeWithText("Song").assertIsOff().performClick()
+        rule.onNodeWithText("Song").assertIsOn()
+        rule.onNodeWithText("Artist").assertExists()
+    }
+
+    @Test fun tabsExposeTheSelectedDestination() {
+        var selected by mutableIntStateOf(0)
+        themed(input = StudioInput.Pointer) { StudioTabs(listOf("Overview", "History"), selected, { selected = it }) }
+        rule.onNodeWithText("History").assertIsNotSelected().performClick()
+        rule.onNodeWithText("History").assertIsSelected()
+        rule.onNodeWithText("Overview").assertIsNotSelected()
     }
 
     @Test fun sliderExposesRangeAndAcceptsSetProgress() {

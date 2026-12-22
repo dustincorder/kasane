@@ -1,5 +1,11 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.studioInteractive
+
+import kotlin.math.roundToInt
+
+import cord.kasane.studio.components.StudioSlider
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.components.studioSurface
@@ -33,9 +39,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.Slider
-import cord.kasane.studio.compat.SliderDefaults
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -53,8 +56,7 @@ import cord.kasane.ui.theme.KasaneMotion
 import cord.kasane.ui.theme.expressivePress
 
 /**
- * Native state-based Material 3 slider for media seek, volume, and settings.
- * Keeps native pointer, keyboard and accessibility behavior with density-aware dimensions.
+ * Studio slider for media seek, volume and settings, including stepped value ranges.
  */
 @Composable
 fun KasaneSlider(
@@ -86,12 +88,21 @@ fun KasaneSlider(
         animationSpec = KasaneMotion.spatialFast(),
         label = "sliderTrackH",
     )
-    Slider(
-        value = value, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished, enabled = enabled,
-        valueRange = valueRange, steps = steps,
-        colors = SliderDefaults.colors(thumbColor = activeColor, activeTrackColor = activeColor, inactiveTrackColor = inactiveColor),
-        interactionSource = interactionSource, trackHeight = trackHeight,
-        modifier = modifier.hoverable(interactionSource).height(if (compact) 24.dp else if (expressive) 38.dp else 34.dp),
+    val span = valueRange.endInclusive - valueRange.start
+    StudioSlider(
+        fraction = if (span > 0f) (value - valueRange.start) / span else 0f,
+        onChange = { fraction ->
+            val divisions = steps + 1
+            val snapped = if (steps > 0) (fraction * divisions).roundToInt().toFloat() / divisions else fraction
+            onValueChange(valueRange.start + snapped * span)
+        },
+        onChangeFinished = { onValueChangeFinished?.invoke() },
+        enabled = enabled,
+        color = activeColor,
+        trackColor = inactiveColor,
+        trackHeight = trackHeight,
+        hit = if (compact) 24.dp else if (expressive) 38.dp else 34.dp,
+        modifier = modifier.hoverable(interactionSource, enabled),
     )
 }
 
@@ -125,18 +136,12 @@ fun KasaneChoiceChip(
     }
     val borderColor = if (selected) colors.lineStrong else colors.line
 
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(6.dp),
-        color = containerColor,
-        contentColor = contentColor,
-        border = BorderStroke(1.dp, borderColor),
-        interactionSource = src,
-        modifier = modifier
-            .heightIn(min = 34.dp)
-            .hoverable(src, enabled = enabled)
-            .expressivePress(src, 0.96f),
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier.heightIn(min = 34.dp)
+            .studioInteractive(onClick, shape, enabled = enabled, hoverFill = colors.control, restFill = containerColor, interaction = src)
+            .border(1.dp, borderColor, shape),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -150,6 +155,7 @@ fun KasaneChoiceChip(
             StudioText(
                 text = label,
                 style = Studio.type.label,
+                color = contentColor,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
         }

@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioTextField
+
 import cord.kasane.studio.brand.StudioSpinner
 
 import cord.kasane.studio.components.studioSurface
@@ -17,7 +19,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -45,7 +46,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import cord.kasane.studio.compat.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -243,18 +243,8 @@ private fun SourcesView(
         // Manual search: title + artist edits, album/duration still come from the track.
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
-                    value = searchTitle, onValueChange = onTitleChange, singleLine = true,
-                    label = { StudioText("Title", style = Studio.type.small) },
-                    textStyle = Studio.type.small,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = searchArtist, onValueChange = onArtistChange, singleLine = true,
-                    label = { StudioText("Artist", style = Studio.type.small) },
-                    textStyle = Studio.type.small,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                StudioTextField(searchTitle, onTitleChange, "Title", modifier = Modifier.fillMaxWidth())
+                StudioTextField(searchArtist, onArtistChange, "Artist", modifier = Modifier.fillMaxWidth())
             }
             StudioIconButton(KasaneIcons.Search, "Search lyrics sources", onSearch, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary, enabled = shown != null && !loading)
         }

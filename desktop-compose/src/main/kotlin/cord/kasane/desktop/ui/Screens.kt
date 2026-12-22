@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioDialogAction
+
+import cord.kasane.studio.components.StudioDialog
+
 import cord.kasane.studio.components.StudioMenuEntry
 
 import cord.kasane.studio.components.StudioMenu
@@ -8,7 +12,6 @@ import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioSearchField
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.brand.StudioSpinner
 
@@ -33,12 +36,8 @@ import cord.kasane.music.presentation.LibraryTab
 import cord.kasane.music.home.HomeComposer
 import cord.kasane.music.home.HomeSection
 import cord.kasane.music.home.cardItems
-import cord.kasane.ui.components.kasaneSecondaryButtonColors
-import cord.kasane.ui.components.kasaneSecondaryBorder
-import cord.kasane.ui.components.kasaneSecondaryIconColors
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.KasaneBanner
-import cord.kasane.ui.components.KasaneTabs
+import cord.kasane.studio.components.StudioTabs
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -78,16 +77,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.AlertDialog
 import cord.kasane.ui.components.KasaneButton as Button
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.OutlinedIconButton
-import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.TextField
-import cord.kasane.studio.compat.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -107,7 +98,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -381,34 +371,15 @@ fun SearchScreen(
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            TextField(
+            StudioSearchField(
                 value = text,
                 onValueChange = setText,
-                placeholder = {
-                    Text(if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists, playlists")
-                },
-                leadingIcon = { StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary) },
-                trailingIcon = {
-                    if (text.isNotEmpty()) {
-                        StudioIconButton(KasaneIcons.Close, "Clear search", { setText(""); submitted = "" }, tint = Studio.colors.inkSecondary)
-                    }
-                },
-                singleLine = true,
-                shape = StudioShapes.round12,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Studio.colors.control,
-                    unfocusedContainerColor = Studio.colors.control,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submitted = text.trim() }),
-                modifier = Modifier
-                    .widthIn(max = 540.dp)
-                    .fillMaxWidth()
-                    .focusRequester(focus)
-                    .onFocusChanged { onTyping(it.isFocused) },
+                placeholder = if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists, playlists",
+                modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(),
+                clearLabel = "Clear search",
+                onSearch = { submitted = text.trim() },
+                height = 40.dp,
+                fieldModifier = Modifier.focusRequester(focus).onFocusChanged { onTyping(it.isFocused) },
             )
 
             if (!prefs.offlineOnly) {
@@ -456,7 +427,7 @@ fun SearchScreen(
                                 ) {
                                     StudioIcon(KasaneIcons.Search, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                                     Column {
-                                        Text(
+                                        StudioText(
                                             "Explore YouTube Music",
                                             style = Studio.type.title,
                                         )
@@ -484,7 +455,7 @@ fun SearchScreen(
                     }
                     if (recentTracks.isNotEmpty()) {
                         item(key = "recent-header") {
-                            Text(
+                            StudioText(
                                 "Recently played",
                                 style = Studio.type.title,
                                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
@@ -661,7 +632,7 @@ fun CatalogListRow(item: CatalogItem, actions: Actions) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                StudioText(item.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 StudioText(
                     item.displaySubtitle,
                     style = Studio.type.small,
@@ -712,7 +683,7 @@ fun LibraryScreen(
 
     Column(Modifier.fillMaxSize()) {
         SectionTitle("Library")
-        KasaneTabs(labels.values.toList(), tabs.indexOf(selected), { onTab(tabs[it]) }, edgePadding = 24.dp)
+        StudioTabs(labels.values.toList(), tabs.indexOf(selected), { onTab(tabs[it]) }, edgePadding = 24.dp)
         when (selected) {
             LibraryTab.All -> LibraryOverview(usage.savedCount, localCount.size, signedIn, onTab)
             LibraryTab.LocalFiles -> LocalFilesTab(app, actions, current.current?.id)
@@ -941,7 +912,7 @@ private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onCli
         Artwork(artwork, 44.dp, StudioShapes.round8)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.small,
                 color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1022,7 +993,7 @@ private fun CollectionListRow(item: CatalogItem, actions: Actions) {
             if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) LikedSongsArtwork(Modifier.size(48.dp), StudioShapes.round8)
             else Artwork(item.artwork, 48.dp, if (item.kind == CatalogKind.ARTIST) CircleShape else StudioShapes.round8)
             Column(Modifier.weight(1f)) {
-                Text(item.title, style = Studio.type.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                StudioText(item.title, style = Studio.type.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 StudioText(item.displaySubtitle, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
@@ -1187,16 +1158,7 @@ private fun BrowseContent(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(
-                            onClick = { bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." } },
-                            shape = StudioShapes.round8,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1f).height(36.dp),
-                        ) {
-                            StudioIcon(KasaneIcons.Download, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Save offline", style = Studio.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        StudioButton("Save offline", { bulk("save") { all -> val s = app.offline.save(all); "Queued ${s.queued} tracks for offline." } }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.Download, height = 36.dp, modifier = Modifier.weight(1f))
                         StudioIconButton(KasaneIcons.Search, "Find in collection", { findOpen = !findOpen; if (!findOpen) findQuery = "" }, modifier = Modifier.size(36.dp), tint = if (findOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
                         if (playlist) {
                             Box {
@@ -1224,35 +1186,11 @@ private fun BrowseContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (tracks.isNotEmpty()) {
-                        Button(
-                            onClick = { actions.playList(displayedTracks) },
-                            shape = StudioShapes.round8,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = Modifier.height(38.dp),
-                        ) {
-                            StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Play", maxLines = 1, softWrap = false)
-                        }
-                        OutlinedIconButton(
-                            colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
-                            onClick = { actions.playList(displayedTracks, shuffle = true) },
-                            shape = StudioShapes.round8,
-                            modifier = Modifier.size(38.dp),
-                        ) { StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Shuffle") }
+                        StudioButton("Play", { actions.playList(displayedTracks) }, kind = StudioButtonKind.Paper, icon = KasaneIcons.Play, height = 38.dp)
+                        StudioIconButton(KasaneIcons.Shuffle, "Shuffle", { actions.playList(displayedTracks, shuffle = true) }, modifier = Modifier.size(38.dp), glyph = 18.dp, tint = Studio.colors.inkSecondary)
                     }
                     if (radioSeed != null) {
-                        FilledTonalButton(
-                            colors = kasaneSecondaryButtonColors(), border = kasaneSecondaryBorder(),
-                            onClick = { actions.startRadio(radioSeed) },
-                            shape = StudioShapes.round8,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier.height(38.dp),
-                        ) {
-                            StudioIcon(KasaneIcons.Radio, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (artist) "Mix" else "Radio", maxLines = 1, softWrap = false)
-                        }
+                        StudioButton(if (artist) "Mix" else "Radio", { actions.startRadio(radioSeed) }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.Radio, height = 38.dp)
                     }
                     Spacer(Modifier.weight(1f))
                     if (tracks.isNotEmpty()) {
@@ -1290,7 +1228,7 @@ private fun BrowseContent(
 
     val metadataBlock: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
+            StudioText(
                 firstPage.title.ifBlank { item.title },
                 style = Studio.type.h1,
                 maxLines = 2,
@@ -1411,28 +1349,14 @@ private fun BrowseContent(
                             if (likedPlaceholder) LikedSongsArtwork(Modifier.size(44.dp), StudioShapes.round8)
                             else Artwork(firstPage.artwork ?: item.artwork, 44.dp, if (artist) CircleShape else StudioShapes.round8)
                             Column(Modifier.weight(1f)) {
-                                Text(firstPage.title.ifBlank { item.title }, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                StudioText(firstPage.title.ifBlank { item.title }, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (firstPage.subtitle.isNotBlank()) {
                                     StudioText(firstPage.subtitle, style = Studio.type.tiny, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             if (tracks.isNotEmpty()) {
-                                Button(
-                                    onClick = { actions.playList(displayedTracks) },
-                                    shape = StudioShapes.round8,
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                    modifier = Modifier.height(32.dp),
-                                ) {
-                                    StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Play", maxLines = 1, softWrap = false)
-                                }
-                                OutlinedIconButton(
-                                    colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(),
-                                    onClick = { actions.playList(displayedTracks, shuffle = true) },
-                                    shape = StudioShapes.round8,
-                                    modifier = Modifier.size(32.dp),
-                                ) { StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(16.dp), contentDescription = "Shuffle") }
+                                StudioButton("Play", { actions.playList(displayedTracks) }, kind = StudioButtonKind.Paper, icon = KasaneIcons.Play, height = 32.dp)
+                                StudioIconButton(KasaneIcons.Shuffle, "Shuffle", { actions.playList(displayedTracks, shuffle = true) }, modifier = Modifier.size(32.dp), glyph = 16.dp, tint = Studio.colors.inkSecondary)
                             }
                         }
                     } else {
@@ -1493,48 +1417,47 @@ private fun BrowseContent(
     }
 
     bulkPlaylist?.let { options ->
-        AlertDialog(
-            onDismissRequest = { bulkPlaylist = null },
-            title = { Text("Add all tracks to playlist") },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    if (options.isEmpty()) item {
-                        StudioText(
-                            "No editable playlists were returned.",
-                            style = Studio.type.body,
-                            color = Studio.colors.inkSecondary,
-                        )
-                    }
-                    items(options, key = { it.id }) { destination ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(StudioShapes.round8)
-                                .clickable(enabled = !destination.alreadyAdded) {
-                                    bulkPlaylist = null
-                                    bulk("add") { all ->
-                                        val session = app.account.session() ?: throw IllegalStateException("Sign in again to edit playlists.")
-                                        all.forEach { app.catalog.addVideoToPlaylist(session, destination.id, it.id) }
-                                        "Added ${all.size} tracks to ${destination.title.take(60)}."
-                                    }
+        StudioDialog(
+            title = "Add all tracks to playlist",
+            onDismiss = { bulkPlaylist = null },
+            confirm = null,
+            dismiss = StudioDialogAction("Close", { bulkPlaylist = null }),
+        ) {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                if (options.isEmpty()) item {
+                    StudioText(
+                        "No editable playlists were returned.",
+                        style = Studio.type.body,
+                        color = Studio.colors.inkSecondary,
+                    )
+                }
+                items(options, key = { it.id }) { destination ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(StudioShapes.round8)
+                            .clickable(enabled = !destination.alreadyAdded) {
+                                bulkPlaylist = null
+                                bulk("add") { all ->
+                                    val session = app.account.session() ?: throw IllegalStateException("Sign in again to edit playlists.")
+                                    all.forEach { app.catalog.addVideoToPlaylist(session, destination.id, it.id) }
+                                    "Added ${all.size} tracks to ${destination.title.take(60)}."
                                 }
-                                .padding(horizontal = 6.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Artwork(destination.artwork, 40.dp, StudioShapes.round4)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(destination.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (destination.alreadyAdded) {
-                                    StudioText("Some tracks already added", style = Studio.type.small, color = Studio.colors.inkSecondary)
-                                }
+                            }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Artwork(destination.artwork, 40.dp, StudioShapes.round4)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            StudioText(destination.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (destination.alreadyAdded) {
+                                StudioText("Some tracks already added", style = Studio.type.small, color = Studio.colors.inkSecondary)
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { StudioButton("Close", { bulkPlaylist = null }, kind = StudioButtonKind.Quiet) },
-        )
+            }
+        }
     }
 }

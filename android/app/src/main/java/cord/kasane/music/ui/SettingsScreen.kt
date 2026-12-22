@@ -22,14 +22,12 @@ import cord.kasane.ui.settings.SettingsIndex
 import cord.kasane.ui.settings.SettingsPlatform
 import cord.kasane.ui.settings.SettingsTopic
 import androidx.compose.runtime.saveable.rememberSaveable
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -247,7 +245,7 @@ fun SettingsScreen(
                     app.cachedCatalog.evict(cord.kasane.music.data.CatalogCache.accountScope(
                         app.accountRepository.session(), (state as? AccountState.SignedIn)?.identity),
                         "browse:FEmusic_history")
-                } }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Keep", { confirmClear = false }, StudioButtonKind.Quiet)) { Text("History and the picks Home built from it are removed. Favorites and saved music are not affected.") }
+                } }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Keep", { confirmClear = false }, StudioButtonKind.Quiet)) { StudioText("History and the picks Home built from it are removed. Favorites and saved music are not affected.") }
             SettingsSection("Diagnostics") {
                 DiagnosticsSection(app)
             }
@@ -324,13 +322,13 @@ internal fun SettingsRoot(account: AccountIdentity?, appearanceSummary: String, 
                     SettingsTopic.About to cord.kasane.music.BuildConfig.VERSION_NAME)
                 SettingsTopic.entries.filter { SettingsPlatform.Android in it.platforms }.forEach { dest ->
                     val summary = summaries.getValue(dest)
-                    ListItem(
-                        headlineContent = { Text(dest.title, style = Studio.type.title) },
-                        supportingContent = if (summary.isNotBlank()) ({ StudioText(summary, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) }) else null,
-                        leadingContent = { StudioIcon(dest.icon(), Studio.colors.inkSecondary) },
-                        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
-                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) })
+                    StudioRow(
+                        dest.title,
+                        divider = false,
+                        summary = (summary).takeIf { summary.isNotBlank() },
+                        leading = dest.icon(),
+                        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open ${dest.title}") { onOpen(dest) },
+                    ) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
                 }
             }
         }

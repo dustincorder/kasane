@@ -89,14 +89,20 @@ fun StudioPlayButton(
     pauseLabel: String,
     modifier: Modifier = Modifier,
     size: Dp = 76.dp,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    glyph: Dp = size * 0.42f,
 ) {
     val c = Studio.colors
     val radius by animateDpAsState(if (playing) size * 0.3f else size / 2, StudioMotion.spatial(Studio.reduceMotion), label = "playRadius")
     val shape = RoundedCornerShape(radius)
     Box(
-        Modifier.size(size).studioInteractive(onClick, shape, modifier, true, Role.Button, if (playing) pauseLabel else playLabel, hoverFill = c.fill.copy(alpha = 0.88f), restFill = c.fill),
+        Modifier.size(size).studioInteractive(onClick, shape, modifier, enabled, Role.Button, if (playing) pauseLabel else playLabel, hoverFill = c.fill.copy(alpha = 0.88f), restFill = c.fill),
         contentAlignment = Alignment.Center,
-    ) { StudioIcon(if (playing) pauseIcon else playIcon, Color.White, size * 0.42f) }
+    ) {
+        if (loading) StudioSpinner(Color.White, Modifier.size(glyph))
+        else StudioIcon(if (playing) pauseIcon else playIcon, Color.White, glyph)
+    }
 }
 
 /** Non-interactive play button for galleries and previews. */

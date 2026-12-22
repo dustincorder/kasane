@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
@@ -12,7 +14,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.kasaneLinkStyles
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -56,7 +57,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.onPointerEvent
 import kotlinx.coroutines.launch
-import cord.kasane.studio.compat.FilledIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -334,15 +334,9 @@ fun TrackDropdownMenu(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
-        cord.kasane.studio.compat.Surface(
-            color = colors.control,
-            shape = StudioShapes.round12,
-            shadowElevation = 8.dp,
-            border = BorderStroke(1.dp, colors.line),
-            modifier = Modifier
+        Box(Modifier
                 .widthIn(min = minOf(228.dp, maxMenuWidth), max = maxMenuWidth)
-                .heightIn(max = maxMenuHeight),
-        ) {
+                .heightIn(max = maxMenuHeight).studioSurface(colors.control, StudioShapes.round12, border = BorderStroke(1.dp, colors.line)), propagateMinConstraints = true) {
             val isScrollable = scrollState.maxValue > 0
             Box {
                 Column(
@@ -812,12 +806,7 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                             .clip(if (isArtist) CircleShape else StudioShapes.round12)
                             .background(Color.Black.copy(alpha = 0.35f)),
                     )
-                    FilledIconButton(
-                        onClick = { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.playItem(item) },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp),
-                    ) {
-                        StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(22.dp), contentDescription = "Play")
-                    }
+                    StudioIconButton(KasaneIcons.Play, "Play", { if (track != null) (onTrackPlay ?: { actions.play(track) }).invoke() else actions.playItem(item) }, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(40.dp), glyph = 22.dp, tint = Studio.colors.inkSecondary)
                 }
                 if (track != null || collectionEntries.isNotEmpty()) {
                     var overflowOpen by remember { mutableStateOf(false) }
@@ -1084,12 +1073,7 @@ private fun QuickPickCoverTile(
                 }
             }
             if (hovered) {
-                FilledIconButton(
-                    onClick = { if (onPlayTrack != null) onPlayTrack() else actions.playItem(item) },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
-                ) {
-                    StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp), contentDescription = "Play")
-                }
+                StudioIconButton(KasaneIcons.Play, "Play", { if (onPlayTrack != null) onPlayTrack() else actions.playItem(item) }, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp), glyph = 20.dp, tint = Studio.colors.inkSecondary)
             }
             val collectionEntries = if (track == null && isCollectionMenuEligible(item)) collectionMenuItems(item, actions) else emptyList()
             if (track != null || collectionEntries.isNotEmpty()) {

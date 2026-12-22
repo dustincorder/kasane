@@ -1,5 +1,13 @@
 package cord.kasane.ui.components
 
+import cord.kasane.studio.components.StudioPlayButton
+
+import cord.kasane.studio.components.StudioIconButton
+
+import cord.kasane.studio.components.StudioButtonKind
+
+import cord.kasane.studio.components.StudioButton
+
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -25,12 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.Button
-import cord.kasane.studio.compat.ButtonDefaults
-import cord.kasane.studio.compat.FilledIconButton
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.FilledTonalIconButton
-import cord.kasane.studio.compat.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -102,38 +104,19 @@ fun KasaneMorphPlayButton(
     size: Dp = 52.dp,
     iconSize: Dp = 26.dp,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPlaying || pressed) 8.dp else 10.dp,
-        animationSpec = KasaneMotion.spatialFast(),
-        label = "playCorner",
-    )
-    val shape = RoundedCornerShape(cornerRadius)
-
-    FilledIconButton(
+    StudioPlayButton(
+        playing = isPlaying,
         onClick = onClick,
+        playIcon = KasaneIcons.Play,
+        pauseIcon = KasaneIcons.Pause,
+        playLabel = "Play",
+        pauseLabel = "Pause",
+        modifier = modifier,
+        size = size,
         enabled = enabled,
-        shape = shape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = Studio.colors.sung,
-            contentColor = Studio.colors.ground,
-        ),
-        interactionSource = interaction,
-        modifier = modifier
-            .size(size)
-            .expressivePress(interaction, pressedScale = 0.94f),
-    ) {
-        if (isLoading) {
-            KasaneLoadingIndicator(
-                size = size * 0.48f,
-                contained = false,
-                color = Studio.colors.ground,
-            )
-        } else {
-            StudioIcon(if (isPlaying) KasaneIcons.Pause else KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(iconSize), contentDescription = if (isPlaying) "Pause" else "Play")
-        }
-    }
+        loading = isLoading,
+        glyph = iconSize,
+    )
 }
 
 /**
@@ -191,63 +174,22 @@ fun KasaneConnectedCollectionActions(
             val idx = cursor++
             val src = remember { MutableInteractionSource() }
             val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
-            Button(
-                onClick = onPlay,
-                shape = shape,
-                interactionSource = src,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Studio.colors.sung,
-                    contentColor = Studio.colors.ground,
-                ),
-                modifier = (if (expandPrimary) Modifier.weight(1f) else Modifier)
-                    .height(height)
-                    .expressivePress(src, 0.96f),
-            ) {
-                StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                StudioText("Play", style = Studio.type.label, maxLines = 1, softWrap = false)
-            }
+            StudioButton("Play", onPlay, kind = StudioButtonKind.Paper, icon = KasaneIcons.Play, height = height, modifier = (if (expandPrimary) Modifier.weight(1f) else Modifier))
         }
         if (onShuffle != null) {
             val idx = cursor++
             val src = remember { MutableInteractionSource() }
             val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
-            FilledTonalIconButton(
-                onClick = onShuffle,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = Studio.colors.control,
-                    contentColor = Studio.colors.inkPrimary,
-                ),
-                shape = shape,
-                interactionSource = src,
-                modifier = Modifier
+            StudioIconButton(KasaneIcons.Shuffle, "Shuffle play", onShuffle, modifier = Modifier
                     .size(height)
                     .border(1.dp, Studio.colors.line, shape)
-                    .expressivePress(src, 0.94f),
-            ) {
-                StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, modifier = Modifier.size(17.dp), contentDescription = "Shuffle play")
-            }
+                    .expressivePress(src, 0.94f), glyph = 17.dp, tint = Studio.colors.inkSecondary)
         }
         if (onRadio != null && radioLabel != null && radioIcon != null) {
             val idx = cursor
             val src = remember { MutableInteractionSource() }
             val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
-            FilledTonalButton(
-                onClick = onRadio,
-                colors = kasaneSecondaryButtonColors(),
-                shape = shape,
-                interactionSource = src,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                modifier = (if (onPlay == null && expandPrimary) Modifier.weight(1f) else Modifier)
-                    .height(height)
-                    .border(1.dp, Studio.colors.line, shape)
-                    .expressivePress(src, 0.96f),
-            ) {
-                StudioIcon(radioIcon, Studio.colors.inkSecondary, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(6.dp))
-                StudioText(radioLabel, style = Studio.type.label, maxLines = 1, softWrap = false)
-            }
+            StudioButton(radioLabel, onRadio, kind = StudioButtonKind.Quiet, icon = radioIcon, height = height, modifier = (if (onPlay == null && expandPrimary) Modifier.weight(1f) else Modifier))
         }
     }
 }

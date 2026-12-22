@@ -8,14 +8,12 @@ import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,7 +135,7 @@ fun ProxySection(
         )
 
         if (mode != ProxyMode.DIRECT) {
-            Text("Routing scope", style = Studio.type.label)
+            StudioText("Routing scope", style = Studio.type.label)
             StudioSegmented(
                 ProxyScope.entries.map { entry -> when (entry) {
                     ProxyScope.ALL -> "All"

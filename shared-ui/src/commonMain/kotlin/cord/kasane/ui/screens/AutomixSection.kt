@@ -1,5 +1,13 @@
 package cord.kasane.ui.screens
 
+import cord.kasane.studio.components.studioInteractive
+
+import androidx.compose.foundation.selection.selectableGroup
+
+import androidx.compose.foundation.selection.selectable
+
+import cord.kasane.studio.components.StudioRadio
+
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -16,7 +24,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.BorderStroke
@@ -38,10 +45,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.AlertDialog
-import cord.kasane.studio.compat.RadioButton
-import cord.kasane.studio.compat.Surface
-import cord.kasane.studio.compat.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -228,7 +231,7 @@ fun AutomixSection(
         StudioDivider()
 
         // 5-mode picker with plain-English 1-line explanations
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StudioText(
                 "Transition mode",
                 style = Studio.type.label,
@@ -241,14 +244,13 @@ fun AutomixSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(StudioShapes.round8)
-                        .clickable(role = Role.RadioButton) { onChange(settings.copy(mode = mode)) }
+                        .selectable(selected, role = Role.RadioButton) { onChange(settings.copy(mode = mode)) }
                         .padding(horizontal = 4.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    RadioButton(
+                    StudioRadio(
                         selected = selected,
-                        onClick = null,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -425,12 +427,11 @@ fun AutomixStatusPill(
     if (!active && !showWhenOff) return
     val colors = Studio.colors
     val shape = RoundedCornerShape(10.dp)
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = if (active) colors.track else colors.raised,
-        border = BorderStroke(1.dp, if (active) colors.lineStrong else colors.line),
-        modifier = modifier.height(32.dp),
+    Box(
+        modifier.height(32.dp)
+            .studioInteractive(onClick, shape, hoverFill = colors.control, restFill = if (active) colors.track else colors.raised)
+            .border(1.dp, if (active) colors.lineStrong else colors.line, shape),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp),
@@ -723,83 +724,62 @@ fun QueueTransitionExplainDialog(
 ) {
     val explanation = remember(info) { buildTransitionExplanation(info) }
     val colors = Studio.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                StudioText(
-                    text = trackTitle?.takeIf { it.isNotBlank() } ?: "Transition details",
-                    style = Studio.type.title,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!trackArtist.isNullOrBlank()) {
+    StudioDialog(
+        title = trackTitle?.takeIf { it.isNotBlank() } ?: "Transition details",
+        onDismiss = onDismiss,
+        confirm = StudioDialogAction("Got it", onDismiss),
+        summary = trackArtist?.takeIf { it.isNotBlank() },
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 420.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.studioSurface(if (info.analysisPending && info.matchPercent == null) colors.control else colors.track, StudioShapes.round8), propagateMinConstraints = true) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StudioIcon(KasaneIcons.CompareArrows, colors.inkSecondary, modifier = Modifier.size(16.dp))
                     StudioText(
-                        text = trackArtist,
-                        style = Studio.type.small,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.widthIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.studioSurface(if (info.analysisPending && info.matchPercent == null) colors.control else colors.track, StudioShapes.round8), propagateMinConstraints = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        StudioIcon(KasaneIcons.CompareArrows, colors.inkSecondary, modifier = Modifier.size(16.dp))
-                        StudioText(
-                            text = explanation.headline,
-                            style = Studio.type.label,
-                            color = colors.inkPrimary,
-                        )
-                    }
-                }
-
-                if (explanation.whyLines.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        StudioText(
-                            text = if (info.autoAdded) "Why this song" else "Musical fit",
-                            style = Studio.type.label,
-                            color = colors.inkSecondary,
-                        )
-                        explanation.whyLines.forEach { line ->
-                            StudioText(
-                                text = "• $line",
-                                style = Studio.type.small,
-                                color = colors.inkPrimary,
-                            )
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    StudioText(
-                        text = "How it mixes",
+                        text = explanation.headline,
                         style = Studio.type.label,
-                        color = colors.inkSecondary,
-                    )
-                    StudioText(
-                        text = explanation.howLine,
-                        style = Studio.type.small,
                         color = colors.inkPrimary,
                     )
                 }
             }
-        },
-        confirmButton = {
-            StudioButton("Got it", onDismiss, kind = StudioButtonKind.Quiet)
-        },
-        containerColor = colors.raised,
-    )
+
+            if (explanation.whyLines.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StudioText(
+                        text = if (info.autoAdded) "Why this song" else "Musical fit",
+                        style = Studio.type.label,
+                        color = colors.inkSecondary,
+                    )
+                    explanation.whyLines.forEach { line ->
+                        StudioText(
+                            text = "• $line",
+                            style = Studio.type.small,
+                            color = colors.inkPrimary,
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                StudioText(
+                    text = "How it mixes",
+                    style = Studio.type.label,
+                    color = colors.inkSecondary,
+                )
+                StudioText(
+                    text = explanation.howLine,
+                    style = Studio.type.small,
+                    color = colors.inkPrimary,
+                )
+            }
+        }
+    }
 }
 
 /** Compact, unmistakable queue badge marking tracks appended automatically by Smart Mix. */

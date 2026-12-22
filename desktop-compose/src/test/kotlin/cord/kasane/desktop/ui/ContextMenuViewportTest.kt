@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
 
 import cord.kasane.studio.components.StudioText
 
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import cord.kasane.studio.compat.Surface
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -88,7 +89,7 @@ class ContextMenuViewportTest {
             val (ax, ay) = anchor
             val scene = ImageComposeScene(w, h, Density(1f)) {
                 KasaneTheme(ThemeMode.DARK, TetoRedSeed, loader, dynamicAccents = false) {
-                    Surface(Modifier.fillMaxSize(), color = Studio.colors.ground) {
+                    Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                         Box(Modifier.fillMaxSize()) {
                             Column(Modifier.padding(24.dp)) {
                                 StudioText("Home · Song mixes ($name)", style = Studio.type.h2)

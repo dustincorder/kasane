@@ -1,5 +1,9 @@
 package cord.kasane.music
 
+import cord.kasane.studio.theme.Studio
+
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioText
 
 import android.app.Activity
@@ -9,7 +13,6 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
-import cord.kasane.studio.compat.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import cord.kasane.music.auth.AccountSession
@@ -66,7 +69,7 @@ class PlaylistUiInstrumentation:Instrumentation() {
                     cord.kasane.music.ui.theme.KasaneTheme(dynamicColor=false){
                         androidx.activity.compose.BackHandler{underlayBacks++}
                         CompositionLocalProvider(LocalPlaylistPicker provides if(signed.value)picker else null){
-                            Surface(Modifier.fillMaxSize(),color=androidx.compose.ui.graphics.Color.Black){
+                            Box(Modifier.fillMaxSize().studioSurface(androidx.compose.ui.graphics.Color.Black), propagateMinConstraints = true){
                                 Column{StudioText("Player underneath");TrackRow(track,onClick={});PlaylistPickerHost()}
                             }
                         }

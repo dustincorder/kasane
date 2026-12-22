@@ -19,9 +19,6 @@ import cord.kasane.studio.components.StudioTopBar
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.kasaneSecondaryBorder
-import cord.kasane.ui.components.kasaneSecondaryIconColors
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.ui.components.KasaneBanner
 import cord.kasane.studio.icons.KasaneIcons
 
@@ -29,7 +26,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -93,7 +89,7 @@ fun DownloadsContent(
     }
     Column(Modifier.fillMaxSize()) {
         StudioTopBar("Saved music", onBack = onBack, actions = { if (active > 0) StudioButton("Cancel all", onCancelAll, kind = StudioButtonKind.Quiet) })
-        Text(
+        StudioText(
             "${usage.savedCount} saved · ${OfflinePolicy.formatBytes(usage.savedBytes)} on this device" +
                 if (offlineOnly) " · Offline Only is on" else "",
             style = Studio.type.label, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
@@ -114,12 +110,8 @@ fun DownloadsContent(
             ) {
                 StudioSearchField(filterQuery, { filterQuery = it }, "Search saved music", modifier = Modifier.weight(1f))
                 if (savedTracks.isNotEmpty()) {
-                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = StudioShapes.round8, onClick = { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp)) {
-                        StudioIcon(KasaneIcons.Play, Studio.colors.inkSecondary, contentDescription = "Play saved")
-                    }
-                    OutlinedIconButton(colors = kasaneSecondaryIconColors(), border = kasaneSecondaryBorder(), shape = StudioShapes.round8, onClick = { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp)) {
-                        StudioIcon(KasaneIcons.Shuffle, Studio.colors.inkSecondary, contentDescription = "Shuffle saved")
-                    }
+                    StudioIconButton(KasaneIcons.Play, "Play saved", { onPlay(savedTracks, 0) }, modifier = Modifier.size(48.dp), tint = Studio.colors.inkSecondary)
+                    StudioIconButton(KasaneIcons.Shuffle, "Shuffle saved", { onPlay(savedTracks.shuffled(), 0) }, modifier = Modifier.size(48.dp), tint = Studio.colors.inkSecondary)
                 }
             }
         }
@@ -134,7 +126,7 @@ fun DownloadsContent(
         } else if (filteredRecords.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No matching songs", style = Studio.type.title)
+                    StudioText("No matching songs", style = Studio.type.title)
                     StudioButton("Clear search", { filterQuery = "" }, kind = StudioButtonKind.Quiet)
                 }
             }
@@ -167,17 +159,17 @@ fun DownloadRow(
     ) {
         TrackArtwork(track?.thumbnailUri, Modifier.size(48.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(track?.title ?: record.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track?.artist.orEmpty(), style = Studio.type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(track?.title ?: record.videoId, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            StudioText(track?.artist.orEmpty(), style = Studio.type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when (state) {
                 AudioState.SAVED -> StudioText("Saved · ${OfflinePolicy.formatBytes(record.contentLength)}", style = Studio.type.label,
                     color = Studio.colors.inkSecondary)
                 AudioState.DOWNLOADING -> {
                     val fraction = progress?.fraction ?: 0f
                     StudioProgressBar(fraction, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                    Text("Downloading · ${(fraction * 100).toInt()}%", style = Studio.type.label)
+                    StudioText("Downloading · ${(fraction * 100).toInt()}%", style = Studio.type.label)
                 }
-                AudioState.QUEUED -> Text(record.failure ?: "Waiting in queue", style = Studio.type.label)
+                AudioState.QUEUED -> StudioText(record.failure ?: "Waiting in queue", style = Studio.type.label)
                 AudioState.FAILED -> StudioText(record.failure ?: "Download failed", style = Studio.type.label,
                     color = Studio.colors.error)
                 AudioState.CACHED -> Unit

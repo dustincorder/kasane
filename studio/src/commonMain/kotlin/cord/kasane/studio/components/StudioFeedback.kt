@@ -1,5 +1,9 @@
 package cord.kasane.studio.components
 
+import androidx.compose.runtime.mutableStateOf
+
+import androidx.compose.ui.focus.onFocusChanged
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -118,16 +122,18 @@ fun StudioSearchField(
     clearLabel: String = "Clear",
     onSearch: (() -> Unit)? = null,
     height: androidx.compose.ui.unit.Dp = 48.dp,
+    fieldModifier: Modifier = Modifier,
 ) {
     val c = Studio.colors
-    val shape = RoundedCornerShape(14.dp)
-    Row(modifier.fillMaxWidth().height(height).clip(shape).background(c.control).border(1.dp, c.line, shape).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val shape = cord.kasane.studio.theme.StudioShapes.capsule
+    var focused by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().height(height).clip(shape).background(c.control).border(if (focused) 2.dp else 1.dp, if (focused) c.lineStrong else c.line, shape).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         StudioIcon(KasaneIcons.Search, c.inkSecondary, 20.dp)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) BasicText(placeholder, style = Studio.type.body.copy(color = c.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicTextField(
-                value, onValueChange, Modifier.fillMaxWidth(), singleLine = true,
+                value, onValueChange, fieldModifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, singleLine = true,
                 textStyle = Studio.type.body.copy(color = c.inkPrimary), cursorBrush = SolidColor(c.sung),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
             )

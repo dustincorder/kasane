@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -129,11 +129,11 @@ fun StudioSlider(
     showThumb: Boolean = true,
     trackHeight: Dp = 4.dp,
     hit: Dp = 24.dp,
+    trackColor: Color = Studio.colors.track,
 ) {
     val c = Studio.colors
     val latest by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onChangeFinished)
-    var widthPx by remember { mutableFloatStateOf(1f) }
     Canvas(
         modifier.fillMaxWidth().height(hit)
             .semantics {
@@ -143,17 +143,28 @@ fun StudioSlider(
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                detectTapGestures { p -> latest((p.x / widthPx).coerceIn(0f, 1f)); done() }
+                detectTapGestures { p -> latest((p.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)); done() }
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                detectDragGestures(onDragEnd = { done() }, onDragCancel = { done() }) { change, _ -> change.consume(); latest((change.position.x / widthPx).coerceIn(0f, 1f)) }
+                detectDragGestures(onDragEnd = { done() }, onDragCancel = { done() }) { change, _ -> change.consume(); latest((change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)) }
             },
     ) {
-        widthPx = size.width.coerceAtLeast(1f)
         val y = size.height / 2; val h = trackHeight.toPx(); val f = fraction.coerceIn(0f, 1f)
-        drawRoundRect(c.track, Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h / 2))
+        drawRoundRect(trackColor, Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h / 2))
         drawRoundRect(color, Offset(0f, y - h / 2), Size(size.width * f, h), CornerRadius(h / 2))
         if (showThumb) drawCircle(c.inkPrimary, (trackHeight * 1.9f).toPx(), Offset(size.width * f, y))
+    }
+}
+
+/** A radio mark. Apply selectable semantics and the hit target to the enclosing labelled option. */
+@Composable
+fun StudioRadio(selected: Boolean, modifier: Modifier = Modifier) {
+    val colors = Studio.colors
+    Box(
+        modifier.size(20.dp).border(2.dp, if (selected) colors.fill else colors.lineStrong, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Box(Modifier.size(10.dp).background(colors.fill, CircleShape))
     }
 }

@@ -6,7 +6,6 @@ import cord.kasane.studio.components.StudioMenuEntry
 
 import cord.kasane.studio.components.StudioMenu
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.studioSurface
 
@@ -21,7 +20,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.clickable
@@ -87,12 +85,12 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
     val online = devices.filter { it.trusted && it.id != null && it.id in states }
     val current = target?.let { id -> online.firstOrNull { it.id == id } }
     Column(Modifier.width(340.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
-        Text("Connect", style = Studio.type.title, modifier = Modifier.padding(bottom = 8.dp))
+        StudioText("Connect", style = Studio.type.title, modifier = Modifier.padding(bottom = 8.dp))
         Box(Modifier.fillMaxWidth().studioSurface(Studio.colors.track, StudioShapes.round16), propagateMinConstraints = true) {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(current?.name ?: "${remote.manager.localDeviceName} (this computer)", style = Studio.type.title, fontWeight = FontWeight.SemiBold)
+                        StudioText(current?.name ?: "${remote.manager.localDeviceName} (this computer)", style = Studio.type.title, fontWeight = FontWeight.SemiBold)
                         val line = if (current != null) states[current.id]?.track?.let { "${it.title} — ${it.artist}" } else local.current?.let { "${it.title} — ${it.artist}" }
                         StudioText(line ?: "Ready", style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -113,7 +111,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                         modifier = Modifier.weight(1f),
                     )
                     StudioIcon(KasaneIcons.VolumeUp, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                    Text("${(volume * 100).toInt()}%", style = Studio.type.label, modifier = Modifier.width(42.dp))
+                    StudioText("${(volume * 100).toInt()}%", style = Studio.type.label, modifier = Modifier.width(42.dp))
                 }
             }
         }
@@ -140,7 +138,7 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
         StudioIcon(deviceIcon(platform), Studio.colors.inkSecondary)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, style = Studio.type.body)
+            StudioText(name, style = Studio.type.body)
             val line = if (busy) "Moving playback…" else subtitle
             if (line != null) StudioText(line, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

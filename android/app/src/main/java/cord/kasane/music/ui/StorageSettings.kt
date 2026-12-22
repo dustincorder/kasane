@@ -20,10 +20,8 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +67,7 @@ fun StorageContent(
         StudioRow("Saved music", summary = "${plural(usage.savedCount, "song")} · ${OfflinePolicy.formatBytes(usage.savedBytes)}\nSongs you chose to keep. They stay until you remove them.", divider = false) { StudioButton("Manage", onManageSaved, kind = StudioButtonKind.Quiet) }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
+                StudioText("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
                 StudioText("${OfflinePolicy.formatBytes(usage.tempBytes)} of ${OfflinePolicy.limitLabel(limitMb)}", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             }
             StudioText("Audio kept automatically from songs you streamed, so they replay without data. " +
@@ -79,7 +77,7 @@ fun StorageContent(
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
             cord.kasane.ui.components.KasaneWavyProgressIndicator(progress = { if (usage.tempLimitBytes > 0) (usage.tempBytes.toFloat() / usage.tempLimitBytes).coerceIn(0f, 1f) else 0f },
                 modifier = Modifier.fillMaxWidth())
-            Text("Maximum size", style = Studio.type.label, modifier = Modifier.padding(top = 6.dp))
+            StudioText("Maximum size", style = Studio.type.label, modifier = Modifier.padding(top = 6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OfflinePolicy.CACHE_PRESETS_MB.forEach { mb -> KasaneChoiceChip(OfflinePolicy.limitLabel(mb), limitMb == mb, { onLimit(mb) }, enabled = cacheOn) }
                 val isCustom = limitMb !in OfflinePolicy.CACHE_PRESETS_MB
@@ -89,7 +87,7 @@ fun StorageContent(
         }
         SettingsSwitchRow("Cache streamed songs", "Replay recent songs without the network", cacheOn, onChange = onCacheOn)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Cache location", style = Studio.type.title)
+            StudioText("Cache location", style = Studio.type.title)
             StudioSegmented(listOf("Internal", "External app storage"), listOf(location == StorageLocation.INTERNAL, location == StorageLocation.EXTERNAL).indexOfFirst { it }.coerceAtLeast(0), { i -> listOf<() -> Unit>({ onLocation(StorageLocation.INTERNAL) }, { onLocation(StorageLocation.EXTERNAL) })[i]() }, modifier = Modifier.fillMaxWidth())
             if (!locationApplied) StudioText("Applies the next time Kasane starts.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
         }
@@ -98,7 +96,7 @@ fun StorageContent(
     SettingsSection("Offline") {
         SettingsSwitchRow("Offline Only", "Play only saved and cached music", offlineOnly, onChange = onOfflineOnly)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Download network", style = Studio.type.title)
+            StudioText("Download network", style = Studio.type.title)
             StudioText(
                 if (wifiOnly) "Downloads wait for Wi-Fi" else "Downloads can use mobile data and Wi-Fi",
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
@@ -113,7 +111,7 @@ fun StorageContent(
                 style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
     }
-    if (confirmClear) StudioDialog(title = "Clear temporary cache?", onDismiss = { confirmClear = false }, confirm = StudioDialogAction("Clear", { confirmClear = false; onClearTemp() }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Keep", { confirmClear = false }, StudioButtonKind.Quiet)) { Text("Streamed songs will need the network again. Saved music is not affected.") }
+    if (confirmClear) StudioDialog(title = "Clear temporary cache?", onDismiss = { confirmClear = false }, confirm = StudioDialogAction("Clear", { confirmClear = false; onClearTemp() }, StudioButtonKind.Quiet), dismiss = StudioDialogAction("Keep", { confirmClear = false }, StudioButtonKind.Quiet)) { StudioText("Streamed songs will need the network again. Saved music is not affected.") }
     if (custom) CustomLimitDialog(limitMb, { custom = false }) { onLimit(it); custom = false }
 }
 
@@ -125,10 +123,7 @@ private fun CustomLimitDialog(currentMb: Int, onDismiss: () -> Unit, onConfirm: 
     StudioDialog(title = "Custom cache limit", onDismiss = onDismiss, confirm = StudioDialogAction("Set limit", { parsed?.let(onConfirm) }, StudioButtonKind.Quiet, parsed != null), dismiss = StudioDialogAction("Cancel", onDismiss, StudioButtonKind.Quiet)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StudioTextField(text, { text = it }, "Size", singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal), error = (if (parsed == null) "Enter 128 MB to 64 GB" else "Limit: ${OfflinePolicy.limitLabel(parsed)}").takeIf { parsed == null })
-                SingleChoiceSegmentedButtonRow {
-                    SegmentedButton(!gigabytes, { gigabytes = false }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("MB") }
-                    SegmentedButton(gigabytes, { gigabytes = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("GB") }
-                }
+                StudioSegmented(listOf("MB", "GB"), if (gigabytes) 1 else 0, { gigabytes = it == 1 })
             }
         }
 }

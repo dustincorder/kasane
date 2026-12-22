@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioRow
+
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioDivider
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,13 +122,13 @@ private fun HistoryDivider() {
 /** A non-song history entry (mix, radio seed, playlist): artwork, title and a chevron that opens/relaunches it. */
 @Composable
 private fun MixEntryRow(artwork: String?, title: String, subtitle: String, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title, style = Studio.type.title, maxLines = 1) },
-        supportingContent = if (subtitle.isNotBlank()) ({ StudioText(subtitle, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 1) }) else null,
-        leadingContent = { TrackArtwork(artwork, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp)) },
-        trailingContent = { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) },
-        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $title", onClick = onClick))
+    StudioRow(
+        title,
+        divider = false,
+        summary = (subtitle).takeIf { subtitle.isNotBlank() },
+        leadingAccessory = { TrackArtwork(artwork, Modifier.size(44.dp), shape = RoundedCornerShape(6.dp)) },
+        modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $title", onClick = onClick),
+    ) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)

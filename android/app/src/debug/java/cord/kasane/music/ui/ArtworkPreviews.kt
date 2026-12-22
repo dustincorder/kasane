@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
@@ -7,7 +9,6 @@ import cord.kasane.studio.theme.Studio
 import android.graphics.BitmapFactory
 import cord.kasane.music.home.HomeSection
 import androidx.compose.foundation.layout.*
-import cord.kasane.studio.compat.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +52,7 @@ private fun WithRealArtwork(content: @Composable () -> Unit) {
     }
     CompositionLocalProvider(LocalInspectionMode provides false) {
         KasaneTheme(dynamicColor = false) {
-            Surface(color = Studio.colors.ground, content = content)
+            Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true, content = content)
         }
     }
 }

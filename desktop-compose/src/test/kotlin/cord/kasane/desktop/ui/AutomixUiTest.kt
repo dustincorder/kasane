@@ -1,5 +1,11 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.studioSurface
+
+import androidx.compose.ui.Modifier
+
+import androidx.compose.foundation.layout.Box
+
 import cord.kasane.studio.theme.Studio
 
 import androidx.compose.runtime.getValue
@@ -186,7 +192,7 @@ class AutomixUiTest {
 
         val settingsScene = ImageComposeScene(720, 860, Density(1f)) {
             KasaneTheme(ThemeMode.DARK, cord.kasane.ui.theme.TetoRedSeed, loader, dynamicAccents = false) {
-                cord.kasane.studio.compat.Surface(color = cord.kasane.studio.theme.Studio.colors.ground) {
+                Box(Modifier.studioSurface(cord.kasane.studio.theme.Studio.colors.ground), propagateMinConstraints = true) {
                     AutomixSection(settings = cfg, onChange = {})
                 }
             }

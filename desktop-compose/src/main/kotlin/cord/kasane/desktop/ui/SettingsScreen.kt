@@ -1,5 +1,7 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.studio.components.StudioVerticalDivider
+
 import cord.kasane.studio.components.StudioRow
 
 import cord.kasane.studio.components.StudioDialog
@@ -12,7 +14,6 @@ import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -23,7 +24,6 @@ import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.ui.settings.SettingsIndex
 import cord.kasane.ui.settings.SettingsPlatform
 import cord.kasane.ui.settings.SettingsTopic
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.foundation.background
@@ -49,9 +49,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.ListItem
-import cord.kasane.studio.compat.ListItemDefaults
-import cord.kasane.studio.compat.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,10 +67,7 @@ import androidx.compose.ui.unit.dp
 import cord.kasane.desktop.DesktopApp
 import cord.kasane.desktop.offline.DesktopOffline
 import cord.kasane.music.auth.AccountState
-import cord.kasane.ui.components.KasaneButton
 import cord.kasane.ui.components.KasaneChoiceChip
-import cord.kasane.ui.components.kasaneSecondaryBorder
-import cord.kasane.ui.components.kasaneSecondaryButtonColors
 import cord.kasane.ui.components.KasaneSlider
 import cord.kasane.ui.screens.AppearanceSection
 import cord.kasane.ui.screens.AutomixSection
@@ -132,7 +126,7 @@ fun SettingsScreen(
                     Modifier.width(268.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
+                    StudioText(
                         "Settings",
                         style = Studio.type.h2,
                         modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
@@ -160,34 +154,22 @@ fun SettingsScreen(
                         }
                     }
                 }
-                cord.kasane.studio.compat.VerticalDivider(color = Studio.colors.line)
+                StudioVerticalDivider()
             }
             Box(Modifier.weight(1f)) {
     when (group) {
         SettingsTopic.Account -> SettingsSubScreen(SettingsGroup.Account, { group = null }, showBack = !wide) {
             SettingsSection("Account") {
                 val signedIn = account as? AccountState.SignedIn
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            signedIn?.identity?.name ?: "Listening as a guest",
-                            style = Studio.type.title,
-                        )
-                    },
-                    supportingContent = {
-                        StudioText(
-                            if (signedIn != null) "YouTube Music channel connected" else "Sign in to sync your liked songs, playlists, and history",
-                            style = Studio.type.small,
-                            color = Studio.colors.inkSecondary,
-                        )
-                    },
-                    leadingContent = { AccountAvatar(account, 40.dp) },
-                    trailingContent = {
-                        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                StudioRow(
+                    signedIn?.identity?.name ?: "Listening as a guest",
+                    divider = false,
+                    summary = if (signedIn != null) "YouTube Music channel connected" else "Sign in to sync your liked songs, playlists, and history",
+                    leadingAccessory = { AccountAvatar(account, 40.dp) },
                     modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onAccount),
-                )
+                ) {
+                        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
+                    }
             }
 
         }
@@ -292,28 +274,20 @@ fun SettingsScreen(
             }
             SettingsSection("Library & storage") {
                 val fmt = DesktopOffline::formatBytes
-                ListItem(
-                    headlineContent = { Text("Saved music", style = Studio.type.title) },
-                    supportingContent = {
-                        StudioText(
-                            buildString {
+                StudioRow(
+                    "Saved music",
+                    divider = false,
+                    summary = buildString {
                                 append("${usage.savedCount} saved · ${fmt(usage.savedBytes)}")
                                 if (activeDownloads > 0) append(" · $activeDownloads downloading")
                             },
-                            style = Studio.type.small,
-                            color = Studio.colors.inkSecondary,
-                        )
-                    },
-                    leadingContent = {
-                        StudioIcon(KasaneIcons.DownloadDone, Studio.colors.inkSecondary)
-                    },
-                    trailingContent = if (onManageSaved != null) {
-                        {
+                    leading = KasaneIcons.DownloadDone,
+                ) {
+                    if (onManageSaved != null) {
                             StudioButton("Manage", onManageSaved, kind = StudioButtonKind.Quiet)
                         }
-                    } else null,
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+
+                }
 
                 SettingSwitch(
                     title = "Cache streamed music",
@@ -332,7 +306,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
+                        StudioText("Temporary cache", style = Studio.type.title, modifier = Modifier.weight(1f))
                         StudioText(
                             "${fmt(usage.tempBytes)} of ${fmt(usage.tempLimitBytes)}",
                             style = Studio.type.small,
@@ -509,7 +483,7 @@ private fun SettingsRootList(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
-            Text(
+            StudioText(
                 "Settings",
                 style = Studio.type.h2,
                 modifier = Modifier.padding(start = 4.dp),
@@ -562,7 +536,7 @@ private fun SettingsSubScreen(
             SubScreenHeader(group.title, onBack)
         } else {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
-                Text(group.title, style = Studio.type.h2, modifier = Modifier.padding(start = 4.dp))
+                StudioText(group.title, style = Studio.type.h2, modifier = Modifier.padding(start = 4.dp))
             }
         }
         Column(
@@ -701,7 +675,7 @@ private fun BundlePreviewDialog(app: DesktopApp, onDismiss: () -> Unit) {
         }
     entry?.let { name ->
         StudioDialog(title = name, onDismiss = { entry = null }, confirm = StudioDialogAction("Back", { entry = null }, StudioButtonKind.Quiet)) {
-                Text(
+                StudioText(
                     app.diagnostics.previewEntry(name) ?: "Generated when the bundle is packed.",
                     style = Studio.type.small,
                     modifier = Modifier.height(320.dp).width(420.dp).verticalScroll(rememberScrollState()),
@@ -716,7 +690,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
     var value by remember(scale) { mutableStateOf(scale) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Interface scale", style = Studio.type.title)
+            StudioText("Interface scale", style = Studio.type.title)
             StudioText(
                 "Ctrl + / Ctrl − to adjust · Ctrl + 0 to reset",
                 style = Studio.type.small,
@@ -735,7 +709,7 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
                 onValueChangeFinished = { app.settings.update { it.copy(uiScale = value) } },
                 modifier = Modifier.weight(1f),
             )
-            Text(
+            StudioText(
                 "${(value * 100).roundToInt()}%",
                 style = Studio.type.label,
                 textAlign = TextAlign.End,
@@ -765,39 +739,34 @@ private fun UpdateRow(app: DesktopApp, state: cord.kasane.desktop.update.Desktop
             if (b > 0) "Build #$b · Check for updates" else "Check for updates"
         }
     }
-    ListItem(
-        headlineContent = { Text("Updates", style = Studio.type.title) },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                StudioText(supporting, style = Studio.type.small,
-                    color = Studio.colors.inkSecondary)
-                if (state is cord.kasane.desktop.update.DesktopUpdates.State.Downloading && state.totalBytes > 0)
-                    StudioProgressBar(state.doneBytes.toFloat() / state.totalBytes, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-                if (state is cord.kasane.desktop.update.DesktopUpdates.State.Available) {
-                    val notes = remember(state.release.changelog) { cord.kasane.music.ota.ReleaseNotes.parse(state.release.changelog) }
-                    if (notes.isNotEmpty()) Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
-                        cord.kasane.ui.components.ReleaseNotesView(notes, onOpenUrl = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(it)) } })
-                    }
-                    StudioButton("View on GitHub", { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) } }, kind = StudioButtonKind.Quiet)
+    StudioRow("Updates", summary = supporting, divider = false) {
+        when (state) {
+            is cord.kasane.desktop.update.DesktopUpdates.State.Available -> {
+                val asset = state.asset
+                if (asset != null) {
+                    StudioButton("Install", { app.updates.downloadAndInstall(state.release, asset) }, kind = StudioButtonKind.Paper)
+                } else {
+                    StudioButton("Open", { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) })
                 }
             }
-        },
-        trailingContent = {
-            when (state) {
-                is cord.kasane.desktop.update.DesktopUpdates.State.Available ->
-                    state.asset?.let { asset ->
-                        KasaneButton(onClick = { app.updates.downloadAndInstall(state.release, asset) }, elevation = null) {
-                            Text("Install")
-                        }
-                    } ?: KasaneButton(
-                        onClick = { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) },
-                        colors = kasaneSecondaryButtonColors(), border = kasaneSecondaryBorder(), elevation = null,
-                    ) { Text("Open") }
-                is cord.kasane.desktop.update.DesktopUpdates.State.Checking,
-                is cord.kasane.desktop.update.DesktopUpdates.State.Downloading -> Unit
-                else -> StudioButton("Check", { app.updates.checkNow() }, kind = StudioButtonKind.Quiet)
+            is cord.kasane.desktop.update.DesktopUpdates.State.Checking,
+            is cord.kasane.desktop.update.DesktopUpdates.State.Downloading -> Unit
+            else -> StudioButton("Check", { app.updates.checkNow() })
+        }
+    }
+    when (state) {
+        is cord.kasane.desktop.update.DesktopUpdates.State.Downloading -> if (state.totalBytes > 0) {
+            StudioProgressBar(state.doneBytes.toFloat() / state.totalBytes, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        is cord.kasane.desktop.update.DesktopUpdates.State.Available -> {
+            val notes = remember(state.release.changelog) { cord.kasane.music.ota.ReleaseNotes.parse(state.release.changelog) }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                if (notes.isNotEmpty()) Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    cord.kasane.ui.components.ReleaseNotesView(notes, onOpenUrl = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(it)) } })
+                }
+                StudioButton("View on GitHub", { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(state.release.htmlUrl)) } })
             }
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+        }
+        else -> Unit
+    }
 }

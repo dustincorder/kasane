@@ -15,7 +15,6 @@ import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
-import cord.kasane.ui.components.KasaneButtonShape
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.animation.AnimatedContent
@@ -60,11 +59,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.studio.compat.FilledTonalButton
-import cord.kasane.studio.compat.FilledTonalIconButton
-import cord.kasane.studio.compat.LocalMinimumInteractiveComponentSize
-import cord.kasane.studio.compat.OutlinedButton
-import cord.kasane.studio.compat.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -202,7 +196,7 @@ fun PlayerBar(
     automixChip: @Composable () -> Unit = {},
 ) {
     var preMuteVolume by remember { mutableFloatStateOf(0.8f) }
-    Surface(color = Studio.colors.raised, tonalElevation = 0.dp) {
+    Box(Modifier.studioSurface(Studio.colors.raised), propagateMinConstraints = true) {
         Column {
             StudioDivider()
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -215,207 +209,199 @@ fun PlayerBar(
                 val showWorkAndDeviceChips = showAutomixChip
                 // Desktop hit targets are 32–36 dp per design-system.md; overriding M3's 48 dp mobile
                 // floor inside PlayerBar prevents hidden 48 dp boxes from pushing Expand/Volume off-screen.
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
-                if (miniMode) {
-                    val progress = if (state.durationSec > 0.0) (state.positionSec / state.durationSec).toFloat().coerceIn(0f, 1f) else 0f
-                    Column(Modifier.fillMaxWidth()) {
-                        StudioProgressBar(progress, modifier = Modifier.fillMaxWidth().height(2.dp), color = Studio.colors.sung, track = Studio.colors.line)
-                        Row(
-                            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(
-                                Modifier
-                                    .weight(1f)
-                                    .clip(StudioShapes.round8)
-                                    .clickable(enabled = track != null, onClick = onExpand)
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (track != null) {
-                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), StudioShapes.round8)
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        StudioText(track.artist, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                } else {
-                                    StudioText("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            if (barWidth >= 380.dp) {
-                                StudioIconButton(KasaneIcons.SkipPrevious, "Previous", controls::previous, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
-                            }
-                            cord.kasane.ui.components.KasaneMorphPlayButton(
-                                isPlaying = state.isPlaying,
-                                isLoading = state.isLoading,
-                                onClick = controls::toggle,
-                                enabled = track != null,
-                                size = 38.dp,
-                                iconSize = 20.dp,
-                            )
-                            StudioIconButton(KasaneIcons.SkipNext, "Next", controls::next, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = state.canNext)
-                            if (queueOpen) {
-                                FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(32.dp)) {
-                                    StudioIcon(KasaneIcons.QueueMusic, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp), contentDescription = "Close queue")
-                                }
-                            } else {
-                                StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary)
-                            }
-                            StudioIconButton(KasaneIcons.Expand, "Expand Now Playing", onExpand, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
-                        }
-                    }
-                } else {
-                    val symmetricSides = barWidth >= 1220.dp
-                    val barHeight = if (showAutomixChip || showWorkAndDeviceChips) 86.dp else 78.dp
+            if (miniMode) {
+                val progress = if (state.durationSec > 0.0) (state.positionSec / state.durationSec).toFloat().coerceIn(0f, 1f) else 0f
+                Column(Modifier.fillMaxWidth()) {
+                    StudioProgressBar(progress, modifier = Modifier.fillMaxWidth().height(2.dp), color = Studio.colors.sung, track = Studio.colors.line)
                     Row(
-                        Modifier.fillMaxWidth().height(barHeight).padding(horizontal = 14.dp),
+                        Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Row(
-                            if (symmetricSides) Modifier.width(332.dp) else Modifier.widthIn(max = if (barWidth < 860.dp) 180.dp else 230.dp),
+                            Modifier
+                                .weight(1f)
+                                .clip(StudioShapes.round8)
+                                .clickable(enabled = track != null, onClick = onExpand)
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (track != null) {
-                                Box(Modifier.weight(1f, fill = false)) {
-                                TrackMenu(track, actions) {
-                                val hover = remember { MutableInteractionSource() }
-                                val hovered by hover.collectIsHoveredAsState()
-                                LaunchedEffect(hovered, track.id) { if (hovered) actions.loadLinks(track) }
-                                val links = actions.linksFor(track.id)
-                                Row(
-                                    Modifier
-                                        .clip(StudioShapes.round8)
-                                        .hoverable(hover)
-                                        .clickable(onClick = onExpand)
-                                        .padding(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(46.dp), StudioShapes.round8)
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        TrackByline(track.artist, null, links, Studio.type.small, actions::open)
-                                    }
+                                cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(42.dp), StudioShapes.round8)
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    StudioText(track.artist, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                }
-                                }
-                                LikeButton(track, actions)
                             } else {
-                                StudioText("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary)
+                                StudioText("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-
-                        Column(
-                            Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            TransportButtons(state, controls, playSize = 38.dp, compact = !showShuffleRepeat)
-                            SeekBar(
-                                state = state,
-                                controls = controls,
-                                compact = true,
-                                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                            )
+                        if (barWidth >= 380.dp) {
+                            StudioIconButton(KasaneIcons.SkipPrevious, "Previous", controls::previous, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                         }
-
-                        Column(
-                            modifier = if (showAutomixChip) Modifier.width(332.dp) else Modifier,
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                        ) {
-                            if (showAutomixChip || showWorkAndDeviceChips) Row(
-                                Modifier.fillMaxWidth().heightIn(max = 32.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                if (showAutomixChip) automixChip()
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                                if (showWorkAndDeviceChips) workChip()
-                                }
-                                if (deviceLabel != null && barWidth >= 1480.dp) {
-                                    Box(Modifier.padding(end = 4.dp).studioSurface(Studio.colors.control, StudioShapes.round8), propagateMinConstraints = true) {
-                                        StudioText(
-                                            deviceLabel,
-                                            style = Studio.type.label,
-                                            color = Studio.colors.inkSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 72.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                }
-                            }
+                        cord.kasane.ui.components.KasaneMorphPlayButton(
+                            isPlaying = state.isPlaying,
+                            isLoading = state.isLoading,
+                            onClick = controls::toggle,
+                            enabled = track != null,
+                            size = 38.dp,
+                            iconSize = 20.dp,
+                        )
+                        StudioIconButton(KasaneIcons.SkipNext, "Next", controls::next, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = state.canNext)
+                        if (queueOpen) {
+                            StudioIconButton(KasaneIcons.QueueMusic, "Close queue", onToggleQueue, modifier = Modifier.size(32.dp), glyph = 18.dp, tint = Studio.colors.inkSecondary)
+                        } else {
+                            StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary)
+                        }
+                        StudioIconButton(KasaneIcons.Expand, "Expand Now Playing", onExpand, modifier = Modifier.size(32.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
+                    }
+                }
+            } else {
+                val symmetricSides = barWidth >= 1220.dp
+                val barHeight = if (showAutomixChip || showWorkAndDeviceChips) 86.dp else 78.dp
+                Row(
+                    Modifier.fillMaxWidth().height(barHeight).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        if (symmetricSides) Modifier.width(332.dp) else Modifier.widthIn(max = if (barWidth < 860.dp) 180.dp else 230.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (track != null) {
+                            Box(Modifier.weight(1f, fill = false)) {
+                            TrackMenu(track, actions) {
+                            val hover = remember { MutableInteractionSource() }
+                            val hovered by hover.collectIsHoveredAsState()
+                            LaunchedEffect(hovered, track.id) { if (hovered) actions.loadLinks(track) }
+                            val links = actions.linksFor(track.id)
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                                Modifier
+                                    .clip(StudioShapes.round8)
+                                    .hoverable(hover)
+                                    .clickable(onClick = onExpand)
+                                    .padding(4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (lyricsOpen) {
-                                    FilledTonalIconButton(onClick = onToggleLyrics, enabled = track != null, modifier = Modifier.size(34.dp)) {
-                                        StudioIcon(KasaneIcons.Lyrics, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Close lyrics")
-                                    }
-                                } else {
-                                    StudioIconButton(KasaneIcons.Lyrics, "Show lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
+                                cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(46.dp), StudioShapes.round8)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    TrackByline(track.artist, null, links, Studio.type.small, actions::open)
                                 }
-                                if (queueOpen) {
-                                    FilledTonalIconButton(onClick = onToggleQueue, modifier = Modifier.size(34.dp)) {
-                                        StudioIcon(KasaneIcons.QueueMusic, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = "Close queue")
-                                    }
-                                } else {
-                                    StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
-                                }
-                                deviceButton()
-                                if (showVolume) {
-                                    var volumeDrag by remember { mutableStateOf<Float?>(null) }
-                                    var volumeWheel by remember { mutableStateOf<Float?>(null) }
-                                    val sendVolume = rememberCoalesced<Float>(80) { controls.setVolume(it) }
-                                    LaunchedEffect(state.volume) {
-                                        volumeWheel?.let { if (kotlin.math.abs(state.volume - it) < 0.02f) volumeWheel = null }
-                                    }
-                                    val currentVol = volumeDrag ?: volumeWheel ?: state.volume
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
-                                            val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                                            if (delta != 0f) {
-                                                val next = ((volumeWheel ?: state.volume) - delta * 0.05f).coerceIn(0f, 1f)
-                                                volumeWheel = next
-                                                sendVolume(next)
-                                                event.changes.forEach { it.consume() }
-                                            }
-                                        },
-                                    ) {
-                                        StudioIconButton(when {
-                                                    currentVol <= 0.01f -> KasaneIcons.VolumeOff
-                                                    currentVol < 0.5f -> KasaneIcons.VolumeDown
-                                                    else -> KasaneIcons.VolumeUp
-                                                }, if (currentVol <= 0.01f) "Unmute" else "Mute", {
-                                                if (currentVol > 0.01f) {
-                                                    preMuteVolume = currentVol
-                                                    controls.setVolume(0f)
-                                                } else {
-                                                    controls.setVolume(preMuteVolume.coerceAtLeast(0.2f))
-                                                }
-                                            }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
-                                        KasaneSlider(
-                                            value = currentVol,
-                                            compact = true,
-                                            onValueChange = { volumeDrag = it; sendVolume(it) },
-                                            onValueChangeFinished = { volumeDrag?.let(controls::setVolume); volumeDrag = null },
-                                            modifier = Modifier.width(if (barWidth >= 1120.dp) 100.dp else 80.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(2.dp))
-                                }
-                                StudioIconButton(KasaneIcons.Expand, "Expand Now Playing", onExpand, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                             }
+                            }
+                            }
+                            LikeButton(track, actions)
+                        } else {
+                            StudioText("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary)
+                        }
+                    }
+
+                    Column(
+                        Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        TransportButtons(state, controls, playSize = 38.dp, compact = !showShuffleRepeat)
+                        SeekBar(
+                            state = state,
+                            controls = controls,
+                            compact = true,
+                            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                        )
+                    }
+
+                    Column(
+                        modifier = if (showAutomixChip) Modifier.width(332.dp) else Modifier,
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    ) {
+                        if (showAutomixChip || showWorkAndDeviceChips) Row(
+                            Modifier.fillMaxWidth().heightIn(max = 32.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (showAutomixChip) automixChip()
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            if (showWorkAndDeviceChips) workChip()
+                            }
+                            if (deviceLabel != null && barWidth >= 1480.dp) {
+                                Box(Modifier.padding(end = 4.dp).studioSurface(Studio.colors.control, StudioShapes.round8), propagateMinConstraints = true) {
+                                    StudioText(
+                                        deviceLabel,
+                                        style = Studio.type.label,
+                                        color = Studio.colors.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 72.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (lyricsOpen) {
+                                StudioIconButton(KasaneIcons.Lyrics, "Close lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), glyph = 19.dp, tint = Studio.colors.inkSecondary, enabled = track != null)
+                            } else {
+                                StudioIconButton(KasaneIcons.Lyrics, "Show lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
+                            }
+                            if (queueOpen) {
+                                StudioIconButton(KasaneIcons.QueueMusic, "Close queue", onToggleQueue, modifier = Modifier.size(34.dp), glyph = 19.dp, tint = Studio.colors.inkSecondary)
+                            } else {
+                                StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
+                            }
+                            deviceButton()
+                            if (showVolume) {
+                                var volumeDrag by remember { mutableStateOf<Float?>(null) }
+                                var volumeWheel by remember { mutableStateOf<Float?>(null) }
+                                val sendVolume = rememberCoalesced<Float>(80) { controls.setVolume(it) }
+                                LaunchedEffect(state.volume) {
+                                    volumeWheel?.let { if (kotlin.math.abs(state.volume - it) < 0.02f) volumeWheel = null }
+                                }
+                                val currentVol = volumeDrag ?: volumeWheel ?: state.volume
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+                                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                                        if (delta != 0f) {
+                                            val next = ((volumeWheel ?: state.volume) - delta * 0.05f).coerceIn(0f, 1f)
+                                            volumeWheel = next
+                                            sendVolume(next)
+                                            event.changes.forEach { it.consume() }
+                                        }
+                                    },
+                                ) {
+                                    StudioIconButton(when {
+                                                currentVol <= 0.01f -> KasaneIcons.VolumeOff
+                                                currentVol < 0.5f -> KasaneIcons.VolumeDown
+                                                else -> KasaneIcons.VolumeUp
+                                            }, if (currentVol <= 0.01f) "Unmute" else "Mute", {
+                                            if (currentVol > 0.01f) {
+                                                preMuteVolume = currentVol
+                                                controls.setVolume(0f)
+                                            } else {
+                                                controls.setVolume(preMuteVolume.coerceAtLeast(0.2f))
+                                            }
+                                        }, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
+                                    KasaneSlider(
+                                        value = currentVol,
+                                        compact = true,
+                                        onValueChange = { volumeDrag = it; sendVolume(it) },
+                                        onValueChangeFinished = { volumeDrag?.let(controls::setVolume); volumeDrag = null },
+                                        modifier = Modifier.width(if (barWidth >= 1120.dp) 100.dp else 80.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(2.dp))
+                            }
+                            StudioIconButton(KasaneIcons.Expand, "Expand Now Playing", onExpand, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
                         }
                     }
                 }
-                }
+            }
             }
             if (state.error != null && state.current != null) {
                 Row(
@@ -695,10 +681,7 @@ fun NowPlaying(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             if (deviceLabel != null && !compactTopBar) {
-                                Surface(
-                                    color = colors.control,
-                                    shape = StudioShapes.round8,
-                                ) {
+                                Box(Modifier.studioSurface(colors.control, StudioShapes.round8), propagateMinConstraints = true) {
                                     StudioText(
                                         deviceLabel,
                                         style = Studio.type.label,
@@ -853,15 +836,11 @@ fun NowPlaying(
                         ) {
                             Row(Modifier.fillMaxHeight()) {
                                 Spacer(Modifier.width(20.dp))
-                                Surface(
-                                    color = colors.raised,
-                                    shape = StudioShapes.round16,
-                                    modifier = Modifier
+                                Box(Modifier
                                         .width(sidePaneWidth)
                                         .fillMaxHeight()
                                         .border(1.dp, colors.line, StudioShapes.round16)
-                                        .clip(StudioShapes.round16),
-                                ) {
+                                        .clip(StudioShapes.round16).studioSurface(colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                                     paneContent()
                                 }
                             }
@@ -874,14 +853,10 @@ fun NowPlaying(
                         enter = fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                         exit = fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                     ) {
-                        Surface(
-                            color = colors.raised,
-                            shape = StudioShapes.round16,
-                            modifier = Modifier
+                        Box(Modifier
                                 .fillMaxSize()
                                 .border(1.dp, colors.line, StudioShapes.round16)
-                                .clip(StudioShapes.round16),
-                        ) {
+                                .clip(StudioShapes.round16).studioSurface(colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
                             paneContent()
                         }
                     }
@@ -901,35 +876,14 @@ private fun NowPlayingPaneToggle(
 ) {
     if (label == null) {
         if (active) {
-            FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
-                StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(19.dp), contentDescription = contentDescription)
-            }
+            StudioIconButton(icon, contentDescription, onClick, modifier = Modifier.size(36.dp), glyph = 19.dp, tint = Studio.colors.inkSecondary)
         } else {
             StudioIconButton(icon, contentDescription, onClick, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
         }
     } else if (active) {
-        FilledTonalButton(
-            onClick = onClick,
-            shape = StudioShapes.round8,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            modifier = Modifier.height(36.dp),
-        ) {
-            StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            StudioText(label, style = Studio.type.label, maxLines = 1, softWrap = false)
-        }
+        StudioButton(label, onClick, kind = StudioButtonKind.Quiet, icon = icon, height = 36.dp)
     } else {
-        OutlinedButton(
-            onClick = onClick,
-            shape = StudioShapes.round8,
-            border = BorderStroke(1.dp, Studio.colors.line),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-            modifier = Modifier.height(36.dp),
-        ) {
-            StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            StudioText(label, style = Studio.type.label, color = Studio.colors.inkPrimary, maxLines = 1, softWrap = false)
-        }
+        StudioButton(label, onClick, kind = StudioButtonKind.Quiet, icon = icon, height = 36.dp)
     }
 }
 

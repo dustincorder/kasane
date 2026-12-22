@@ -6,7 +6,6 @@ import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
@@ -30,10 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import cord.kasane.studio.compat.ButtonColors
-import cord.kasane.studio.compat.ButtonDefaults
-import cord.kasane.studio.compat.IconButtonColors
-import cord.kasane.studio.compat.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,65 +73,3 @@ fun KasaneBanner(
         }
     }
 }
-
-/**
- * Text tabs (design-system `KasaneTabs`): selected label and a 2 dp underline in `onSurface`, idle `onSurfaceVariant`,
- * a 1 dp hairline under the whole row. Scrolls horizontally when the labels do not fit.
- */
-@Composable
-fun KasaneTabs(
-    labels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    edgePadding: Dp = 16.dp,
-) {
-    val colors = Studio.colors
-    Box(modifier.fillMaxWidth()) {
-        StudioDivider(Modifier.align(Alignment.BottomStart))
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = edgePadding),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            labels.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
-                Column(
-                    Modifier
-                        .height(36.dp)
-                        .width(IntrinsicSize.Max)
-                        .clickable(role = Role.Tab, onClickLabel = label) { onSelect(index) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        StudioText(
-                            label,
-                            style = Studio.type.label,
-                            color = if (selected) colors.inkPrimary else colors.inkSecondary,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                    Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) colors.inkPrimary else androidx.compose.ui.graphics.Color.Transparent))
-                }
-            }
-        }
-    }
-}
-
-/** Secondary variant (design-system): raised fill, hairline border, `onSurface` content. */
-@Composable
-fun kasaneSecondaryIconColors(): IconButtonColors =
-    IconButtonDefaults.outlinedIconButtonColors(
-        containerColor = Studio.colors.control,
-        contentColor = Studio.colors.inkPrimary,
-    )
-
-@Composable
-fun kasaneSecondaryButtonColors(): ButtonColors =
-    ButtonDefaults.filledTonalButtonColors(
-        containerColor = Studio.colors.control,
-        contentColor = Studio.colors.inkPrimary,
-    )
-
-@Composable
-fun kasaneSecondaryBorder(): BorderStroke = BorderStroke(1.dp, Studio.colors.line)

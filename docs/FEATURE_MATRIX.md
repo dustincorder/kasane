@@ -33,6 +33,7 @@ reuse fixed FFT coefficients for DSP and Discogs-EffNet. See [analysis performan
 
 | Surface | Android | Desktop |
 |---|---|---|
+| Search input | Bottom dock for online and Offline Only Search | Studio field in the Search page |
 | Track and device action menus | Studio menu with touch targets | Studio menus and the anchored device picker |
 | Back from Connect settings | Returns to the calling overlay and restores the active Settings topic. Device verification pending. | Connect settings are shown inside the Devices topic. |
 

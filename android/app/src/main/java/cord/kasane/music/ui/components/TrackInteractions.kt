@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import androidx.compose.foundation.LocalIndication
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -46,7 +48,7 @@ fun Modifier.trackGestures(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     return this
         .combinedClickable(
-            interactionSource = source, indication = cord.kasane.studio.compat.ripple(),
+            interactionSource = source, indication = LocalIndication.current,
             onClickLabel = onClickLabel, onClick = onClick,
             onLongClickLabel = "Open menu",
             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress() })

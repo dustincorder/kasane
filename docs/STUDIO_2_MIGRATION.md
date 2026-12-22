@@ -1,24 +1,15 @@
 # Kasane Studio 2.0 — migration plan
 
-**Status (2026-12-21): Material 3 is removed from the code and the build; screens are being restyled one by one.** Material 3,
-material-icons and material-kolor are gone from every module (a repository-wide test fails if they return). To get there in
-one step, screens written against Material names run on a transitional layer in `:studio` (`cord.kasane.studio.compat`:
-`LegacyTheme`, `Text`, `Button`, `Surface`, `TextField`, `ModalBottomSheet`, `DropdownMenu`, `AlertDialog`, ... implemented
-on Foundation with Studio tokens). Each screen leaves that layer when it is redesigned onto the Studio components, as Home
-already has; the layer is deleted when the last screen has moved. Earlier status follows.
- Done: Stage 0 (`:studio` with themes, type, motion, icons, 25+
-components, goldens, Material-import ban, contrast and token-drift gates), Stage 1 (shared `HomeComposer`, shared track and
-collection menu model), Stage 2 (`PlayerUiState` with Android and Desktop adapters, `NavState`/`Route`, `TrackFacts`,
-`LayoutPrefs` persistence, `adaptPanels`), the paging part of Stage 3 (`ShelfPager` used by both clients). Started: Android
-shell (navigation bar and mini-player behind `AppSettings.studio2Shell`) and the Desktop panel system (sidebar and Now Playing
-panel, persisted, animated). Presenters for the individual screens are written together with the screen that uses them (Stage 4 and
-5) instead of up front, so old code that is about to be deleted is not refactored twice. Everything else below is still planned. Target design: `design-system.md`,
-`UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Evidence base: the redesign survey (screens, states, UI-to-logic bindings,
-rewrite boundaries) and the approved prototypes (`design/studio-2.0/README.md`).
+**Status (2026-12-22).** Android and Desktop use Kasane Studio components on Compose Foundation. Material 3 and
+the transitional Studio compatibility package have been removed. The repository test rejects both sets of imports.
+Home, Android Now Playing, desktop panels, Library controls and Settings topic navigation already use Studio. Android
+Search now places its input in a bottom dock in both online and Offline Only modes. The Desktop search page uses the
+same Studio input component.
 
-Android secondary screens use Studio top bars. Track and device action menus and the Desktop account and sort menus use
-Studio overlays. Android's account-related overlays use the shared Back stack. Remaining compatibility callers and
-visual verification are tracked by the stages below.
+The migration stages below describe the remaining layout and validation work. In particular, artist-first search,
+collection pages, tablet and landscape composition, and the full visual comparison across themes still need work.
+TV remains a separate stage. Target design: [design system](design-system.md), [UX guidelines](UX_GUIDELINES.md),
+[screen specifications](SCREEN_SPEC.md) and [approved prototypes](design/studio-2.0/README.md).
 
 Goals, in priority order: (1) no loss of functionality or platform parity, (2) UI and business logic separated by explicit
 contracts, (3) every screen migrated in small, shippable, reversible steps, (4) Material 3 removed completely, (5) Android

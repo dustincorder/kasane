@@ -7,13 +7,11 @@ import cord.kasane.studio.components.StudioTextField
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
 
-import cord.kasane.studio.compat.Text
 
 import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.ui.components.KasaneButtonShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -160,7 +158,7 @@ private fun ConnectedActions(
             onCheckedChange = { onToggleEnabled(it) },
         )
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.width(12.dp))
-        Text(if (config.enabled) "Scrobbling on" else "Scrobbling off",
+        StudioText(if (config.enabled) "Scrobbling on" else "Scrobbling off",
             style = Studio.type.body)
     }
     androidx.compose.foundation.layout.Row {
