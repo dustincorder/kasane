@@ -6,8 +6,9 @@ Home, Android Now Playing, desktop panels, Library controls and Settings topic n
 Search now places its input in a bottom dock in both online and Offline Only modes. The Desktop search page uses the
 same Studio input component.
 
-The migration stages below describe the remaining layout and validation work. In particular, artist-first search,
-collection pages, tablet and landscape composition, and the full visual comparison across themes still need work.
+Search All groups results and uses the artist promoted by the catalog response. Track details read existing analysis
+from the local store. The migration stages below describe the remaining layout and validation work, including
+collection pages, tablet and landscape composition, and visual comparison across themes.
 TV remains a separate stage. Target design: [design system](design-system.md), [UX guidelines](UX_GUIDELINES.md),
 [screen specifications](SCREEN_SPEC.md) and [approved prototypes](design/studio-2.0/README.md).
 

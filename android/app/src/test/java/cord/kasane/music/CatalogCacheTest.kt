@@ -44,7 +44,7 @@ class CatalogCacheTest {
         var response = page("From server")
         override suspend fun home(account: AccountSession?): CatalogPage { homes++; failure?.let { throw it }; return response }
         override suspend fun browse(id: String, continuation: String?) = page("Browse").also { browses++ }
-        override suspend fun search(query: String, kind: CatalogKind, continuation: String?) = page("Search").also { searches++ }
+        override suspend fun search(query: String, kind: CatalogKind?, continuation: String?) = page("Search").also { searches++ }
         override suspend fun collectionFor(account: AccountSession, collection: AccountCollection, continuation: String?) =
             (if (continuation == null) page("Collection").copy(continuation = "page-2") else CatalogPage("Collection", "", null,
                 listOf(CatalogShelf("Items", listOf(

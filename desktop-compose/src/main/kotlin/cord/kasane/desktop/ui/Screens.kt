@@ -1,5 +1,9 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.ui.screens.studioSearchOverview
+
+import cord.kasane.music.model.searchFeaturedArtist
+
 import cord.kasane.studio.components.StudioDialogAction
 
 import cord.kasane.studio.components.StudioDialog
@@ -355,7 +359,7 @@ fun SearchScreen(
         if (onQueryChange != null) onQueryChange(next) else localText = next
     }
     var submitted by remember { mutableStateOf(text.trim()) }
-    var kind by remember { mutableStateOf(CatalogKind.SONG) }
+    var kind by remember { mutableStateOf<CatalogKind?>(null) }
     val current by app.player.state.collectAsState()
     val prefs by app.settings.prefs.collectAsState()
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -385,6 +389,7 @@ fun SearchScreen(
 
             if (!prefs.offlineOnly) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KasaneChoiceChip("All", kind == null, { kind = null })
                     CatalogKind.entries.forEach { k ->
                         KasaneChoiceChip(
                             label = k.label,
@@ -505,8 +510,29 @@ fun SearchScreen(
 
         var extraItems by remember(submitted, kind) { mutableStateOf<List<CatalogItem>>(emptyList()) }
         var continuation by remember(submitted, kind) { mutableStateOf<String?>(null) }
-        var loadingMore by remember { mutableStateOf(false) }
+        var loadingMore by remember(submitted, kind) { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+        fun loadMore() {
+            val token = continuation ?: return
+            val pageQuery = submitted
+            val pageKind = kind
+            loadingMore = true
+            scope.launch {
+                try {
+                    val next = app.catalog.search(pageQuery, pageKind, token)
+                    if (submitted == pageQuery && kind == pageKind) {
+                        extraItems = extraItems + next.shelves.flatMap { it.items }
+                        continuation = next.continuation?.takeUnless { it == token }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (submitted == pageQuery && kind == pageKind) app.player.notify("Could not load more results.")
+                } finally {
+                    if (submitted == pageQuery && kind == pageKind) loadingMore = false
+                }
+            }
+        }
         val (load, retry) = rememberLoad(submitted, kind) { app.catalog.search(submitted, kind, null) }
         LoadContent(load, retry) { page ->
             LaunchedEffect(page.continuation) { continuation = page.continuation }
@@ -534,19 +560,7 @@ fun SearchScreen(
                     }
                     if (continuation != null) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "more") {
-                            LoadMoreButton(loadingMore) {
-                                val cont = continuation ?: return@LoadMoreButton
-                                loadingMore = true
-                                scope.launch {
-                                    try {
-                                        val next = app.catalog.search(submitted, kind, cont)
-                                        extraItems = extraItems + next.shelves.flatMap { it.items }
-                                        continuation = next.continuation?.takeUnless { it == cont }
-                                    } catch (e: CancellationException) { throw e
-                                    } catch (_: Exception) { app.player.notify("Could not load more results.") }
-                                    finally { loadingMore = false }
-                                }
-                            }
+                            LoadMoreButton(loadingMore, ::loadMore)
                         }
                     }
                 }
@@ -555,25 +569,27 @@ fun SearchScreen(
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    items(items, key = { it.kind.name + it.id }) { item ->
+                    val row: @Composable (CatalogItem) -> Unit = { item ->
                         val track = item.track()
                         if (track != null) TrackRow(track, actions, current = current.current?.id == track.id)
                         else CatalogListRow(item, actions)
                     }
-                    if (continuation != null) item(key = "more") {
-                        LoadMoreButton(loadingMore) {
-                            val cont = continuation ?: return@LoadMoreButton
-                            loadingMore = true
-                            scope.launch {
-                                try {
-                                    val next = app.catalog.search(submitted, kind, cont)
-                                    extraItems = extraItems + next.shelves.flatMap { it.items }
-                                    continuation = next.continuation?.takeUnless { it == cont }
-                                } catch (e: CancellationException) { throw e
-                                } catch (_: Exception) { app.player.notify("Could not load more results.") }
-                                finally { loadingMore = false }
+                    if (kind == null) studioSearchOverview(
+                        items, page.searchFeaturedArtist, { kind = it }, actions::open, row,
+                        featuredArtwork = { Artwork(it.artwork, 128.dp, androidx.compose.foundation.shape.CircleShape) },
+                        albumShelf = { albums ->
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(albums, key = { it.id }) { album -> CatalogCard(album, actions, width = 148.dp) }
                             }
-                        }
+                        },
+                        onArtistPlay = actions::playItem,
+                        onArtistRadio = actions::startItemRadio,
+                    ) else items(items, key = { it.kind.name + it.id }) { row(it) }
+                    if (continuation != null) item(key = "more") {
+                        LoadMoreButton(loadingMore, ::loadMore)
                     }
                 }
             }

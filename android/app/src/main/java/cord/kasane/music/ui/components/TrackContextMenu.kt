@@ -67,6 +67,7 @@ val LocalAppNotice = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** Opens the synced-lyrics sheet for any track; null where no lyrics surface exists. */
 val LocalTrackLyrics = staticCompositionLocalOf<((Track) -> Unit)?> { null }
+val LocalTrackDetails = staticCompositionLocalOf<((Track) -> Unit)?> { null }
 
 /** Collection-level actions (playlists & albums) shared across Home, Search, Library, and detail shelves. */
 class CollectionActions(
@@ -198,6 +199,7 @@ fun rememberTrackMenuEntries(
         links?.album?.let { album -> add(MenuEntry("Go to album", icon = KasaneIcons.Album, group = go) { navigation?.open?.invoke(album) }) }
         links?.artist?.let { artist -> add(MenuEntry("Go to artist", icon = KasaneIcons.Person, group = go) { navigation?.open?.invoke(artist) }) }
         LocalTrackLyrics.current?.let { open -> add(MenuEntry("Lyrics", icon = KasaneIcons.Lyrics, group = go) { open(track) }) }
+        LocalTrackDetails.current?.let { open -> add(MenuEntry("Track details", icon = KasaneIcons.Info, group = go) { open(track) }) }
         if (youtube) add(MenuEntry("Share", icon = KasaneIcons.Share, group = go) {
             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                 type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${track.id}")

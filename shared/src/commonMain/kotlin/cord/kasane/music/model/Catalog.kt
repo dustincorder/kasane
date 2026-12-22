@@ -59,3 +59,10 @@ data class PageMeta(val creators: List<CatalogCreator> = emptyList(), val stats:
         fun of(page: CatalogPage) = PageMeta(page.creators, page.stats, page.owned, page.listeners, page.radioPlaylistId, page.radioVideoId).takeIf { it.creators.isNotEmpty() || it.stats.isNotBlank() || it.owned || it.listeners.isNotBlank() || it.radioPlaylistId != null }
     }
 }
+
+
+/** The catalog inserts this shelf only for an artist explicitly promoted by the search response. */
+const val SEARCH_FEATURED_ARTIST_SHELF = "Featured artist"
+
+val CatalogPage.searchFeaturedArtist: CatalogItem?
+    get() = shelves.firstOrNull { it.title == SEARCH_FEATURED_ARTIST_SHELF }?.items?.firstOrNull()

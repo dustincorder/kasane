@@ -1,5 +1,18 @@
 package cord.kasane.desktop.ui
 
+import kotlinx.coroutines.withContext
+
+import kotlinx.coroutines.Dispatchers
+
+import cord.kasane.ui.screens.TrackDetails
+
+import cord.kasane.music.presentation.OfflineState
+
+import cord.kasane.music.presentation.TrackFacts
+
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
+
 
 import cord.kasane.studio.components.StudioIconButton
 
@@ -130,6 +143,8 @@ class Nav {
     var lyricsOpen by mutableStateOf(false)
     /** Track the lyrics panel was opened for from a track menu; null = the playing track. */
     var lyricsTrack by mutableStateOf<Track?>(null)
+    var detailsTrack by mutableStateOf<Track?>(null)
+    var playingTrack by mutableStateOf<Track?>(null)
     var nowPlaying by mutableStateOf(false)
     var moodOpen by mutableStateOf(false)
     var automixOpen by mutableStateOf(false)
@@ -208,6 +223,10 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                 e.isCtrlPressed && e.isShiftPressed && e.key == Key.B -> { app.settings.setLayout(app.settings.prefs.value.layout.toggleSidebarHidden()); true }
                 e.isCtrlPressed && e.key == Key.B -> { app.settings.setLayout(app.settings.prefs.value.layout.toggleSidebarWidth()); true }
                 e.isCtrlPressed && e.key == Key.J -> { nav.toggleNowPlayingPanel?.invoke(); true }
+                e.key == Key.I && !nav.typing && !e.isCtrlPressed && !e.isAltPressed && nav.playingTrack != null -> {
+                    nav.detailsTrack = nav.playingTrack
+                    true
+                }
                 e.key == Key.Escape && nav.closeDrawer?.invoke() == true -> true
                 e.key == Key.Escape || (e.isAltPressed && e.key == Key.DirectionLeft) -> nav.back()
                 else -> false
@@ -320,6 +339,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
     androidx.compose.runtime.LaunchedEffect(target) { while (target != null) { kotlinx.coroutines.delay(500); tick++ } }
     val remoteFrame = target?.let(remoteStates::get)
     val state: PlayerState = if (remote != null && target != null && remoteFrame != null) { tick; remote.project(target!!, remoteFrame) } else localState
+    SideEffect { nav.playingTrack = state.current }
     val remoteName = if (remoteFrame != null) target?.let { id -> devices.firstOrNull { it.id == id }?.name } else null
     val saveable = rememberSaveableStateHolder()
     fun routed(local: () -> Unit, action: String, args: kotlinx.serialization.json.JsonObject = kotlinx.serialization.json.JsonObject(emptyMap())) =
@@ -437,6 +457,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             override fun toggleLike(track: Track) = app.likes.toggle(track)
             override fun toggleDislike(track: Track) = app.likes.toggleDislike(track)
             override fun addToPlaylist(track: Track) = playlistPicker.open(track)
+            override val openTrackDetails: (Track) -> Unit = { nav.detailsTrack = it }
             override fun lyrics(track: Track) { nav.lyricsTrack = track; nav.queueOpen = false; nav.lyricsOpen = true }
             override fun share(track: Track) {
                 val link = "https://music.youtube.com/watch?v=${track.id}"
@@ -777,6 +798,12 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                 }
             }
             val automixCfgForOverlay = cord.kasane.desktop.DesktopSettings.automixSettingsOf(prefs)
+            nav.detailsTrack?.let { track ->
+                val close = { nav.detailsTrack = null }
+                StudioDialog("Track details", close, StudioDialogAction("Close", close)) {
+                    DesktopTrackFacts(app, track, actions.offlineBadge(track))
+                }
+            }
             val showNowPlaying = nav.nowPlaying && state.current != null
             val npSlide by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = if (showNowPlaying) 0f else 1f,
@@ -820,6 +847,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 nav.lyricsOpen = false
                                 nav.lyricsTrack = null
                             }
+                        },
+                        detailsContent = {
+                            state.current?.let { track -> DesktopTrackFacts(app, track, actions.offlineBadge(track)) }
                         },
                         workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
                         automixChip = {
@@ -991,5 +1021,27 @@ private fun PanelBody(
                 SidePane.LYRICS -> LyricsPanel(app, state, controls, track = lyricsTrack) { onClose() }
             }
         }
+    }
+}
+
+
+@Composable
+private fun DesktopTrackFacts(app: DesktopApp, track: Track, badge: cord.kasane.desktop.offline.OfflineBadge?) {
+    val cachedAnalysis by produceState<cord.kasane.music.analysis.TrackAnalysis?>(null, track.id) {
+        value = withContext(Dispatchers.IO) { app.analysis.analysisFor(track.id) }
+    }
+    val metadata by produceState<cord.kasane.music.metadata.TrackMetadata?>(null, track.id) {
+        value = withContext(Dispatchers.IO) { app.metadata.stored(track.id) }
+    }
+    val fresh by app.analysis.analyses.collectAsState()
+    val offline = when (badge) {
+        cord.kasane.desktop.offline.OfflineBadge.SAVED -> OfflineState.SAVED
+        cord.kasane.desktop.offline.OfflineBadge.DOWNLOADING -> OfflineState.DOWNLOADING
+        cord.kasane.desktop.offline.OfflineBadge.QUEUED -> OfflineState.QUEUED
+        cord.kasane.desktop.offline.OfflineBadge.FAILED -> OfflineState.FAILED
+        null -> null
+    }
+    TrackDetails(track, TrackFacts.of(track, fresh[track.id] ?: cachedAnalysis, offline, metadata)) {
+        Artwork(track.thumbnailUri, 56.dp, StudioShapes.round8)
     }
 }

@@ -1,6 +1,7 @@
 package cord.kasane.music.presentation
 
 import cord.kasane.music.analysis.TrackAnalysis
+import cord.kasane.music.metadata.TrackMetadata
 import cord.kasane.music.model.Track
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,6 +37,15 @@ class TrackFactsTest {
         assertEquals(Availability.Saving, TrackFacts.of(track, null, OfflineState.QUEUED).availability)
         assertEquals(Availability.SaveFailed, TrackFacts.of(track, null, OfflineState.FAILED).availability)
         assertEquals(Availability.LocalFile, TrackFacts.of(track.copy(isLocal = true), null).availability)
+    }
+
+    @Test fun releaseFactsUseOnlyMetadataStoredForThisTrack() {
+        val metadata = TrackMetadata(track.id, "Release", "2024-06", null, emptyList(), null, null)
+        val facts = TrackFacts.of(track.copy(album = null), null, metadata = metadata)
+        assertEquals("Release", facts.album)
+        assertEquals("2024", facts.releaseYear)
+        assertNull(TrackFacts.of(track, null, metadata = metadata.copy(trackId = "other")).releaseYear)
+        assertNull(TrackFacts.of(track, null, metadata = metadata.copy(releaseDate = "unknown")).releaseYear)
     }
 
     @Test fun albumIsPassedThroughAndBlankMeansUnknown() {

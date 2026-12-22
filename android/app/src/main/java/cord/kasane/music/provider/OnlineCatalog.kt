@@ -40,7 +40,7 @@ class OnlineCatalog(
             JSONObject(shared.request(endpoint, body, account, clientVersion).toString())
         }
     }
-    override suspend fun search(query: String, kind: CatalogKind, continuation: String?) = native { shared.search(query, kind, continuation) }
+    override suspend fun search(query: String, kind: CatalogKind?, continuation: String?) = native { shared.search(query, kind, continuation) }
     override suspend fun browse(id: String, continuation: String?) = native { shared.browse(id, continuation) }
     override suspend fun home(account: AccountSession?) = native { shared.home(account) }
     suspend fun homeContinuation(account: AccountSession?, continuation: String) = native { shared.homeContinuation(account, continuation) }

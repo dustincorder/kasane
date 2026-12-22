@@ -146,6 +146,7 @@ interface Actions {
     fun addToPlaylist(track: Track)
     /** Open the synced-lyrics panel for this track. */
     fun lyrics(track: Track)
+    val openTrackDetails: ((Track) -> Unit)? get() = null
     fun share(track: Track)
     /** Album/artist destinations already resolved for this track, or null until [loadLinks] fills them in. */
     fun linksFor(id: String): TrackLinks?
@@ -233,6 +234,9 @@ fun trackMenuItems(
             add(MenuEntry("Go to artist", icon = KasaneIcons.Person, group = MENU_GROUP_NAVIGATE) { actions.open(artist) })
         }
         add(MenuEntry("Lyrics", icon = KasaneIcons.Lyrics, group = MENU_GROUP_NAVIGATE) { actions.lyrics(track) })
+        actions.openTrackDetails?.let { open ->
+            add(MenuEntry("Track details", icon = KasaneIcons.Info, group = MENU_GROUP_NAVIGATE) { open(track) })
+        }
         if (youtube) {
             add(MenuEntry("Share link", icon = KasaneIcons.Share, group = MENU_GROUP_NAVIGATE) { actions.share(track) })
         }

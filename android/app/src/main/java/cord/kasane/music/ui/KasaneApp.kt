@@ -1,5 +1,24 @@
 package cord.kasane.music.ui
 
+import android.content.res.Configuration
+
+
+import cord.kasane.studio.components.StudioDestination
+
+import cord.kasane.studio.components.StudioRail
+
+import androidx.compose.ui.platform.LocalLayoutDirection
+
+import androidx.compose.ui.platform.LocalConfiguration
+
+import cord.kasane.studio.components.StudioTopBar
+
+import cord.kasane.ui.screens.TrackDetails
+
+import cord.kasane.music.presentation.OfflineState
+
+import cord.kasane.music.presentation.TrackFacts
+
 import cord.kasane.studio.components.StudioSheet
 
 import cord.kasane.studio.components.StudioDialog
@@ -626,6 +645,7 @@ private fun KasaneContent(app: KasaneApplication) {
             entry.track()?.let { routePlayTrack(it) }
                 ?: run { playerSheet.collapse(); setDetailStack(detailStack + entry) }
         }
+        var detailsTrack by remember { mutableStateOf<Track?>(null) }
         var showLyrics by remember { mutableStateOf(false) }
         var lyricsTrack by remember { mutableStateOf<Track?>(null) }
         var lyricsState by remember { mutableStateOf<cord.kasane.music.ui.components.LyricsState>(cord.kasane.music.ui.components.LyricsState.Loading) }
@@ -653,12 +673,60 @@ private fun KasaneContent(app: KasaneApplication) {
             cord.kasane.music.ui.components.LocalOfflineBadges provides offlineBadges,
             cord.kasane.music.ui.components.LocalCurrentTrackId provides playbackState.currentTrack?.id,
             cord.kasane.music.ui.components.LocalTrackLyrics provides openLyrics,
+            LocalTrackDetails provides { track: Track -> detailsTrack = track },
             cord.kasane.music.ui.components.LocalAppNotice provides { message: String -> appNotice = message },
             cord.kasane.music.ui.components.LocalOfflineActions provides offlineActions,
             cord.kasane.music.ui.components.LocalCollectionActions provides collectionActions) {
+        val searchKeyboardOpen = selectedTab == 1 && overlay == null &&
+            WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+        val showMiniPlayer = displayedState.currentTrack != null && !searchKeyboardOpen
+        val configuration = LocalConfiguration.current
+        val railWidth = when {
+            configuration.smallestScreenWidthDp >= 600 -> 88.dp
+            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && configuration.screenWidthDp >= 480 -> 72.dp
+            else -> 0.dp
+        }
+        val safeStart = WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(LocalLayoutDirection.current)
+        val selectTab: (Int) -> Unit = { tabIndex ->
+            if (tabIndex != 1) focusManager.clearFocus()
+            val navigation = navigationAfterTabSelection(tabIndex)
+            if (selectedTab == tabIndex) {
+                // Re-tap on the active section returns to its root; other sections keep their stacks.
+                setDetailStack(emptyList())
+                if (tabIndex == 2) { libraryFilter = LibraryTab.All }
+            } else {
+                selectedTab = navigation.selectedTab
+            }
+            clearOverlays()
+            playerSheet.collapse()
+        }
+        val destinations = remember {
+            listOf(
+                StudioDestination("0", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled),
+                StudioDestination("1", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled),
+                StudioDestination("2", "Library", KasaneIcons.Library, KasaneIcons.LibraryFilled),
+            )
+        }
         Box(Modifier.fillMaxSize()) {
+        if (railWidth > 0.dp) {
+            StudioRail(
+                destinations, selected = if (overlay != null) "" else selectedTab.toString(),
+                onSelect = { selectTab(it.toInt()) },
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = safeStart)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+                width = railWidth,
+                itemHeight = if (configuration.screenHeightDp < 420) 52.dp else 64.dp,
+                footer = {
+                    StudioIconButton(KasaneIcons.Settings, "Settings", {
+                        focusManager.clearFocus()
+                        playerSheet.collapse()
+                        openOverlay(Route.Settings())
+                    }, toggled = overlay is Route.Settings)
+                },
+            )
+        }
         Column(
-            Modifier.fillMaxSize().background(Studio.colors.ground).graphicsLayer {
+            Modifier.fillMaxSize().padding(start = railWidth).background(Studio.colors.ground).graphicsLayer {
                 translationX = size.width * predictiveBackProgress * 0.08f
             },
         ) {
@@ -672,7 +740,7 @@ private fun KasaneContent(app: KasaneApplication) {
                         onAction = { app.settings.setOfflineOnly(false) },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = if (displayedState.currentTrack != null) 76.dp else 0.dp)) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = if (showMiniPlayer) 76.dp else 0.dp)) {
                         if (overlay == Route.Connect) {
                             val connectOn by app.settings.connectEnabled.collectAsState()
                             cord.kasane.music.ui.components.ConnectDevicesScreen(remote, connectOn, app.settings::setConnectEnabled,
@@ -859,7 +927,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     }
                     Column(
                         Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                            .padding(bottom = if (displayedState.currentTrack != null) 72.dp else 0.dp)
+                            .padding(bottom = if (showMiniPlayer) 72.dp else 0.dp)
                             .studioSurface(Studio.colors.raised, StudioShapes.round12)
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
@@ -876,26 +944,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     }
                 }
             }
-                val selectTab: (Int) -> Unit = { tabIndex ->
-                    if (tabIndex != 1) focusManager.clearFocus()
-                    val navigation = navigationAfterTabSelection(tabIndex)
-                    if (selectedTab == tabIndex) {
-                        // Re-tap on the active section returns to its root; other sections keep their stacks.
-                        setDetailStack(emptyList())
-                        if (tabIndex == 2) { libraryFilter = LibraryTab.All }
-                    } else {
-                        selectedTab = navigation.selectedTab
-                    }
-                    clearOverlays()
-                    playerSheet.collapse()
-                }
-                val destinations = remember {
-                    listOf(
-                        cord.kasane.studio.components.StudioDestination("0", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled),
-                        cord.kasane.studio.components.StudioDestination("1", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled),
-                        cord.kasane.studio.components.StudioDestination("2", "Library", KasaneIcons.Library, KasaneIcons.LibraryFilled),
-                    )
-                }
+            if (railWidth == 0.dp && !searchKeyboardOpen) {
                 Box(Modifier.onSizeChanged { navBarHeightPx = it.height }.graphicsLayer { translationY = playerSheet.progress.value * size.height }) {
                     cord.kasane.studio.components.StudioNavigationBar(
                         destinations, selected = if (overlay != null) "" else selectedTab.toString(),
@@ -903,13 +952,16 @@ private fun KasaneContent(app: KasaneApplication) {
                         bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                     )
                 }
+            }
         }
         val current = displayedState.currentTrack
-        if (current != null) {
+        if (current != null && showMiniPlayer) {
             val currentMood = remember(current.id, sessionMood.updatedAtMs) { app.profileManager.moodOf(current.id) }
             PlayerSheet(
                 state = displayedState, sheet = playerSheet, isFavorite = likedIds.contains(current.id),
-                dockedBottom = with(androidx.compose.ui.platform.LocalDensity.current) { navBarHeightPx.toDp() },
+                dockedBottom = if (railWidth > 0.dp) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    else with(androidx.compose.ui.platform.LocalDensity.current) { navBarHeightPx.toDp() },
+                dockedStart = if (railWidth > 0.dp) railWidth + safeStart else 0.dp,
                 remoteName = remoteName.takeIf { remoteActive },
                 onOpenDevices = remote?.let { { showDevices = true } },
                 sessionMood = sessionMood,
@@ -949,6 +1001,27 @@ private fun KasaneContent(app: KasaneApplication) {
                     lyricsState = doc?.let { cord.kasane.music.ui.components.LyricsState.Ready(it) }
                         ?: cord.kasane.music.ui.components.LyricsState.Unavailable
                 })
+        }
+        detailsTrack?.let { track ->
+            val cachedFacts by produceState(TrackFacts.of(track, null), track.id) {
+                value = withContext(Dispatchers.IO) {
+                    TrackFacts.of(track, app.analysisController.analysis(track.id), metadata = app.metadata.stored(track.id))
+                }
+            }
+            val offline = when (offlineBadges[track.id]) {
+                cord.kasane.music.ui.components.OfflineBadge.SAVED -> OfflineState.SAVED
+                cord.kasane.music.ui.components.OfflineBadge.DOWNLOADING -> OfflineState.DOWNLOADING
+                cord.kasane.music.ui.components.OfflineBadge.FAILED -> OfflineState.FAILED
+                else -> null
+            }
+            StudioSheet(onDismiss = { detailsTrack = null }) {
+                StudioTopBar("Track details", actions = {
+                    StudioIconButton(KasaneIcons.Close, "Close track details", { detailsTrack = null })
+                })
+                TrackDetails(track, cachedFacts.copy(availability = TrackFacts.of(track, null, offline).availability)) {
+                    TrackArtwork(track.thumbnailUri, Modifier.size(56.dp))
+                }
+            }
         }
         if (showQueue) QueueSheet(displayedState,
             onPlayIndex = { if (remoteActive) remote!!.playQueueIndex(it) else app.playbackManager.playQueueIndex(it) },

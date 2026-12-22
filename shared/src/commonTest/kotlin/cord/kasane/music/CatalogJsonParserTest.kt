@@ -1,6 +1,7 @@
 package cord.kasane.music
 
 import cord.kasane.music.model.CatalogKind
+import cord.kasane.music.model.searchFeaturedArtist
 import cord.kasane.music.provider.CatalogJsonParser
 import cord.kasane.music.provider.ThumbnailJsonParser
 import kotlinx.serialization.json.*
@@ -18,6 +19,33 @@ class CatalogJsonParserTest {
         assertEquals("https://images.invalid/one=w120-h120?x=1&y=2", page.tracks.first().thumbnailUri)
         assertTrue(page.shelves.single().items.all { it.kind == CatalogKind.VIDEO })
     }
+    @Test fun unfilteredSearchSurfacesOnlyTheArtistPromotedByTheServer() {
+        val root = node("""
+            {
+              "contents": [
+                {"musicCardShelfRenderer": {
+                  "title": {"runs": [{"text": "Test Artist", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCfeatured"}}}]},
+                  "subtitle": {"simpleText": "Artist · 20K subscribers"}
+                }},
+                {"musicShelfRenderer": {"title": {"simpleText": "Songs"}, "contents": [${song("one")}]}},
+                {"musicShelfRenderer": {"title": {"simpleText": "Artists"}, "contents": [
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"simpleText": "Other Artist"},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "UCother"}}
+                  }}
+                ]}}
+              ],
+              "continuations": [{"nextContinuationData": {"continuation": "more"}}]
+            }
+        """.trimIndent())
+        val page = CatalogJsonParser.search(root, null)
+        assertEquals("UCfeatured", page.searchFeaturedArtist?.id)
+        assertEquals("20K subscribers", page.searchFeaturedArtist?.subtitle)
+        assertEquals(listOf("one"), page.tracks.map { it.id })
+        assertEquals("more", page.continuation)
+        assertNull(CatalogJsonParser.search(root, CatalogKind.ARTIST).searchFeaturedArtist)
+    }
+
     @Test fun collectionBrowseEndpointsNeverBecomePlayableRows() {
         for ((id, kind) in listOf("UCartist" to CatalogKind.ARTIST, "MPREalbum" to CatalogKind.ALBUM, "VLplaylist" to CatalogKind.PLAYLIST)) {
             val root = node("""{"musicTwoRowItemRenderer":{"title":{"simpleText":"Collection"},"navigationEndpoint":{"browseEndpoint":{"browseId":"$id"}}}}""")

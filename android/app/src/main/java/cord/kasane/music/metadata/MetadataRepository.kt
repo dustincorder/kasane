@@ -37,7 +37,11 @@ class MetadataRepository(database: KasaneDatabase, client: OkHttpClient,
                 if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
         }
     }
-    private val resolver = MetadataResolver(MusicBrainzProvider(), RoomMetadataStore(database.metadataDao()))
+    private val store = RoomMetadataStore(database.metadataDao())
+    private val resolver = MetadataResolver(MusicBrainzProvider(), store)
+
+    /** Read previously enriched metadata without contacting a provider. */
+    suspend fun stored(trackId: String): TrackMetadata? = store.get(trackId)
 
     suspend fun metadataFor(track: Track, refresh: Boolean = false): TrackMetadata? =
         resolver.metadataFor(MetadataQuery(track.id, track.title, track.artist, track.album,

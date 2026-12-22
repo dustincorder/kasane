@@ -1,5 +1,9 @@
 package cord.kasane.music.ui.components
 
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.rememberScrollState
+
 import cord.kasane.studio.components.StudioIconButton
 
 import cord.kasane.studio.components.studioSurface
@@ -107,7 +111,7 @@ data class PlayerGeometry(
     val progress: Float, val sheetHeight: Dp, val sidePadding: Dp, val bottomPadding: Dp, val corner: Dp,
     val cover: Dp, val coverSize: Dp, val coverX: Dp, val coverY: Dp, val coverTop: Dp,
     /** Spare height in the expanded layout is spread over the gaps instead of left as one hole. */
-    val gapTop: Dp, val gap: Dp,
+    val gapTop: Dp, val gap: Dp, val sideBySide: Boolean = false,
 ) {
     companion object {
         val MiniHeight = 64.dp
@@ -123,10 +127,15 @@ data class PlayerGeometry(
             // fixed performer-sized cover instead of scaling it with the screen — the freed width
             // is margin, not more artwork (YTM tablet density reference).
             val coverCap = if (w >= 840.dp) 380.dp else if (w >= 600.dp) 340.dp else 480.dp
-            val cover = minOf(w - 48.dp, available - 310.dp - 8.dp, coverCap).coerceAtLeast(150.dp)
+            val sideBySide = w >= 520.dp && w > h
+            val cover = if (sideBySide) {
+                minOf(w * 0.4f, available - 16.dp, coverCap).coerceAtLeast(0.dp)
+            } else minOf(w - 48.dp, available - 310.dp - 8.dp, coverCap).coerceAtLeast(150.dp)
             val extra = (available - 310.dp - 8.dp - cover).coerceAtLeast(0.dp)
-            val gapTop = 8.dp + (extra * 0.3f).coerceAtMost(56.dp)
-            val gap = 12.dp + (extra * 0.7f / 4f).coerceAtMost(36.dp)
+            val gapTop = if (sideBySide) ((available - cover) / 2).coerceAtLeast(0.dp)
+                else 8.dp + (extra * 0.3f).coerceAtMost(56.dp)
+            val gap = if (sideBySide) 8.dp else 12.dp + (extra * 0.7f / 4f).coerceAtMost(36.dp)
+            val coverStart = if (sideBySide) 24.dp else (w - cover) / 2
             val coverTop = statusTop.coerceAtLeast(0.dp) + TopBar + gapTop
             fun mix(a: Dp, b: Dp) = lerp(a.value, b.value, p).dp.coerceAtLeast(0.dp)
             return PlayerGeometry(
@@ -137,9 +146,9 @@ data class PlayerGeometry(
                 corner = mix(10.dp, 0.dp),
                 cover = cover,
                 coverSize = mix(MiniCover, cover),
-                coverX = lerp(10f, ((w - cover) / 2).value, p).dp,
+                coverX = lerp(10f, coverStart.value, p).dp,
                 coverY = lerp(10f, coverTop.value, p).dp,
-                coverTop = coverTop, gapTop = gapTop, gap = gap,
+                coverTop = coverTop, gapTop = gapTop, gap = gap, sideBySide = sideBySide,
             )
         }
     }
@@ -215,6 +224,7 @@ fun PlayerSheet(
     onResetMood: (() -> Unit)? = null,
     trackMood: MoodVector? = null,
     modifier: Modifier = Modifier,
+    dockedStart: Dp = 0.dp,
 ) {
     val track = state.currentTrack ?: return
     val colors = Studio.colors
@@ -232,7 +242,8 @@ fun PlayerSheet(
         val scope = rememberCoroutineScope()
         val drag = rememberDraggableState { delta -> scope.launch { sheet.dragTo(sheet.progress.value - delta / travel) } }
 
-        Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
+        Box(Modifier.align(Alignment.BottomCenter).padding(start = dockedStart * (1f - p))
+                .padding(horizontal = g.sidePadding).padding(bottom = g.bottomPadding)
                 .fillMaxWidth().height(g.sheetHeight)
                 .draggable(drag, Orientation.Vertical, onDragStopped = { velocity -> scope.launch { sheet.settle(-velocity / travel) } }).studioSurface(lerpColor(Color.Transparent, colors.ground, p), RoundedCornerShape(lerp(18f, 0f, p).dp), border = null), propagateMinConstraints = true) {
             Box(Modifier.fillMaxSize()) {
@@ -241,7 +252,7 @@ fun PlayerSheet(
                     MiniContentStudio(state, track, actions, remoteName, miniModifier, onOpen = sheet::expand, onOpenDevices = onOpenDevices)
                 }
                 if (p > 0.02f) FullContent(state, track, actions, isFavorite, remoteName, onOpenDevices, onCollapse = sheet::collapse,
-                    topInset = statusTop, bottomInset = navBottom, coverSize = cover, gapTop = g.gapTop, gap = g.gap,
+                    topInset = statusTop, bottomInset = navBottom, coverSize = cover, gapTop = g.gapTop, gap = g.gap, sideBySide = g.sideBySide,
                     sessionMood = sessionMood, onOpenMood = onOpenMood, onResetMood = onResetMood, trackMood = trackMood,
                     // Measure the controls at their final size; the animated surface clips the reveal.
                     modifier = Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true)
@@ -313,7 +324,7 @@ private fun MiniContentStudio(state: PlaybackUiState, track: Track, actions: Pla
 private fun FullContent(
     state: PlaybackUiState, track: Track, actions: PlayerActions, isFavorite: Boolean,
     remoteName: String?, onOpenDevices: (() -> Unit)?, onCollapse: () -> Unit,
-    topInset: Dp, bottomInset: Dp, coverSize: Dp, gapTop: Dp, gap: Dp,
+    topInset: Dp, bottomInset: Dp, coverSize: Dp, gapTop: Dp, gap: Dp, sideBySide: Boolean,
     sessionMood: SessionMood? = null, onOpenMood: (() -> Unit)? = null, onResetMood: (() -> Unit)? = null,
     trackMood: MoodVector? = null,
     modifier: Modifier,
@@ -346,43 +357,11 @@ private fun FullContent(
     val navigation = LocalTrackNavigation.current
     val allLinks by key(navigation) { (navigation?.links ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())).collectAsState() }
     val links = allLinks[track.id]
-    Column(modifier.fillMaxSize().padding(bottom = bottomInset + 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Title is centred on the screen, independent of how wide the action group is.
-        Box(Modifier.fillMaxWidth().padding(top = topInset).height(56.dp).padding(horizontal = 4.dp)) {
-            cord.kasane.studio.components.StudioIconButton(KasaneIcons.ChevronDown, "Minimize player", onCollapse, modifier = Modifier.align(Alignment.CenterStart), tint = colors.inkPrimary)
-            if (sessionMood != null && onOpenMood != null) {
-                SessionMoodChip(
-                    session = sessionMood,
-                    onClick = onOpenMood,
-                    onResetToAuto = onResetMood,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            } else {
-                StudioText("Now playing", Modifier.align(Alignment.Center),
-                    style = Studio.type.label, textAlign = TextAlign.Center)
-            }
-            Row(Modifier.align(Alignment.CenterEnd)) {
-                Box {
-                    StudioIconButton(KasaneIcons.MoreVert, "More options", { menuOpen = true }, tint = Studio.colors.inkSecondary)
-                    val playerExtras = if (appCtx != null) listOf(
-                        MenuEntry(
-                            label = "Automix · ${cord.kasane.ui.screens.automixSummary(automixCfg)}",
-                            icon = KasaneIcons.CompareArrows,
-                            group = MenuEntry.GROUP_PLAYBACK,
-                        ) { automixDialogOpen = true }
-                    ) else emptyList()
-                    TrackContextMenu(track, menuOpen, { menuOpen = false }, onPlay = { if (!state.isPlaying) actions.togglePlay() },
-                        onLocalFavorite = actions.toggleFavorite, localFavorite = isFavorite, extra = playerExtras)
-                }
-            }
-        }
-        Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().fillMaxHeight().padding(horizontal = 24.dp)) {
-        // The cover itself is drawn by PlayerSheet so it can travel from the mini-player; reserve its space here.
-        Spacer(Modifier.height(gapTop + coverSize + gap).fillMaxWidth())
+    val controls: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(track.id, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "titles") { _ ->
                 Column {
-                    StudioText(track.title, style = cord.kasane.studio.theme.Studio.type.stage.copy(color = colors.inkPrimary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    StudioText(track.title, style = (if (sideBySide) Studio.type.h2 else Studio.type.stage).copy(color = colors.inkPrimary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     // Real metadata only: the track's own names, completed by the linked names YouTube supplied. Nothing generic.
                     val artistLink = links?.artist
                     val artistName = track.artist.takeIf { it.isNotBlank() } ?: artistLink?.title
@@ -433,14 +412,14 @@ private fun FullContent(
             cord.kasane.studio.components.StudioIconButton(KasaneIcons.Shuffle, "Shuffle", actions.shuffle, toggled = state.shuffleEnabled, tint = colors.inkSecondary, modifier = Modifier.semantics { stateDescription = if (state.shuffleEnabled) "On" else "Off" })
             cord.kasane.studio.components.StudioIconButton(KasaneIcons.SkipPrevious, "Previous track", actions.previous, enabled = state.canSkipPrevious, tint = colors.inkPrimary, hit = 56.dp, glyph = 32.dp)
             Box(contentAlignment = Alignment.Center) {
-                cord.kasane.studio.components.StudioPlayButton(state.isPlaying, actions.togglePlay, KasaneIcons.Play, KasaneIcons.Pause, "Play", "Pause", size = 76.dp)
+                cord.kasane.studio.components.StudioPlayButton(state.isPlaying, actions.togglePlay, KasaneIcons.Play, KasaneIcons.Pause, "Play", "Pause", size = if (sideBySide) 64.dp else 76.dp)
                 if (state.isLoading) cord.kasane.studio.brand.StudioSpinner(androidx.compose.ui.graphics.Color.White, Modifier.size(34.dp))
             }
             cord.kasane.studio.components.StudioIconButton(KasaneIcons.SkipNext, "Next track", actions.next, enabled = state.canSkipNext, tint = colors.inkPrimary, hit = 56.dp, glyph = 32.dp)
             cord.kasane.studio.components.StudioIconButton(if (state.repeatMode == 1) KasaneIcons.RepeatOne else KasaneIcons.Repeat, "Repeat", actions.repeat, toggled = state.repeatMode != 0, tint = colors.inkSecondary,
                 modifier = Modifier.semantics { stateDescription = when (state.repeatMode) { 1 -> "Repeat one"; 2 -> "Repeat all"; else -> "Off" } })
         }
-        Spacer(Modifier.weight(1f))
+        if (sideBySide) Spacer(Modifier.height(6.dp)) else Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             (LocalContext.current.applicationContext as? cord.kasane.music.KasaneApplication)?.let { app ->
                 BackgroundWorkChip(app.backgroundWork.bus)
@@ -469,6 +448,52 @@ private fun FullContent(
             if (actions.openLyrics == null) Spacer(Modifier.weight(1f))
             cord.kasane.studio.components.StudioIconButton(KasaneIcons.QueueMusic, if (state.queue.size > 1) "Up next, ${state.queue.size} songs" else "Up next", actions.openQueue, tint = colors.inkSecondary)
         }
+    }
+    Column(modifier.fillMaxSize().padding(bottom = bottomInset + 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Title is centred on the screen, independent of how wide the action group is.
+        Box(Modifier.fillMaxWidth().padding(top = topInset).height(56.dp).padding(horizontal = 4.dp)) {
+            cord.kasane.studio.components.StudioIconButton(KasaneIcons.ChevronDown, "Minimize player", onCollapse, modifier = Modifier.align(Alignment.CenterStart), tint = colors.inkPrimary)
+            if (sessionMood != null && onOpenMood != null) {
+                SessionMoodChip(
+                    session = sessionMood,
+                    onClick = onOpenMood,
+                    onResetToAuto = onResetMood,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                StudioText("Now playing", Modifier.align(Alignment.Center),
+                    style = Studio.type.label, textAlign = TextAlign.Center)
+            }
+            Row(Modifier.align(Alignment.CenterEnd)) {
+                Box {
+                    StudioIconButton(KasaneIcons.MoreVert, "More options", { menuOpen = true }, tint = Studio.colors.inkSecondary)
+                    val playerExtras = if (appCtx != null) listOf(
+                        MenuEntry(
+                            label = "Automix · ${cord.kasane.ui.screens.automixSummary(automixCfg)}",
+                            icon = KasaneIcons.CompareArrows,
+                            group = MenuEntry.GROUP_PLAYBACK,
+                        ) { automixDialogOpen = true }
+                    ) else emptyList()
+                    TrackContextMenu(track, menuOpen, { menuOpen = false }, onPlay = { if (!state.isPlaying) actions.togglePlay() },
+                        onLocalFavorite = actions.toggleFavorite, localFavorite = isFavorite, extra = playerExtras)
+                }
+            }
+        }
+        if (sideBySide) {
+            Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 24.dp)) {
+                Spacer(Modifier.width(coverSize + 24.dp))
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.Center,
+                    content = controls,
+                )
+            }
+        } else {
+            Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().fillMaxHeight().padding(horizontal = 24.dp)) {
+                // PlayerSheet draws the shared artwork over this slot.
+                Spacer(Modifier.height(gapTop + coverSize + gap).fillMaxWidth())
+                controls()
+            }
         }
     }
 }

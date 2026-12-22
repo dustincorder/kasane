@@ -55,6 +55,19 @@ class PlayerSheetRegressionTest {
         }
     }
 
+    @Test fun landscapeCoverLeavesTheRightSideForTransport() {
+        val width = 800.dp
+        val height = 360.dp
+        val topInset = 24.dp
+        val bottomInset = 20.dp
+        val geometry = PlayerGeometry.of(1f, width, height, topInset, bottomInset, dockedBottom = bottomInset)
+
+        assertTrue(geometry.sideBySide)
+        assertTrue(geometry.coverTop >= topInset + PlayerGeometry.TopBar)
+        assertTrue(geometry.coverTop + geometry.coverSize <= height - bottomInset)
+        assertTrue(geometry.coverX + geometry.coverSize < width / 2)
+    }
+
     @Test fun openingClosingDraggingAndReopeningNowPlayingDoesNotCrash() {
         lateinit var sheet: PlayerSheetState
         compose.setContent {

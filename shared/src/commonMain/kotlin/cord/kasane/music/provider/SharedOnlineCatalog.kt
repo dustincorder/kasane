@@ -22,9 +22,9 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
         if (links.isNotEmpty()) mutableLinks.update { old -> (old + links).entries.toList().takeLast(1000).associate { it.key to it.value } }
         response
     }
-    override suspend fun search(query: String, kind: CatalogKind, continuation: String?): CatalogPage = withContext(Dispatchers.Default) {
+    override suspend fun search(query: String, kind: CatalogKind?, continuation: String?): CatalogPage = withContext(Dispatchers.Default) {
         if (query.isBlank()) return@withContext CatalogPage("", "", null, emptyList())
-        val body = buildJsonObject { put("query", query.trim()); put("params", kind.filter); continuation?.let { put("continuation", it) } }
+        val body = buildJsonObject { put("query", query.trim()); kind?.let { put("params", it.filter) }; continuation?.let { put("continuation", it) } }
         CatalogJsonParser.search(request("search", body), kind)
     }
     override suspend fun browse(id: String, continuation: String?): CatalogPage = withContext(Dispatchers.Default) {

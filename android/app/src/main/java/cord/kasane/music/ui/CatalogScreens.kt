@@ -1,5 +1,7 @@
 package cord.kasane.music.ui
 
+import cord.kasane.ui.screens.studioSearchOverview
+
 import cord.kasane.studio.components.StudioDialogAction
 
 import cord.kasane.studio.components.StudioDialog
@@ -63,12 +65,6 @@ import cord.kasane.ui.components.displaySubtitle
 import cord.kasane.ui.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.security.MessageDigest
-
-private object MessageDigestCompat {
-    fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
-}
 
 @Composable
 fun CatalogShelfRow(shelf: CatalogShelf, onOpen: (CatalogItem) -> Unit) {
@@ -110,7 +106,8 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
     recentSearches: List<String> = emptyList(), onCommitSearch: (String) -> Unit = {},
     onRemoveRecent: (String) -> Unit = {}, onClearRecent: () -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
-    var category by rememberSaveable { mutableStateOf(CatalogKind.SONG) }
+    val collectionActions = LocalCollectionActions.current
+    var category by rememberSaveable { mutableStateOf<CatalogKind?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var items by remember { mutableStateOf<List<CatalogItem>>(emptyList()) }
     var continuation by remember { mutableStateOf<String?>(null) }
@@ -133,13 +130,15 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
         kotlinx.coroutines.delay(250)
         suggestions = catalog.suggestions(query)
     }
+    var featuredArtist by remember { mutableStateOf<CatalogItem?>(null) }
     LaunchedEffect(query, category, revision, cachedCatalog, cacheScope) {
         generation++
         continuation = null; error = null; loading = false
         if (query.isBlank()) return@LaunchedEffect
-        val cacheKey = "search:${category.name}:${MessageDigestCompat.sha256(query.trim().lowercase())}"
+        val cacheKey = CachedCatalogRepository.searchKey(query, category)
         val saved = cachedCatalog?.cached(cacheScope, cacheKey)
         items = saved?.page?.shelves?.flatMap { it.items }.orEmpty()
+        featuredArtist = saved?.page?.searchFeaturedArtist
         continuation = saved?.page?.continuation
         val isStale = saved == null || System.currentTimeMillis() - saved.updatedAt >= CachedCatalogRepository.SEARCH_TTL_MS
         if (!isStale && revision == handledRevision) return@LaunchedEffect
@@ -148,6 +147,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             kotlinx.coroutines.delay(400)
             val page = cachedCatalog?.search(cacheScope, query, category, force = revision != handledRevision) ?: catalog.search(query, category)
             items = page.shelves.flatMap { it.items }; continuation = page.continuation
+            featuredArtist = page.searchFeaturedArtist
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) { error = e.message ?: "Search unavailable. Try again."
         } finally { loading = false; handledRevision = revision }
@@ -155,6 +155,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
     Column(Modifier.fillMaxSize().background(Studio.colors.ground)) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { KasaneChoiceChip("All", category == null, { category = null }) }
                 items(CatalogKind.entries) { kind ->
                     KasaneChoiceChip(kind.label, category == kind, { category = kind })
                 }
@@ -163,17 +164,36 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             val showSuggestions = query.isNotBlank() && focused && !submitted && suggestions.isNotEmpty()
             when {
                 query.isBlank() && recentSearches.isEmpty() -> SearchHint("Search YouTube Music", "Songs, albums, artists, playlists and videos.")
-                query.isBlank() -> {
-                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StudioText("Recent searches", style = Studio.type.title, modifier = Modifier.weight(1f))
-                        StudioButton("Clear", onClearRecent, kind = StudioButtonKind.Quiet)
+                query.isBlank() -> LazyColumn(Modifier.weight(1f)) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StudioText("Recent searches", style = Studio.type.title, modifier = Modifier.weight(1f))
+                            StudioButton("Clear", onClearRecent, kind = StudioButtonKind.Quiet)
+                        }
                     }
-                    recentSearches.forEach { recent ->
-                        StudioRow(recent, modifier = Modifier.clickable(onClickLabel = "Search for $recent") { query = recent; submitted = true; onCommitSearch(recent); focus.clearFocus() }, divider = false, leading = KasaneIcons.History) { StudioIconButton(KasaneIcons.Close, "Remove $recent from recent searches", { onRemoveRecent(recent) }, tint = Studio.colors.inkSecondary) }
+                    items(recentSearches, key = { it }) { recent ->
+                        StudioRow(recent, onClick = {
+                            query = recent
+                            submitted = true
+                            onCommitSearch(recent)
+                            focus.clearFocus()
+                        }, divider = false, leading = KasaneIcons.History) {
+                            StudioIconButton(KasaneIcons.Close, "Remove $recent from recent searches", { onRemoveRecent(recent) })
+                        }
                     }
                 }
-                showSuggestions -> suggestions.forEach { suggestion ->
-                    StudioRow(suggestion, modifier = Modifier.clickable(onClickLabel = "Search for $suggestion") { query = suggestion; submitted = true; onCommitSearch(suggestion); focus.clearFocus() }, divider = false, leading = KasaneIcons.Search)
+                showSuggestions -> LazyColumn(Modifier.weight(1f)) {
+                    items(suggestions, key = { it }) { suggestion ->
+                        StudioRow(suggestion, onClick = {
+                            query = suggestion
+                            submitted = true
+                            onCommitSearch(suggestion)
+                            focus.clearFocus()
+                        }, divider = false, leading = KasaneIcons.Search)
+                    }
                 }
                 loading && items.isEmpty() -> StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp))
                 error != null -> {
@@ -182,7 +202,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 }
                 items.isEmpty() -> SearchHint(
                     "No results for “${query.trim()}”",
-                    "Check the spelling or try a different ${category.label.lowercase().removeSuffix("s")} search.",
+                    "Check the spelling or try a different filter.",
                     actionLabel = "Clear search",
                     onAction = { query = "" },
                 )
@@ -190,22 +210,34 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             if (loading && items.isNotEmpty() && !showSuggestions) StudioProgressBar(null, Modifier.fillMaxWidth())
             if (!showSuggestions && query.isNotBlank()) LazyColumn(Modifier.weight(1f)) {
                 // Continuation pages can repeat items; duplicate keys would crash the list.
-                items(items.distinctBy { it.kind to it.id }, key = { "${it.kind}:${it.id}" }) { item ->
+                val distinct = items.distinctBy { it.kind to it.id }
+                val openResult: (CatalogItem) -> Unit = { item -> onCommitSearch(query); onOpen(item); focus.clearFocus() }
+                val row: @Composable (CatalogItem) -> Unit = { item ->
                     val track = item.track()
                     if (track != null) TrackRow(track, isPlaying = track.id == currentTrackId,
-                        onClick = { onCommitSearch(query); onOpen(item); focus.clearFocus() }, onPlayNext = onPlayNext?.let { action -> { action(track) } }, onAddToQueue = { onQueue(track) },
+                        onClick = { openResult(item) }, onPlayNext = onPlayNext?.let { action -> { action(track) } }, onAddToQueue = { onQueue(track) },
                         onToggleFavorite = { onFavorite(track) }, isFavorite = track.id in favoriteIds)
-                    else CatalogResult(item) { onCommitSearch(query); onOpen(item); focus.clearFocus() }
+                    else CatalogResult(item) { openResult(item) }
                 }
+                if (category == null) studioSearchOverview(
+                    distinct, featuredArtist, { category = it }, openResult, row,
+                    featuredArtwork = { TrackArtwork(it.artwork, Modifier.size(104.dp), androidx.compose.foundation.shape.CircleShape) },
+                    albumShelf = { albums -> CatalogShelfRow(CatalogShelf("", albums), openResult) },
+                    onArtistPlay = collectionActions?.play,
+                    onArtistRadio = collectionActions?.startRadio,
+                ) else items(distinct, key = { "${it.kind}:${it.id}" }) { row(it) }
                 if (continuation != null && items.size < 2000) item {
                     StudioButton(if (loadingMore) "Loading…" else "More results", {
                         val token = continuation ?: return@StudioButton
                         val expected = generation
+                        val pageQuery = query
+                        val pageCategory = category
                         loadingMore = true
                         scope.launch {
                             try {
-                                val next = cachedCatalog?.search(cacheScope, query, category, token) ?: catalog.search(query, category, token)
-                                if (expected == generation) {
+                                val next = cachedCatalog?.search(cacheScope, pageQuery, pageCategory, token)
+                                    ?: catalog.search(pageQuery, pageCategory, token)
+                                if (expected == generation && query == pageQuery && category == pageCategory) {
                                     if (cachedCatalog != null) {
                                         items = next.shelves.flatMap { it.items }
                                         continuation = next.continuation?.takeUnless { it == token }

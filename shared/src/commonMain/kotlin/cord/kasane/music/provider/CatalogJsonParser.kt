@@ -202,8 +202,27 @@ object CatalogJsonParser {
     fun continuation(root: JsonObject): String? =
         objects(root, "nextContinuationData").firstOrNull()?.optString("continuation")?.takeIf { it.isNotBlank() }
             ?: objects(root, "continuationCommand").firstOrNull()?.optString("token")?.takeIf { it.isNotBlank() }
-    fun search(root: JsonObject, requested: CatalogKind): CatalogPage =
-        CatalogPage("", "", null, listOf(CatalogShelf(requested.label, rows(root, requested).filter { it.kind == requested })), continuation(root))
+    fun search(root: JsonObject, requested: CatalogKind?): CatalogPage {
+        if (requested != null) {
+            val matches = rows(root, requested).filter { it.kind == requested }
+            return CatalogPage("", "", null, listOf(CatalogShelf(requested.label, matches)), continuation(root))
+        }
+        val grouped = page(root)
+        val card = objects(root, "musicCardShelfRenderer").firstOrNull() ?: return grouped
+        val title = card.optJsonObject("title") ?: return grouped
+        val endpoint = title.optJsonArray("runs")?.optJsonObject(0)?.optJsonObject("navigationEndpoint")
+            ?: card.optJsonObject("navigationEndpoint")
+            ?: return grouped
+        val artist = item(buildJsonObject {
+            put("musicTwoRowItemRenderer", buildJsonObject {
+                put("title", title)
+                put("navigationEndpoint", endpoint)
+                card.opt("subtitle")?.let { put("subtitle", it) }
+                card.opt("thumbnail")?.let { put("thumbnail", it) }
+            })
+        })?.takeIf { it.kind == CatalogKind.ARTIST } ?: return grouped
+        return grouped.copy(shelves = listOf(CatalogShelf(SEARCH_FEATURED_ARTIST_SHELF, listOf(artist))) + grouped.shelves)
+    }
     fun libraryPage(root: JsonObject): CatalogPage {
         val supported = listOf("sectionListRenderer", "gridRenderer", "gridContinuation", "musicShelfRenderer",
             "musicCarouselShelfRenderer", "musicPlaylistShelfRenderer", "musicShelfContinuation",

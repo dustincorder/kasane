@@ -33,7 +33,7 @@ reuse fixed FFT coefficients for DSP and Discogs-EffNet. See [analysis performan
 
 | Surface | Android | Desktop |
 |---|---|---|
-| Search input | Bottom dock for online and Offline Only Search | Studio field in the Search page |
+| Search | Bottom dock and grouped All results with a featured artist when supplied | Toolbar field, narrow inline field, and the same grouped results |
 | Track and device action menus | Studio menu with touch targets | Studio menus and the anchored device picker |
 | Back from Connect settings | Returns to the calling overlay. System Back and the header arrow restored Devices on KasaneDev. | Connect settings are shown inside the Devices topic. |
 
@@ -166,8 +166,8 @@ Both clients use Studio directly. Screen layout and device verification advance 
 | Design system on Compose Foundation (`:studio`), no Material 3 | module, theme, components, goldens: UNIT-TESTED | planned | module, theme, components: UNIT-TESTED | IN PROGRESS: Material 3 is removed from code and build (enforced by a test); the transitional compatibility package is removed |
 | Themes Dark / Light / AMOLED | Studio theme follows the existing theme and pure-black settings: IMPLEMENTED | planned | same: IMPLEMENTED | IN PROGRESS (contrast of every role pair is tested) |
 | Clean artwork, state marks, the wipe, play morph | wipe mini-player and bottom navigation are the default shell, exercised on KasaneDev in guest mode | planned | planned | IN PROGRESS |
-| Track details (BPM, key) | planned | planned | planned | PLANNED |
-| Tablet layouts (rail, Now Playing panel) | planned | — | — | PLANNED |
+| Track details (BPM, key) | Track menu sheet | planned | Track menu, I shortcut and Now Playing Details pane | Visual verification pending |
+| Tablet and landscape layouts | Navigation rail and side-by-side landscape player | — | — | Tablet Settings and persistent Now Playing panel remain planned |
 | Android TV client (D-pad, focus, TV shell in `:app`) | — | planned | — | PLANNED, new platform |
 | Desktop collapsible sidebar and Now Playing panel, remembered between launches, `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+J`, tooltips | — | — | IMPLEMENTED: toolbar toggles, three-state menu (right-click), animated width, compact tooltips, drawer on narrow windows, preference persisted; UNIT-TESTED (adaptation, toggles, persistence, toolbar and sidebar semantics); frames verified in the `--render` harness at 1366×768 and 1000×700. NOT verified in a live window or with the real key chords | IN PROGRESS |
 | Right-to-left layout and localized strings audit | planned | planned | planned | PLANNED |

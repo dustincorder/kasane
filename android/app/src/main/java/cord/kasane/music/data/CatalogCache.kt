@@ -244,9 +244,9 @@ class CachedCatalogRepository(
         return merged
     }
 
-    suspend fun search(scope: String, query: String, kind: CatalogKind,
+    suspend fun search(scope: String, query: String, kind: CatalogKind?,
                        continuation: String? = null, force: Boolean = false): CatalogPage {
-        val key = "search:${kind.name}:${sha256(query.trim().lowercase())}"
+        val key = searchKey(query, kind)
         if (continuation == null && !force) cache.read(scope, key)?.let {
             if (System.currentTimeMillis() - it.updatedAt < SEARCH_TTL_MS) return it.page
         }
@@ -271,6 +271,7 @@ class CachedCatalogRepository(
         const val HOME_TTL_MS = 6L * 60 * 60 * 1000
         const val LIBRARY_TTL_MS = 12L * 60 * 60 * 1000
         const val SEARCH_TTL_MS = 24L * 60 * 60 * 1000
+        fun searchKey(query: String, kind: CatalogKind?) = "search:${kind?.name ?: "ALL"}:${sha256(query.trim().lowercase())}"
         private fun tokenKey(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
             .take(8).joinToString("") { "%02x".format(it) }
         private fun sha256(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())

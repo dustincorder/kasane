@@ -588,6 +588,7 @@ fun NowPlaying(
     lyricsOpen: Boolean = false,
     onToggleLyrics: () -> Unit = {},
     lyricsContent: (@Composable () -> Unit)? = null,
+    detailsContent: (@Composable () -> Unit)? = null,
     workChip: @Composable () -> Unit = {},
     automixChip: @Composable () -> Unit = {},
     sessionMood: SessionMood? = null,
@@ -600,7 +601,9 @@ fun NowPlaying(
         if (track != null) actions.loadLinks(track)
     }
 
+    var detailsOpen by remember { mutableStateOf(false) }
     val activePane: Int? = when {
+        detailsOpen && detailsContent != null -> 2
         lyricsOpen && lyricsContent != null -> 1
         queueOpen -> 0
         else -> null
@@ -707,7 +710,7 @@ fun NowPlaying(
                                     icon = KasaneIcons.Lyrics,
                                     label = if (compactTopBar) null else "Lyrics",
                                     contentDescription = if (activePane == 1) "Hide lyrics" else "Show lyrics",
-                                    onClick = onToggleLyrics,
+                                    onClick = { detailsOpen = false; if (!lyricsOpen) onToggleLyrics() else if (activePane != 2) onToggleLyrics() },
                                 )
                             }
                             NowPlayingPaneToggle(
@@ -715,7 +718,14 @@ fun NowPlaying(
                                 icon = KasaneIcons.QueueMusic,
                                 label = if (compactTopBar) null else "Queue · ${state.queue.size}",
                                 contentDescription = if (activePane == 0) "Hide queue" else "Show queue",
-                                onClick = onToggleQueue,
+                                onClick = { detailsOpen = false; if (!queueOpen) onToggleQueue() else if (activePane != 2) onToggleQueue() },
+                            )
+                            if (detailsContent != null) NowPlayingPaneToggle(
+                                active = activePane == 2,
+                                icon = KasaneIcons.Info,
+                                label = if (compactTopBar) null else "Details",
+                                contentDescription = if (activePane == 2) "Hide track details" else "Show track details",
+                                onClick = { detailsOpen = !detailsOpen },
                             )
                             deviceButton()
                         }
@@ -734,7 +744,9 @@ fun NowPlaying(
                         },
                         label = "nowPlayingSidePane",
                     ) { pane ->
-                        if (pane == 1 && lyricsContent != null) {
+                        if (pane == 2 && detailsContent != null) {
+                            detailsContent()
+                        } else if (pane == 1 && lyricsContent != null) {
                             lyricsContent()
                         } else {
                             QueuePanel(
