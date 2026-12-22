@@ -35,7 +35,7 @@ reuse fixed FFT coefficients for DSP and Discogs-EffNet. See [analysis performan
 |---|---|---|
 | Search input | Bottom dock for online and Offline Only Search | Studio field in the Search page |
 | Track and device action menus | Studio menu with touch targets | Studio menus and the anchored device picker |
-| Back from Connect settings | Returns to the calling overlay and restores the active Settings topic. Device verification pending. | Connect settings are shown inside the Devices topic. |
+| Back from Connect settings | Returns to the calling overlay. System Back and the header arrow restored Devices on KasaneDev. | Connect settings are shown inside the Devices topic. |
 
 ## Каталог и поиск
 
@@ -159,20 +159,20 @@ AI-провайдеры (есть только пустой трейт в `R/kas
 ## Kasane Studio 2.0 — approved 2026-12-21 (replaces the Material 3 Expressive direction below)
 
 Normative design: `design-system.md`, `UX_GUIDELINES.md`, `SCREEN_SPEC.md`. Migration order: `STUDIO_2_MIGRATION.md`.
-**The code still implements the section below until a screen is migrated; nothing here is IMPLEMENTED yet.**
+Both clients use Studio directly. Screen layout and device verification advance independently by surface.
 
 | Area | Android phone / tablet | Android TV | Compose Desktop | Status |
 |---|---|---|---|---|
-| Design system on Compose Foundation (`:studio`), no Material 3 | module, theme, components, goldens: UNIT-TESTED | planned | module, theme, components: UNIT-TESTED | IN PROGRESS: Material 3 is removed from code and build (enforced by a test); un-redesigned screens use the transitional compat layer in `:studio` |
+| Design system on Compose Foundation (`:studio`), no Material 3 | module, theme, components, goldens: UNIT-TESTED | planned | module, theme, components: UNIT-TESTED | IN PROGRESS: Material 3 is removed from code and build (enforced by a test); the transitional compatibility package is removed |
 | Themes Dark / Light / AMOLED | Studio theme follows the existing theme and pure-black settings: IMPLEMENTED | planned | same: IMPLEMENTED | IN PROGRESS (contrast of every role pair is tested) |
-| Clean artwork, state marks, the wipe, play morph | wipe mini-player and bottom navigation behind `AppSettings.studio2Shell` (off by default): LIVE-VERIFIED on KasaneDev API 34, guest | planned | planned | IN PROGRESS |
+| Clean artwork, state marks, the wipe, play morph | wipe mini-player and bottom navigation are the default shell, exercised on KasaneDev in guest mode | planned | planned | IN PROGRESS |
 | Track details (BPM, key) | planned | planned | planned | PLANNED |
 | Tablet layouts (rail, Now Playing panel) | planned | — | — | PLANNED |
 | Android TV client (D-pad, focus, TV shell in `:app`) | — | planned | — | PLANNED, new platform |
 | Desktop collapsible sidebar and Now Playing panel, remembered between launches, `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+J`, tooltips | — | — | IMPLEMENTED: toolbar toggles, three-state menu (right-click), animated width, compact tooltips, drawer on narrow windows, preference persisted; UNIT-TESTED (adaptation, toggles, persistence, toolbar and sidebar semantics); frames verified in the `--render` harness at 1366×768 and 1000×700. NOT verified in a live window or with the real key chords | IN PROGRESS |
 | Right-to-left layout and localized strings audit | planned | planned | planned | PLANNED |
 
-## Material 3 Expressive redesign — 2026-12-06 (superseded by Studio 2.0; describes the current code)
+## Historical Material 3 Expressive design — 2026-12-06
 
 | Area | Android | Compose Desktop | Verification |
 |---|---|---|---|

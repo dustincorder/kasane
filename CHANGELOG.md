@@ -11,7 +11,8 @@
 - Documentation: approved Kasane Studio 2.0 as the design system (Compose Foundation, no Material 3; Dark, Light and AMOLED themes; platform compositions for phone, tablet, desktop and Android TV; collapsible desktop panels) and added the migration plan (`docs/STUDIO_2_MIGRATION.md`). No behaviour change yet.
 
 - Settings on Android and Desktop are organised into the same eleven topics (Account, Appearance, Playback, Sound, Personalization, Downloads & storage, Devices, Integrations, Data & privacy, Network, About) with a search field that finds any setting by name or keyword. No setting was removed.
-- Library: Playlists, Albums and Artists can be searched, sorted (recently added, A–Z, Z–A) and shown as a list or a grid; the layout is remembered. Desktop Library gains an Overview tab and its tabs no longer shift when the account state changes.
+- Library: Android and Desktop share an Overview for saved music, history, local files and signed-in collections. Playlists, Albums and Artists support search, sort and a remembered list or grid layout.
+- Desktop: Search is available in the window toolbar. Ctrl+K and Ctrl+F focus it.
 - Fixed: the desktop test JVM crashed intermittently in `SecretServiceStore` (variadic libsecret calls made through JNA); it now uses libsecret's non-variadic functions.
 
 - Added a one-day debug APK artifact for pushes to `dev` and local KasaneDev install scripts.

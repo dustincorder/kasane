@@ -32,6 +32,7 @@ import cord.kasane.studio.theme.StudioShapes
 
 import cord.kasane.ui.library.arranged
 import cord.kasane.music.presentation.LibraryTab
+import cord.kasane.ui.library.LibraryOverview
 
 import cord.kasane.music.home.HomeComposer
 import cord.kasane.music.home.HomeSection
@@ -78,7 +79,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import cord.kasane.ui.components.KasaneButton as Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -347,6 +347,7 @@ fun SearchScreen(
     onQueryChange: ((String) -> Unit)? = null,
     onTyping: (Boolean) -> Unit,
     onOpenSaved: (() -> Unit)? = null,
+    showSearchField: Boolean = true,
 ) {
     var localText by remember { mutableStateOf(query) }
     val text = if (onQueryChange != null) query else localText
@@ -358,7 +359,7 @@ fun SearchScreen(
     val current by app.player.state.collectAsState()
     val prefs by app.settings.prefs.collectAsState()
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    DisposableEffect(Unit) { onDispose { onTyping(false) } }
+    if (showSearchField) DisposableEffect(Unit) { onDispose { onTyping(false) } }
     LaunchedEffect(text) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
@@ -371,7 +372,7 @@ fun SearchScreen(
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            StudioSearchField(
+            if (showSearchField) StudioSearchField(
                 value = text,
                 onValueChange = setText,
                 placeholder = if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists, playlists",
@@ -693,26 +694,6 @@ fun LibraryScreen(
             LibraryTab.History -> HistoryTab(app, actions, signedIn, current.current?.id, onOpenSearch, onOpenHome)
             LibraryTab.Saved -> DownloadsScreen(app, actions, onOpenSearch = onOpenSearch)
         }
-    }
-}
-
-/** What the Library holds, one row per place; each opens its tab. */
-@Composable
-private fun LibraryOverview(saved: Int, local: Int, signedIn: Boolean, onTab: (LibraryTab) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 12.dp)) {
-        cord.kasane.studio.components.StudioGroup(pad = 20.dp) {
-            @Composable fun row(title: String, summary: String, icon: androidx.compose.ui.graphics.vector.ImageVector, to: LibraryTab, last: Boolean = false) =
-                cord.kasane.studio.components.StudioRow(title, summary = summary, leading = icon, onClick = { onTab(to) }, divider = !last) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
-            row("Saved music", if (saved == 0) "Nothing saved yet" else "$saved ${if (saved == 1) "song" else "songs"} · available offline", KasaneIcons.DownloadDone, LibraryTab.Saved)
-            row("History", "Songs you played recently", KasaneIcons.History, LibraryTab.History)
-            if (signedIn) {
-                row("Playlists", "From YouTube Music", KasaneIcons.QueueMusic, LibraryTab.Playlists)
-                row("Albums", "From YouTube Music", KasaneIcons.Album, LibraryTab.Albums)
-                row("Artists", "From YouTube Music", KasaneIcons.Person, LibraryTab.Artists)
-            }
-            row("Local files", if (local == 0) "Import a folder, ZIP or audio files" else "$local ${if (local == 1) "track" else "tracks"} on this computer", KasaneIcons.Folder, LibraryTab.LocalFiles, last = true)
-        }
-        if (!signedIn) StudioText("Sign in to see your YouTube Music playlists, albums and artists here.", Modifier.padding(top = 16.dp, start = 28.dp), style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
     }
 }
 

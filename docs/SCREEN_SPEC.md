@@ -68,8 +68,8 @@ recent, kind filter, per-item menu (play next, queue, like, save offline).
 switch to saved-music search automatically, banner explains; don't show dead online UI.
 Error: message + Retry.
 
-**Android vs Desktop.** Android: field in top area, keyboard-driven. Desktop: field top,
-Ctrl+F global shortcut, right-click menus; identical result grouping.
+**Android vs Desktop.** Android: bottom search dock above the player and navigation. Desktop: window toolbar field,
+with an inline field in narrow windows. Ctrl+K and Ctrl+F focus search. Right-click opens item actions.
 
 **Forbidden.** Showing filter chips for backend types with raw enum labels · technical
 query syntax in UI · results as raw JSON-esque rows (videoId, type badges) · blocking

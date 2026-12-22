@@ -8,7 +8,6 @@ import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 
-import cord.kasane.ui.components.KasaneButton as Button
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*

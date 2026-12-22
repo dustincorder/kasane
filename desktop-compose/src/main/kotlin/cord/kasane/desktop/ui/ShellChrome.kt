@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cord.kasane.studio.components.StudioDestination
 import cord.kasane.studio.components.StudioDivider
@@ -62,6 +61,7 @@ internal fun ShellTopBar(
     canTogglePanel: Boolean,
     onTogglePanel: () -> Unit,
     modifier: Modifier = Modifier,
+    search: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
     var menu by remember { mutableStateOf(false) }
@@ -89,11 +89,13 @@ internal fun ShellTopBar(
                             StudioMenuEntry("Hidden", { onSelectSidebar(SidebarPref.Hidden) }, key = "Ctrl Shift B", checked = sidebarPref == SidebarPref.Hidden),
                             StudioMenuEntry("Reset layout", onResetLayout),
                         ),
-                        onDismiss = { menu = false }, offset = IntOffset(0, 120),
+                        onDismiss = { menu = false },
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+                search?.invoke()
+            }
             if (canTogglePanel) {
                 val label = if (panelVisible) "Hide Now Playing" else "Show Now Playing"
                 Box(Modifier.semantics { stateDescription = if (panelVisible) "shown" else "hidden" }) {

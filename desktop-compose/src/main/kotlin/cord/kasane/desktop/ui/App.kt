@@ -16,6 +16,7 @@ import cord.kasane.studio.components.StudioButtonKind
 
 
 import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioSearchField
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
@@ -80,6 +81,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -145,6 +148,13 @@ class Nav {
     var panelVisible by mutableStateOf(false)
     var closePanelFn: (() -> Unit)? = null
 
+    fun openSearch() {
+        nowPlaying = false
+        stack = emptyList()
+        connectOpen = false
+        tab = Tab.SEARCH
+    }
+
     fun openProfile() {
         if (tab != Tab.PROFILE) returnTab = tab
         nowPlaying = false
@@ -188,8 +198,8 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                 e.key == Key.Spacebar && !nav.typing && !e.isCtrlPressed && !e.isAltPressed -> { nav.controls?.toggle(); true }
                 e.isCtrlPressed && e.key == Key.DirectionRight -> { nav.controls?.next(); true }
                 e.isCtrlPressed && e.key == Key.DirectionLeft -> { nav.controls?.previous(); true }
-                e.isCtrlPressed && e.key == Key.F -> {
-                    nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SEARCH
+                e.isCtrlPressed && (e.key == Key.F || e.key == Key.K) -> {
+                    nav.openSearch()
                     runCatching { nav.searchFocus.requestFocus() }; true
                 }
                 e.isCtrlPressed && (e.key == Key.Equals || e.key == Key.Plus) -> { app.settings.update { it.copy(uiScale = stepScale(it.uiScale, +1)) }; true }
@@ -537,6 +547,18 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     onSelectSidebar = { app.settings.setLayout(layout.copy(sidebar = it)) },
                     onResetLayout = { app.settings.setLayout(layout.reset()) },
                     panelVisible = panelVisible, canTogglePanel = hasQueue, onTogglePanel = togglePanel,
+                    search = {
+                        StudioSearchField(
+                            value = nav.searchQuery,
+                            onValueChange = { query -> nav.searchQuery = query; nav.openSearch() },
+                            placeholder = if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists",
+                            modifier = Modifier.widthIn(max = 400.dp),
+                            clearLabel = "Clear search",
+                            onSearch = nav::openSearch,
+                            height = 36.dp,
+                            fieldModifier = Modifier.focusRequester(nav.searchFocus).onFocusChanged { nav.typing = it.isFocused },
+                        )
+                    },
                 )
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     if (!compactNav && sidebarWidth > 0.5.dp) {
@@ -573,12 +595,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     }
                     Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
-                        val goToSearch: () -> Unit = {
-                            nav.nowPlaying = false
-                            nav.stack = emptyList()
-                            nav.connectOpen = false
-                            nav.tab = Tab.SEARCH
-                        }
+                        val goToSearch = nav::openSearch
                         val goToHome: () -> Unit = {
                             nav.nowPlaying = false
                             nav.stack = emptyList()
@@ -624,6 +641,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     onQueryChange = { nav.searchQuery = it },
                                     onTyping = { nav.typing = it },
                                     onOpenSaved = goToSaved,
+                                    showSearchField = compactNav,
                                 )
                                 Tab.LIBRARY -> LibraryScreen(
                                     app = app,

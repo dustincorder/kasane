@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cord.kasane.studio.components.StudioIconButton
 import cord.kasane.studio.components.StudioMenu
@@ -40,7 +39,7 @@ fun LibraryToolbar(
         Box(Modifier.weight(1f)) { StudioSearchField(query, onQuery, placeholder, clearLabel = "Clear search", height = 44.dp) }
         Box {
             StudioIconButton(KasaneIcons.Sort, "Sort: ${sort.label}", { menu = true }, tint = Studio.colors.inkSecondary)
-            if (menu) StudioMenu(LibrarySort.entries.map { s -> StudioMenuEntry(s.label, { onSort(s) }, checked = s == sort) }, onDismiss = { menu = false }, offset = IntOffset(0, 120))
+            if (menu) StudioMenu(LibrarySort.entries.map { s -> StudioMenuEntry(s.label, { onSort(s) }, checked = s == sort) }, onDismiss = { menu = false })
         }
         if (layout == LibraryLayout.List) StudioIconButton(KasaneIcons.Grid, "Show as grid", { onLayout(LibraryLayout.Grid) }, tint = Studio.colors.inkSecondary)
         else StudioIconButton(KasaneIcons.Rows, "Show as list", { onLayout(LibraryLayout.List) }, tint = Studio.colors.inkSecondary)

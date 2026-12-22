@@ -60,6 +60,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import cord.kasane.music.presentation.LibraryTab
+import cord.kasane.ui.library.LibraryOverview
+import cord.kasane.studio.components.StudioTabs
 import cord.kasane.music.presentation.NavState
 import cord.kasane.music.presentation.Route
 import cord.kasane.music.KasaneApplication
@@ -275,9 +278,8 @@ private fun KasaneContent(app: KasaneApplication) {
         val libraryLayout by app.settings.libraryLayout.collectAsState()
 
         val screenState = rememberSaveableStateHolder()
-        var libraryOnline by rememberSaveable { mutableStateOf(false) }
-        var libraryFilter by rememberSaveable { mutableStateOf("All") }
-        val libraryHistory = libraryFilter == "History"
+        var libraryFilter by rememberSaveable { mutableStateOf(LibraryTab.All) }
+        val libraryHistory = libraryFilter == LibraryTab.History
         // Each section keeps its own detail stack so switching tabs never loses a place.
         var detailStacks by remember { mutableStateOf(List(3) { emptyList<CatalogItem>() }) }
         val detailStack = detailStacks[selectedTab]
@@ -427,9 +429,6 @@ private fun KasaneContent(app: KasaneApplication) {
                     }
                 },
             )
-        }
-        LaunchedEffect(accountState) {
-            if (accountState is AccountState.SignedIn) libraryOnline = true
         }
         var remoteHistory by remember { mutableStateOf<cord.kasane.music.model.CatalogPage?>(null) }
         LaunchedEffect(libraryHistory, accountState, catalogScope) {
@@ -602,7 +601,7 @@ private fun KasaneContent(app: KasaneApplication) {
         var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
         // AndroidX supplies predictive progress and dispatches the same path for completed legacy Back.
         PredictiveBackHandler(enabled = isNowPlayingOpen || overlay != null ||
-            detailStack.isNotEmpty() || (selectedTab == 2 && libraryFilter != "All") || selectedTab != 0) { progress ->
+            detailStack.isNotEmpty() || (selectedTab == 2 && libraryFilter != LibraryTab.All) || selectedTab != 0) { progress ->
             try {
                 progress.collect { event -> predictiveBackProgress = event.progress }
                 predictiveBackProgress = 0f
@@ -611,7 +610,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     isNowPlayingOpen -> playerSheet.collapse()
                     overlay != null -> closeOverlay()
                     detailStack.isNotEmpty() -> setDetailStack(detailStack.take(navigation.detailDepth))
-                    selectedTab == 2 && libraryFilter != "All" -> { libraryFilter = "All"; libraryOnline = false }
+                    selectedTab == 2 && libraryFilter != LibraryTab.All -> { libraryFilter = LibraryTab.All }
                     selectedTab != 0 -> {
                         focusManager.clearFocus()
                         selectedTab = navigation.selectedTab
@@ -725,7 +724,7 @@ private fun KasaneContent(app: KasaneApplication) {
                                 onOpenHistory = {
                                     clearOverlays()
                                     selectedTab = 2
-                                    libraryFilter = "History"; libraryOnline = false
+                                    libraryFilter = LibraryTab.History
                                 },
                                 onOpenConnect = { openOverlay(Route.Connect) },
                                 onOpenSettings = { openOverlay(Route.Settings()) })
@@ -782,12 +781,12 @@ private fun KasaneContent(app: KasaneApplication) {
                                 accountState = accountState,
                                 accountProvider = app.accountLibraryProvider,
                                 filter = libraryFilter,
-                                onFilter = { libraryFilter = it; libraryOnline = it in setOf("Playlists", "Albums", "Artists") },
+                                onFilter = { libraryFilter = it },
                                 onSignIn = startWebSessionLogin,
                                 onExpired = { scope.launch { app.accountRepository.expire() } },
                                 cachedCatalog = app.cachedCatalog,
                                 session = app.accountRepository.session(),
-                                historyCount = history.size,
+                                localCount = localTracks.size,
                                 savedCount = savedCount,
                                 onOpenDownloads = { openOverlay(Route.Saved) },
                                 layout = libraryLayout, onLayout = app.settings::setLibraryLayout,
@@ -883,7 +882,7 @@ private fun KasaneContent(app: KasaneApplication) {
                     if (selectedTab == tabIndex) {
                         // Re-tap on the active section returns to its root; other sections keep their stacks.
                         setDetailStack(emptyList())
-                        if (tabIndex == 2) { libraryOnline = false; libraryFilter = "All" }
+                        if (tabIndex == 2) { libraryFilter = LibraryTab.All }
                     } else {
                         selectedTab = navigation.selectedTab
                     }
@@ -1019,8 +1018,8 @@ private fun KasaneContent(app: KasaneApplication) {
 fun LibraryScreen(
     accountState: AccountState,
     accountProvider: cord.kasane.music.provider.AccountLibraryProvider,
-    filter: String,
-    onFilter: (String) -> Unit,
+    filter: LibraryTab,
+    onFilter: (LibraryTab) -> Unit,
     onSignIn: () -> Unit,
     onExpired: () -> Unit,
     onCatalogOpen: (CatalogItem) -> Unit,
@@ -1029,7 +1028,7 @@ fun LibraryScreen(
     localContent: @Composable () -> Unit = {},
     cachedCatalog: cord.kasane.music.data.CachedCatalogRepository? = null,
     session: AccountSession? = null,
-    historyCount: Int = 0,
+    localCount: Int = 0,
     onOpenSettings: () -> Unit = {},
     savedCount: Int = 0,
     onOpenDownloads: () -> Unit = {},
@@ -1041,53 +1040,39 @@ fun LibraryScreen(
             StudioText("Library", style = Studio.type.h2, modifier = Modifier.weight(1f))
             StudioIconButton(KasaneIcons.Settings, "Settings", onOpenSettings, tint = Studio.colors.inkSecondary)
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("All", "History", "Local files", "Playlists", "Albums", "Artists")) { item ->
-                cord.kasane.music.ui.components.KasaneChoiceChip(item, filter == item, { onFilter(item) })
+        val signedIn = accountState is AccountState.SignedIn
+        val tabs = buildMap {
+            put(LibraryTab.All, "Overview")
+            put(LibraryTab.History, "History")
+            put(LibraryTab.Saved, "Saved")
+            if (signedIn) {
+                put(LibraryTab.Playlists, "Playlists")
+                put(LibraryTab.Albums, "Albums")
+                put(LibraryTab.Artists, "Artists")
             }
+            put(LibraryTab.LocalFiles, "Local")
         }
-        when (filter) {
-            "History" -> Box(Modifier.weight(1f)) { historyContent() }
-            "Local files" -> Box(Modifier.weight(1f)) { localContent() }
-            "Playlists", "Albums", "Artists" -> AccountLibraryScreen(
+        val selected = if (filter in tabs) filter else LibraryTab.All
+        val order = tabs.keys.toList()
+        val openTab: (LibraryTab) -> Unit = { if (it == LibraryTab.Saved) onOpenDownloads() else onFilter(it) }
+        StudioTabs(tabs.values.toList(), order.indexOf(selected), { openTab(order[it]) })
+        when (selected) {
+            LibraryTab.History -> Box(Modifier.weight(1f)) { historyContent() }
+            LibraryTab.LocalFiles -> Box(Modifier.weight(1f)) { localContent() }
+            LibraryTab.Playlists, LibraryTab.Albums, LibraryTab.Artists -> AccountLibraryScreen(
                 accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
-                modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session, layout = layout, onLayout = onLayout,
-                selected = when (filter) {
-                    "Albums" -> cord.kasane.music.provider.AccountCollection.ALBUMS
-                    "Artists" -> cord.kasane.music.provider.AccountCollection.ARTISTS
+                modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
+                layout = layout, onLayout = onLayout,
+                selected = when (selected) {
+                    LibraryTab.Albums -> cord.kasane.music.provider.AccountCollection.ALBUMS
+                    LibraryTab.Artists -> cord.kasane.music.provider.AccountCollection.ARTISTS
                     else -> cord.kasane.music.provider.AccountCollection.PLAYLISTS
-                }
+                },
             )
-            else -> {
-                Column(Modifier.weight(1f).fillMaxWidth()) {
-                    LibraryCollectionRow("Saved music", plural(savedCount, "song") + " · offline", KasaneIcons.DownloadDone, onOpenDownloads)
-                    LibraryCollectionRow("History", if (historyCount == 0) "Nothing played yet" else "$historyCount recently played", KasaneIcons.History) {
-                        onFilter("History")
-                    }
-                    LibraryCollectionRow("Local files", "Import OpenTune, ZIP or audio · Manage tracks", KasaneIcons.Folder) {
-                        onFilter("Local files")
-                    }
-                    StudioDivider(Modifier.padding(top = 8.dp))
-                    StudioText("Your YouTube Music playlists", style = Studio.type.label, color = Studio.colors.inkSecondary,
-                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp))
-                    AccountLibraryScreen(accountState, accountProvider, onSignIn, onCatalogOpen, onAddToQueue, onExpired,
-                        modifier = Modifier.weight(1f).fillMaxWidth(), cachedCatalog = cachedCatalog, session = session,
-                        selected = cord.kasane.music.provider.AccountCollection.PLAYLISTS, layout = layout, onLayout = onLayout)
-                }
-            }
+            LibraryTab.All, LibraryTab.Saved -> LibraryOverview(
+                savedCount, localCount, signedIn, openTab, Modifier.weight(1f), onSignIn,
+            )
         }
-    }
-}
-
-@Composable
-private fun LibraryCollectionRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        StudioIcon(icon, Studio.colors.inkSecondary, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            StudioText(title, style = Studio.type.title)
-            StudioText(subtitle, style = Studio.type.small)
-        }
-        StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
     }
 }
 
@@ -1108,7 +1093,7 @@ fun LibraryScreenPreview() {
                 override suspend fun playlist(playlistId: String, continuation: String?) = cord.kasane.music.model.CatalogPage("", "", null, emptyList())
                 override suspend fun setLiked(videoId: String, liked: Boolean) = Unit
             } }
-            LibraryScreen(accountState = AccountState.Guest, accountProvider = provider, filter = "All", onFilter = {},
+            LibraryScreen(accountState = AccountState.Guest, accountProvider = provider, filter = LibraryTab.All, onFilter = {},
                 onSignIn = {}, onExpired = {}, onCatalogOpen = {}, onAddToQueue = {}, historyContent = {})
         }
     }
@@ -1136,7 +1121,7 @@ fun LibraryOnlinePreview() {
             LibraryScreen(
                 accountState = AccountState.SignedIn(cord.kasane.music.auth.AccountIdentity("Preview Listener", null, "UCpreview")),
                 accountProvider = provider,
-                filter = "Playlists",
+                filter = LibraryTab.Playlists,
                 onFilter = {},
                 onSignIn = {},
                 onExpired = {},

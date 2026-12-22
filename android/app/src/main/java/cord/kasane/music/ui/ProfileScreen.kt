@@ -19,7 +19,6 @@ import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
-import cord.kasane.ui.components.KasaneButton as Button
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
