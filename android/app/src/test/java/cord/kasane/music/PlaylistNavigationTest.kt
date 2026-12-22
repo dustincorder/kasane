@@ -1,5 +1,13 @@
 package cord.kasane.music
 
+import cord.kasane.studio.theme.Studio
+
+import cord.kasane.studio.components.studioSurface
+
+import androidx.compose.ui.Modifier
+
+import androidx.compose.foundation.layout.Box
+
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.runtime.getValue
@@ -36,7 +44,7 @@ class PlaylistNavigationTest {
 
     @Test fun openingAPersonalPlaylistFromLibraryNavigatesInsteadOfRenderingInline() {
         val opened = mutableListOf<CatalogItem>()
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             AccountLibraryScreen(AccountState.SignedIn(AccountIdentity("Me", null, "UC1")), libraryProvider, {}, { opened += it }, {}, {})
         } } }
         compose.waitUntil(3000) { compose.onAllNodesWithText("My playlist").fetchSemanticsNodes().isNotEmpty() }
@@ -52,7 +60,7 @@ class PlaylistNavigationTest {
     @Test fun personalAndPublicPlaylistsRenderTheSameDetailScreen() {
         val cases = listOf(personal to "My playlist", CatalogItem("VLPLpublic", CatalogKind.PLAYLIST, "PilotRedSky", "Someone") to "PilotRedSky")
         var index by androidx.compose.runtime.mutableIntStateOf(0)
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             val (item, title) = cases[index]
             CatalogDetailContent(item, CatalogPage(title, "Someone · 2026", "https://yt3.googleusercontent.com/x=w226-h226", listOf(tracks(5))),
                 false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = {})
@@ -68,7 +76,7 @@ class PlaylistNavigationTest {
     @Test fun largePlaylistsKeepLoadingWhileTheEndIsNear() {
         var loads = 0
         val page = CatalogPage("Big", "", null, listOf(tracks(6)), continuation = "next")
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             CatalogDetailContent(personal, page, false, null, false, {}, {}, {}, { _, _ -> }, {}, onLoadMore = { loads++ })
         } } }
         compose.waitForIdle()
@@ -83,7 +91,7 @@ class PlaylistNavigationTest {
     }
 
     private fun render(item: CatalogItem, page: CatalogPage, owner: AccountIdentity? = null, onOpen: (CatalogItem) -> Unit = {}) {
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             CatalogDetailContent(item, page, false, null, false, {}, {}, onOpen, { _, _ -> }, {}, owner = owner, onLoadMore = {})
         } } }
     }

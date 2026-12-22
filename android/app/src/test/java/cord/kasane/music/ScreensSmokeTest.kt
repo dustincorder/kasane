@@ -45,7 +45,7 @@ class ScreensSmokeTest {
                 cord.kasane.music.model.CatalogShelf("Artists", listOf(CatalogItem("u1", CatalogKind.ARTIST, "A"), CatalogItem("u2", CatalogKind.ARTIST, "B"))),
                 cord.kasane.music.model.CatalogShelf("Videos", listOf(CatalogItem("v1", CatalogKind.VIDEO, "V1"), CatalogItem("v2", CatalogKind.VIDEO, "V2")))),
             saved = listOf(t(50), t(51)), offlineOnly = false)
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface { HomeScreen(sections, false, false, null, false, "id2", actions) } } }
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) { HomeScreen(sections, false, false, null, false, "id2", actions) } } }
         compose.onNodeWithText("Quick picks").assertExists()
         compose.onRoot().performTouchInput { swipeUp() }
         compose.waitForIdle()
@@ -54,7 +54,7 @@ class ScreensSmokeTest {
     @Test fun homeEmptyLoadingAndErrorStatesRender() {
         var state by androidx.compose.runtime.mutableStateOf(0)
         compose.setContent {
-            KasaneTheme(dynamicColor = false) { Surface {
+            KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
                 HomeScreen(emptyList(), loading = state == 0, refreshing = false, error = if (state == 1) "Network unavailable" else null,
                     offlineOnly = state == 2, currentTrackId = null, actions = actions)
             } }
@@ -67,7 +67,7 @@ class ScreensSmokeTest {
 
     @Test fun queueWithDuplicateEntriesDoesNotCrash() {
         val queue = listOf(t(1), t(2), t(2), t(3))
-        compose.setContent { KasaneTheme(dynamicColor = false) { Surface {
+        compose.setContent { KasaneTheme(dynamicColor = false) { Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             QueueContent(PlaybackUiState(currentTrack = queue[1], queue = queue, queueIndex = 1, upcomingOrder = listOf(2, 3)), {}, { _, _ -> }, {})
         } } }
         compose.onNodeWithText("Up next").assertExists()
@@ -167,7 +167,7 @@ class ScreensSmokeTest {
                 androidx.compose.runtime.CompositionLocalProvider(
                     cord.kasane.music.ui.components.LocalCollectionActions provides collectionActions,
                 ) {
-                    Surface { HomeScreen(sections, false, false, null, false, null, actions) }
+                    Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) { HomeScreen(sections, false, false, null, false, null, actions) }
                 }
             }
         }

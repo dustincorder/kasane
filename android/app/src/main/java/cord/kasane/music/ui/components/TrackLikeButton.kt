@@ -1,5 +1,7 @@
 package cord.kasane.music.ui.components
 
+import cord.kasane.studio.components.studioSurface
+
 import cord.kasane.studio.theme.StudioShapes
 
 import androidx.compose.ui.Alignment
@@ -66,7 +68,7 @@ fun UnknownCloudLikePreview() {
     val cloud = remember { CloudLikes({ CloudLikeState.UNKNOWN }, { _, _ -> }, dispatcher = kotlinx.coroutines.Dispatchers.Unconfined) }
     DisposableEffect(cloud) { onDispose { cloud.close() } }
     KasaneTheme(dynamicColor = false) {
-        Surface {
+        Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
             CompositionLocalProvider(LocalCloudLikes provides cloud) {
                 TrackRow(Track("preview", "Unknown cloud like", "YouTube Music"), onClick = {}, onToggleFavorite = {})
             }

@@ -52,7 +52,7 @@ private fun WithRealArtwork(content: @Composable () -> Unit) {
     }
     CompositionLocalProvider(LocalInspectionMode provides false) {
         KasaneTheme(dynamicColor = false) {
-            Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true, content = content)
+            Box(Modifier.studioSurface(Studio.colors.ground), propagateMinConstraints = true) { content() }
         }
     }
 }
