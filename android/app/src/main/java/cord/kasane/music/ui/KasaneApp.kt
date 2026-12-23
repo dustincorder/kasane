@@ -1,6 +1,7 @@
 package cord.kasane.music.ui
 
 import android.content.res.Configuration
+import kotlinx.coroutines.ensureActive
 
 
 import cord.kasane.studio.components.StudioDestination
@@ -658,14 +659,26 @@ private fun KasaneContent(app: KasaneApplication) {
             lyricsTrack = t
             lyricsState = cord.kasane.music.ui.components.LyricsState.Loading
             showLyrics = true
-            scope.launch {
-                lyricsState = try {
-                    when (val r = app.lyrics.lyricsResolutionFor(t)) {
-                        is cord.kasane.music.lyrics.LyricsResolution.Found -> cord.kasane.music.ui.components.LyricsState.Ready(r.document)
-                        cord.kasane.music.lyrics.LyricsResolution.Absent -> cord.kasane.music.ui.components.LyricsState.Absent
-                        is cord.kasane.music.lyrics.LyricsResolution.Unavailable -> cord.kasane.music.ui.components.LyricsState.Unavailable
-                    }
-                } catch (_: Exception) { cord.kasane.music.ui.components.LyricsState.Unavailable }
+        }
+        // Dismissal, track changes and a manual source selection invalidate an in-flight lookup.
+        LaunchedEffect(showLyrics, lyricsTrack?.id, lyricsState is cord.kasane.music.ui.components.LyricsState.Loading) {
+            val t = lyricsTrack ?: return@LaunchedEffect
+            if (!showLyrics || lyricsState !is cord.kasane.music.ui.components.LyricsState.Loading) return@LaunchedEffect
+            val result = try {
+                when (val r = app.lyrics.lyricsResolutionFor(t)) {
+                    is cord.kasane.music.lyrics.LyricsResolution.Found -> cord.kasane.music.ui.components.LyricsState.Ready(r.document)
+                    cord.kasane.music.lyrics.LyricsResolution.Absent -> cord.kasane.music.ui.components.LyricsState.Absent
+                    is cord.kasane.music.lyrics.LyricsResolution.Unavailable -> cord.kasane.music.ui.components.LyricsState.Unavailable
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Lyrics", "Lookup failed: ${e.javaClass.simpleName}")
+                cord.kasane.music.ui.components.LyricsState.Unavailable
+            }
+            ensureActive()
+            if (showLyrics && lyricsTrack?.id == t.id && lyricsState is cord.kasane.music.ui.components.LyricsState.Loading) {
+                lyricsState = result
             }
         }
         CompositionLocalProvider(cord.kasane.music.ui.components.LocalTrackNavigation provides

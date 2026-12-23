@@ -83,6 +83,7 @@ private data class WordSegmentBox(
     val top: Float,
     val right: Float,
     val bottom: Float,
+    val rtl: Boolean,
 )
 
 private data class WordVisualSpan(
@@ -179,6 +180,7 @@ fun WordSyncedLyricText(
                                         top = layout.getLineTop(l),
                                         right = right + padRight,
                                         bottom = layout.getLineBottom(l),
+                                        rtl = layout.getBidiRunDirection(segStart) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl,
                                     ),
                                 )
                             }
@@ -244,8 +246,8 @@ fun WordSyncedLyricText(
                                     drawRect(
                                         brush = Brush.horizontalGradient(
                                             colorStops = stops,
-                                            startX = box.left,
-                                            endX = box.right,
+                                            startX = if (box.rtl) box.right else box.left,
+                                            endX = if (box.rtl) box.left else box.right,
                                         ),
                                         topLeft = Offset(box.left, box.top),
                                         size = Size(bw, box.bottom - box.top),

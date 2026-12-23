@@ -49,7 +49,7 @@ fun StudioButton(
     val fg = when (kind) { StudioButtonKind.Paper -> c.paperInk; StudioButtonKind.Red -> Color.White; StudioButtonKind.Quiet -> c.inkPrimary }
     val hover = when (kind) { StudioButtonKind.Quiet -> c.track; else -> bg.copy(alpha = 0.88f) }
     Row(
-        Modifier.height(height).studioInteractive(onClick, shape, modifier, enabled, Role.Button, hoverFill = hover, restFill = bg)
+        modifier.heightIn(min = height).studioInteractive(onClick, shape, Modifier, enabled, Role.Button, hoverFill = hover, restFill = bg)
             .then(if (kind == StudioButtonKind.Quiet) Modifier.border(1.dp, c.line, shape) else Modifier)
             .padding(horizontal = height * 0.45f),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,

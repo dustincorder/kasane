@@ -9,6 +9,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import cord.kasane.music.lyrics.LyricWord
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.lyrics.LyricLine
@@ -60,5 +63,27 @@ class QueueLyricsTest {
         rule.onNodeWithText(line.text).performClick()
         rule.onNodeWithText("Translation").assertExists()
         assertEquals(1500L, sought)
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun halfSungHebrewWordHighlightsItsRightHalf() {
+        val text = "שלוםשלום"
+        val line = LyricLine(0, 1000, text, words = listOf(LyricWord(text, 0, 1000)))
+        val doc = LyricsDocument(listOf(line), LyricsSyncKind.WORD, "local")
+        val position = mutableStateOf(545L)
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                StudioLyricLine(doc, line, true, 1f, position, false, onSeek = null)
+            }
+        }
+        val pixels = rule.onNodeWithText(text, useUnmergedTree = true).captureToImage().toPixelMap()
+        val ink = mutableListOf<Int>()
+        val lit = mutableListOf<Int>()
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val c = pixels[x, y]
+            if (c.alpha > 0.6f && c.red > 0.25f) ink.add(x)
+            if (c.alpha > 0.6f && c.red - c.green > 0.25f) lit.add(x)
+        }
+        kotlin.test.assertTrue(lit.isNotEmpty() && lit.average() > ink.average())
     }
 }

@@ -1,6 +1,8 @@
 package cord.kasane.studio
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
@@ -62,6 +64,11 @@ class StudioComponentsTest {
 
     private fun themed(mode: StudioThemeMode = StudioThemeMode.Dark, input: StudioInput = StudioInput.Touch, content: @androidx.compose.runtime.Composable () -> Unit) =
         rule.setContent { StudioTheme(mode, input = input) { content() } }
+
+    @Test fun buttonPaddingDoesNotConsumeTheLabelOrTouchTarget() {
+        themed { StudioButton("Sign in", {}, Modifier.padding(16.dp), height = 48.dp) }
+        rule.onNodeWithText("Sign in").assertHeightIsAtLeast(48.dp)
+    }
 
     @Test fun buttonClicksAndRespectsEnabled() {
         var clicks = 0
