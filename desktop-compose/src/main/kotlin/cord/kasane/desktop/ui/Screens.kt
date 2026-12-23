@@ -681,6 +681,7 @@ fun LibraryScreen(
     tab: LibraryTab,
     onOpenSearch: (() -> Unit)? = null,
     onOpenHome: (() -> Unit)? = null,
+    onPlaylistsLoaded: ((List<CatalogItem>) -> Unit)? = null,
     onTab: (LibraryTab) -> Unit,
 ) {
     val usage by app.offline.usage.collectAsState()
@@ -707,7 +708,7 @@ fun LibraryScreen(
         when (selected) {
             LibraryTab.All -> LibraryOverview(usage.savedCount, localCount.size, signedIn, onTab)
             LibraryTab.LocalFiles -> LocalFilesTab(app, actions, current.current?.id)
-            LibraryTab.Playlists -> AccountCollectionList(app, actions, AccountCollection.PLAYLISTS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout)
+            LibraryTab.Playlists -> AccountCollectionList(app, actions, AccountCollection.PLAYLISTS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout, onPlaylistsLoaded)
             LibraryTab.Albums -> AccountCollectionList(app, actions, AccountCollection.ALBUMS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout)
             LibraryTab.Artists -> AccountCollectionList(app, actions, AccountCollection.ARTISTS, signedIn, current.current?.id, onOpenSearch, prefs.libraryLayout, setLayout)
             LibraryTab.History -> HistoryTab(app, actions, signedIn, current.current?.id, onOpenSearch, onOpenHome)
@@ -946,6 +947,7 @@ private fun AccountCollectionList(
     onOpenSearch: (() -> Unit)? = null,
     layout: cord.kasane.ui.library.LibraryLayout = cord.kasane.ui.library.LibraryLayout.List,
     onLayout: (cord.kasane.ui.library.LibraryLayout) -> Unit = {},
+    onPlaylistsLoaded: ((List<CatalogItem>) -> Unit)? = null,
 ) {
     var query by remember(collection) { mutableStateOf("") }
     var sort by remember(collection) { mutableStateOf(cord.kasane.ui.library.LibrarySort.Added) }
@@ -954,6 +956,13 @@ private fun AccountCollectionList(
         val server = page.shelves.flatMap { it.items }
         val items = if (collection == AccountCollection.PLAYLISTS && server.none { it.kind == CatalogKind.PLAYLIST && it.id == YtmLikedSongs.id })
             listOf(YtmLikedSongs) + server else server
+        if (onPlaylistsLoaded != null) {
+            LaunchedEffect(page) {
+                val shortcuts = (sequenceOf(YtmLikedSongs) + items.asSequence()).filter { it.kind == CatalogKind.PLAYLIST }
+                    .distinctBy { it.id }.take(8).toList()
+                onPlaylistsLoaded(shortcuts)
+            }
+        }
         val pinned = if (items.firstOrNull()?.id == YtmLikedSongs.id) 1 else 0
         val shown = remember(items, query, sort) { items.arranged(query, sort, { it.title }, { it.subtitle }, pinned) }
         val tracks = shown.mapNotNull { it.track() }

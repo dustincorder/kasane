@@ -94,12 +94,14 @@ class ShellChromeTest {
                     mode = SidebarMode.Compact, targetWidth = 64.dp,
                     destinations = listOf(StudioDestination("HOME", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled), StudioDestination("SEARCH", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled)),
                     selected = "HOME", onSelect = {}, profile = {},
+                    playlists = { cord.kasane.studio.components.StudioText("Study mix") },
                     footer = StudioDestination("SETTINGS", "Settings", KasaneIcons.Settings, KasaneIcons.SettingsFilled), footerSelected = false, onFooter = {},
                 )
             }
         }
         for (name in listOf("Home", "Search", "Settings")) rule.onNodeWithContentDescription(name).assertExists()
         rule.onNodeWithText("Home").assertDoesNotExist()
+        rule.onNodeWithText("Study mix").assertDoesNotExist()
     }
 
     @Test fun expandedSidebarShowsLabelsAndSelectsOnClick() {
@@ -110,10 +112,12 @@ class ShellChromeTest {
                     mode = SidebarMode.Expanded, targetWidth = 232.dp,
                     destinations = listOf(StudioDestination("HOME", "Home", KasaneIcons.Home, KasaneIcons.HomeFilled), StudioDestination("SEARCH", "Search", KasaneIcons.Search, KasaneIcons.SearchFilled)),
                     selected = "HOME", onSelect = { picked += it }, profile = {},
+                    playlists = { cord.kasane.studio.components.StudioText("Study mix") },
                     footer = StudioDestination("SETTINGS", "Settings", KasaneIcons.Settings, KasaneIcons.SettingsFilled), footerSelected = false, onFooter = { picked += "footer" },
                 )
             }
         }
+        rule.onNodeWithText("Study mix").assertExists()
         rule.onNodeWithText("Search").performClick()
         rule.onNodeWithText("Settings").performClick()
         assertEquals(listOf("SEARCH", "footer"), picked)

@@ -509,6 +509,10 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
 
     val prefs by app.settings.prefs.collectAsState()
     val accountState by app.account.state.collectAsState()
+    // Reuse the last visible Library page without an extra account request on startup.
+    var sidebarPlaylists by remember(accountState, prefs.offlineOnly) {
+        mutableStateOf(listOf(YtmLikedSongs))
+    }
     Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
         // A stored session being validated must not flash the first-run flow — hold a splash.
         if (!prefs.onboardingDone && accountState == AccountState.Checking) {
@@ -594,7 +598,28 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                         else -> StudioDestination(t.name, t.label, KasaneIcons.Home, KasaneIcons.HomeFilled)
                                     }
                                 },
-                                selected = nav.tab.name,
+                                selected = nav.tab.name.takeIf { nav.stack.isEmpty() },
+                                playlists = {
+                                    if (accountState is AccountState.SignedIn && !prefs.offlineOnly) {
+                                        StudioText("Playlists", Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp),
+                                            style = Studio.type.label, color = Studio.colors.inkSecondary)
+                                        sidebarPlaylists.forEach { item ->
+                                            val icon = KasaneIcons.PlaylistPlay
+                                            cord.kasane.studio.components.StudioSidebarItem(
+                                                StudioDestination(item.id, item.title, icon, icon),
+                                                selected = nav.stack.lastOrNull()?.let { it.kind == item.kind && it.id == item.id } == true,
+                                                compact = false,
+                                                onClick = {
+                                                    nav.nowPlaying = false
+                                                    nav.connectOpen = false
+                                                    nav.tab = Tab.LIBRARY
+                                                    nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Playlists
+                                                    nav.stack = listOf(item)
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
                                 onSelect = { key -> nav.tab = Tab.valueOf(key); nav.stack = emptyList(); nav.connectOpen = false },
                                 profile = {
                                     ProfileMenu(
@@ -668,6 +693,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     app = app,
                                     actions = actions,
                                     tab = nav.libraryTab,
+                                    onPlaylistsLoaded = { sidebarPlaylists = it },
                                     onOpenSearch = goToSearch,
                                     onOpenHome = goToHome,
                                 ) { nav.libraryTab = it }

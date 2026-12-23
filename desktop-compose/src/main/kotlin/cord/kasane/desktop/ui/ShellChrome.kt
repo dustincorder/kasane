@@ -121,6 +121,7 @@ internal fun ShellSidebar(
     selected: String?,
     onSelect: (String) -> Unit,
     profile: @Composable () -> Unit,
+    playlists: @Composable () -> Unit,
     footer: StudioDestination,
     footerSelected: Boolean,
     onFooter: () -> Unit,
@@ -134,6 +135,7 @@ internal fun ShellSidebar(
             Spacer(Modifier.height(8.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start) {
                 destinations.forEach { d -> StudioSidebarItem(d, selected == d.key, compact, { onSelect(d.key) }) }
+                if (!compact) playlists()
             }
             StudioSidebarItem(footer, footerSelected, compact, onFooter)
         }

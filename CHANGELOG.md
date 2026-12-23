@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Desktop shows playlist shortcuts from the current session in the expanded sidebar.
 - Cache limits wrap during setup on both clients. Android keeps the current step on rotation and returns to welcome on Back.
 - Android and Desktop: search within History using the same library search field as Local files. Account actions wrap at narrow widths, and manual Connect pairing has a labelled address field.
 
