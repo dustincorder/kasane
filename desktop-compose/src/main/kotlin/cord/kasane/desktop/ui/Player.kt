@@ -122,6 +122,8 @@ private fun SeekBar(
             style = textStyle,
             color = Studio.colors.inkSecondary,
             textAlign = TextAlign.End,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.width(timeWidth),
         )
         KasaneSlider(
@@ -139,6 +141,8 @@ private fun SeekBar(
             style = textStyle,
             color = Studio.colors.inkSecondary,
             textAlign = TextAlign.Start,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.width(timeWidth),
         )
     }
@@ -884,15 +888,23 @@ private fun NowPlayingPaneToggle(
     onClick: () -> Unit,
 ) {
     if (label == null) {
-        if (active) {
-            StudioIconButton(icon, contentDescription, onClick, modifier = Modifier.size(36.dp), glyph = 19.dp, tint = Studio.colors.inkSecondary)
-        } else {
-            StudioIconButton(icon, contentDescription, onClick, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
-        }
-    } else if (active) {
-        StudioButton(label, onClick, kind = StudioButtonKind.Quiet, icon = icon, height = 36.dp)
+        StudioIconButton(
+            icon,
+            contentDescription,
+            onClick,
+            modifier = Modifier.size(36.dp),
+            toggled = active,
+            glyph = if (active) 19.dp else 24.dp,
+            tint = if (active) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
+        )
     } else {
-        StudioButton(label, onClick, kind = StudioButtonKind.Quiet, icon = icon, height = 36.dp)
+        StudioButton(
+            label,
+            onClick,
+            kind = if (active) StudioButtonKind.Paper else StudioButtonKind.Quiet,
+            icon = icon,
+            height = 36.dp,
+        )
     }
 }
 
@@ -1044,7 +1056,9 @@ private fun NowPlayingControlDeck(
                     style = Studio.type.label,
                     color = colors.inkSecondary,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(38.dp).padding(end = 4.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.width(48.dp),
                 )
             }
         }

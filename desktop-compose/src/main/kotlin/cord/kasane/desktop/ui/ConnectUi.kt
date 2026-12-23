@@ -111,7 +111,7 @@ private fun ConnectPanel(app: DesktopApp, remote: DesktopRemote, onAddDevice: ()
                         modifier = Modifier.weight(1f),
                     )
                     StudioIcon(KasaneIcons.VolumeUp, Studio.colors.inkSecondary, modifier = Modifier.size(18.dp))
-                    StudioText("${(volume * 100).toInt()}%", style = Studio.type.label, modifier = Modifier.width(42.dp))
+                    StudioText("${(volume * 100).toInt()}%", style = Studio.type.label, maxLines = 1, softWrap = false, modifier = Modifier.width(48.dp))
                 }
             }
         }

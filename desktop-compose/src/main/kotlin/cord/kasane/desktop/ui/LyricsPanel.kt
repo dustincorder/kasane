@@ -144,7 +144,7 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
                         StudioText("Lyrics", style = Studio.type.label, color = Studio.colors.inkSecondary)

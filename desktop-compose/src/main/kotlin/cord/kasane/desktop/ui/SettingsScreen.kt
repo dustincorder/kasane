@@ -713,6 +713,8 @@ private fun ScaleControl(app: DesktopApp, scale: Float) {
                 "${(value * 100).roundToInt()}%",
                 style = Studio.type.label,
                 textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.width(48.dp),
             )
             StudioButton("Reset", { app.settings.update { it.copy(uiScale = 1f) } }, kind = StudioButtonKind.Quiet, enabled = scale != 1f)

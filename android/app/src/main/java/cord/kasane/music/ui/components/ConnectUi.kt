@@ -182,7 +182,8 @@ private fun CurrentDeviceCard(
                     )
                     StudioIcon(KasaneIcons.VolumeUp, Studio.colors.inkSecondary, modifier = Modifier.size(20.dp))
                     StudioText("${(volume * 100).roundToInt()}%", style = Studio.type.label,
-                        modifier = Modifier.padding(start = 8.dp).width(44.dp))
+                        maxLines = 1, softWrap = false,
+                        modifier = Modifier.padding(start = 8.dp).width(48.dp))
                 }
             }
         }
