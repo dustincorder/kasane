@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.model.CatalogItem
 import cord.kasane.music.model.CatalogKind
@@ -30,6 +32,7 @@ fun LazyListScope.studioSearchOverview(
     onFilter: (CatalogKind) -> Unit,
     onOpen: (CatalogItem) -> Unit,
     result: @Composable (CatalogItem) -> Unit,
+    query: String,
     featuredArtwork: @Composable (CatalogItem) -> Unit,
     albumShelf: @Composable (List<CatalogItem>) -> Unit,
     onArtistPlay: ((CatalogItem) -> Unit)? = null,
@@ -44,7 +47,16 @@ fun LazyListScope.studioSearchOverview(
             ) {
                 androidx.compose.foundation.layout.Box(Modifier.clickable { onOpen(featured) }) { featuredArtwork(featured) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    StudioText(featured.title, Modifier.clickable { onOpen(featured) }, style = Studio.type.h2, maxLines = 2)
+                    val term = query.trim()
+                    val match = featured.title.indexOf(term, ignoreCase = true)
+                    val accent = Studio.colors.sung
+                    val title = buildAnnotatedString {
+                        append(featured.title)
+                        if (term.isNotEmpty() && match >= 0) {
+                            addStyle(SpanStyle(color = accent), match, match + term.length)
+                        }
+                    }
+                    StudioText(title, Modifier.clickable { onOpen(featured) }, style = Studio.type.h2, maxLines = 2)
                     StudioCaption(listOf("Artist", featured.subtitle).filter(String::isNotBlank).joinToString(" · "), maxLines = 2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (onArtistPlay != null) {

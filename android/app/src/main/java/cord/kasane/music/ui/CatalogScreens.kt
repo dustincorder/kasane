@@ -1,5 +1,6 @@
 package cord.kasane.music.ui
 
+import cord.kasane.studio.components.StudioChip
 import cord.kasane.ui.screens.studioSearchOverview
 
 import cord.kasane.studio.components.StudioDialogAction
@@ -154,9 +155,9 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
     Column(Modifier.fillMaxSize().background(Studio.colors.ground)) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { KasaneChoiceChip("All", category == null, { category = null }) }
+                item { StudioChip("All", category == null, { category = null }) }
                 items(CatalogKind.entries) { kind ->
-                    KasaneChoiceChip(kind.label, category == kind, { category = kind })
+                    StudioChip(kind.label, category == kind, { category = kind })
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -221,6 +222,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 }
                 if (category == null) studioSearchOverview(
                     distinct, featuredArtist, { category = it }, openResult, row,
+                    query = query,
                     featuredArtwork = { TrackArtwork(it.artwork, Modifier.size(104.dp), androidx.compose.foundation.shape.CircleShape) },
                     albumShelf = { albums -> CatalogShelfRow(CatalogShelf("", albums), openResult) },
                     onArtistPlay = collectionActions?.play,

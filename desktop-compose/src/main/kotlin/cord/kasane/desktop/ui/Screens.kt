@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import cord.kasane.music.library.matchingHistory
 import cord.kasane.ui.library.LibrarySearchBar
 
+import cord.kasane.studio.components.StudioChip
 import cord.kasane.ui.screens.studioSearchOverview
 
 import cord.kasane.music.model.searchFeaturedArtist
@@ -120,7 +121,6 @@ import cord.kasane.music.profile.SessionMood
 import cord.kasane.music.provider.AccountCollection
 import cord.kasane.music.provider.CatalogJsonParser
 import cord.kasane.music.provider.PlaylistDestination
-import cord.kasane.ui.components.KasaneChoiceChip
 import cord.kasane.ui.components.KasaneEmptyState
 import cord.kasane.ui.components.LikedSongsArtwork
 import cord.kasane.ui.components.SessionMoodChip
@@ -392,10 +392,10 @@ fun SearchScreen(
 
             if (!prefs.offlineOnly) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KasaneChoiceChip("All", kind == null, { kind = null })
+                    StudioChip("All", kind == null, { kind = null })
                     CatalogKind.entries.forEach { k ->
-                        KasaneChoiceChip(
-                            label = k.label,
+                        StudioChip(
+                            text = k.label,
                             selected = kind == k,
                             onClick = { kind = k },
                         )
@@ -452,8 +452,8 @@ fun SearchScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     SEARCH_STARTER_QUERIES.forEach { preset ->
-                                        KasaneChoiceChip(
-                                            label = preset,
+                                        StudioChip(
+                                            text = preset,
                                             selected = false,
                                             onClick = { setText(preset); submitted = preset },
                                         )
@@ -579,6 +579,7 @@ fun SearchScreen(
                     }
                     if (kind == null) studioSearchOverview(
                         items, page.searchFeaturedArtist, { kind = it }, actions::open, row,
+                        query = submitted,
                         featuredArtwork = { Artwork(it.artwork, 128.dp, androidx.compose.foundation.shape.CircleShape) },
                         albumShelf = { albums ->
                             LazyRow(

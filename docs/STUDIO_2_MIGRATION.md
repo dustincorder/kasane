@@ -6,7 +6,7 @@ Home, Android Now Playing, desktop panels, Library controls and Settings topic n
 Search now places its input in a bottom dock in both online and Offline Only modes. The Desktop search page uses the
 same Studio input component.
 
-Search All groups results and uses the artist promoted by the catalog response. Track details read existing analysis
+Search All groups results and highlights the query in the featured artist’s name when it matches. Track details read existing analysis
 from the local store. The migration stages below describe the remaining layout and validation work, including
 collection pages, the persistent landscape tablet player panel, and visual comparison across themes. Android Settings uses a
 topic rail and detail pane when its content area has room for both.
