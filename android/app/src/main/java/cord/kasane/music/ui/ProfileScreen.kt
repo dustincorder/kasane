@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import cord.kasane.studio.components.StudioGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,6 +49,7 @@ fun AccountAvatar(avatar: String?, size: androidx.compose.ui.unit.Dp) {
 }
 
 /** Name and session status, plus the sign-in flow's progress and actions. Shared by Profile and Settings→General. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit,
     avatarSize: androidx.compose.ui.unit.Dp = 48.dp) {
@@ -55,10 +57,16 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
     Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         AccountAvatar(account?.avatar, avatarSize)
-        Column {
-            StudioText(account?.name ?: "Listening as a guest", style = Studio.type.title)
-            StudioText(if (account == null) "Search, explore and play without an account." else "YouTube Music channel connected",
-                style = Studio.type.small)
+        Column(Modifier.weight(1f)) {
+            val name = account?.name ?: if (state == AccountState.Guest) "Listening as a guest" else "YouTube Music"
+            val detail = when (state) {
+                AccountState.Guest -> "Sign in to sync liked songs, playlists and history."
+                AccountState.Checking -> "Checking your account…"
+                is AccountState.SignedIn -> "YouTube Music channel connected"
+                AccountState.SigningIn, AccountState.Expired, is AccountState.Unavailable -> null
+            }
+            StudioText(name, style = Studio.type.title, maxLines = 2)
+            if (detail != null) StudioText(detail, style = Studio.type.small, color = Studio.colors.inkSecondary)
         }
     }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -78,8 +86,10 @@ fun AccountBlock(state: AccountState, onSignIn: () -> Unit, onSignOut: () -> Uni
             else -> Unit
         }
         if (account == null) {
-            if (state != AccountState.SigningIn) StudioButton("Sign in to YouTube Music", onSignIn, kind = StudioButtonKind.Paper)
-        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state == AccountState.Guest || state == AccountState.Expired || state is AccountState.Unavailable) {
+                StudioButton(if (state == AccountState.Expired) "Sign in again" else "Sign in to YouTube Music", onSignIn, kind = StudioButtonKind.Paper)
+            }
+        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioButton("Switch account", onSignIn, kind = StudioButtonKind.Quiet)
             StudioButton("Sign out", onSignOut, kind = StudioButtonKind.Quiet)
         }
@@ -102,18 +112,29 @@ fun ProfileScreen(
 ) {
     Column(Modifier.fillMaxSize()) {
         StudioTopBar("Profile", onBack = onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Spacer(Modifier.height(8.dp))
-            AccountBlock(state, onSignIn, onSignOut, onRetry, onCancel, avatarSize = 64.dp)
-            StudioDivider(Modifier.padding(top = 16.dp))
-            val row: @Composable (String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit) -> Unit =
-                { label, icon, open ->
-                    StudioRow(label, modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open $label", onClick = open), divider = false, leading = icon) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
+        Column(
+            Modifier.widthIn(max = 680.dp).weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            StudioGroup(pad = 16.dp) {
+                Spacer(Modifier.height(12.dp))
+                AccountBlock(state, onSignIn, onSignOut, onRetry, onCancel, avatarSize = 64.dp)
+                Spacer(Modifier.height(8.dp))
+            }
+            StudioGroup(pad = 16.dp) {
+                StudioRow("Saved music", leading = KasaneIcons.DownloadDone, onClick = onOpenDownloads) {
+                    StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                 }
-            row("Downloaded music", KasaneIcons.DownloadDone, onOpenDownloads)
-            row("History", KasaneIcons.History, onOpenHistory)
-            StudioRow("Kasane Connect", modifier = Modifier.heightIn(min = 56.dp).clickable(onClickLabel = "Open devices", onClick = onOpenConnect), summary = if (connectOn) "On" else "Off", divider = false, leading = KasaneIcons.Devices) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
-            row("Settings", KasaneIcons.Settings, onOpenSettings)
+                StudioRow("History", leading = KasaneIcons.History, onClick = onOpenHistory) {
+                    StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
+                }
+                StudioRow("Kasane Connect", summary = if (connectOn) "On" else "Off", leading = KasaneIcons.Devices, onClick = onOpenConnect) {
+                    StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
+                }
+                StudioRow("Settings", leading = KasaneIcons.Settings, onClick = onOpenSettings, divider = false) {
+                    StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
+                }
+            }
         }
     }
 }

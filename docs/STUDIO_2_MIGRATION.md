@@ -8,7 +8,8 @@ same Studio input component.
 
 Search All groups results and uses the artist promoted by the catalog response. Track details read existing analysis
 from the local store. The migration stages below describe the remaining layout and validation work, including
-collection pages, tablet and landscape composition, and visual comparison across themes.
+collection pages, the persistent landscape tablet player panel, and visual comparison across themes. Android Settings uses a
+topic rail and detail pane when its content area has room for both.
 TV remains a separate stage. Target design: [design system](design-system.md), [UX guidelines](UX_GUIDELINES.md),
 [screen specifications](SCREEN_SPEC.md) and [approved prototypes](design/studio-2.0/README.md).
 

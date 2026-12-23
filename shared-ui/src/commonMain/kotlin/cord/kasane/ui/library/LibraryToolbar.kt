@@ -3,6 +3,7 @@ package cord.kasane.ui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -35,13 +36,33 @@ fun LibraryToolbar(
     pad: Dp = 16.dp,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().padding(horizontal = pad, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.weight(1f)) { StudioSearchField(query, onQuery, placeholder, clearLabel = "Clear search", height = 44.dp) }
+    LibrarySearchBar(query, onQuery, placeholder, modifier, pad) {
         Box {
             StudioIconButton(KasaneIcons.Sort, "Sort: ${sort.label}", { menu = true }, tint = Studio.colors.inkSecondary)
             if (menu) StudioMenu(LibrarySort.entries.map { s -> StudioMenuEntry(s.label, { onSort(s) }, checked = s == sort) }, onDismiss = { menu = false })
         }
         if (layout == LibraryLayout.List) StudioIconButton(KasaneIcons.Grid, "Show as grid", { onLayout(LibraryLayout.Grid) }, tint = Studio.colors.inkSecondary)
         else StudioIconButton(KasaneIcons.Rows, "Show as list", { onLayout(LibraryLayout.List) }, tint = Studio.colors.inkSecondary)
+    }
+}
+
+
+/** Search within an existing library view. Optional controls share the same row. */
+@Composable
+fun LibrarySearchBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    pad: Dp = 16.dp,
+    controls: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = pad, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        StudioSearchField(query, onQuery, placeholder, Modifier.weight(1f), clearLabel = "Clear search", height = 44.dp)
+        controls()
     }
 }

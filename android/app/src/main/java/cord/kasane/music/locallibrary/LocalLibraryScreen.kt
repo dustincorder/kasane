@@ -4,7 +4,7 @@ import cord.kasane.studio.components.StudioCheckbox
 
 import cord.kasane.studio.components.StudioTextField
 
-import cord.kasane.studio.components.StudioSearchField
+import cord.kasane.ui.library.LibrarySearchBar
 
 import cord.kasane.studio.components.StudioIconButton
 
@@ -127,7 +127,7 @@ fun LocalLibraryScreen(
                 }
             }
             if (!selecting) {
-                StudioSearchField(filterQuery, { filterQuery = it }, "Search local files", modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp))
+                LibrarySearchBar(filterQuery, { filterQuery = it }, "Search local files", pad = 20.dp)
             }
             val byId = remember(tracks) { tracks.associateBy { it.id } }
             LazyColumn(Modifier.fillMaxSize()) {

@@ -27,6 +27,18 @@ class HistoryMergeTest {
     private fun merge(local: List<Local>, shelves: List<CatalogShelf>) =
         mergeHistory(local, shelves, { it.at }, { it.ord }, { it.id }, now, Locale.ENGLISH)
 
+    @Test fun filteringHistoryKeepsMatchingEntriesInTheirOriginalDays() {
+        val history = merge(
+            listOf(Local("local", day(0), 1)),
+            listOf(shelf("Today", "skip"), shelf("Yesterday", "remote")),
+        )
+        val filtered = history.matchingHistory("MATCH ARTIST") { "Local artist match" }
+        assertEquals(listOf("Today"), filtered.map { it.label })
+        assertEquals("local", filtered.single().entries.single().local?.id)
+        assertEquals(listOf("Yesterday"), history.matchingHistory("tREMOTE") { it.id }.map { it.label })
+        assertEquals(history, history.matchingHistory(" ") { it.id })
+    }
+
     @Test fun `local-only without remote is the plain local grouping`() {
         val out = merge(listOf(Local("a", day(0), 1), Local("b", day(1), 2)), emptyList())
         assertEquals(listOf("Today", "Yesterday"), out.map { it.label })

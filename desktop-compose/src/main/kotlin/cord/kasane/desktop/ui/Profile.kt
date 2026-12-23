@@ -32,6 +32,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import cord.kasane.studio.components.StudioTopBar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -141,6 +144,7 @@ fun ProfileMenu(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     app: DesktopApp,
@@ -154,18 +158,7 @@ fun ProfileScreen(
     val state by app.account.state.collectAsState()
     val prefs by app.settings.prefs.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
-                Spacer(Modifier.width(4.dp))
-            } else {
-                Spacer(Modifier.width(12.dp))
-            }
-            StudioText("Account", style = Studio.type.h2)
-        }
+        StudioTopBar("Account", onBack = onBack)
 
         Column(
             Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -214,7 +207,7 @@ fun ProfileScreen(
                             StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
                             StudioButton("Cancel", app.account::cancelSignIn, kind = StudioButtonKind.Quiet)
                         }
-                        is AccountState.SignedIn -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        is AccountState.SignedIn -> FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             StudioButton("Switch account", { app.account.signIn() }, kind = StudioButtonKind.Quiet)
                             StudioButton("Sign out", { app.scope.launch { app.account.signOut() } }, kind = StudioButtonKind.Quiet)
                         }
@@ -261,5 +254,5 @@ fun ProfileScreen(
 
 @Composable
 private fun ProfileQuickRow(title: String, supporting: String, icon: ImageVector, onClick: () -> Unit) {
-    StudioRow(title, modifier = Modifier.clickable(onClick = onClick), summary = supporting, divider = false, leading = icon) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
+    StudioRow(title, onClick = onClick, summary = supporting, divider = false, leading = icon) { StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary) }
 }

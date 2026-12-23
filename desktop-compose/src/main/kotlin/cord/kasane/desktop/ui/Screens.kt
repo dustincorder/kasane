@@ -1,5 +1,8 @@
 package cord.kasane.desktop.ui
 
+import cord.kasane.music.library.matchingHistory
+import cord.kasane.ui.library.LibrarySearchBar
+
 import cord.kasane.ui.screens.studioSearchOverview
 
 import cord.kasane.music.model.searchFeaturedArtist
@@ -16,8 +19,6 @@ import cord.kasane.studio.components.StudioTextField
 
 import cord.kasane.studio.components.StudioSearchField
 
-
-import cord.kasane.studio.brand.StudioSpinner
 
 import cord.kasane.studio.components.studioSurface
 
@@ -93,6 +94,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -794,7 +796,7 @@ private fun LocalFilesTab(app: DesktopApp, actions: Actions, currentId: String?)
                         it.title.contains(q, true) || it.artist.contains(q, true) || it.album?.contains(q, true) == true
                     }
                 }
-                StudioSearchField(filterQuery, { filterQuery = it }, "Search local files", modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+                LibrarySearchBar(filterQuery, { filterQuery = it }, "Search local files", pad = 12.dp)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     items(shown.size, key = { shown[it].id }) { i ->
                         val t = shown[i]
@@ -834,12 +836,26 @@ private fun HistoryTab(
         cord.kasane.music.library.mergeHistory(if (remote != null) emptyList() else local, remote?.shelves.orEmpty(),
             { it.playedAt }, { it.track.id }, { it.track.id })
     }
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(merged, query) {
+        merged.matchingHistory(query) { "${it.track.title} ${it.track.artist} ${it.track.album.orEmpty()}" }
+    }
     when {
         merged.isNotEmpty() -> LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            merged.forEach { section ->
+            item(key = "search") { LibrarySearchBar(query, { query = it }, "Search history", pad = 12.dp) }
+            if (shown.isEmpty()) item(key = "no-matches") {
+                EmptyStateBlock(
+                    icon = KasaneIcons.Search,
+                    title = "No matching history",
+                    subtitle = "Try another title or artist.",
+                    actionLabel = "Clear search",
+                    onAction = { query = "" },
+                )
+            }
+            shown.forEach { section ->
                 item(key = "day|${section.label}") {
                     StudioText(
                         section.label,
@@ -1135,7 +1151,8 @@ private fun BrowseContent(
         }
     }
 
-    @Composable
+    @OptIn(ExperimentalLayoutApi::class)
+@Composable
     fun HeaderActions(stacked: Boolean) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (stacked) {
@@ -1232,7 +1249,7 @@ private fun BrowseContent(
                 overflow = TextOverflow.Ellipsis,
             )
             if (firstPage.creators.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     firstPage.creators.forEachIndexed { idx, creator ->
                         if (idx > 0) StudioText("·", style = Studio.type.body, color = Studio.colors.inkSecondary)
                         val link = creator.browseId?.let { CatalogItem(it, CatalogKind.ARTIST, creator.name, artwork = creator.avatar) }
@@ -1289,7 +1306,7 @@ private fun BrowseContent(
                 Box(Modifier
                         .width(paneWidth)
                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)
-                        .border(1.dp, Studio.colors.line, StudioShapes.round16).studioSurface(Studio.colors.raised, StudioShapes.round16), propagateMinConstraints = true) {
+                        .studioSurface(Studio.colors.raised, StudioShapes.round16, BorderStroke(1.dp, Studio.colors.line)), propagateMinConstraints = true) {
                     Column(
                         Modifier
                             .fillMaxWidth()

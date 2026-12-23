@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android and Desktop: search within History using the same library search field as Local files. Account actions wrap at narrow widths, and manual Connect pairing has a labelled address field.
+
 - Android: Back from Kasane Connect returns to the screen that opened it and restores the active Settings topic.
 - Android and Desktop: menus use Studio controls for track and device actions. Desktop also uses the Studio menu for account shortcuts and collection sorting.
 

@@ -86,6 +86,22 @@ fun <L> mergeHistory(
     return sections
 }
 
+/** Filter visible history without changing the order of its days or entries. */
+fun <L> List<MergedHistorySection<L>>.matchingHistory(
+    query: String,
+    localSearchText: (L) -> String,
+): List<MergedHistorySection<L>> {
+    val terms = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    if (terms.isEmpty()) return this
+    return mapNotNull { day ->
+        val matching = day.entries.filter { entry ->
+            val text = entry.local?.let(localSearchText) ?: entry.remote?.let { "${it.title} ${it.subtitle}" }.orEmpty()
+            terms.all { term -> text.contains(term, ignoreCase = true) }
+        }
+        day.copy(entries = matching).takeIf { matching.isNotEmpty() }
+    }
+}
+
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
 internal fun startOfDayMs(ms: Long): Long = java.util.Calendar.getInstance().apply {

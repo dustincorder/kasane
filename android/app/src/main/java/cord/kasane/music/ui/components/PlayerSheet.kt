@@ -229,7 +229,9 @@ fun PlayerSheet(
     val track = state.currentTrack ?: return
     val colors = Studio.colors
     val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+    ) {
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val g = PlayerGeometry.of(sheet.progress.value, maxWidth, maxHeight, statusTop, navBottom, dockedBottom)

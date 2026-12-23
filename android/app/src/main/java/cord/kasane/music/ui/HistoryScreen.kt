@@ -1,5 +1,12 @@
 package cord.kasane.music.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import cord.kasane.music.library.matchingHistory
+import cord.kasane.ui.library.LibrarySearchBar
+
 import cord.kasane.studio.components.StudioRow
 
 import cord.kasane.studio.components.studioSurface
@@ -57,9 +64,23 @@ fun HistoryScreen(
         cord.kasane.music.library.mergeHistory(local, remote?.shelves.orEmpty(),
             { it.playedAt }, { it.id }, { it.trackId })
     }
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(merged, query) {
+        merged.matchingHistory(query) { "${it.title} ${it.artist} ${it.album.orEmpty()}" }
+    }
     when {
         merged.isNotEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
-            merged.forEach { section ->
+            item(key = "search") { LibrarySearchBar(query, { query = it }, "Search history") }
+            if (shown.isEmpty()) item(key = "no-matches") {
+                KasaneEmptyState(
+                    icon = KasaneIcons.Search,
+                    title = "No matching history",
+                    subtitle = "Try another title or artist.",
+                    actionLabel = "Clear search",
+                    onAction = { query = "" },
+                )
+            }
+            shown.forEach { section ->
                 item(key = "day|${section.label}") { HistoryDayHeader(section.label) }
                 items(section.entries.size, key = { idx ->
                     val e = section.entries[idx]

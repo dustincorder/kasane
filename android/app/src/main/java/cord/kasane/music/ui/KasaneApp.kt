@@ -731,8 +731,12 @@ private fun KasaneContent(app: KasaneApplication) {
             },
         ) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val innerPadding = WindowInsets.safeDrawing.asPaddingValues()
-                Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+                // The bottom bar already reserves the system navigation inset.
+                val innerPadding = if (railWidth == 0.dp && !searchKeyboardOpen) {
+                    WindowInsets.safeDrawing.exclude(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                } else WindowInsets.safeDrawing
+                val contentPadding = innerPadding.asPaddingValues()
+                Column(Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding)) {
                     if (offlineOnly) KasaneBanner(
                         text = "Offline Only · playing saved and cached music",
                         icon = KasaneIcons.CloudOff,
@@ -961,7 +965,7 @@ private fun KasaneContent(app: KasaneApplication) {
                 state = displayedState, sheet = playerSheet, isFavorite = likedIds.contains(current.id),
                 dockedBottom = if (railWidth > 0.dp) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     else with(androidx.compose.ui.platform.LocalDensity.current) { navBarHeightPx.toDp() },
-                dockedStart = if (railWidth > 0.dp) railWidth + safeStart else 0.dp,
+                dockedStart = railWidth,
                 remoteName = remoteName.takeIf { remoteActive },
                 onOpenDevices = remote?.let { { showDevices = true } },
                 sessionMood = sessionMood,

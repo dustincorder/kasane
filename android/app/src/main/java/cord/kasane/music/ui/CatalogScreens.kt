@@ -16,8 +16,6 @@ import cord.kasane.studio.components.StudioSearchField
 
 import cord.kasane.studio.components.StudioRow
 
-import cord.kasane.studio.brand.StudioSpinner
-
 import cord.kasane.studio.components.studioSurface
 
 import cord.kasane.studio.components.StudioProgressBar
@@ -27,6 +25,7 @@ import cord.kasane.studio.components.StudioButtonKind
 import cord.kasane.studio.components.StudioIconButton
 
 import cord.kasane.studio.components.StudioText
+import cord.kasane.studio.components.StudioTopBar
 import cord.kasane.studio.components.StudioIcon
 
 import cord.kasane.studio.theme.Studio
@@ -161,7 +160,8 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 }
             }
             Spacer(Modifier.height(4.dp))
-            val showSuggestions = query.isNotBlank() && focused && !submitted && suggestions.isNotEmpty()
+            val keyboardOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val showSuggestions = keyboardOpen && query.isNotBlank() && focused && !submitted && suggestions.isNotEmpty()
             when {
                 query.isBlank() && recentSearches.isEmpty() -> SearchHint("Search YouTube Music", "Songs, albums, artists, playlists and videos.")
                 query.isBlank() -> LazyColumn(Modifier.weight(1f)) {
@@ -580,13 +580,10 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
         // Large playlists continue loading as the end approaches, so they are never silently cut short.
         val nearEnd by remember { derivedStateOf { val info = listState.layoutInfo; info.totalItemsCount > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 4 } }
         LaunchedEffect(nearEnd, page?.continuation, loadingMore, loading) { if (nearEnd && page?.continuation != null && !loadingMore && !loading && error == null) onLoadMore() }
-        val bannerArtist = item.kind == CatalogKind.ARTIST && isWideArtwork(page?.artwork ?: item.artwork)
-        // Over a wide artist banner the back button sits on the image itself; the bar only appears once collapsed.
-        if (!bannerArtist || heroGone) Row(verticalAlignment = Alignment.CenterVertically) {
-            StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, tint = Studio.colors.inkSecondary)
-            StudioText(if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
-                style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        StudioTopBar(
+            title = if (heroGone) (page?.title?.ifBlank { item.title } ?: item.title) else item.kind.label.removeSuffix("s"),
+            onBack = onBack,
+        )
         LazyColumn(state = listState, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "hero") {
                 val tracks = shownTracks
@@ -638,52 +635,33 @@ fun CatalogDetailContent(item: CatalogItem, page: CatalogPage?, loading: Boolean
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val widthDp = maxWidth
-                    if (item.kind == CatalogKind.ARTIST) {
-                        val art = page?.artwork ?: item.artwork
-                        if (isWideArtwork(art)) {
-                            // Wide banner, edge to edge, with a gradient into the page and a scrimmed back button.
-                            Column {
-                                Box(Modifier.fillMaxWidth().height(minOf(widthDp * 0.66f, 280.dp))) {
-                                    TrackArtwork(art, Modifier.fillMaxSize(), minPixels = 1200, shape = androidx.compose.ui.graphics.RectangleShape)
-                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        0.3f to androidx.compose.ui.graphics.Color.Transparent, 1f to Studio.colors.ground)))
-                                    StudioIconButton(KasaneIcons.ArrowBack, "Back", onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.foundation.shape.CircleShape), tint = androidx.compose.ui.graphics.Color.White)
-                                    Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                                        StudioText(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Studio.colors.inkPrimary)
-                                        if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body, color = Studio.colors.inkSecondary)
-                                    }
-                                }
-                                Column(Modifier.padding(horizontal = 20.dp).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    actions()
-                                    ExpandableDescription(page?.description)
-                                }
-                            }
+                    val artist = item.kind == CatalogKind.ARTIST
+                    val art = page?.artwork ?: item.artwork
+                    val banner = artist && isWideArtwork(art)
+                    val cover = minOf(maxOf(widthDp * 0.34f, 104.dp), if (artist) 144.dp else 168.dp)
+                    Column(
+                        Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (banner) {
+                            TrackArtwork(
+                                art,
+                                Modifier.fillMaxWidth().height(minOf(widthDp * 0.42f, 252.dp)),
+                                minPixels = 1200,
+                                shape = StudioShapes.round16,
+                            )
+                            info(true)
                         } else {
-                            // Square portrait fallback: a modest rounded image beside the name, never a giant stretched circle.
-                            Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TrackArtwork(art, Modifier.size(144.dp), shape = StudioShapes.round12, minPixels = 544)
-                                    Column(Modifier.weight(1f)) {
-                                        StudioText(title, style = Studio.type.h1, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        if (subtitle.isNotBlank()) StudioText(subtitle, style = Studio.type.body.copy(color = Studio.colors.inkSecondary))
-                                    }
-                                }
-                                Box(Modifier.widthIn(max = 520.dp)) { actions() }
-                                ExpandableDescription(page?.description)
-                            }
-                        }
-                    } else {
-                        // Albums and playlists: a modest square cover beside the facts, full-width actions below.
-                        val cover = minOf(maxOf(widthDp * 0.34f, 112.dp), 168.dp)
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 artwork(Modifier.width(cover))
                                 Box(Modifier.weight(1f)) { info(true) }
                             }
-                            Box(Modifier.widthIn(max = 520.dp)) { actions() }
-                            ExpandableDescription(page?.description)
                         }
+                        Box(Modifier.widthIn(max = 520.dp)) { actions() }
+                        ExpandableDescription(page?.description)
                     }
                 }
                 if (more) StudioSheet(onDismiss = { more = false }, containerColor = Studio.colors.raised) {

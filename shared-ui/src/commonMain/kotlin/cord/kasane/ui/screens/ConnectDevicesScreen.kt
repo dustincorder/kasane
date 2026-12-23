@@ -1,8 +1,8 @@
 package cord.kasane.ui.screens
 
-import cord.kasane.studio.components.StudioTextField
 
-import cord.kasane.studio.components.StudioSearchField
+import cord.kasane.studio.components.StudioTextField
+import cord.kasane.studio.components.StudioSwitch
 
 import cord.kasane.studio.components.StudioDialog
 import cord.kasane.studio.components.StudioDialogAction
@@ -74,7 +74,7 @@ fun ConnectDevicesContent(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
                     .clip(StudioShapes.round12)
-                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange).studioSurface(if (enabled) Studio.colors.control else Studio.colors.control, StudioShapes.round12), propagateMinConstraints = true) {
+                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange).studioSurface(Studio.colors.raised, StudioShapes.round12), propagateMinConstraints = true) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -84,15 +84,15 @@ fun ConnectDevicesContent(
                         StudioText(
                             "Use Kasane Connect",
                             style = Studio.type.title,
-                            color = if (enabled) Studio.colors.inkPrimary else Studio.colors.inkPrimary,
+                            color = Studio.colors.inkPrimary,
                         )
                         StudioText(
                             "Control and move playback on the same network · This device: ${actions.localName}",
                             style = Studio.type.small,
-                            color = if (enabled) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
+                            color = Studio.colors.inkSecondary,
                         )
                     }
-                    cord.kasane.ui.components.KasaneSwitch(checked = enabled, onCheckedChange = null)
+                    StudioSwitch(checked = enabled, onCheckedChange = null)
                 }
             }
         }
@@ -114,15 +114,13 @@ fun ConnectDevicesContent(
             item { Header("Pair manually") }
             item {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StudioText("Enter another device's IP address if multicast discovery is blocked on your network.", style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
-                    Row(
-                        Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        StudioSearchField(manual, { manual = it }, "10.0.0.5", modifier = Modifier.weight(1f))
-                        StudioButton("Pair", { actions.pair(manual.trim()); manual = "" }, kind = StudioButtonKind.Quiet, enabled = manual.isNotBlank())
-                    }
+                    StudioText("Use the device’s IP address if it does not appear automatically.", style = Studio.type.small, color = Studio.colors.inkSecondary)
+                    StudioTextField(
+                        manual, { manual = it }, "Device IP address",
+                        modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    StudioButton("Pair", { actions.pair(manual.trim()); manual = "" }, enabled = manual.isNotBlank())
                 }
             }
         }
@@ -133,6 +131,6 @@ fun ConnectDevicesContent(
 }
 
 @Composable private fun Header(text: String) = StudioText(text, style = Studio.type.label,
-    color = Studio.colors.sung, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
+    color = Studio.colors.inkSecondary, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
 @Composable private fun Hint(text: String) = StudioText(text, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
 
