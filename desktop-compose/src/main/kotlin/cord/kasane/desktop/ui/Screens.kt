@@ -1,5 +1,6 @@
 package cord.kasane.desktop.ui
 
+import androidx.compose.foundation.BorderStroke
 import cord.kasane.music.library.matchingHistory
 import cord.kasane.ui.library.LibrarySearchBar
 
