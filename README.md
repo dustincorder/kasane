@@ -99,6 +99,7 @@ frame gaps around player transitions. Frame gaps are not a GPU trace or a VPN di
 - Playback: verified Web stream resolution with a BotGuard proof-of-origin, iOS HLS fallback,
   queue with play-next/reorder/remove, shuffle, repeat, and radio continuation.
 - On Linux, open Library → Playlists to populate the expanded sidebar with up to eight shortcuts. They clear on sign-out or switching to Offline Only.
+- Queue shows the number of upcoming tracks. Select a timed lyric to seek to that line during playback.
 - First launch lets you choose offline mode, caching and a cache limit from 512 MB to 4 GB.
 - Account: Google sign-in (Android WebView, Linux system WebKitGTK) or guest mode; account
   library, likes and remote listening history when signed in.

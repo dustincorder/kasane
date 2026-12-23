@@ -450,30 +450,8 @@ fun QueueList(
     }
     var showPlayed by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StudioText("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
-            StudioText(
-                if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
-                style = Studio.type.label,
-                color = Studio.colors.inkSecondary,
-                modifier = Modifier.padding(end = if (headerTrailing != null) 4.dp else 0.dp),
-            )
-            headerTrailing?.invoke()
-        }
-        if (state.queue.isEmpty()) {
-            StudioText(
-                "Nothing is queued. Play a song and Kasane builds a radio from it.",
-                style = Studio.type.body,
-                color = Studio.colors.inkSecondary,
-                modifier = Modifier.padding(16.dp),
-            )
-            return@Column
-        }
+        cord.kasane.ui.screens.QueueHeading(state.queue.size, state.shuffle, headerTrailing)
+        if (state.queue.isEmpty()) return@Column
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "h-now") {
                 StudioText(
@@ -494,14 +472,14 @@ fun QueueList(
                             showMoodTag = true,
                             autoAdded = current.id in state.autoAddedIds,
                             transitionInfo = state.queueTransitionInfo[current.id],
-                            onPlay = {},
+                            onPlay = controls::toggle,
                         )
                     }
                 }
             }
             item(key = "h-up") {
                 StudioText(
-                    if (sections.upNext.isEmpty()) "Up next · nothing yet" else "Up next",
+                    cord.kasane.ui.screens.upNextLabel(sections.upNext.size),
                     style = Studio.type.label,
                     color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

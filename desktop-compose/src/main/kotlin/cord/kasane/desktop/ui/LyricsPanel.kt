@@ -61,12 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cord.kasane.desktop.DesktopApp
@@ -78,10 +74,8 @@ import cord.kasane.music.lyrics.LyricsContentRating
 import cord.kasane.music.lyrics.LyricsDocument
 import cord.kasane.music.lyrics.LyricsSync
 import cord.kasane.music.lyrics.durationLabel
-import cord.kasane.music.lyrics.joinedWords
 import cord.kasane.music.lyrics.syncLabel
 import cord.kasane.ui.components.KasaneEmptyState
-import cord.kasane.ui.components.WordSyncedLyricText
 import cord.kasane.ui.components.rememberSmoothLyricPositionMs
 import kotlinx.coroutines.launch
 
@@ -168,7 +162,7 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                             searchTitle = t.title; searchArtist = t.artist
                             if (!sourcesLoading) reloadSources()
                         }
-                    }, modifier = Modifier.size(width = 64.dp, height = 36.dp), kind = StudioButtonKind.Quiet)
+                    }, kind = StudioButtonKind.Quiet)
                     StudioIconButton(KasaneIcons.Close, "Close lyrics", onClose, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
                 }
                 StudioDivider()
@@ -195,9 +189,9 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     PanelState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         KasaneEmptyState(
                             icon = KasaneIcons.MusicNote,
-                            title = "No lyrics available",
-                            subtitle = "Try Sources to search another lyrics provider manually.",
-                            actionLabel = if (shown != null && !sourcesOpen) "Open Sources" else null,
+                            title = "No lyrics for this song",
+                            subtitle = "Playback is not affected.",
+                            actionLabel = if (shown != null && !sourcesOpen) "Search other sources" else null,
                             onAction = if (shown != null && !sourcesOpen) ({
                                 sourcesOpen = true
                                 searchTitle = shown.title; searchArtist = shown.artist
@@ -330,7 +324,7 @@ private fun SourceRow(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    StudioButton("Use this source", onChoose, modifier = Modifier.height(32.dp), kind = StudioButtonKind.Quiet)
+                    StudioButton("Use this source", onChoose, kind = StudioButtonKind.Quiet)
                 }
             }
         }
@@ -399,13 +393,13 @@ private fun SyncedList(
             val targetAlpha = when {
                 !document.hasTiming -> 1f
                 isActive -> 1f
-                i < active -> 0.38f
-                else -> 0.58f
+                i < active -> 0.55f
+                else -> 0.70f
             }
             when {
                 // A blank timed line is an instrumental break — one marker, not a row plus a marker.
                 line.isInstrumentalBreak -> if (document.hasTiming) BreakRow(targetAlpha) else Spacer(Modifier.height(20.dp))
-                else -> LineRow(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek)
+                else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek)
             }
         }
     }
@@ -422,74 +416,4 @@ private fun BreakRow(targetAlpha: Float) {
             .graphicsLayer { alpha = alphaState.value }
             .padding(horizontal = 10.dp, vertical = 12.dp),
     )
-}
-
-@Composable
-private fun LineRow(
-    document: LyricsDocument,
-    line: LyricLine,
-    isActive: Boolean,
-    targetAlpha: Float,
-    positionMsState: State<Long>,
-    showTranslations: Boolean,
-    onSeek: ((Long) -> Unit)?,
-) {
-    val colors = Studio.colors
-    val scaleState = animateFloatAsState(
-        targetValue = if (!document.hasTiming || isActive) 1f else 0.96f,
-        animationSpec = KasaneMotion.spatialFast(),
-        label = "lyricScale",
-    )
-    val bgAlphaState = animateFloatAsState(
-        targetValue = if (isActive && document.hasTiming) 0.24f else 0f,
-        animationSpec = KasaneMotion.effectsDefault(),
-        label = "lyricBg",
-    )
-    val pillBase = colors.control
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-                transformOrigin = TransformOrigin(0f, 0.5f)
-            }
-            .drawBehind {
-                val bg = bgAlphaState.value
-                if (bg > 0.004f) {
-                    val r = 8.dp.toPx()
-                    drawRoundRect(
-                        color = pillBase.copy(alpha = bg),
-                        cornerRadius = CornerRadius(r, r),
-                    )
-                }
-            }
-            .clip(StudioShapes.round8)
-            .clickable(enabled = onSeek != null && document.hasTiming, onClickLabel = "Seek to line") {
-                onSeek?.invoke(LyricsSync.seekPosition(line, document.offsetMs))
-            }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        val lineWeight = if (document.hasTiming) FontWeight.Bold else FontWeight.SemiBold
-        if (line.words.isNotEmpty() && isActive) {
-            WordSyncedLyricText(
-                line = line,
-                positionMsState = positionMsState,
-                offsetMs = document.offsetMs,
-                style = Studio.type.h2.copy(fontWeight = lineWeight),
-            )
-        } else {
-            StudioText(
-                text = line.text.ifBlank { joinedWords(line.words).ifBlank { "♪" } },
-                style = Studio.type.h2.copy(fontWeight = lineWeight),
-                color = if (isActive || !document.hasTiming) colors.inkPrimary else colors.inkSecondary,
-            )
-        }
-        if (showTranslations) {
-            line.romanizedText?.let { StudioText(it, style = Studio.type.small.copy(color = Studio.colors.inkSecondary)) }
-            line.translatedText?.let { StudioText(it, style = Studio.type.body.copy(color = Studio.colors.inkSecondary)) }
-        }
-    }
 }

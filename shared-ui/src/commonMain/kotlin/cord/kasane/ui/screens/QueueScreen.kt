@@ -102,21 +102,8 @@ fun QueueContent(
     BoxWithConstraints(modifier.fillMaxWidth()) {
     val compactBadges = maxWidth < 560.dp
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = if (headerTrailing != null) 8.dp else 16.dp, top = 12.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StudioText("Queue", style = Studio.type.h2, modifier = Modifier.weight(1f))
-            StudioText(
-                if (state.shuffle) "Shuffle on" else "${state.queue.size} tracks",
-                style = Studio.type.label.copy(color = Studio.colors.inkSecondary),
-            )
-            headerTrailing?.invoke()
-        }
-        if (state.queue.isEmpty()) {
-            StudioText("Nothing is queued. Play a song and Kasane builds a radio from it.", style = Studio.type.body.copy(color = Studio.colors.inkSecondary), modifier = Modifier.padding(16.dp))
-            return@Column
-        }
+        cord.kasane.ui.screens.QueueHeading(state.queue.size, state.shuffle, headerTrailing)
+        if (state.queue.isEmpty()) return@Column
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "h-now") { SectionLabel("Now playing") }
             item(key = "current") {
@@ -134,7 +121,7 @@ fun QueueContent(
                     )
                 }
             }
-            item(key = "h-up") { SectionLabel(if (upNext.isEmpty()) "Up next · nothing yet" else "Up next") }
+            item(key = "h-up") { SectionLabel(upNextLabel(upNext.size)) }
             itemsIndexed(upNext, key = { _, queueIndex -> key("q:", queueIndex) }) { position, queueIndex ->
                 val track = state.queue[queueIndex]
                 ReorderableItem(reorderState, key = key("q:", queueIndex)) { dragging ->
@@ -226,5 +213,31 @@ private fun QueueRemovalSwipe(onRemove: () -> Unit, content: @Composable () -> U
                     if (remove) onRemove()
                 }),
         ) { content() }
+    }
+}
+
+fun upNextLabel(count: Int): String = if (count == 0) "End of queue" else "Up next · $count"
+
+@Composable
+fun QueueHeading(count: Int, shuffle: Boolean, trailing: (@Composable () -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = if (trailing == null) 16.dp else 8.dp, top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StudioText("Queue", Modifier.weight(1f), style = Studio.type.h2)
+        if (count > 0) {
+            val label = if (count == 1) "1 track" else "$count tracks"
+            StudioText(if (shuffle) "$label · Shuffle on" else label,
+                style = Studio.type.label, color = Studio.colors.inkSecondary)
+        }
+        trailing?.invoke()
+    }
+    if (count == 0) {
+        cord.kasane.ui.components.KasaneEmptyState(
+            icon = KasaneIcons.QueueMusic,
+            title = "Your queue is empty",
+            subtitle = "Play a song or add it to the queue from its menu.",
+            compact = true,
+        )
     }
 }

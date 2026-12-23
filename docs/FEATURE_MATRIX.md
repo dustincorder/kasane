@@ -171,6 +171,7 @@ Both clients use Studio directly. Screen layout and device verification advance 
 | Track details (BPM, key) | Track menu sheet | planned | Track menu, I shortcut and Now Playing Details pane | Visual verification pending |
 | Tablet and landscape layouts | Navigation rail and side-by-side landscape player | — | — | Tablet Settings opens side by side with its topic list. The persistent tablet player panel remains planned. |
 | Android TV client (D-pad, focus, TV shell in `:app`) | — | planned | — | PLANNED, new platform |
+| Queue heading and timed lyric lines | IMPLEMENTED shared count, seek, translations and RTL emphasis | — | IMPLEMENTED same controls, current row toggles playback | QueueLyricsTest |
 | Desktop playlist shortcuts | Library tab | — | IMPLEMENTED expanded sidebar reuses the loaded Playlists page, up to eight shortcuts including Liked songs. Hidden offline and for guests. | Signed-in verification pending |
 | Desktop collapsible sidebar and Now Playing panel, remembered between launches, `Ctrl+B` / `Ctrl+Shift+B` / `Ctrl+J`, tooltips | — | — | IMPLEMENTED: toolbar toggles, three-state menu (right-click), animated width, compact tooltips, drawer on narrow windows, preference persisted; UNIT-TESTED (adaptation, toggles, persistence, toolbar and sidebar semantics); frames verified in the `--render` harness at 1366×768 and 1000×700. NOT verified in a live window or with the real key chords | IN PROGRESS |
 | Right-to-left layout and localized strings audit | planned | planned | planned | PLANNED |
