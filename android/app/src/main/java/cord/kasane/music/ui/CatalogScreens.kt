@@ -223,7 +223,12 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                 if (category == null) studioSearchOverview(
                     distinct, featuredArtist, { category = it }, openResult, row,
                     query = query,
-                    featuredArtwork = { TrackArtwork(it.artwork, Modifier.size(104.dp), androidx.compose.foundation.shape.CircleShape) },
+                    featuredArtwork = { artist ->
+                        // Leave room for Play and Radio on a 360 dp phone. Large text still wraps.
+                        val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+                        val diameter = (width / 4).coerceIn(72.dp, 104.dp)
+                        TrackArtwork(artist.artwork, Modifier.size(diameter), androidx.compose.foundation.shape.CircleShape)
+                    },
                     albumShelf = { albums -> CatalogShelfRow(CatalogShelf("", albums), openResult) },
                     onArtistPlay = collectionActions?.play,
                     onArtistRadio = collectionActions?.startRadio,
