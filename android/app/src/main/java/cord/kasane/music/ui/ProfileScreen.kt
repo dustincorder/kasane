@@ -122,7 +122,7 @@ fun ProfileScreen(
                 Spacer(Modifier.height(8.dp))
             }
             StudioGroup(pad = 16.dp) {
-                StudioRow("Saved music", leading = KasaneIcons.DownloadDone, onClick = onOpenDownloads) {
+                StudioRow("Downloaded music", leading = KasaneIcons.DownloadDone, onClick = onOpenDownloads) {
                     StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
                 }
                 StudioRow("History", leading = KasaneIcons.History, onClick = onOpenHistory) {
