@@ -149,7 +149,7 @@ object KasaneIcons {
     val GraphicEq by lazy { stroke("GraphicEq", "M4 10v4", "M8 6v12", "M12 3v18", "M16 8v8", "M20 10v4") }
     val Tune by lazy { stroke("Tune", "M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M2 14h4", "M10 8h4", "M18 16h4") }
     val Radio by lazy { stroke("Radio", "M12 12a1 1 0 1 0 0 .01", "M16.24 7.76a6 6 0 0 1 0 8.49", "M7.76 16.24a6 6 0 0 1 0-8.49", "M19.07 4.93a10 10 0 0 1 0 14.14", "M4.93 19.07a10 10 0 0 1 0-14.14") }
-    val Lyrics by lazy { stroke("Lyrics", "M4 6h16", "M4 12h12", "M4 18h8", "M17 18a2 2 0 1 0 0-4a2 2 0 0 0 0 4z", "M19 16v-6") }
+    val Lyrics by lazy { stroke("Lyrics", "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3", "M8 22h8") }
 
     // Queue, Playlists & Downloads
     val PlaylistAdd by lazy { stroke("PlaylistAdd", "M11 6H3", "M11 12H3", "M11 18H3", "M18 10v8", "M14 14h8") }

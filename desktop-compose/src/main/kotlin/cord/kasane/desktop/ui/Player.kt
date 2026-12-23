@@ -325,12 +325,10 @@ fun PlayerBar(
                         if (showAutomixChip || showWorkAndDeviceChips) Row(
                             Modifier.fillMaxWidth().heightIn(max = 32.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                         ) {
-                            if (showAutomixChip) automixChip()
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                             if (showWorkAndDeviceChips) workChip()
-                            }
+                            if (showAutomixChip) automixChip()
                             if (deviceLabel != null && barWidth >= 1480.dp) {
                                 Box(Modifier.padding(end = 4.dp).studioSurface(Studio.colors.control, StudioShapes.round8), propagateMinConstraints = true) {
                                     StudioText(
@@ -348,16 +346,25 @@ fun PlayerBar(
                             horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (lyricsOpen) {
-                                StudioIconButton(KasaneIcons.Lyrics, "Close lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), glyph = 19.dp, tint = Studio.colors.inkSecondary, enabled = track != null)
-                            } else {
-                                StudioIconButton(KasaneIcons.Lyrics, "Show lyrics", onToggleLyrics, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary, enabled = track != null)
-                            }
-                            if (queueOpen) {
-                                StudioIconButton(KasaneIcons.QueueMusic, "Close queue", onToggleQueue, modifier = Modifier.size(34.dp), glyph = 19.dp, tint = Studio.colors.inkSecondary)
-                            } else {
-                                StudioIconButton(KasaneIcons.QueueMusic, "Open queue", onToggleQueue, modifier = Modifier.size(34.dp), tint = Studio.colors.inkSecondary)
-                            }
+                            StudioIconButton(
+                                KasaneIcons.Lyrics,
+                                if (lyricsOpen) "Close lyrics" else "Show lyrics",
+                                onToggleLyrics,
+                                modifier = Modifier.size(34.dp),
+                                toggled = lyricsOpen,
+                                glyph = if (lyricsOpen) 19.dp else 24.dp,
+                                tint = if (lyricsOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
+                                enabled = track != null,
+                            )
+                            StudioIconButton(
+                                KasaneIcons.QueueMusic,
+                                if (queueOpen) "Close queue" else "Open queue",
+                                onToggleQueue,
+                                modifier = Modifier.size(34.dp),
+                                toggled = queueOpen,
+                                glyph = if (queueOpen) 19.dp else 24.dp,
+                                tint = if (queueOpen) Studio.colors.inkPrimary else Studio.colors.inkSecondary,
+                            )
                             deviceButton()
                             if (showVolume) {
                                 var volumeDrag by remember { mutableStateOf<Float?>(null) }
