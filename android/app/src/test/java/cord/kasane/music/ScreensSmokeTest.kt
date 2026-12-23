@@ -116,6 +116,10 @@ class ScreensSmokeTest {
         compose.waitForIdle()
         compose.onNodeWithText("Set up Kasane").assertExists()
         compose.onNodeWithText("Cache songs you play").assertExists()
+        compose.runOnIdle { settings.setCacheEnabled(true) }
+        compose.onNodeWithText("Cache limit").assertExists()
+        compose.onNodeWithText("512 MB").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(512, settings.cacheLimitMb.value) }
         compose.onNodeWithText("Start listening").performClick()
         compose.waitForIdle()
         org.junit.Assert.assertTrue(guest)

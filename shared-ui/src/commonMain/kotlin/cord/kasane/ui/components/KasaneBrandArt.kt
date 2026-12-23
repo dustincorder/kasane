@@ -296,7 +296,7 @@ fun KasaneOnboardingScaffold(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (step == 0) {
-                        Column(Modifier.widthIn(max = 440.dp)) {
+                        Column(Modifier.widthIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                             KasaneSpiralMark(Modifier.size(60.dp))
                             Spacer(Modifier.height(22.dp))
                             StudioText(
@@ -323,7 +323,7 @@ fun KasaneOnboardingScaffold(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (onBackToWelcome != null) {
-                StudioIconButton(KasaneIcons.ArrowBack, "Back", onBackToWelcome)
+                                    StudioIconButton(KasaneIcons.ArrowBack, "Back", onBackToWelcome)
                                     Spacer(Modifier.width(6.dp))
                                 }
                                 StudioText(
@@ -484,5 +484,27 @@ fun KasaneOnboardingToggle(
     showDivider: Boolean = false,
     onChange: (Boolean) -> Unit,
 ) {
+    if (showDivider) StudioDivider()
     KasaneSettingsSwitch(title, subtitle, checked, onChange = onChange)
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun OnboardingCacheLimit(selectedMb: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        StudioText("Cache limit", style = Studio.type.label, color = Studio.colors.inkSecondary)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (mb in listOf(512, 1024, 2048, 4096)) {
+                StudioChip(
+                    text = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB",
+                    selected = selectedMb == mb,
+                    onClick = { onSelect(mb) },
+                    height = 48.dp,
+                )
+            }
+        }
+    }
 }

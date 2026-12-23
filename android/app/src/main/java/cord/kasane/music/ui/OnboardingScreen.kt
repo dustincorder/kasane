@@ -9,10 +9,7 @@ import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.theme.Studio
 
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +21,7 @@ import cord.kasane.music.auth.AccountState
 import cord.kasane.music.settings.AppSettings
 import cord.kasane.music.ui.theme.*
 import cord.kasane.ui.components.KasaneBrandSplash
-import cord.kasane.ui.components.KasaneChoiceChip
+import cord.kasane.ui.components.OnboardingCacheLimit
 import cord.kasane.ui.components.KasaneOnboardingScaffold
 import cord.kasane.ui.components.KasaneOnboardingToggle
 import cord.kasane.ui.theme.*
@@ -42,7 +39,8 @@ fun OnboardingScreen(
     onSignIn: () -> Unit,
     onDone: () -> Unit,
 ) {
-    var step by remember { mutableIntStateOf(0) }
+    var step by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    androidx.activity.compose.BackHandler(enabled = step == 1) { step = 0 }
     val cacheOn by settings.cacheEnabled.collectAsState()
     val cacheLimit by settings.cacheLimitMb.collectAsState()
     val wifiOnly by settings.wifiOnlyDownloads.collectAsState()
@@ -85,22 +83,7 @@ fun OnboardingScreen(
                 onChange = settings::setCacheEnabled,
             )
             if (cacheOn) {
-                val limits = listOf(512, 1024, 2048, 4096)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    limits.forEach { mb ->
-                        KasaneChoiceChip(
-                            label = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB",
-                            selected = cacheLimit == mb,
-                            onClick = { settings.setCacheLimitMb(mb) },
-                        )
-                    }
-                }
+                OnboardingCacheLimit(cacheLimit, settings::setCacheLimitMb)
             }
             KasaneOnboardingToggle(
                 title = "Download over Wi-Fi only",

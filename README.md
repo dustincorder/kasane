@@ -98,6 +98,7 @@ frame gaps around player transitions. Frame gaps are not a GPU trace or a VPN di
 - YouTube Music catalog: Home shelves, five-type search, artist/album/playlist pages.
 - Playback: verified Web stream resolution with a BotGuard proof-of-origin, iOS HLS fallback,
   queue with play-next/reorder/remove, shuffle, repeat, and radio continuation.
+- First launch lets you choose offline mode, caching and a cache limit from 512 MB to 4 GB.
 - Account: Google sign-in (Android WebView, Linux system WebKitGTK) or guest mode; account
   library, likes and remote listening history when signed in.
 - Linux media controls support precise seeking through MPRIS. The player ignores stale

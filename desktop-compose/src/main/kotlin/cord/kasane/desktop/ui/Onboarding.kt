@@ -9,18 +9,13 @@ import cord.kasane.studio.components.StudioText
 
 import cord.kasane.studio.theme.Studio
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,7 +30,7 @@ import cord.kasane.desktop.BuildInfo
 import cord.kasane.desktop.DesktopApp
 import cord.kasane.music.auth.AccountState
 import cord.kasane.ui.components.KasaneBrandSplash
-import cord.kasane.ui.components.KasaneChoiceChip
+import cord.kasane.ui.components.OnboardingCacheLimit
 import cord.kasane.ui.components.KasaneOnboardingScaffold
 import cord.kasane.ui.components.KasaneOnboardingToggle
 
@@ -83,20 +78,8 @@ fun OnboardingScreen(app: DesktopApp, onDone: () -> Unit) {
             ) { app.settings.update { p -> p.copy(cacheEnabled = it) } }
 
             if (prefs.cacheEnabled) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(512, 1024, 2048, 4096).forEach { mb ->
-                        KasaneChoiceChip(
-                            label = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB",
-                            selected = prefs.cacheLimitMb == mb,
-                            onClick = { app.settings.update { p -> p.copy(cacheLimitMb = mb) } },
-                        )
-                    }
+                OnboardingCacheLimit(prefs.cacheLimitMb) { mb ->
+                    app.settings.update { it.copy(cacheLimitMb = mb) }
                 }
             }
 
