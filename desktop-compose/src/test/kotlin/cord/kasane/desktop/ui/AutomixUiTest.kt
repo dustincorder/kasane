@@ -3,6 +3,9 @@ package cord.kasane.desktop.ui
 import cord.kasane.studio.components.studioSurface
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.click
 
 import androidx.compose.foundation.layout.Box
 
@@ -13,10 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerButton
-import androidx.compose.ui.input.pointer.PointerButtons
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import cord.kasane.desktop.DesktopSettings
 import cord.kasane.music.automix.AutomixSettings
@@ -81,36 +80,6 @@ class AutomixUiTest {
 
         val reloaded = DesktopSettings(file)
         assertEquals(expected, DesktopSettings.automixSettingsOf(reloaded.prefs.value))
-    }
-
-    @OptIn(ExperimentalComposeUiApi::class)
-    @Test
-    fun masterSwitchRemembersSelectedModeAcrossOffAndOnToggle() {
-        val loader = DesktopArtworkLoader(OkHttpClient())
-        var cfg by mutableStateOf(AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 7.0))
-        val scene = ImageComposeScene(720, 760, Density(1f)) {
-            KasaneTheme(ThemeMode.DARK, NightlyBlueSeed, loader, dynamicAccents = false) {
-                AutomixSection(settings = cfg, onChange = { cfg = it })
-            }
-        }
-        var t = 0L
-        fun step() { repeat(6) { scene.render(t); t += 16_000_000L } }
-        fun click(x: Float, y: Float) {
-            scene.sendPointerEvent(PointerEventType.Press, position = Offset(x, y), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
-            scene.sendPointerEvent(PointerEventType.Release, position = Offset(x, y), buttons = PointerButtons(), button = PointerButton.Primary)
-            step()
-        }
-
-        step()
-        // Click top "Seamless transitions" row (~ x=300, y=30) -> turns OFF
-        click(300f, 30f)
-        assertEquals(MixMode.OFF, cfg.mode)
-
-        // Click top "Seamless transitions" row again -> restores SMART_MIX (not default AUTOMIX)!
-        click(300f, 30f)
-        assertEquals(MixMode.SMART_MIX, cfg.mode)
-        assertEquals(7.0, cfg.crossfadeSec)
-        scene.close()
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -202,5 +171,31 @@ class AutomixUiTest {
             File(shotDir, "05-desktop-settings-vibe-nightdrive.png").writeBytes(it)
         }
         settingsScene.close()
+    }
+}
+
+class AutomixMasterSwitchTest {
+    @get:org.junit.Rule val rule = androidx.compose.ui.test.junit4.createComposeRule()
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun masterSwitchRemembersSelectedModeAcrossOffAndOnToggle() {
+        val loader = DesktopArtworkLoader(OkHttpClient())
+        var cfg by mutableStateOf(AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 7.0))
+        rule.setContent {
+            KasaneTheme(ThemeMode.DARK, NightlyBlueSeed, loader, dynamicAccents = false) {
+                AutomixSection(settings = cfg, onChange = { cfg = it })
+            }
+        }
+        // Keep pointer dispatch, animation frames and disposal on the test clock.
+        fun clickMaster() {
+            rule.onNodeWithText("Seamless transitions").performMouseInput { click() }
+            rule.waitForIdle()
+        }
+        clickMaster()
+        assertEquals(MixMode.OFF, cfg.mode)
+        clickMaster()
+        assertEquals(MixMode.SMART_MIX, cfg.mode)
+        assertEquals(7.0, cfg.crossfadeSec)
     }
 }
