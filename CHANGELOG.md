@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Library categories use scrollable chips on both clients. Background refresh no longer covers the Home header.
+
 - Signed-in and guest library controls keep their full button height. Timed words follow the text direction, and changing tracks cancels previous Android lyric lookups.
 - Desktop Now Playing now uses three columns on wide screens. Offline lyrics explain when no copy has been saved.
 - Queue keeps the track count visible during shuffle. Desktop can pause or resume from the current queue row. Both clients share timed lyric emphasis and right-to-left scaling.

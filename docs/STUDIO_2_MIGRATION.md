@@ -1,10 +1,16 @@
 # Kasane Studio 2.0 — migration plan
 
-**Status (2026-12-22).** Android and Desktop use Kasane Studio components on Compose Foundation. Material 3 and
+**Status (2026-12-23).** Android and Desktop use Kasane Studio components on Compose Foundation. Material 3 and
 the transitional Studio compatibility package have been removed. The repository test rejects both sets of imports.
 Home, Android Now Playing, desktop panels, Library controls and Settings topic navigation already use Studio. Android
 Search now places its input in a bottom dock in both online and Offline Only modes. The Desktop search page uses the
-same Studio input component.
+same Studio input component. Library uses scrollable category chips on both platforms. A background refresh
+uses a thin progress bar so that the Home header stays readable.
+
+At 1180 × 640 dp and above the Desktop stage can show artwork and transport, timed lyrics, and the queue
+together. Verify the layout by resizing with each pane open, seeking with a timed line, and closing the queue.
+The current track must keep playing across a resize. Both clients use the same timed line and queue heading.
+For bidirectional lyrics check word highlights against the direction of the text run, independent of the UI locale.
 
 Search All groups results and highlights the query in the featured artist’s name when it matches. Track details read existing analysis
 from the local store. The migration stages below describe the remaining layout and validation work, including

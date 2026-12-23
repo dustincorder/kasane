@@ -85,9 +85,11 @@ fun StudioPullToRefresh(refreshing: Boolean, onRefresh: () -> Unit, modifier: Mo
     val c = Studio.colors
     Box(modifier.nestedScroll(connection)) {
         content()
-        val visible = refreshing || shown > 4f
-        if (visible) {
-            val y = if (refreshing) maxOf(shown, 44f) else shown
+        // A cache refresh can start without a gesture. Leave the header actions unobstructed.
+        if (refreshing && shown <= 4f) {
+            StudioProgressBar(null, Modifier.align(Alignment.TopCenter).fillMaxWidth().height(2.dp))
+        } else if (shown > 4f) {
+            val y = shown
             Box(
                 Modifier.align(Alignment.TopCenter).offset { androidx.compose.ui.unit.IntOffset(0, ((y - 36f) * density).roundToInt()) }
                     .size(36.dp).background(c.raised, CircleShape).border(1.dp, c.lineStrong, CircleShape)

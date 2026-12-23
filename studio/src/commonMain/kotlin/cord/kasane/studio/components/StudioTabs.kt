@@ -34,7 +34,20 @@ fun StudioTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     edgePadding: Dp = 16.dp,
+    chips: Boolean = false,
 ) {
+    if (chips) {
+        Row(
+            modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
+                .padding(horizontal = edgePadding, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            labels.forEachIndexed { index, label ->
+                StudioChip(label, index == selectedIndex, { onSelect(index) })
+            }
+        }
+        return
+    }
     val colors = Studio.colors
     Box(modifier.fillMaxWidth()) {
         StudioDivider(Modifier.align(Alignment.BottomStart))

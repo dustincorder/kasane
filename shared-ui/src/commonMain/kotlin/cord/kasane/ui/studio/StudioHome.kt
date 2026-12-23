@@ -114,6 +114,7 @@ fun StudioHomeScreen(
     val c = Studio.colors
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp
+        val showMark = !wide && maxWidth >= 360.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
         val pad = if (wide) 24.dp else 20.dp
         val listState = rememberLazyListState()
         var offlineFilter by rememberSaveable { mutableStateOf("") }
@@ -123,6 +124,9 @@ fun StudioHomeScreen(
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = bottomPadding)) {
                 item(key = "header") {
                     Row(Modifier.fillMaxWidth().padding(start = pad, end = pad - 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (showMark) {
+                            cord.kasane.ui.components.KasaneSpiralMark(Modifier.size(20.dp))
+                        }
                         BasicText(if (wide) greeting else "Kasane", Modifier.weight(1f), style = (if (wide) Studio.type.hero else Studio.type.h1).copy(color = c.inkPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         headerTrailing()
                         if (wide && !offlineOnly) StudioIconButton(KasaneIcons.Refresh, "Refresh recommendations", actions.refresh, tint = c.inkSecondary)

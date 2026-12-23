@@ -705,7 +705,7 @@ fun LibraryScreen(
 
     Column(Modifier.fillMaxSize()) {
         SectionTitle("Library")
-        StudioTabs(labels.values.toList(), tabs.indexOf(selected), { onTab(tabs[it]) }, edgePadding = 24.dp)
+        StudioTabs(labels.values.toList(), tabs.indexOf(selected), { onTab(tabs[it]) }, edgePadding = 24.dp, chips = true)
         when (selected) {
             LibraryTab.All -> LibraryOverview(usage.savedCount, localCount.size, signedIn, onTab)
             LibraryTab.LocalFiles -> LocalFilesTab(app, actions, current.current?.id)

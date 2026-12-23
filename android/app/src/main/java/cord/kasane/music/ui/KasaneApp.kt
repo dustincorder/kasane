@@ -1146,7 +1146,7 @@ fun LibraryScreen(
         val selected = if (filter in tabs) filter else LibraryTab.All
         val order = tabs.keys.toList()
         val openTab: (LibraryTab) -> Unit = { if (it == LibraryTab.Saved) onOpenDownloads() else onFilter(it) }
-        StudioTabs(tabs.values.toList(), order.indexOf(selected), { openTab(order[it]) })
+        StudioTabs(tabs.values.toList(), order.indexOf(selected), { openTab(order[it]) }, chips = true)
         when (selected) {
             LibraryTab.History -> Box(Modifier.weight(1f)) { historyContent() }
             LibraryTab.LocalFiles -> Box(Modifier.weight(1f)) { localContent() }

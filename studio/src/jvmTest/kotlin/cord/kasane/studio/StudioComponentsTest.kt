@@ -142,6 +142,14 @@ class StudioComponentsTest {
         rule.onNodeWithText("Overview").assertIsNotSelected()
     }
 
+    @Test fun libraryChipsExposeSelectionAfterNavigation() {
+        var selected by mutableIntStateOf(0)
+        themed { StudioTabs(listOf("Overview", "History"), selected, { selected = it }, chips = true) }
+        rule.onNodeWithText("History").assertIsNotSelected().performClick()
+        rule.onNodeWithText("History").assertIsSelected()
+        rule.onNodeWithText("Overview").assertIsNotSelected()
+    }
+
     @Test fun sliderExposesRangeAndAcceptsSetProgress() {
         var f by mutableFloatStateOf(0.25f)
         themed { StudioSlider(f, { f = it }, label = "Seek", modifier = Modifier.width(200.dp)) }
