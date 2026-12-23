@@ -19,7 +19,7 @@ import cord.kasane.studio.theme.StudioTheme
 import cord.kasane.studio.theme.StudioThemeMode
 import cord.kasane.ui.screens.QueueHeading
 import cord.kasane.ui.screens.StudioLyricLine
-import cord.kasane.ui.screens.upNextLabel
+import cord.kasane.ui.screens.UpNextHeading
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -30,12 +30,17 @@ class QueueLyricsTest {
     @Test fun shuffledQueueKeepsCount() {
         rule.setContent {
             StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
-                QueueHeading(1, true, null)
+                Column {
+                    QueueHeading(1, true, null)
+                    UpNextHeading(3)
+                    UpNextHeading(0)
+                }
             }
         }
         rule.onNodeWithText("1 track · Shuffle on").assertExists()
-        assertEquals("End of queue", upNextLabel(0))
-        assertEquals("Up next · 3", upNextLabel(3))
+        rule.onNodeWithText("Up next").assertExists()
+        rule.onNodeWithText("3").assertExists()
+        rule.onNodeWithText("End of queue").assertExists()
     }
 
     @Test fun wrappedRtlLineSeeksWithOffsetAndShowsTranslation() {
@@ -47,7 +52,7 @@ class QueueLyricsTest {
             StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Column(Modifier.width(250.dp)) {
-                        StudioLyricLine(doc, line, true, 1f, position, true) { sought = it }
+                        StudioLyricLine(doc, line, true, 1f, position, true, onSeek = { sought = it })
                     }
                 }
             }

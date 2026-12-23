@@ -478,12 +478,7 @@ fun QueueList(
                 }
             }
             item(key = "h-up") {
-                StudioText(
-                    cord.kasane.ui.screens.upNextLabel(sections.upNext.size),
-                    style = Studio.type.label,
-                    color = Studio.colors.inkSecondary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                cord.kasane.ui.screens.UpNextHeading(sections.upNext.size)
             }
             itemsIndexed(sections.upNext, key = { pos, qi -> "q:${state.queue[qi].id}#$pos" }) { position, queueIndex ->
                 val track = state.queue[queueIndex]
@@ -567,6 +562,7 @@ fun NowPlaying(
     onToggleLyrics: () -> Unit = {},
     lyricsContent: (@Composable () -> Unit)? = null,
     detailsContent: (@Composable () -> Unit)? = null,
+    stageLyrics: (@Composable (onClose: () -> Unit) -> Unit)? = null,
     workChip: @Composable () -> Unit = {},
     automixChip: @Composable () -> Unit = {},
     sessionMood: SessionMood? = null,
@@ -616,6 +612,17 @@ fun NowPlaying(
             }.studioSurface(colors.ground), propagateMinConstraints = true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val npWidth = maxWidth
+            val wide = npWidth >= 1180.dp && maxHeight >= 640.dp && stageLyrics != null
+            var hideLyrics by remember { mutableStateOf(false) }
+            var hideQueue by remember { mutableStateOf(false) }
+            val centerLyrics = wide && !hideLyrics && activePane != 1
+            val defaultQueue = wide && !hideQueue && activePane == null
+            val showQueue = defaultQueue || activePane == 0
+            val toggleQueue = {
+                if (wide) hideQueue = showQueue
+                detailsOpen = false
+                if (!defaultQueue && (!queueOpen || activePane != 2)) onToggleQueue()
+            }
             val compactTopBar = npWidth < 860.dp
             val overlayPane = npWidth < 840.dp
             val shortWindow = maxHeight < 420.dp
@@ -684,19 +691,26 @@ fun NowPlaying(
                             }
                             if (lyricsContent != null) {
                                 NowPlayingPaneToggle(
-                                    active = activePane == 1,
+                                    active = centerLyrics || activePane == 1,
                                     icon = KasaneIcons.Lyrics,
                                     label = if (compactTopBar) null else "Lyrics",
-                                    contentDescription = if (activePane == 1) "Hide lyrics" else "Show lyrics",
-                                    onClick = { detailsOpen = false; if (!lyricsOpen) onToggleLyrics() else if (activePane != 2) onToggleLyrics() },
+                                    contentDescription = if (centerLyrics || activePane == 1) "Hide lyrics" else "Show lyrics",
+                                    onClick = {
+                                        if (wide && !lyricsOpen) hideLyrics = !hideLyrics
+                                        else {
+                                            if (wide) hideLyrics = true
+                                            detailsOpen = false
+                                            if (!lyricsOpen || activePane != 2) onToggleLyrics()
+                                        }
+                                    },
                                 )
                             }
                             NowPlayingPaneToggle(
-                                active = activePane == 0,
+                                active = showQueue,
                                 icon = KasaneIcons.QueueMusic,
                                 label = if (compactTopBar) null else "Queue · ${state.queue.size}",
-                                contentDescription = if (activePane == 0) "Hide queue" else "Show queue",
-                                onClick = { detailsOpen = false; if (!queueOpen) onToggleQueue() else if (activePane != 2) onToggleQueue() },
+                                contentDescription = if (showQueue) "Hide queue" else "Show queue",
+                                onClick = toggleQueue,
                             )
                             if (detailsContent != null) NowPlayingPaneToggle(
                                 active = activePane == 2,
@@ -716,7 +730,7 @@ fun NowPlaying(
 
                 val paneContent: @Composable () -> Unit = {
                     AnimatedContent(
-                        targetState = lastPane,
+                        targetState = if (defaultQueue) 0 else lastPane,
                         transitionSpec = {
                             fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()) togetherWith fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault())
                         },
@@ -731,7 +745,7 @@ fun NowPlaying(
                                 state = state,
                                 controls = controls,
                                 actions = actions,
-                                onClose = onToggleQueue,
+                                onClose = toggleQueue,
                             )
                         }
                     }
@@ -741,7 +755,7 @@ fun NowPlaying(
                     Row(Modifier.fillMaxSize()) {
                         BoxWithConstraints(
                             modifier = Modifier
-                                .weight(1f)
+                                .then(if (centerLyrics) Modifier.width((npWidth * 0.32f).coerceAtMost(480.dp)) else Modifier.weight(1f))
                                 .fillMaxHeight()
                                 .draggable(dragDismissState, Orientation.Vertical, onDragStopped = onDragStopped),
                             contentAlignment = Alignment.Center,
@@ -749,7 +763,7 @@ fun NowPlaying(
                             val stageW = maxWidth.coerceAtLeast(1.dp)
                             val stageH = maxHeight.coerceAtLeast(1.dp)
                             // Wide-short tiles (e.g. 1280x340) MUST use side-by-side so controls stay beside the cover
-                            val sideBySide = stageW >= 540.dp
+                            val sideBySide = !centerLyrics && stageW >= 540.dp
                             val compactVert = stageH < 420.dp || (!sideBySide && stageH < 620.dp)
 
                             if (sideBySide) {
@@ -787,7 +801,7 @@ fun NowPlaying(
                                 val artSize = minOf(
                                     (stageH - if (compactVert) 260.dp else 340.dp).coerceAtLeast(80.dp),
                                     (stageW - 24.dp).coerceAtLeast(80.dp),
-                                ).coerceAtMost(300.dp)
+                                ).coerceAtMost(if (centerLyrics) 440.dp else 300.dp)
                                 val deckWidth = (stageW - 8.dp).coerceAtLeast(140.dp).coerceAtMost(440.dp)
 
                                 Column(
@@ -818,9 +832,14 @@ fun NowPlaying(
                             }
                         }
 
+                        if (centerLyrics && stageLyrics != null) {
+                            Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp)) {
+                                stageLyrics { hideLyrics = true }
+                            }
+                        }
                         // Inline side-by-side Queue/Lyrics ONLY on ≥840 dp windows
                         AnimatedVisibility(
-                            visible = activePane != null && !overlayPane,
+                            visible = (activePane != null || defaultQueue) && !overlayPane,
                             enter = expandHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), expandFrom = Alignment.Start) + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                             exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                         ) {

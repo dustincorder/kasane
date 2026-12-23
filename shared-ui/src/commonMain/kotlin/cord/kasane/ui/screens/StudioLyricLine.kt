@@ -32,6 +32,7 @@ fun StudioLyricLine(
     positionMsState: State<Long>,
     showTranslations: Boolean,
     onSeek: ((Long) -> Unit)?,
+    stage: Boolean = false,
 ) {
     val colors = Studio.colors
     val scaleState = animateFloatAsState(
@@ -58,18 +59,19 @@ fun StudioLyricLine(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        val type = if (stage) Studio.type.h1 else Studio.type.h2
         val lineWeight = if (document.hasTiming) FontWeight.Bold else FontWeight.SemiBold
         if (line.words.isNotEmpty() && isActive) {
             WordSyncedLyricText(
                 line = line,
                 positionMsState = positionMsState,
                 offsetMs = document.offsetMs,
-                style = Studio.type.h2.copy(fontWeight = lineWeight),
+                style = type.copy(fontWeight = lineWeight),
             )
         } else {
             StudioText(
                 text = line.text.ifBlank { joinedWords(line.words).ifBlank { "♪" } },
-                style = Studio.type.h2.copy(fontWeight = lineWeight),
+                style = type.copy(fontWeight = lineWeight),
                 color = if (isActive && document.hasTiming) colors.sung else colors.inkPrimary,
             )
         }

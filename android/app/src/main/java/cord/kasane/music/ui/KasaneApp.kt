@@ -995,6 +995,7 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         lyricsTrack?.takeIf { showLyrics }?.let { t ->
             cord.kasane.music.ui.components.LyricsSheet(t, lyricsState,
+                offlineOnly = offlineOnly,
                 positionMs = displayedState.currentPositionMs,
                 isPlaying = displayedState.isPlaying,
                 introOffsetMs = app.introSilenceMs.collectAsState().value,

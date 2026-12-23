@@ -82,6 +82,7 @@ fun LyricsSheet(
     /** Leading-silence of the playing file — folded into the sync offset (music-video intros). */
     introOffsetMs: Long = 0,
     isPlaying: Boolean = true,
+    offlineOnly: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var sourcesOpen by remember(track.id) { mutableStateOf(false) }
@@ -173,8 +174,8 @@ fun LyricsSheet(
                 state is LyricsState.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     KasaneEmptyState(
                         icon = KasaneIcons.MusicNote,
-                        title = "Lyrics could not be loaded",
-                        subtitle = "Check your connection and reopen this panel to retry.",
+                        title = if (offlineOnly) "No lyrics saved for this song" else "Lyrics could not be loaded",
+                        subtitle = if (offlineOnly) "Turn off Offline Only to search for lyrics." else "Check your connection and reopen this panel to retry.",
                         compact = true,
                     )
                 }

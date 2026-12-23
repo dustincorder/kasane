@@ -94,7 +94,7 @@ private sealed interface PanelState {
  * Sources view with a manual search and text previews.
  */
 @Composable
-fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, track: Track? = null, onClose: () -> Unit) {
+fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, track: Track? = null, stage: Boolean = false, onClose: () -> Unit) {
     // An explicit track (opened from a track menu) shows its lyrics; sync/seek stay bound to the playing one.
     val shown = track ?: state.current
     val synced = shown != null && shown.id == state.current?.id
@@ -203,15 +203,15 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     is PanelState.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         KasaneEmptyState(
                             icon = KasaneIcons.MusicNote,
-                            title = "Couldn't reach lyrics providers",
-                            subtitle = "Check your connection and try again.",
-                            actionLabel = "Retry",
+                            title = if (app.offline.offlineOnly) "No lyrics saved for this song" else "Lyrics unavailable",
+                            subtitle = if (app.offline.offlineOnly) "Turn off Offline Only to search for lyrics." else "Check your connection and try again.",
+                            actionLabel = if (app.offline.offlineOnly) null else "Retry",
                             onAction = { refreshTick++ },
                             compact = true,
                         )
                     }
                     is PanelState.Ready -> SyncedList(
-                        s.document, positionMs,
+                        s.document, positionMs, stage,
                         isPlaying = synced && state.isPlaying && !state.isLoading,
                         showTranslations = s.document.showTranslations || showTranslations,
                         onSeek = if (synced) ({ targetMs -> controls.seek(targetMs / 1000.0) }) else null)
@@ -344,6 +344,7 @@ private fun RatingBadge(label: String) {
 private fun SyncedList(
     document: LyricsDocument,
     positionMs: Long,
+    stage: Boolean,
     isPlaying: Boolean,
     showTranslations: Boolean,
     onSeek: ((Long) -> Unit)?,
@@ -367,7 +368,7 @@ private fun SyncedList(
         if (active < 0) return@LaunchedEffect
         val layoutInfo = listState.layoutInfo
         val viewportH = layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset
-        val targetOffset = if (viewportH > 0) (viewportH * 0.24f).toInt() else 160
+        val targetOffset = if (viewportH > 0) (viewportH * (if (stage) 0.40f else 0.24f)).toInt() else 160
         val visible = layoutInfo.visibleItemsInfo.firstOrNull { it.index == active }
         if (visible != null) {
             val delta = (visible.offset - targetOffset).toFloat()
@@ -385,8 +386,8 @@ private fun SyncedList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 140.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = if (stage) 20.dp else 140.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, if (stage) Alignment.CenterVertically else Alignment.Top),
     ) {
         itemsIndexed(document.lines, key = { i, line -> "$i|${line.startMs}" }) { i, line ->
             val isActive = i == active
@@ -399,7 +400,7 @@ private fun SyncedList(
             when {
                 // A blank timed line is an instrumental break — one marker, not a row plus a marker.
                 line.isInstrumentalBreak -> if (document.hasTiming) BreakRow(targetAlpha) else Spacer(Modifier.height(20.dp))
-                else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek)
+                else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek, stage)
             }
         }
     }

@@ -121,7 +121,7 @@ fun QueueContent(
                     )
                 }
             }
-            item(key = "h-up") { SectionLabel(upNextLabel(upNext.size)) }
+            item(key = "h-up") { UpNextHeading(upNext.size) }
             itemsIndexed(upNext, key = { _, queueIndex -> key("q:", queueIndex) }) { position, queueIndex ->
                 val track = state.queue[queueIndex]
                 ReorderableItem(reorderState, key = key("q:", queueIndex)) { dragging ->
@@ -216,7 +216,14 @@ private fun QueueRemovalSwipe(onRemove: () -> Unit, content: @Composable () -> U
     }
 }
 
-fun upNextLabel(count: Int): String = if (count == 0) "End of queue" else "Up next · $count"
+@Composable
+fun UpNextHeading(count: Int) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        StudioText(if (count == 0) "End of queue" else "Up next", Modifier.weight(1f),
+            style = Studio.type.label, color = Studio.colors.inkSecondary)
+        if (count > 0) StudioText(count.toString(), style = Studio.type.label, color = Studio.colors.inkSecondary)
+    }
+}
 
 @Composable
 fun QueueHeading(count: Int, shuffle: Boolean, trailing: (@Composable () -> Unit)?) {

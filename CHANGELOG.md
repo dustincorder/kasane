@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Desktop Now Playing now uses three columns on wide screens. Offline lyrics explain when no copy has been saved.
 - Queue keeps the track count visible during shuffle. Desktop can pause or resume from the current queue row. Both clients share timed lyric emphasis and right-to-left scaling.
 
 - Desktop shows playlist shortcuts from the current session in the expanded sidebar.

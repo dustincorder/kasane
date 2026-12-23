@@ -827,7 +827,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             nav.detailsTrack?.let { track ->
                 val close = { nav.detailsTrack = null }
                 StudioDialog("Track details", close, StudioDialogAction("Close", close)) {
-                    DesktopTrackFacts(app, track, actions.offlineBadge(track))
+                    DesktopTrackFacts(app, track, app.offline.badge(track))
                 }
             }
             val showNowPlaying = nav.nowPlaying && state.current != null
@@ -874,8 +874,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                 nav.lyricsTrack = null
                             }
                         },
+                        stageLyrics = { close -> LyricsPanel(app, state, controls, stage = true, onClose = close) },
                         detailsContent = {
-                            state.current?.let { track -> DesktopTrackFacts(app, track, actions.offlineBadge(track)) }
+                            state.current?.let { track -> DesktopTrackFacts(app, track, app.offline.badge(track)) }
                         },
                         workChip = { BackgroundWorkChip(app.backgroundWork.bus) },
                         automixChip = {
