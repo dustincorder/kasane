@@ -69,6 +69,10 @@ sourceSets.main { resources.srcDir(layout.buildDirectory.dir("generated/buildInf
 tasks.named("processResources") { dependsOn(generateBuildInfo) }
 tasks.named("processTestResources") { dependsOn(generateBuildInfo) }
 
+tasks.withType<Test>().configureEach {
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+}
+
 compose.desktop {
     application {
         mainClass = "cord.kasane.desktop.MainKt"
