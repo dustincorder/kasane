@@ -180,6 +180,71 @@ class LyricsResolutionTest {
         assertTrue(LyricsMatch.durationClose(201_000, 200_000))
         assertTrue(!LyricsMatch.durationClose(210_000, 200_000))
     }
+
+    @Test fun fullLineLyricsBeatFastOneLineWordStub() = runBlocking {
+        val fullLrc = (1..10).joinToString("\n") { i -> "[00:%02d.00]line %d".format(java.util.Locale.ROOT, i * 3, i) }
+        val fullLineProvider = object : LyricsProvider {
+            override val id = "full-line"; override val label = "Full"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.LINE)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate? {
+                kotlinx.coroutines.delay(120)
+                return LyricsCandidate(id, label, "f1", "iPod Touch", "Ninajirachi", null, 196_000L, "lrc", fullLrc)
+            }
+        }
+        val stubWordProvider = object : LyricsProvider {
+            override val id = "stub-word"; override val label = "Stub"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.WORD, LyricsSyncKind.LINE)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate =
+                LyricsCandidate(id, label, "s1", "iPod Touch", "Ninajirachi", null, 196_000L,
+                    "lrc", "[00:06.00]<00:06.00>It <00:06.40>sounds <00:06.80>like", syncHint = LyricsSyncKind.WORD)
+        }
+        val resolver = LyricsResolver(listOf(fullLineProvider, stubWordProvider), store)
+        val resolution = resolver.resolveState(LyricsQuery("ipod", "iPod Touch", "Ninajirachi", durationMs = 196_000L), noHttp)
+        assertTrue(resolution is LyricsResolution.Found)
+        assertEquals("full-line", resolution.document.providerId)
+        assertEquals(10, resolution.document.lines.size)
+    }
+
+    @Test fun higherPriorityWordProviderWinsWithinGraceWindow() = runBlocking {
+        val fullWordLrc = (1..5).joinToString("\n") { i ->
+            val s = i * 5
+            "[00:%02d.00]<00:%02d.00>one <00:%02d.50>two".format(java.util.Locale.ROOT, s, s, s)
+        }
+        val highPriority = object : LyricsProvider {
+            override val id = "high-word"; override val label = "High"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.WORD, LyricsSyncKind.LINE)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate {
+                kotlinx.coroutines.delay(100)
+                return LyricsCandidate(id, label, "h1", "Song", "Artist", null, 196_000L,
+                    "lrc", fullWordLrc, syncHint = LyricsSyncKind.WORD)
+            }
+        }
+        val lowPriority = object : LyricsProvider {
+            override val id = "low-word"; override val label = "Low"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.WORD, LyricsSyncKind.LINE)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate =
+                LyricsCandidate(id, label, "l1", "Song", "Artist", null, 196_000L,
+                    "lrc", fullWordLrc, syncHint = LyricsSyncKind.WORD)
+        }
+        val resolver = LyricsResolver(listOf(highPriority, lowPriority), store, earlyExitGraceMs = 500)
+        val resolution = resolver.resolveState(LyricsQuery("ipod2", "Song", "Artist", durationMs = 196_000L), noHttp)
+        assertTrue(resolution is LyricsResolution.Found)
+        assertEquals("high-word", resolution.document.providerId)
+    }
+
+    @Test fun singleLineStubStillReturnedWhenAllOtherProvidersEmpty() = runBlocking {
+        val stubWordProvider = object : LyricsProvider {
+            override val id = "only-stub"; override val label = "Stub"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.WORD)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate =
+                LyricsCandidate(id, label, "s1", "iPod Touch", "Ninajirachi", null, 196_000L,
+                    "lrc", "[00:06.00]<00:06.00>It <00:06.40>sounds <00:06.80>like", syncHint = LyricsSyncKind.WORD)
+        }
+        val resolver = LyricsResolver(listOf(stubWordProvider, provider("empty", null)), store)
+        val resolution = resolver.resolveState(LyricsQuery("ipod3", "iPod Touch", "Ninajirachi", durationMs = 196_000L), noHttp)
+        assertTrue(resolution is LyricsResolution.Found)
+        assertEquals("only-stub", resolution.document.providerId)
+    }
 }
 
 

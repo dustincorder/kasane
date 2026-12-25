@@ -4,6 +4,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 
 /**
  * Orchestrates providers: automatic resolution prefers the most precise timing
@@ -18,6 +20,8 @@ class LyricsResolver(
     private val fetchTimeoutMs: Long = 10_000,
     /** Per-provider budget for the manual Sources list — providers fan out internally, so it is wider. */
     private val searchTimeoutMs: Long = 15_000,
+    /** Grace window to let higher-priority or richer providers finish after a WORD/SYLLABLE hit. */
+    private val earlyExitGraceMs: Long = 1_500,
 ) {
     private companion object { val WHITESPACE = Regex("\\s+") }
 
@@ -52,9 +56,10 @@ class LyricsResolver(
         var best: Pair<LyricsCandidate, LyricsDocument>? = null
         var bestIdx = Int.MAX_VALUE
         var failed = 0
+        val providerOrder = ordered
         coroutineScope {
-            val results = kotlinx.coroutines.channels.Channel<FetchOutcome>(providers.size)
-            val jobs = ordered.mapIndexed { idx, provider ->
+            val results = kotlinx.coroutines.channels.Channel<FetchOutcome>(providerOrder.size)
+            val jobs = providerOrder.mapIndexed { idx, provider ->
                 launch {
                     var err = false
                     val candidate = try {
@@ -71,21 +76,47 @@ class LyricsResolver(
                     results.send(FetchOutcome(idx, candidate, doc, err))
                 }
             }
+            val done = BooleanArray(providerOrder.size)
+            var graceStart: TimeSource.Monotonic.ValueTimeMark? = null
             var remaining = jobs.size
             while (remaining > 0) {
-                val r = results.receive()
+                val r = if (graceStart != null) {
+                    val leftMs = earlyExitGraceMs - graceStart.elapsedNow().inWholeMilliseconds
+                    if (leftMs <= 0L) {
+                        jobs.forEach { it.cancel() }
+                        break
+                    }
+                    withTimeoutOrNull(leftMs) { results.receive() } ?: run {
+                        jobs.forEach { it.cancel() }
+                        break
+                    }
+                } else {
+                    results.receive()
+                }
                 remaining--
+                done[r.idx] = true
                 if (r.err) failed++
                 val doc = r.doc
-                if (r.candidate == null || doc == null || !doc.usable) continue
-                if (best == null || doc.syncKind.ordinal > best!!.second.syncKind.ordinal ||
-                    (doc.syncKind.ordinal == best!!.second.syncKind.ordinal && r.idx < bestIdx)) {
-                    best = r.candidate to doc
-                    bestIdx = r.idx
+                if (r.candidate != null && doc != null && doc.usable) {
+                    if (best == null || isBetter(doc, r.idx, best!!.second, bestIdx)) {
+                        best = r.candidate to doc
+                        bestIdx = r.idx
+                    }
                 }
-                if (doc.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal) {
-                    jobs.forEach { it.cancel() }
-                    break
+                val currentBest = best
+                if (currentBest != null &&
+                    currentBest.second.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal &&
+                    !isLikelyStub(currentBest.second, query.durationMs)
+                ) {
+                    val stillWaitingForBetter = providerOrder.indices.any { i ->
+                        !done[i] && canProviderBeat(providerOrder[i], i, currentBest.second, bestIdx)
+                    }
+                    if (!stillWaitingForBetter) {
+                        jobs.forEach { it.cancel() }
+                        break
+                    } else if (graceStart == null) {
+                        graceStart = TimeSource.Monotonic.markNow()
+                    }
                 }
             }
         }
@@ -97,6 +128,42 @@ class LyricsResolver(
         // the raw payload and the ratio is recomputed per track, not baked in.
         val scaled = LyricsSync.scaleForRecording(winner.second, winner.first.durationMs, query.durationMs)
         return LyricsResolution.Found(scaled)
+    }
+
+    private fun LyricsDocument.sungLineCount(): Int = lines.count { !it.isInstrumentalBreak }
+
+    /** A 1–3 line record on a track >= 45s is likely a stub; don't early-exit on it. */
+    private fun isLikelyStub(doc: LyricsDocument, durationMs: Long?): Boolean =
+        durationMs != null && durationMs >= 45_000L && doc.sungLineCount() < 4
+
+    /** True when [candidate] has full lyrics (>= 4 sung lines and >= 3x as many) while [other] is a stub (< 4 lines). */
+    private fun isSubstantiallyFuller(candidate: LyricsDocument, other: LyricsDocument): Boolean {
+        val cc = candidate.sungLineCount()
+        val oc = other.sungLineCount()
+        return oc < 4 && cc >= 4 && cc >= oc * 3
+    }
+
+    private fun isBetter(
+        candidateDoc: LyricsDocument,
+        candidateIdx: Int,
+        bestDoc: LyricsDocument,
+        bestIdx: Int,
+    ): Boolean = when {
+        isSubstantiallyFuller(candidateDoc, bestDoc) -> true
+        isSubstantiallyFuller(bestDoc, candidateDoc) -> false
+        candidateDoc.syncKind.ordinal != bestDoc.syncKind.ordinal ->
+            candidateDoc.syncKind.ordinal > bestDoc.syncKind.ordinal
+        else -> candidateIdx < bestIdx
+    }
+
+    private fun canProviderBeat(
+        provider: LyricsProvider,
+        idx: Int,
+        bestDoc: LyricsDocument,
+        bestIdx: Int,
+    ): Boolean {
+        val maxSync = provider.supportedSyncKinds.maxOfOrNull { it.ordinal } ?: LyricsSyncKind.PLAIN.ordinal
+        return idx < bestIdx || maxSync > bestDoc.syncKind.ordinal
     }
 
     private class FetchOutcome(val idx: Int, val candidate: LyricsCandidate?,
