@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -33,9 +34,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -62,6 +66,35 @@ fun StudioMatchText(text: String, match: String, style: TextStyle, modifier: Mod
     BasicText(annotated, modifier, style = style.copy(color = base), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
+/** Compact 'E' explicit-content badge using Studio tokens. */
+@Composable
+fun StudioExplicitBadge(
+    modifier: Modifier = Modifier,
+    tint: Color = Studio.colors.inkSecondary,
+    container: Color = Studio.colors.track,
+) {
+    Box(
+        modifier
+            .semantics { contentDescription = "Explicit" }
+            .height(15.dp)
+            .widthIn(min = 15.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(container)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            "E",
+            style = Studio.type.tiny.copy(
+                color = tint,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
 /**
  * Track row: clean cover, title (wiped while playing), artist, state mark, time, optional overflow. The row is one target
  * (hover and keyboard focus show a control surface; the cover shows a play glyph on hover when [hoverPlay] is true).
@@ -81,6 +114,7 @@ fun StudioTrackRow(
     height: Dp = Studio.metrics.rowHeight,
     cover: Dp = 48.dp,
     pad: Dp = 20.dp,
+    explicit: Boolean = false,
     onMore: (() -> Unit)? = null,
     moreLabel: String = "More",
     onLongPress: (() -> Unit)? = null,
@@ -116,9 +150,17 @@ fun StudioTrackRow(
                 match != null -> StudioMatchText(title, match, Studio.type.title)
                 else -> BasicText(title, style = Studio.type.title.copy(color = c.inkPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (artist.isNotEmpty()) {
+            if (explicit || artist.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
-                BasicText(artist, style = Studio.type.body.copy(color = c.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (explicit) {
+                        StudioExplicitBadge()
+                        if (artist.isNotEmpty()) Spacer(Modifier.width(5.dp))
+                    }
+                    if (artist.isNotEmpty()) {
+                        BasicText(artist, style = Studio.type.body.copy(color = c.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -143,6 +185,7 @@ fun StudioShelfItem(
     round: Boolean = false,
     /** Videos keep their 16:9 frame; [size] is then the width. */
     wide: Boolean = false,
+    explicit: Boolean = false,
     onLongPress: (() -> Unit)? = null,
     onSecondaryClick: (() -> Unit)? = null,
     coverImage: (@Composable () -> Unit)? = null,
@@ -178,7 +221,17 @@ fun StudioShelfItem(
             if (state != StudioState.None) { StudioStateMark(state, stateLabel, progress = progress, size = 14.dp); Spacer(Modifier.width(6.dp)) }
             BasicText(title, Modifier.weight(1f, fill = false), style = Studio.type.title.copy(color = c.inkPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (subtitle.isNotEmpty()) BasicText(subtitle, style = Studio.type.body.copy(color = c.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (explicit || subtitle.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (explicit) {
+                    StudioExplicitBadge()
+                    if (subtitle.isNotEmpty()) Spacer(Modifier.width(5.dp))
+                }
+                if (subtitle.isNotEmpty()) {
+                    BasicText(subtitle, style = Studio.type.body.copy(color = c.inkSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
@@ -212,6 +265,7 @@ fun StudioMiniPlayer(
     onDevices: (() -> Unit)? = null,
     devicesLabel: String = "Devices",
     cornerRadius: Dp = 18.dp,
+    explicit: Boolean = false,
     coverImage: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
@@ -229,7 +283,11 @@ fun StudioMiniPlayer(
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = Studio.type.titleW.copy(color = titleC), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (explicit) {
+                        StudioExplicitBadge(tint = sub, container = sub.copy(alpha = 0.16f))
+                        Spacer(Modifier.width(5.dp))
+                    }
                     BasicText(artist, Modifier.weight(1f, fill = false), style = Studio.type.body.copy(color = if (subtitleIsError) c.error else sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!subtitleIsError && showTime) BasicText("  ·  $position / $duration", style = Studio.type.small.copy(color = faint), maxLines = 1)
                 }

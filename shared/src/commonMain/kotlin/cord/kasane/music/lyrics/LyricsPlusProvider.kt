@@ -88,13 +88,41 @@ object LyricsPlusParser {
                 val wd = s["duration"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0L
                 val isBg = s["isBackground"]?.jsonPrimitive?.booleanOrNull == true
                 LyricWord(s["text"]?.jsonPrimitive?.content.orEmpty(), ws, ws + wd, isBackground = isBg)
+            }.toMutableList()
+            when (val bg = line["background"]) {
+                is JsonArray -> bg.forEach { w ->
+                    val s = w as? JsonObject ?: return@forEach
+                    val ws = s["time"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: return@forEach
+                    val wd = s["duration"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0L
+                    words += LyricWord(s["text"]?.jsonPrimitive?.content.orEmpty(), ws, ws + wd, isBackground = true)
+                }
+                is JsonObject -> {
+                    val bgSyllabus = (bg["syllabus"] as? JsonArray).orEmpty()
+                    if (bgSyllabus.isNotEmpty()) {
+                        bgSyllabus.forEach { w ->
+                            val s = w as? JsonObject ?: return@forEach
+                            val ws = s["time"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: return@forEach
+                            val wd = s["duration"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0L
+                            words += LyricWord(s["text"]?.jsonPrimitive?.content.orEmpty(), ws, ws + wd, isBackground = true)
+                        }
+                    } else {
+                        val bt = bg["text"]?.jsonPrimitive?.content?.trim().orEmpty()
+                        val bs = bg["time"]?.jsonPrimitive?.doubleOrNull?.toLong()
+                        val bd = bg["duration"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0L
+                        if (bt.isNotEmpty() && bs != null) {
+                            words += LyricWord(bt, bs, bs + bd, isBackground = true)
+                        }
+                    }
+                }
+                else -> Unit
             }
             val text = line["text"]?.jsonPrimitive?.content?.trim()
                 ?: words.joinToString("") { it.text }.trim()
             val elem = line["element"] as? JsonObject
             val agent = elem?.get("singer")?.jsonPrimitive?.content
             val isBgLine = elem?.get("isBackground")?.jsonPrimitive?.booleanOrNull == true
-            lines += LyricLine(start, start + dur, text, words, agent = agent?.takeIf { it.isNotBlank() }, isBackground = isBgLine)
+            val bgMaxEnd = words.filter { it.isBackground }.maxOfOrNull { maxOf(it.startMs, it.endMs) } ?: (start + dur)
+            lines += LyricLine(start, maxOf(start + dur, bgMaxEnd), text, words, agent = agent?.takeIf { it.isNotBlank() }, isBackground = isBgLine)
         }
         if (lines.isEmpty()) return null
         lines.sortBy { it.startMs }

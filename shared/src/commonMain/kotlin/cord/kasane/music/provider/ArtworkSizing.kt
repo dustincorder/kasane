@@ -11,8 +11,11 @@ object ArtworkSizing {
     val BUCKETS = listOf(120, 240, 360, 544, 800, 1200)
     const val MAX_PX = 1200
 
-    private val SQUARE = Regex("=w(\\d+)-h(\\d+)((?:-[A-Za-z0-9]+)*)$")
-    private val SINGLE = Regex("=s(\\d+)((?:-[A-Za-z0-9]+)*)$")
+    private val SQUARE = Regex("=w(\\d+)-h(\\d+)((?:-[A-Za-z0-9]+)*)(\\?.*)?$")
+    private val SINGLE = Regex("=s(\\d+)((?:-[A-Za-z0-9]+)*)(\\?.*)?$")
+    private val LOW_QUALITY = Regex("-l([1-8]\\d)(?=-|$)")
+
+    private fun upgradeQuality(flags: String): String = flags.replace(LOW_QUALITY, "-l90")
 
     fun isResizable(url: String): Boolean {
         val host = url.substringAfter("://", "").substringBefore('/').substringBefore(':').lowercase()
@@ -29,11 +32,15 @@ object ArtworkSizing {
         SQUARE.find(url)?.let { m ->
             val current = maxOf(m.groupValues[1].toInt(), m.groupValues[2].toInt())
             val size = maxOf(target, current.coerceAtMost(MAX_PX))
-            return url.replaceRange(m.range, "=w$size-h$size${m.groupValues[3]}")
+            val flags = upgradeQuality(m.groupValues[3])
+            val query = m.groupValues[4]
+            return url.replaceRange(m.range, "=w$size-h$size$flags$query")
         }
         SINGLE.find(url)?.let { m ->
             val size = maxOf(target, m.groupValues[1].toInt().coerceAtMost(MAX_PX))
-            return url.replaceRange(m.range, "=s$size${m.groupValues[2]}")
+            val flags = upgradeQuality(m.groupValues[2])
+            val query = m.groupValues[3]
+            return url.replaceRange(m.range, "=s$size$flags$query")
         }
         return url
     }

@@ -119,15 +119,22 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
         }
     }
     val positionMs = if (synced) (state.positionSec * 1000).toLong() else -1L
-    // The playing file's detected leading silence folds into the sync offset — a music video's
-    // muted intro no longer leaves the lyrics running ahead of the audio.
-    val introOffsetMs = if (synced) state.introOffsetMs else 0L
+    // Only apply leading-silence compensation on video uploads (OMV/UGC/official-source clips);
+    // studio art tracks (ATV) with quiet intros must not get shifted late.
+    val introOffsetMs = if (synced && shown?.needsVideoMargin == true) state.introOffsetMs else 0L
+    var userOffsetDeltaMs by remember(shown?.id, refreshTick) { mutableStateOf(0L) }
     val ready = (panel as? PanelState.Ready)?.let { r ->
-        if (introOffsetMs == 0L) r
-        else r.copy(document = r.document.copy(offsetMs = r.document.offsetMs + introOffsetMs))
+        val totalOffset = r.document.offsetMs + introOffsetMs + userOffsetDeltaMs
+        if (totalOffset == r.document.offsetMs) r
+        else r.copy(document = r.document.copy(offsetMs = totalOffset))
     }
     val hasTranslations = ready != null && ready.document.lines.any {
         it.translatedText != null || it.romanizedText != null
+    }
+    fun nudgeOffset(deltaMs: Long) {
+        val t = shown ?: return
+        userOffsetDeltaMs += deltaMs
+        scope.launch { app.lyrics.adjustOffset(t.id, deltaMs) }
     }
 
     fun reloadSources() {
@@ -210,11 +217,28 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                             compact = true,
                         )
                     }
-                    is PanelState.Ready -> SyncedList(
-                        s.document, positionMs, stage,
-                        isPlaying = synced && state.isPlaying && !state.isLoading,
-                        showTranslations = s.document.showTranslations || showTranslations,
-                        onSeek = if (synced) ({ targetMs -> controls.seek(targetMs / 1000.0) }) else null)
+                    is PanelState.Ready -> {
+                        val doc = ready?.document ?: s.document
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            SyncedList(
+                                doc, positionMs, stage,
+                                isPlaying = synced && state.isPlaying && !state.isLoading,
+                                showTranslations = doc.showTranslations || showTranslations,
+                                onSeek = if (synced) ({ targetMs -> controls.seek(targetMs / 1000.0) }) else null,
+                            )
+                        }
+                        if (!sourcesOpen && doc.hasTiming && shown != null) {
+                            StudioDivider()
+                            LyricsSyncBar(
+                                offsetMs = s.document.offsetMs + userOffsetDeltaMs,
+                                onNudge = ::nudgeOffset,
+                                onReset = {
+                                    val total = s.document.offsetMs + userOffsetDeltaMs
+                                    if (total != 0L) nudgeOffset(-total)
+                                },
+                            )
+                        }
+                    }
                 }
     }
 }
@@ -352,17 +376,27 @@ private fun SyncedList(
     onSeek: ((Long) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
-    val hasWordSync = remember(document) { document.lines.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() } }
-    val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasWordSync)
+    val hasSmoothSync = remember(document) {
+        document.hasTiming && document.lines.any {
+            it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() || !it.backgroundText.isNullOrBlank()
+        }
+    }
+    val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasSmoothSync)
     // BR-2 fix: the line-only path must read a snapshot State — plain `positionMs` captured in
     // a remember()ed derivedStateOf freezes the FIRST position forever (the remember keys never
     // change), which is exactly why line-sync only refreshed on panel re-entry while word-sync
     // (reading smoothPosState, a real State) kept working.
     val livePosition by rememberUpdatedState(positionMs)
-    val active by remember(document, hasWordSync) {
+    val active by remember(document, hasSmoothSync) {
         derivedStateOf {
-            val evalPosMs = if (hasWordSync) smoothPosState.value - 45L else livePosition
+            val evalPosMs = if (hasSmoothSync) smoothPosState.value else livePosition
             if (document.hasTiming) LyricsSync.activeLine(document, evalPosMs) else -1
+        }
+    }
+    val activeSet by remember(document, hasSmoothSync) {
+        derivedStateOf {
+            val evalPosMs = if (hasSmoothSync) smoothPosState.value else livePosition
+            if (document.hasTiming) LyricsSync.activeLines(document, evalPosMs) else emptySet()
         }
     }
 
@@ -392,7 +426,7 @@ private fun SyncedList(
         verticalArrangement = Arrangement.spacedBy(2.dp, if (stage) Alignment.CenterVertically else Alignment.Top),
     ) {
         itemsIndexed(document.lines, key = { i, line -> "$i|${line.startMs}" }) { i, line ->
-            val isActive = i == active
+            val isActive = i in activeSet
             val targetAlpha = when {
                 !document.hasTiming -> 1f
                 isActive -> 1f
@@ -405,6 +439,33 @@ private fun SyncedList(
                 else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek, stage)
             }
         }
+    }
+}
+
+@Composable
+private fun LyricsSyncBar(
+    offsetMs: Long,
+    onNudge: (Long) -> Unit,
+    onReset: () -> Unit,
+) {
+    val label = if (offsetMs == 0L) "0.00s" else String.format(java.util.Locale.ROOT, "%+.2fs", offsetMs / 1000.0)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        StudioText("Sync", style = Studio.type.small, color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f))
+        StudioButton("−0.25s", { onNudge(-250L) }, kind = StudioButtonKind.Quiet)
+        StudioText(
+            label,
+            style = Studio.type.small,
+            color = if (offsetMs != 0L) Studio.colors.sung else Studio.colors.inkSecondary,
+            modifier = Modifier
+                .clip(StudioShapes.round4)
+                .clickable(enabled = offsetMs != 0L, onClickLabel = "Reset sync offset", onClick = onReset)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        )
+        StudioButton("+0.25s", { onNudge(250L) }, kind = StudioButtonKind.Quiet)
     }
 }
 

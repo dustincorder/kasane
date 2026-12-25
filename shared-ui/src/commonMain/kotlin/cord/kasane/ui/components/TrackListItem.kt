@@ -139,6 +139,7 @@ fun TrackListItem(
             StudioText(track.title, style = Studio.type.title,
                 color = if (isPlaying || isLoading) colors.sung else colors.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (track.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
                 StudioText(
                     listOfNotNull(track.artist.takeIf { it.isNotBlank() }, track.durationSeconds.takeIf { it > 0 }?.let(::formatDuration)).joinToString(" · "),
                     style = Studio.type.small,

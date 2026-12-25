@@ -34,7 +34,7 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
         val density = androidx.compose.ui.platform.LocalDensity.current
         val measured = with(density) { maxOf(if (constraints.hasBoundedWidth) constraints.maxWidth else 0,
             if (constraints.hasBoundedHeight) constraints.maxHeight else 0) }
-        val pixels = maxOf(measured, minPixels).takeIf { it > 0 } ?: 360
+        val pixels = maxOf((measured * 3) / 2, minPixels).takeIf { it > 0 } ?: 360
         if (uri.isNullOrBlank()) {
             ArtworkUnavailable()
         } else {
@@ -48,6 +48,7 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
                 loading = { Box(Modifier.fillMaxSize()) },
                 error = { ArtworkUnavailable() }

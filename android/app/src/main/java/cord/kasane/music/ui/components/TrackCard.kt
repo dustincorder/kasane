@@ -37,8 +37,14 @@ fun TrackCard(track: Track, width: Dp, onClick: () -> Unit, modifier: Modifier =
             TrackArtwork(track.thumbnailUri, Modifier.size(width), shape = StudioShapes.round12)
             StudioText(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = Studio.type.title, modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
-            StudioText(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
-                modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 2.dp))
+            Row(
+                Modifier.padding(start = 2.dp, end = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (track.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
+                StudioText(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Studio.type.small.copy(color = Studio.colors.inkSecondary))
+            }
         }
         TrackContextMenu(track, expanded, { expanded = false }, onClick, onLocalFavorite = onLocalFavorite, localFavorite = localFavorite)
     }

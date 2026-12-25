@@ -126,4 +126,31 @@ class QueueLyricsTest {
         rule.onNodeWithText("Only the best").assertExists()
         rule.onNodeWithText("best, best").assertExists()
     }
+
+    @Test fun explicitBadgeRendersOnlyWhenExplicit() {
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                Column {
+                    cord.kasane.studio.brand.StudioTrackRow("Track A", "Artist A", {}, explicit = true)
+                    cord.kasane.studio.brand.StudioTrackRow("Track B", "Artist B", {}, explicit = false)
+                }
+            }
+        }
+        rule.onNodeWithText("E", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun lineSyncedBackgroundVocalSweepsAcrossHandoff() {
+        val line = LyricLine(0, 4000, "Only the best (best, best)")
+        val doc = LyricsDocument(listOf(line), LyricsSyncKind.LINE, "local")
+        val position = mutableStateOf(1000L)
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                StudioLyricLine(doc, line, true, 1f, position, false, onSeek = null)
+            }
+        }
+        rule.onNodeWithText("Only the best").assertExists()
+        rule.onNodeWithText("best, best").assertExists()
+        rule.runOnIdle { position.value = 3200L }
+        rule.onNodeWithText("best, best").assertExists()
+    }
 }

@@ -312,7 +312,7 @@ private fun MiniContentStudio(state: PlaybackUiState, track: Track, actions: Pla
         subtitleIsError = state.errorMessage != null,
         onOpen = onOpen, onPlayPause = actions.togglePlay, onNext = actions.next,
         onDevices = if (remoteName != null) onOpenDevices else null,
-        height = 64.dp, cornerRadius = 0.dp, coverImage = {},
+        height = 64.dp, cornerRadius = 0.dp, explicit = track.isExplicit, coverImage = {},
         modifier = modifier.graphicsLayer { translationX = swipeX.value }
             .onSizeChanged { rowWidth = it.width.toFloat().coerceAtLeast(1f) }
             .swipeToSkip(enabled = true, canNext = state.canSkipNext, canPrev = state.canSkipPrevious, offsetX = swipeX,
@@ -370,6 +370,10 @@ private fun FullContent(
                     val albumLink = links?.album
                     val albumName = track.album?.takeIf { it.isNotBlank() } ?: albumLink?.title
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (track.isExplicit) {
+                            cord.kasane.studio.brand.StudioExplicitBadge()
+                            Spacer(Modifier.width(6.dp))
+                        }
                         if (artistName != null) PlayerLinkText(artistName, artistLink, "Open artist $artistName", navigation?.open, Modifier.weight(1f, fill = false))
                         if (albumName != null) {
                             if (artistName != null) StudioText(" · ", style = Studio.type.body.copy(color = colors.inkSecondary))

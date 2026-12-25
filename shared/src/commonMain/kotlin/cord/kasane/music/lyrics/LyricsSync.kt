@@ -15,6 +15,56 @@ object LyricsSync {
         return result
     }
 
+    /**
+     * Timing window `[startMs, endMs]` for a line's inline background vocal:
+     * exact bounds when [LyricLine.backgroundWords] exist, post-lead-word bounds when lead words
+     * are timed, or a proportional handoff inside the line for line-synced lyrics.
+     */
+    fun backgroundTimingWindow(line: LyricLine): Pair<Long, Long>? {
+        if (line.backgroundWords.isNotEmpty()) {
+            val start = line.backgroundWords.minOf { it.startMs }
+            val end = maxOf(line.backgroundWords.maxOf { maxOf(it.startMs, it.endMs) }, line.endMs)
+            return start to maxOf(start, end)
+        }
+        val bgText = line.backgroundText?.trim().orEmpty()
+        if (bgText.isEmpty() || line.endMs <= line.startMs) return null
+        if (line.words.isNotEmpty()) {
+            val leadEnd = line.words.maxOf { maxOf(it.startMs, it.endMs) }
+            if (line.endMs > leadEnd + 80L) return leadEnd to line.endMs
+            return null
+        }
+        val mainLen = line.text.trim().length.coerceAtLeast(1)
+        val bgLen = bgText.length.coerceAtLeast(1)
+        val fraction = (mainLen.toFloat() / (mainLen + bgLen)).coerceIn(0.35f, 0.78f)
+        val handoff = line.startMs + ((line.endMs - line.startMs) * fraction).toLong()
+        return handoff to line.endMs
+    }
+
+    /**
+     * Indices of lines currently active at [positionMs], including overlapping standalone
+     * background-vocal lines and inline backing vocals that trail past the next line's start.
+     */
+    fun activeLines(document: LyricsDocument, positionMs: Long): Set<Int> {
+        val primary = activeLine(document, positionMs)
+        if (primary < 0) return emptySet()
+        val t = positionMs - document.offsetMs
+        val out = LinkedHashSet<Int>(3)
+        out += primary
+        val primaryLine = document.lines[primary]
+        for (j in (primary - 2).coerceAtLeast(0) until primary) {
+            val prev = document.lines[j]
+            if (prev.isInstrumentalBreak) continue
+            val leadStillPlaying = primaryLine.isBackground && !prev.isBackground && t < prev.endMs
+            val bgStillPlaying = prev.isBackground && t < prev.endMs
+            val inlineBgTrailing = prev.backgroundWords.isNotEmpty() &&
+                backgroundTimingWindow(prev)?.let { (bs, be) -> t in bs..be } == true
+            if (leadStillPlaying || bgStillPlaying || inlineBgTrailing) {
+                out += j
+            }
+        }
+        return out
+    }
+
     /** Index of the word being sung at [positionMs] inside [line]; -1 when before the first word. */
     fun activeWord(line: LyricLine, positionMs: Long, offsetMs: Long = 0): Int {
         if (line.words.isEmpty()) return -1

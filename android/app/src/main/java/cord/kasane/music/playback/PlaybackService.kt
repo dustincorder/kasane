@@ -572,7 +572,7 @@ class PlaybackService : MediaSessionService() {
             item.mediaMetadata.extras?.let { it.getString("playContext") ?: it.getString("collectionContext") }
 
         fun trackToMediaItem(track: Track, streamUrl: String? = track.streamUri, radioMode: String? = null, collectionContext: String? = null, playContext: String? = null): MediaItem {
-            val extras = Bundle().apply { putDouble("durationSeconds", track.durationSeconds); putBoolean("isLocal", track.isLocal); track.videoType?.let { putString("videoType", it) }; radioMode?.let { putString("radioMode", it) }; collectionContext?.let { putString("collectionContext", it) }; playContext?.let { putString("playContext", it) } }
+            val extras = Bundle().apply { putDouble("durationSeconds", track.durationSeconds); putBoolean("isLocal", track.isLocal); putBoolean("isExplicit", track.isExplicit); track.videoType?.let { putString("videoType", it) }; radioMode?.let { putString("radioMode", it) }; collectionContext?.let { putString("collectionContext", it) }; playContext?.let { putString("playContext", it) } }
             return MediaItem.Builder().setMediaId(track.id)
                 .setUri(if (!track.isLocal && track.sourceProvider == "youtube") "kasane://track/${Uri.encode(track.id)}"
                     else streamUrl ?: "kasane://track/${Uri.encode(track.id)}")
@@ -587,7 +587,8 @@ class PlaybackService : MediaSessionService() {
                 thumbnailUri = data.artworkUri?.toString(),
                 streamUri = item.localConfiguration?.uri?.takeIf { it.scheme != "kasane" }?.toString(),
                 isLocal = data.extras?.getBoolean("isLocal") ?: false,
-                videoType = data.extras?.getString("videoType"))
+                videoType = data.extras?.getString("videoType"),
+                isExplicit = data.extras?.getBoolean("isExplicit") ?: false)
         }
     }
 }

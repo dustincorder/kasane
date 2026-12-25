@@ -242,7 +242,10 @@ fun PlayerBar(
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
                                     StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    StudioText(track.artist, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        if (track.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
+                                        StudioText(track.artist, style = Studio.type.small, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                             } else {
                                 StudioText("Nothing playing", style = Studio.type.body, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -299,7 +302,10 @@ fun PlayerBar(
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.widthIn(max = 240.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     StudioText(track.title, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    TrackByline(track.artist, null, links, Studio.type.small, actions::open)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        if (track.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
+                                        TrackByline(track.artist, null, links, Studio.type.small, actions::open)
+                                    }
                                 }
                             }
                             }
@@ -876,7 +882,7 @@ fun NowPlaying(
                                     Box(
                                         Modifier.border(1.dp, colors.line.copy(alpha = 0.6f), StudioShapes.round16),
                                     ) {
-                                        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), StudioShapes.round16)
+                                        cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), StudioShapes.round16, minPixels = 800)
                                     }
                                     NowPlayingControlDeck(
                                         track = track,
@@ -908,7 +914,7 @@ fun NowPlaying(
                                         Box(
                                             Modifier.border(1.dp, colors.line.copy(alpha = 0.6f), StudioShapes.round16),
                                         ) {
-                                            cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), StudioShapes.round16)
+                                            cord.kasane.ui.components.MixingArtwork(track.thumbnailUri, state.liveTransition, Modifier.size(artSize), StudioShapes.round16, minPixels = 800)
                                         }
                                     }
                                     NowPlayingControlDeck(
@@ -1049,13 +1055,16 @@ private fun NowPlayingControlDeck(
                     val linkedArtist = links?.artist?.title?.takeIf(String::isNotBlank)
                     val artistName = if (track.artist.isBlank() || track.artist.equals(albumName, ignoreCase = true))
                         linkedArtist.orEmpty() else track.artist
-                    TrackByline(
-                        artist = artistName,
-                        album = albumName?.takeIf { artistName.isNotBlank() },
-                        links = links,
-                        style = if (compactVertical) Studio.type.body else Studio.type.title,
-                        onOpen = onCloseAndOpen,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (track.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
+                        TrackByline(
+                            artist = artistName,
+                            album = albumName?.takeIf { artistName.isNotBlank() },
+                            links = links,
+                            style = if (compactVertical) Studio.type.body else Studio.type.title,
+                            onOpen = onCloseAndOpen,
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LikeButton(track, actions)

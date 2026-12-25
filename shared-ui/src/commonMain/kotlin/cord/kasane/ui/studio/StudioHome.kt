@@ -189,7 +189,7 @@ fun StudioHomeScreen(
                                 }
                                 is HomeSection.Videos -> Shelf(section.title, section.more, pad, actions) {
                                     items(section.items, key = { it.id }) { item ->
-                                        StudioShelfItem(item.title, item.displaySubtitle, if (wide) 320.dp else 260.dp, { actions.open(item) }, wide = true, coverImage = { Cover(item.artwork, 800) })
+                                        StudioShelfItem(item.title, item.displaySubtitle, if (wide) 320.dp else 260.dp, { actions.open(item) }, wide = true, explicit = item.isExplicit, coverImage = { Cover(item.artwork, 800) })
                                     }
                                 }
                                 is HomeSection.OfflineMusic -> Unit
@@ -220,14 +220,14 @@ private fun TrackTile(track: Track, size: Dp, currentTrackId: String?, fraction:
     val state = if (track.id == currentTrackId) StudioState.Playing else stateOf(track)
     actions.trackMenu(track) { open ->
         StudioShelfItem(track.title, track.artist, size, { actions.playTrack(track) }, state = state, stateLabel = stateLabel(state),
-            onLongPress = open, coverImage = { Cover(track.thumbnailUri, 360) })
+            explicit = track.isExplicit, onLongPress = open, coverImage = { Cover(track.thumbnailUri, 360) })
     }
 }
 
 @Composable
 private fun CollectionTile(item: CatalogItem, size: Dp, actions: StudioHomeActions) {
     actions.collectionMenu(item) { open ->
-        StudioShelfItem(item.title, item.displaySubtitle, size, { actions.open(item) }, onLongPress = open, coverImage = { Cover(item.artwork, 360) })
+        StudioShelfItem(item.title, item.displaySubtitle, size, { actions.open(item) }, explicit = item.isExplicit, onLongPress = open, coverImage = { Cover(item.artwork, 360) })
     }
 }
 
@@ -255,7 +255,7 @@ private fun HomeTrackRow(track: Track, currentTrackId: String?, fraction: () -> 
         StudioTrackRow(
             track.title, track.artist, { actions.playTrack(track) }, state = state, stateLabel = stateLabel(state),
             fraction = if (state == StudioState.Playing) fraction() else 0f, time = if (track.durationSeconds > 0) formatDuration(track.durationSeconds) else "",
-            height = height, cover = 48.dp, pad = pad, onLongPress = open, coverImage = { Cover(track.thumbnailUri, 360) },
+            height = height, cover = 48.dp, pad = pad, explicit = track.isExplicit, onLongPress = open, coverImage = { Cover(track.thumbnailUri, 360) },
         )
     }
 }
@@ -334,7 +334,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.offlineMusic(
         actions.trackMenu(track) { open ->
             StudioTrackRow(track.title, track.artist, { actions.playList(filtered, index, false) }, state = state, stateLabel = stateLabel(state),
                 fraction = if (state == StudioState.Playing) fraction() else 0f, time = if (track.durationSeconds > 0) formatDuration(track.durationSeconds) else "",
-                pad = pad, onLongPress = open, coverImage = { Cover(track.thumbnailUri, 360) })
+                pad = pad, explicit = track.isExplicit, onLongPress = open, coverImage = { Cover(track.thumbnailUri, 360) })
         }
     }
 }

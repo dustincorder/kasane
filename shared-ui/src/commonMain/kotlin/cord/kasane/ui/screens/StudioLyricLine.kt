@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cord.kasane.music.lyrics.LyricBackgroundVocals
 import cord.kasane.music.lyrics.LyricLine
+import cord.kasane.music.lyrics.LyricWord
 import cord.kasane.music.lyrics.LyricsDocument
 import cord.kasane.music.lyrics.LyricsSync
 import cord.kasane.music.lyrics.joinedWords
@@ -45,6 +46,11 @@ fun StudioLyricLine(
     )
     val opacity = animateFloatAsState(targetAlpha, KasaneMotion.effectsDefault(), label = "lyricEmphasis")
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val rowPadding = if (displayLine.isBackground) {
+        Modifier.padding(start = 14.dp, end = 10.dp, top = 2.dp, bottom = 6.dp)
+    } else {
+        Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -59,7 +65,7 @@ fun StudioLyricLine(
             .clickable(enabled = onSeek != null && document.hasTiming, onClickLabel = "Seek to line") {
                 onSeek?.invoke(LyricsSync.seekPosition(displayLine, document.offsetMs))
             }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .then(rowPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val mainType = when {
@@ -97,28 +103,48 @@ fun StudioLyricLine(
         val hasBackground = !displayLine.backgroundText.isNullOrBlank() || displayLine.backgroundWords.isNotEmpty()
         if (hasBackground) {
             val bgStyle = (if (stage) Studio.type.title else Studio.type.body).copy(fontWeight = FontWeight.Normal)
-            if (displayLine.backgroundWords.isNotEmpty() && isActive) {
-                WordSyncedLyricText(
-                    line = displayLine,
-                    words = displayLine.backgroundWords,
-                    positionMsState = positionMsState,
-                    offsetMs = document.offsetMs,
-                    style = bgStyle,
-                    modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = 0.78f },
-                )
-            } else {
-                val bgText = displayLine.backgroundText?.takeIf { it.isNotBlank() }
-                    ?: joinedWords(displayLine.backgroundWords)
-                StudioText(
-                    text = bgText,
-                    style = bgStyle,
-                    color = if (isActive && document.hasTiming) {
-                        colors.sung.copy(alpha = 0.78f)
-                    } else {
-                        colors.inkSecondary.copy(alpha = 0.85f)
-                    },
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+            val bgText = displayLine.backgroundText?.takeIf { it.isNotBlank() }
+                ?: joinedWords(displayLine.backgroundWords)
+            val bgWindow = remember(displayLine) { LyricsSync.backgroundTimingWindow(displayLine) }
+            when {
+                displayLine.backgroundWords.isNotEmpty() && isActive -> {
+                    WordSyncedLyricText(
+                        line = displayLine,
+                        words = displayLine.backgroundWords,
+                        positionMsState = positionMsState,
+                        offsetMs = document.offsetMs,
+                        style = bgStyle,
+                        modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = 0.80f },
+                    )
+                }
+                isActive && document.hasTiming && bgWindow != null && bgText.isNotBlank() -> {
+                    // Line-synced or untimed inline backing vocal: hold dimmed during the lead phrase,
+                    // then sweep across the inferred handoff window so it tracks smoothly without
+                    // fabricating stored word timings.
+                    val sweepWords = remember(bgText, bgWindow) {
+                        listOf(LyricWord(bgText, bgWindow.first, bgWindow.second, isBackground = true))
+                    }
+                    WordSyncedLyricText(
+                        line = displayLine,
+                        words = sweepWords,
+                        positionMsState = positionMsState,
+                        offsetMs = document.offsetMs,
+                        style = bgStyle,
+                        modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = 0.80f },
+                    )
+                }
+                else -> {
+                    StudioText(
+                        text = bgText,
+                        style = bgStyle,
+                        color = if (isActive && document.hasTiming) {
+                            colors.sung.copy(alpha = 0.78f)
+                        } else {
+                            colors.inkSecondary.copy(alpha = 0.85f)
+                        },
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
         if (showTranslations) {

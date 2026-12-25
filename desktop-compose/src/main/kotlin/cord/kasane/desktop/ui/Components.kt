@@ -569,6 +569,7 @@ fun TrackRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (track.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
                     TrackByline(
                         artist = track.artist,
                         album = track.album,
@@ -839,16 +840,24 @@ fun CatalogCard(item: CatalogItem, actions: Actions, width: Dp = 156.dp, onTrack
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
             )
-            if (item.subtitle.isNotBlank()) {
-                StudioText(
-                    item.displaySubtitle,
-                    style = Studio.type.small,
-                    color = Studio.colors.inkSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+            if (item.subtitle.isNotBlank() || item.isExplicit) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier.padding(top = 2.dp),
-                )
+                ) {
+                    if (item.isExplicit) cord.kasane.studio.brand.StudioExplicitBadge()
+                    if (item.subtitle.isNotBlank()) {
+                        StudioText(
+                            item.displaySubtitle,
+                            style = Studio.type.small,
+                            color = Studio.colors.inkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                        )
+                    }
+                }
             }
         }
     }

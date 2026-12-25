@@ -47,6 +47,31 @@ object CatalogJsonParser {
         val withoutDuration = if (match != null) trimmed.substring(0, match.range.first).trim() else trimmed
         return withoutDuration.replace(VIEWS_TAIL, "").trim() to duration
     }
+    private fun hasExplicitBadge(node: JsonObject?): Boolean {
+        if (node == null) return false
+        fun arrayHasExplicit(arr: JsonArray?): Boolean {
+            if (arr == null) return false
+            for (el in arr) {
+                val obj = el as? JsonObject ?: continue
+                val badge = obj.optJsonObject("musicInlineBadgeRenderer") ?: obj
+                val iconType = badge.optJsonObject("icon")?.optString("iconType")
+                    ?: badge.optJsonObject("badgeIcon")?.optString("iconType")
+                if (iconType == "MUSIC_EXPLICIT_BADGE") return true
+            }
+            return false
+        }
+        if (arrayHasExplicit(node.optJsonArray("badges")) || arrayHasExplicit(node.optJsonArray("subtitleBadges"))) {
+            return true
+        }
+        val meta = node.optJsonObject("metadata")?.optJsonObject("lockupMetadataViewModel")
+        if (meta != null) {
+            return objects(meta, "musicInlineBadgeRenderer").any { badge ->
+                badge.optJsonObject("icon")?.optString("iconType") == "MUSIC_EXPLICIT_BADGE" ||
+                    badge.optJsonObject("badgeIcon")?.optString("iconType") == "MUSIC_EXPLICIT_BADGE"
+            }
+        }
+        return false
+    }
     private fun watchVideoType(endpoint: JsonObject?): String? =
         endpoint?.optJsonObject("watchEndpointMusicSupportedConfigs")
             ?.optJsonObject("watchEndpointMusicConfig")
@@ -191,7 +216,7 @@ object CatalogJsonParser {
             subtitle = subtitle.replace(VIEWS_TAIL, "").trim()
         }
         return CatalogItem(id, type, title, subtitle, ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album,
-            videoType = videoType)
+            videoType = videoType, isExplicit = hasExplicitBadge(body))
     }
     internal fun cardItem(card: JsonObject, requested: CatalogKind? = null, classifyVideos: Boolean = false): CatalogItem? {
         val titleObj = card.optJsonObject("title") ?: return null
@@ -251,7 +276,8 @@ object CatalogJsonParser {
             }
         }
         val artwork = ThumbnailJsonParser.bestUrl(card.optJsonObject("thumbnail"))
-        return CatalogItem(id, type, title, subtitle, artwork, duration, album = album, videoType = videoType)
+        return CatalogItem(id, type, title, subtitle, artwork, duration, album = album, videoType = videoType,
+            isExplicit = hasExplicitBadge(card))
     }
     /**
      * The newer view-model item (`lockupViewModel`), used by the cover grid at the top of Home ("Speed dial", 24 items):
@@ -274,17 +300,20 @@ object CatalogJsonParser {
                 val id = watch.optString("videoId")
                 RadioEndpoints.remember(id, watch.optString("playlistId").takeIf { it.isNotBlank() }, watch.optString("params").takeIf { it.isNotBlank() })
                 CatalogItem(id, CatalogKind.SONG, title, "", artwork, videoType = watch.optJsonObject("watchEndpointMusicSupportedConfigs")
-                    ?.optJsonObject("watchEndpointMusicConfig")?.optString("musicVideoType")?.takeIf { it.isNotBlank() })
+                    ?.optJsonObject("watchEndpointMusicConfig")?.optString("musicVideoType")?.takeIf { it.isNotBlank() },
+                    isExplicit = hasExplicitBadge(lockup))
             }
             browse != null && browse.optString("browseId").isNotBlank() -> {
                 val id = browse.optString("browseId")
                 val pageType = browse.optJsonObject("browseEndpointContextSupportedConfigs")
                     ?.optJsonObject("browseEndpointContextMusicConfig")?.optString("pageType").orEmpty()
-                CatalogItem(id, kind(id, pageType) ?: return null, title, "", artwork)
+                CatalogItem(id, kind(id, pageType) ?: return null, title, "", artwork,
+                    isExplicit = hasExplicitBadge(lockup))
             }
             playlist != null && playlist.optString("playlistId").isNotBlank() -> {
                 val id = playlist.optString("playlistId")
-                CatalogItem(if (id.startsWith("VL")) id else "VL$id", CatalogKind.PLAYLIST, title, "", artwork)
+                CatalogItem(if (id.startsWith("VL")) id else "VL$id", CatalogKind.PLAYLIST, title, "", artwork,
+                    isExplicit = hasExplicitBadge(lockup))
             }
             else -> null
         }
@@ -392,7 +421,8 @@ object CatalogJsonParser {
                 Track(id, text(it.optJsonObject("title")), by.artist ?: stripTypeLabel(text(it.optJsonObject("shortBylineText"))), by.album,
                     durationSeconds = seconds,
                     thumbnailUri = ThumbnailJsonParser.bestUrl(it.optJsonObject("thumbnail")),
-                    videoType = videoType)
+                    videoType = videoType,
+                    isExplicit = hasExplicitBadge(it))
             }
         }.distinctBy { it.id }
         val token = objects(root, "nextRadioContinuationData").firstOrNull()

@@ -40,7 +40,7 @@ val packagingJdk = javaToolchains.launcherFor { languageVersion.set(JavaLanguage
 // (own package name, XDG dirs and OTA channel — see `BuildInfo` and DEVELOPMENT.md).
 val kasaneChannel = (project.findProperty("kasaneChannel") as? String)?.lowercase() ?: "stable"
 val isNightly = kasaneChannel == "nightly"
-val kasaneVersion = "0.2.1-alpha"
+val kasaneVersion = "0.2.2-alpha"
 val kasanePackage = if (isNightly) "kasane-nightly" else "kasane-compose"
 
 /** Bakes channel/version into `kasane-build.properties` on the runtime classpath. */

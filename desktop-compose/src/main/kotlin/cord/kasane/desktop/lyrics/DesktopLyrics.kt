@@ -214,5 +214,6 @@ class DesktopLyrics(
         resolver.candidates(track.query().copy(title = title, artist = artist), http)
 
     suspend fun choose(trackId: String, candidate: LyricsCandidate) = resolver.choose(trackId, candidate)
+    suspend fun adjustOffset(trackId: String, deltaMs: Long) = resolver.adjustOffset(trackId, deltaMs)
     suspend fun stored(trackId: String): LyricsDocument? = store.stored(trackId)?.let(resolver::parseStored)
 }

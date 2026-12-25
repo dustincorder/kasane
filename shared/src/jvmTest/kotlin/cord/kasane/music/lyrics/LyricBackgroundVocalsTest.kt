@@ -165,4 +165,56 @@ class LyricBackgroundVocalsTest {
         assertEquals(1600L, scaled.lines.single().backgroundWords.single().startMs)
         assertEquals(2400L, scaled.lines.single().backgroundWords.single().endMs)
     }
+
+    @Test fun ttmlDirectBackgroundSpanTimingExtendsLineEnd() {
+        val ttml = """<tt itunes:timing="Word"><body><div>
+            <p begin="00:01.000" end="00:04.000">
+                <span begin="00:01.000" end="00:03.000">Lead</span>
+                <span ttm:role="x-bg" begin="00:03.000" end="00:04.500">(yeah)</span>
+            </p></div></body></tt>"""
+        val doc = TtmlParser.parse(ttml, "amll-db")!!
+        val line = doc.lines.single()
+        assertEquals("yeah", line.backgroundText)
+        assertEquals(1, line.backgroundWords.size)
+        assertEquals(LyricWord("yeah", 3000L, 4500L, isBackground = true), line.backgroundWords.single())
+        assertEquals(4500L, line.endMs)
+    }
+
+    @Test fun backgroundTimingWindowCoversAllThreeModes() {
+        val timedBg = LyricLine(
+            startMs = 1000L, endMs = 4000L, text = "Only the best",
+            backgroundText = "best, best",
+            backgroundWords = listOf(LyricWord("best, ", 3000L, 3500L, true), LyricWord("best", 3500L, 4500L, true)),
+        )
+        assertEquals(3000L to 4500L, LyricsSync.backgroundTimingWindow(timedBg))
+
+        val leadTimedUntimedBg = LyricLine(
+            startMs = 1000L, endMs = 5000L, text = "La la la",
+            words = listOf(LyricWord("La", 1000L, 1500L), LyricWord("la", 1500L, 2000L), LyricWord("la", 2000L, 3000L)),
+            backgroundText = "laaa laaa",
+        )
+        assertEquals(3000L to 5000L, LyricsSync.backgroundTimingWindow(leadTimedUntimedBg))
+
+        val lineSynced = LyricLine(startMs = 0L, endMs = 4000L, text = "Only the best", backgroundText = "best, best")
+        val window = LyricsSync.backgroundTimingWindow(lineSynced)
+        assertTrue(window != null && window.first in 1400L..3120L && window.second == 4000L)
+    }
+
+    @Test fun activeLinesTracksOverlappingStandaloneAndTrailingInlineBackgrounds() {
+        val doc = LyricsDocument(
+            lines = listOf(
+                LyricLine(0L, 4000L, "Main line"),
+                LyricLine(2000L, 3500L, "ooh yeah", isBackground = true),
+                LyricLine(5000L, 7000L, "Next line", backgroundText = "echo",
+                    backgroundWords = listOf(LyricWord("echo", 6500L, 8500L, isBackground = true))),
+                LyricLine(7500L, 9500L, "Following line"),
+            ),
+            syncKind = LyricsSyncKind.WORD,
+            providerId = "test",
+        )
+        // Both overlapping standalone bg line (1) and still-singing lead line (0) are active.
+        assertEquals(setOf(0, 1), LyricsSync.activeLines(doc, 2500L))
+        // Trailing inline bg word from line 2 stays active while line 3 begins.
+        assertEquals(setOf(2, 3), LyricsSync.activeLines(doc, 8000L))
+    }
 }

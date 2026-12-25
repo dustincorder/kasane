@@ -31,7 +31,7 @@ import cord.kasane.music.lyrics.LyricWord
 import cord.kasane.music.lyrics.wordsCarryInlineWhitespace
 import kotlin.math.abs
 
-private const val AUDIO_OUTPUT_LATENCY_MS = 45L
+private const val AUDIO_OUTPUT_LATENCY_MS = 0L
 
 /**
  * Extrapolates [positionMs] at display frame rate while [enabled] is true without forward
@@ -60,12 +60,12 @@ fun rememberSmoothLyricPositionMs(positionMs: Long, enabled: Boolean): State<Lon
                 if (latest != lastSeenTarget) {
                     lastSeenTarget = latest
                     val drift = latest.toDouble() - current
-                    if (abs(drift) > 260.0) {
+                    if (abs(drift) > 180.0) {
                         anchorPos = latest.toDouble()
                         rate = 1.0
                     } else {
                         anchorPos = current
-                        rate = (1.0 + drift / 400.0).coerceIn(0.75, 1.25)
+                        rate = (1.0 + drift / 180.0).coerceIn(0.80, 1.35)
                     }
                     anchorNanos = frameNanos
                     smooth.longValue = anchorPos.toLong()

@@ -132,7 +132,7 @@ class KasaneApplication : Application() {
             applicationContext,
             KasaneDatabase::class.java,
             DATABASE_NAME
-        ).addMigrations(KasaneDatabase.MIGRATION_1_2, KasaneDatabase.MIGRATION_2_3, KasaneDatabase.MIGRATION_3_4, KasaneDatabase.MIGRATION_4_5, KasaneDatabase.MIGRATION_5_6, KasaneDatabase.MIGRATION_6_7, KasaneDatabase.MIGRATION_7_8, KasaneDatabase.MIGRATION_8_9, KasaneDatabase.MIGRATION_9_10, KasaneDatabase.MIGRATION_10_11, KasaneDatabase.MIGRATION_11_12).build()
+        ).addMigrations(KasaneDatabase.MIGRATION_1_2, KasaneDatabase.MIGRATION_2_3, KasaneDatabase.MIGRATION_3_4, KasaneDatabase.MIGRATION_4_5, KasaneDatabase.MIGRATION_5_6, KasaneDatabase.MIGRATION_6_7, KasaneDatabase.MIGRATION_7_8, KasaneDatabase.MIGRATION_8_9, KasaneDatabase.MIGRATION_9_10, KasaneDatabase.MIGRATION_10_11, KasaneDatabase.MIGRATION_11_12, KasaneDatabase.MIGRATION_12_13).build()
 
         cord.kasane.music.network.installSocksAuthenticator { settings.proxyConfig.value }
         val bundledSingBox = java.io.File(applicationInfo.nativeLibraryDir, "libsingbox.so")

@@ -83,11 +83,47 @@ object LyricsFileParser {
         if (linesIndent >= 0) flushLine()
         if (lines.isEmpty()) return null
         lines.sortBy { it.startMs }
-        val normalized = LyricBackgroundVocals.normalize(LrcParser.boundLineEnds(lines))
+        val bounded = LrcParser.boundLineEnds(lines)
+        val cleaned = if (isDegenerateWordTiming(bounded)) {
+            bounded.map { it.copy(words = emptyList()) }
+        } else {
+            bounded
+        }
+        val normalized = LyricBackgroundVocals.normalize(cleaned)
         return LyricsDocument(normalized,
             if (normalized.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() }) LyricsSyncKind.WORD else LyricsSyncKind.LINE,
             providerId, sourceRef, title = metaTitle, artist = metaArtist, album = metaAlbum,
             language = metaLang)
+    }
+
+    /**
+     * Detects broken forced-alignment word timings (e.g. a 1-3 char word holding 1.2s+ while
+     * the rest of the line is crammed into <45ms slivers) so we fall back to clean line sync
+     * instead of hanging on a single word.
+     */
+    private fun isDegenerateWordTiming(lines: List<LyricLine>): Boolean {
+        var totalWords = 0
+        var microWords = 0
+        var hoggedLines = 0
+        for (line in lines) {
+            if (line.words.size < 3) continue
+            val lineDur = (line.endMs - line.startMs).coerceAtLeast(0L)
+            var lineHogged = false
+            for (i in line.words.indices) {
+                val w = line.words[i]
+                val nextStart = line.words.getOrNull(i + 1)?.startMs ?: line.endMs
+                val span = if (w.endMs > w.startMs) w.endMs - w.startMs else nextStart - w.startMs
+                totalWords++
+                if (span in 0L until 45L) microWords++
+                if (line.words.size >= 6 && w.text.trim().length <= 3 && span >= 1_200L && lineDur > 0L && span * 2L >= lineDur) {
+                    lineHogged = true
+                }
+            }
+            if (lineHogged) hoggedLines++
+        }
+        return (totalWords >= 12 && microWords * 100 >= totalWords * 25) ||
+            hoggedLines >= 2 ||
+            (hoggedLines >= 1 && microWords >= 3)
     }
 
     /** `key: value` where value may be a double/single-quoted scalar, a number, or empty. */

@@ -18,6 +18,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
@@ -43,11 +44,11 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
     BoxWithConstraints(modifier.clip(shape).background(Studio.colors.track), contentAlignment = Alignment.Center) {
         val loader = LocalArtworkLoader.current
         val measured = maxOf(if (constraints.hasBoundedWidth) constraints.maxWidth else 0, if (constraints.hasBoundedHeight) constraints.maxHeight else 0)
-        val pixels = maxOf(measured, minPixels, 240)
+        val pixels = maxOf((measured * 3) / 2, minPixels, 360)
         val sized = uri?.takeIf { it.isNotBlank() }?.let { ArtworkSizing.sized(it, pixels) }
         val bitmap by produceState(sized?.let { loader?.peek(it) }, sized, loader) { value = sized?.let { loader?.load(it) } ?: value }
         val image = bitmap
-        if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             StudioIcon(KasaneIcons.MusicNote, Studio.colors.inkSecondary)
         }

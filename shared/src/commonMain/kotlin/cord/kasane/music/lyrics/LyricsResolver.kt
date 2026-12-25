@@ -21,7 +21,7 @@ class LyricsResolver(
     /** Per-provider budget for the manual Sources list — providers fan out internally, so it is wider. */
     private val searchTimeoutMs: Long = 15_000,
     /** Grace window to let higher-priority or richer providers finish after a WORD/SYLLABLE hit. */
-    private val earlyExitGraceMs: Long = 1_500,
+    private val earlyExitGraceMs: Long = 3_000,
 ) {
     private companion object { val WHITESPACE = Regex("\\s+") }
 
@@ -143,6 +143,9 @@ class LyricsResolver(
         return oc < 4 && cc >= 4 && cc >= oc * 3
     }
 
+    private fun LyricsDocument.hasExplicitWordEnds(): Boolean =
+        lines.any { l -> l.words.any { it.endMs > it.startMs } || l.backgroundWords.any { it.endMs > it.startMs } }
+
     private fun isBetter(
         candidateDoc: LyricsDocument,
         candidateIdx: Int,
@@ -153,6 +156,9 @@ class LyricsResolver(
         isSubstantiallyFuller(bestDoc, candidateDoc) -> false
         candidateDoc.syncKind.ordinal != bestDoc.syncKind.ordinal ->
             candidateDoc.syncKind.ordinal > bestDoc.syncKind.ordinal
+        candidateDoc.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal &&
+            candidateDoc.hasExplicitWordEnds() != bestDoc.hasExplicitWordEnds() ->
+            candidateDoc.hasExplicitWordEnds()
         else -> candidateIdx < bestIdx
     }
 
@@ -163,7 +169,10 @@ class LyricsResolver(
         bestIdx: Int,
     ): Boolean {
         val maxSync = provider.supportedSyncKinds.maxOfOrNull { it.ordinal } ?: LyricsSyncKind.PLAIN.ordinal
-        return idx < bestIdx || maxSync > bestDoc.syncKind.ordinal
+        val couldSupplyExplicitEnds = bestDoc.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal &&
+            !bestDoc.hasExplicitWordEnds() &&
+            maxSync >= LyricsSyncKind.WORD.ordinal
+        return idx < bestIdx || maxSync > bestDoc.syncKind.ordinal || couldSupplyExplicitEnds
     }
 
     private class FetchOutcome(val idx: Int, val candidate: LyricsCandidate?,

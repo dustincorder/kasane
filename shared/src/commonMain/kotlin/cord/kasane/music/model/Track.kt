@@ -15,6 +15,8 @@ data class Track(
     val sourceProvider: String = "youtube",
     /** InnerTube `musicVideoType` when the catalog row declared one — null for plain songs and local files. */
     val videoType: String? = null,
+    /** True when InnerTube marked the item with `MUSIC_EXPLICIT_BADGE`. */
+    val isExplicit: Boolean = false,
 ) {
     /** True for video-content uploads (OMV/UGC/official-source clips) whose first and last seconds are
      *  often non-musical (intro skits, end cards). Art tracks (ATV) are static images over the plain

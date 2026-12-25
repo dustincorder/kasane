@@ -245,6 +245,100 @@ class LyricsResolutionTest {
         assertTrue(resolution is LyricsResolution.Found)
         assertEquals("only-stub", resolution.document.providerId)
     }
+
+    @Test fun degenerateLyricsFileFallsBackToLineSync() {
+        val yaml = """
+            version: '1.0'
+            metadata:
+              title: Bed Chem
+              artist: Sabrina Carpenter
+            lines:
+            - text: I was in a sheer dress the day that we met
+              start_ms: 10600
+              end_ms: 13140
+              words:
+              - text: 'I '
+                start_ms: 10600
+              - text: 'was '
+                start_ms: 12384
+              - text: 'in '
+                start_ms: 12479
+              - text: 'a '
+                start_ms: 12575
+              - text: 'sheer '
+                start_ms: 12595
+              - text: 'dress '
+                start_ms: 12686
+              - text: 'the '
+                start_ms: 12929
+              - text: 'day '
+                start_ms: 13039
+              - text: 'that '
+                start_ms: 13065
+              - text: 'we '
+                start_ms: 13099
+              - text: met
+                start_ms: 13126
+        """.trimIndent()
+        val doc = LyricsFileParser.parse(yaml, "lrclib")!!
+        assertEquals(LyricsSyncKind.LINE, doc.syncKind)
+        assertTrue(doc.lines[0].words.isEmpty())
+        assertEquals(10_600L, doc.lines[0].startMs)
+    }
+
+    @Test fun explicitWordEndTimingBeatsStartOnlyWordTiming() = runBlocking {
+        val startOnlyYaml = """
+            version: '1.0'
+            lines:
+            - text: One two three four
+              start_ms: 1000
+              end_ms: 3000
+              words:
+              - text: 'One '
+                start_ms: 1000
+              - text: 'two '
+                start_ms: 1500
+              - text: 'three '
+                start_ms: 2000
+              - text: four
+                start_ms: 2500
+            - text: Five six seven eight
+              start_ms: 4000
+              end_ms: 6000
+            - text: Nine ten eleven twelve
+              start_ms: 7000
+              end_ms: 9000
+            - text: End of verse now
+              start_ms: 10000
+              end_ms: 12000
+        """.trimIndent()
+        val explicitTtml = """
+            <tt itunes:timing="Word"><body><div>
+              <p begin="00:01.000" end="00:03.000"><span begin="00:01.000" end="00:01.400">One </span><span begin="00:01.500" end="00:02.000">two</span></p>
+              <p begin="00:04.000" end="00:06.000"><span begin="00:04.000" end="00:05.000">Three</span></p>
+              <p begin="00:07.000" end="00:09.000"><span begin="00:07.000" end="00:08.000">Four</span></p>
+              <p begin="00:10.000" end="00:12.000"><span begin="00:10.000" end="00:11.000">Five</span></p>
+            </div></body></tt>
+        """.trimIndent()
+        val startOnlyProvider = object : LyricsProvider {
+            override val id = "lrclib"; override val label = "LRCLIB"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.WORD, LyricsSyncKind.LINE)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport) =
+                LyricsCandidate(id, label, "l1", "Song", "Artist", null, 120_000L, "lyricsfile", startOnlyYaml, syncHint = LyricsSyncKind.WORD)
+        }
+        val ttmlProvider = object : LyricsProvider {
+            override val id = "unison"; override val label = "Unison"
+            override val supportedSyncKinds = setOf(LyricsSyncKind.WORD, LyricsSyncKind.LINE)
+            override suspend fun fetch(query: LyricsQuery, http: LyricsHttpTransport): LyricsCandidate {
+                kotlinx.coroutines.delay(80)
+                return LyricsCandidate(id, label, "u1", "Song", "Artist", null, 120_000L, "ttml", explicitTtml, syncHint = LyricsSyncKind.WORD)
+            }
+        }
+        val resolver = LyricsResolver(listOf(startOnlyProvider, ttmlProvider), store, earlyExitGraceMs = 500)
+        val res = resolver.resolveState(LyricsQuery("exp-end", "Song", "Artist", durationMs = 120_000L), noHttp)
+        assertTrue(res is LyricsResolution.Found)
+        assertEquals("unison", res.document.providerId)
+    }
 }
 
 

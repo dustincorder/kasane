@@ -94,12 +94,19 @@ fun LyricsSheet(
     // Translation lines are hidden until the user asks for them (LyricsDocument.showTranslations).
     var showTranslations by remember(track.id) { mutableStateOf(false) }
 
+    val effectiveIntroMs = if (track.needsVideoMargin) introOffsetMs else 0L
+    var userOffsetDeltaMs by remember(track.id) { mutableStateOf(0L) }
     val ready = (state as? LyricsState.Ready)?.let { r ->
-        if (introOffsetMs == 0L) r
-        else r.copy(document = r.document.copy(offsetMs = r.document.offsetMs + introOffsetMs))
+        val totalOffset = r.document.offsetMs + effectiveIntroMs + userOffsetDeltaMs
+        if (totalOffset == r.document.offsetMs) r
+        else r.copy(document = r.document.copy(offsetMs = totalOffset))
     }
     val hasTranslations = ready != null && ready.document.lines.any {
         it.translatedText != null || it.romanizedText != null
+    }
+    fun nudgeOffset(deltaMs: Long) {
+        userOffsetDeltaMs += deltaMs
+        scope.launch { lyrics.adjustOffset(track.id, deltaMs) }
     }
 
     fun reloadSources() {
@@ -179,11 +186,28 @@ fun LyricsSheet(
                         compact = true,
                     )
                 }
-                state is LyricsState.Ready -> SyncedLyricsList(
-                    state.document, positionMs,
-                    isPlaying = isPlaying,
-                    showTranslations = state.document.showTranslations || showTranslations,
-                    onSeek = onSeek)
+                state is LyricsState.Ready -> {
+                    val doc = ready?.document ?: state.document
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        SyncedLyricsList(
+                            doc, positionMs,
+                            isPlaying = isPlaying,
+                            showTranslations = doc.showTranslations || showTranslations,
+                            onSeek = onSeek,
+                        )
+                    }
+                    if (doc.hasTiming) {
+                        StudioDivider()
+                        LyricsSyncBar(
+                            offsetMs = state.document.offsetMs + userOffsetDeltaMs,
+                            onNudge = ::nudgeOffset,
+                            onReset = {
+                                val total = state.document.offsetMs + userOffsetDeltaMs
+                                if (total != 0L) nudgeOffset(-total)
+                            },
+                        )
+                    }
+                }
                 else -> {}
             }
         }
@@ -321,17 +345,27 @@ private fun SyncedLyricsList(
     onSeek: (Long) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val hasWordSync = remember(document) { document.lines.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() } }
-    val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasWordSync)
+    val hasSmoothSync = remember(document) {
+        document.hasTiming && document.lines.any {
+            it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() || !it.backgroundText.isNullOrBlank()
+        }
+    }
+    val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasSmoothSync)
     // BR-2 fix: the line-only path must read a snapshot State — plain `positionMs` captured in
     // a remember()ed derivedStateOf freezes the FIRST position forever (the remember keys never
     // change), which is exactly why line-sync only refreshed on panel re-entry while word-sync
     // (reading smoothPosState, a real State) kept working.
     val livePosition by rememberUpdatedState(positionMs)
-    val active by remember(document, hasWordSync) {
+    val active by remember(document, hasSmoothSync) {
         derivedStateOf {
-            val evalPosMs = if (hasWordSync) smoothPosState.value - 45L else livePosition
+            val evalPosMs = if (hasSmoothSync) smoothPosState.value else livePosition
             if (document.hasTiming) LyricsSync.activeLine(document, evalPosMs) else -1
+        }
+    }
+    val activeSet by remember(document, hasSmoothSync) {
+        derivedStateOf {
+            val evalPosMs = if (hasSmoothSync) smoothPosState.value else livePosition
+            if (document.hasTiming) LyricsSync.activeLines(document, evalPosMs) else emptySet()
         }
     }
 
@@ -361,7 +395,7 @@ private fun SyncedLyricsList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(document.lines, key = { i, line -> "$i|${line.startMs}" }) { i, line ->
-            val isActive = i == active
+            val isActive = i in activeSet
             val targetAlpha = when {
                 !document.hasTiming -> 1f
                 isActive -> 1f
@@ -375,6 +409,33 @@ private fun SyncedLyricsList(
                 else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek)
             }
         }
+    }
+}
+
+@Composable
+private fun LyricsSyncBar(
+    offsetMs: Long,
+    onNudge: (Long) -> Unit,
+    onReset: () -> Unit,
+) {
+    val label = if (offsetMs == 0L) "0.00s" else String.format(java.util.Locale.ROOT, "%+.2fs", offsetMs / 1000.0)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        StudioText("Sync", style = Studio.type.small, color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f))
+        StudioButton("−0.25s", { onNudge(-250L) }, kind = StudioButtonKind.Quiet)
+        StudioText(
+            label,
+            style = Studio.type.small,
+            color = if (offsetMs != 0L) Studio.colors.sung else Studio.colors.inkSecondary,
+            modifier = Modifier
+                .clip(StudioShapes.round4)
+                .clickable(enabled = offsetMs != 0L, onClickLabel = "Reset sync offset", onClick = onReset)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        )
+        StudioButton("+0.25s", { onNudge(250L) }, kind = StudioButtonKind.Quiet)
     }
 }
 

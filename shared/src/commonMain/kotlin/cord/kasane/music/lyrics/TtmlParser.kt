@@ -41,9 +41,17 @@ object TtmlParser {
                         "x-roman" -> romanization = child.allText().trim()
                         "x-bg" -> {
                             val (bgDirect, bgTimed) = extractTimedParts(child, isBg = true)
-                            if (bgTimed.isNotEmpty()) backgroundWords += bgTimed
                             val joined = (bgDirect + bgTimed.joinToString("") { it.text }).trim()
                                 .ifEmpty { child.allText().trim() }
+                            if (bgTimed.isNotEmpty()) {
+                                backgroundWords += bgTimed
+                            } else if (joined.isNotEmpty()) {
+                                val bgBegin = parseTime(child.attrs["begin"])
+                                val bgEnd = parseTime(child.attrs["end"])
+                                if (bgBegin != null) {
+                                    backgroundWords += LyricWord(joined, bgBegin, bgEnd ?: bgBegin, isBackground = true)
+                                }
+                            }
                             if (joined.isNotEmpty()) {
                                 backgroundText = if (backgroundText.isNullOrEmpty()) joined else "$backgroundText $joined"
                             }
@@ -57,16 +65,18 @@ object TtmlParser {
                 }
                 val mainText = (directText.toString() + words.joinToString("") { it.text }).trim()
                 val bgText = backgroundText?.takeIf { it.isNotEmpty() }
+                val bgMaxEnd = backgroundWords.maxOfOrNull { maxOf(it.startMs, it.endMs) } ?: end
+                val effectiveEnd = maxOf(end, bgMaxEnd)
                 if (mainText.isEmpty() && bgText != null) {
                     lines += LyricLine(
-                        begin, end, bgText, backgroundWords, agent,
+                        begin, effectiveEnd, bgText, backgroundWords, agent,
                         isBackground = true,
                         translatedText = translation?.takeIf { it.isNotEmpty() },
                         romanizedText = romanization?.takeIf { it.isNotEmpty() },
                     )
                 } else {
                     lines += LyricLine(
-                        begin, end, mainText.ifEmpty { p.allText().trim() }, words, agent,
+                        begin, effectiveEnd, mainText.ifEmpty { p.allText().trim() }, words, agent,
                         translatedText = translation?.takeIf { it.isNotEmpty() },
                         romanizedText = romanization?.takeIf { it.isNotEmpty() },
                         backgroundText = bgText,

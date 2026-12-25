@@ -227,6 +227,7 @@ class RadioAudioResolver(
                 durationSeconds = item.durationSeconds,
                 thumbnailUri = item.artwork,
                 videoType = item.videoType ?: "MUSIC_VIDEO_TYPE_OMV",
+                isExplicit = item.isExplicit,
             )
             val swapped = resolveTrack(baseTrack)
             if (swapped.id != item.id) {

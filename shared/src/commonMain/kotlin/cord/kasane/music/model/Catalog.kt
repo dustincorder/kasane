@@ -16,10 +16,12 @@ data class CatalogItem(val id: String, val kind: CatalogKind, val title: String,
     /** Album title when YouTube names one for this song (its own column, or the album page it is listed on). */
     val album: String? = null,
     /** InnerTube `musicVideoType` for song/video rows (overlay play-button config) when present. */
-    val videoType: String? = null) {
+    val videoType: String? = null,
+    /** True when InnerTube marked the item with `MUSIC_EXPLICIT_BADGE`. */
+    val isExplicit: Boolean = false) {
     fun track(): Track? = if (kind == CatalogKind.SONG || kind == CatalogKind.VIDEO)
         Track(id, title, subtitle, album, durationSeconds = durationSeconds, thumbnailUri = artwork,
-            videoType = videoType) else null
+            videoType = videoType, isExplicit = isExplicit) else null
 }
 @Serializable
 data class CatalogShelf(val title: String, val items: List<CatalogItem>, val moreBrowseId: String? = null,
