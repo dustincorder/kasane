@@ -10,6 +10,8 @@ import kotlinx.serialization.json.Json
 import java.io.Closeable
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 @Serializable
 data class StanzaBridgeState(
@@ -55,13 +57,17 @@ class StanzaPlaybackBridge(
     private val onLoad: (Track) -> Unit,
 ) : Closeable {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val server: HttpServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 8)
+    private val server: HttpServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 16)
+    private val threadSeq = AtomicInteger(1)
+    private val executor = Executors.newFixedThreadPool(4) { r ->
+        Thread(r, "stanza-bridge-${threadSeq.getAndIncrement()}").apply { isDaemon = true }
+    }
     val boundPort: Int get() = server.address.port
 
     init {
         server.createContext("/v1/state") { ex -> handle(ex, isPost = false) }
         server.createContext("/v1/control") { ex -> handle(ex, isPost = true) }
-        server.executor = null
+        server.executor = executor
     }
 
     fun start() {
@@ -163,6 +169,7 @@ class StanzaPlaybackBridge(
 
     override fun close() {
         runCatching { server.stop(0) }
+        runCatching { executor.shutdownNow() }
     }
 
     companion object {
