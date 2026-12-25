@@ -188,7 +188,7 @@ class StanzaAnalytics(
             )
             val bytes = payload.toByteArray(Charsets.UTF_8)
             if (bytes.size > MAX_PAYLOAD_BYTES) {
-                DiagLog.d("StanzaAnalytics", "ingest dropped oversized batch of ${batch.size} (${bytes.size} bytes)")
+                DiagLog.w("StanzaAnalytics", "ingest dropped oversized batch of ${batch.size} (${bytes.size} bytes)")
                 return false
             }
             val req = Request.Builder()
@@ -203,14 +203,15 @@ class StanzaAnalytics(
             val code = try {
                 client.newCall(req).execute().use { it.code }
             } catch (e: IOException) {
-                DiagLog.d("StanzaAnalytics", "ingest failed: ${e.javaClass.simpleName}")
+                DiagLog.w("StanzaAnalytics", "ingest failed: ${e.javaClass.simpleName}")
                 return false
             }
             val ok = code in 200..299
             if (ok) {
                 synchronized(lock) { sentToday += batch.size }
+                DiagLog.i("StanzaAnalytics", "ingest accepted ${batch.size} event(s) (HTTP $code)")
             } else {
-                DiagLog.d("StanzaAnalytics", "ingest dropped batch of ${batch.size} (HTTP $code)")
+                DiagLog.w("StanzaAnalytics", "ingest dropped batch of ${batch.size} (HTTP $code)")
             }
             ok
         } finally {
@@ -277,7 +278,7 @@ class StanzaAnalytics(
 
     companion object {
         const val DEFAULT_BATCH_SIZE = 10
-        const val DEFAULT_FLUSH_INTERVAL_MS = 60_000L
+        const val DEFAULT_FLUSH_INTERVAL_MS = 15_000L
         const val DEFAULT_MAX_DAILY_EVENTS = 150
         private const val MAX_PENDING = 64
         private const val MAX_SEEN_IDS = 512

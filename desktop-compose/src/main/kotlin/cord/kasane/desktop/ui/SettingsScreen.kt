@@ -486,7 +486,7 @@ private fun SettingsRootList(
             }
         },
         SettingsTopic.Privacy to "Crash reports and diagnostics",
-        SettingsTopic.Network to if (prefs.proxy.mode.name == "OFF") "No proxy" else "Proxy on",
+        SettingsTopic.Network to if (prefs.proxy.mode == cord.kasane.music.network.ProxyMode.DIRECT) "No proxy" else "Proxy on",
         SettingsTopic.About to cord.kasane.desktop.BuildInfo.version,
     )
     var query by remember { mutableStateOf("") }
