@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import coil.size.Scale
 import coil.size.Size
 import cord.kasane.music.provider.ArtworkSizing
 
@@ -45,16 +46,16 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
             val candidates = remember(uri, pixels) { ArtworkSizing.candidates(uri, pixels) }
             var candidateIdx by remember(uri, pixels) { mutableIntStateOf(0) }
             val activeUrl = candidates.getOrElse(candidateIdx) { uri }
-            val request = remember(activeUrl, pixels) {
-                val bucket = ArtworkSizing.bucketFor(pixels)
-                ImageRequest.Builder(context).data(activeUrl).size(Size(bucket, bucket)).crossfade(true).build()
+            val request = remember(activeUrl, pixels, measured) {
+                val decodePx = if (measured > 0) measured else ArtworkSizing.bucketFor(pixels)
+                ImageRequest.Builder(context).data(activeUrl).size(Size(decodePx, decodePx)).scale(Scale.FILL).crossfade(true).build()
             }
             // Coil's application-wide ImageLoader shares memory/disk caches across all screens.
             SubcomposeAsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
                 modifier = Modifier.fillMaxSize(),
                 loading = { Box(Modifier.fillMaxSize()) },
                 onError = {

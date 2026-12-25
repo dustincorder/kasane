@@ -66,4 +66,24 @@ class ArtworkSizingTest {
             ArtworkSizing.candidates(url, 800),
         )
     }
+
+    @Test fun resizesSquareGoogleUrlsWithIntermediateFlagsAndUpgradesYtimgAt240() {
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w544-c-h544-l90-rj",
+            ArtworkSizing.sized("https://lh3.googleusercontent.com/abc=w120-c-h120-l90-rj", 500),
+        )
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w800-p-h800",
+            ArtworkSizing.sized("https://lh3.googleusercontent.com/abc=w120-p-h120", 800),
+        )
+        val ytUrl = "https://i.ytimg.com/vi/Fp0UWqgRavY/hqdefault.jpg"
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/Fp0UWqgRavY/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/Fp0UWqgRavY/hq720.jpg",
+                ytUrl,
+            ),
+            ArtworkSizing.candidates(ytUrl, 240),
+        )
+    }
 }

@@ -11,7 +11,7 @@ object ArtworkSizing {
     val BUCKETS = listOf(120, 240, 360, 544, 800, 1200)
     const val MAX_PX = 1200
 
-    private val SQUARE_PARAM = Regex("""(^|-)w(\d+)-h(\d+)(?=-|$)""")
+    private val SQUARE_PARAM = Regex("""(^|-)w(\d+)((?:-[^-]+)*?)-h(\d+)(?=-|$)""")
     private val SINGLE_PARAM = Regex("""(^|-)s(\d+)(?=-|$)""")
     private val LOW_QUALITY = Regex("""(^|-)l([1-8]\d)(?=-|$)""")
     private val YTIMG_VIDEO = Regex(
@@ -47,9 +47,9 @@ object ArtworkSizing {
         val (prefix, params, query) = splitGoogleParams(url) ?: return url
         val target = bucketFor(pixels.coerceAtLeast(1))
         val updated = SQUARE_PARAM.find(params)?.let { m ->
-            val current = maxOf(m.groupValues[2].toInt(), m.groupValues[3].toInt())
+            val current = maxOf(m.groupValues[2].toInt(), m.groupValues[4].toInt())
             val size = maxOf(target, current.coerceAtMost(MAX_PX))
-            params.replaceRange(m.range, "${m.groupValues[1]}w$size-h$size")
+            params.replaceRange(m.range, "${m.groupValues[1]}w$size${m.groupValues[3]}-h$size")
         } ?: SINGLE_PARAM.find(params)?.let { m ->
             val size = maxOf(target, m.groupValues[2].toInt().coerceAtMost(MAX_PX))
             params.replaceRange(m.range, "${m.groupValues[1]}s$size")
@@ -65,7 +65,7 @@ object ArtworkSizing {
     fun candidates(url: String, pixels: Int): List<String> {
         if (isResizable(url)) return listOf(sized(url, pixels))
         val match = YTIMG_VIDEO.matchEntire(url)
-        if (match != null && pixels >= 360) {
+        if (match != null && pixels >= 240) {
             val id = match.groupValues[1]
             return listOf(
                 "https://i.ytimg.com/vi/$id/maxresdefault.jpg",
