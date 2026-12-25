@@ -84,7 +84,7 @@ val MixMode.plainDescription: String
         MixMode.GAPLESS -> "Removes dead silence between songs — ideal for live and concept albums."
         MixMode.CROSSFADE -> "Overlaps the end of each song into the next using a fixed timer."
         MixMode.AUTOMIX -> "Blends your queue at natural intro and outro points without adding songs."
-        MixMode.SMART_MIX -> "Automix transitions, plus Kasane continues with matching songs when your queue ends."
+        MixMode.SMART_MIX -> "Automatic transition length per pair, plus Kasane continues with matching songs when your queue ends."
     }
 
 val MixAggression.displayTitle: String
@@ -160,7 +160,7 @@ fun automixSummary(settings: AutomixSettings): String {
         MixMode.SMART_MIX -> buildString {
             append("Smart Mix")
             if (settings.vibe != SmartMixVibe.AUTO) append(" · ${settings.vibe.displayTitle}")
-            append(" · ${secs}s")
+            append(" · Auto")
             if (!settings.onlineCandidates) append(" · Offline")
         }
     }
@@ -189,7 +189,7 @@ fun AutomixSection(
         rememberedActiveMode = settings.mode
     }
     val isEnabled = settings.mode != MixMode.OFF
-    val usesFade = settings.mode == MixMode.CROSSFADE || settings.mode == MixMode.AUTOMIX || settings.mode == MixMode.SMART_MIX
+    val usesFade = settings.mode == MixMode.CROSSFADE || settings.mode == MixMode.AUTOMIX
     var dragSeconds by remember(settings.crossfadeSec) { mutableStateOf<Float?>(null) }
     val displaySec = (dragSeconds ?: settings.crossfadeSec.toFloat()).roundToInt().coerceIn(2, 12)
 

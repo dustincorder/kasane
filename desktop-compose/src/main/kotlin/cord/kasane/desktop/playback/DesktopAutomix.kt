@@ -100,12 +100,21 @@ class DesktopAutomix(
             session?.mode == cord.kasane.music.profile.MoodMode.MANUAL) + "|${session?.vector?.weights}|${intelligence.neuralEnabled}"
     }
 
+    private val radioCache = object : LinkedHashMap<String, Pair<Long, List<Track>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<Track>>>): Boolean = size > 8
+    }
+
     /** One pool by connectivity: YouTube Music radio while online, the local library offline (never both). */
     private suspend fun pool(anchor: Track, settings: AutomixSettings, exclude: Set<String>): List<Pair<Track, MixTrack>> {
         val remote = settings.onlineCandidates &&
             cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUsable) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE
         if (remote) {
-            val fromRadio = runCatching { radio.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
+            val now = System.currentTimeMillis()
+            val cached = synchronized(radioCache) { radioCache[anchor.id]?.takeIf { now - it.first < RADIO_CACHE_TTL_MS }?.second }
+            val rawTracks = cached ?: runCatching { radio.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty().also { fetched ->
+                if (fetched.isNotEmpty()) synchronized(radioCache) { radioCache[anchor.id] = now to fetched }
+            }
+            val fromRadio = rawTracks
                 .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }
             if (fromRadio.isEmpty()) cord.kasane.music.diagnostics.DiagLog.i("Automix", "smart mix: radio returned nothing — keeping the queued system entries, no local fallback while online")
             return fromRadio
@@ -116,12 +125,17 @@ class DesktopAutomix(
 
     /** A chain of up to [count] Smart Mix picks continuing from [anchor], best first. */
     suspend fun rankTail(anchor: Track, settings: AutomixSettings, recent: List<Triple<String, String, Long>>,
-        exclude: Set<String>, count: Int, queuedSystem: List<Track> = emptyList()): List<Pair<Track, ScoredCandidate>> {
+        exclude: Set<String>, count: Int, queuedSystem: List<Track> = emptyList(),
+        prefetchCandidates: Boolean = true): List<Pair<Track, ScoredCandidate>> {
         requestAnalysis(listOf(anchor))
         // The system entries already queued (the radio's own order) compete with fresh candidates of the same pool.
         val online = cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUsable) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
-        val candidates = (queuedSystem.filter { it.id !in exclude && it.id != anchor.id }.map { it to mixTrackOf(it, online = online) } +
-            pool(anchor, settings, exclude)).distinctBy { it.second.id }
+        val queuedCandidates = queuedSystem.filter { it.id !in exclude && it.id != anchor.id }.map { it to mixTrackOf(it, online = online) }
+        val extraCandidates = if (queuedCandidates.size < MIN_QUEUED_SYSTEM_CANDIDATES) pool(anchor, settings, exclude) else emptyList()
+        val candidates = (queuedCandidates + extraCandidates).distinctBy { it.second.id }
+        if (prefetchCandidates && candidates.count { it.second.analysis != null } < 14) {
+            requestAnalysis(candidates.filter { it.second.analysis == null }.take(3).map { it.first })
+        }
         val session = runCatching { intelligence.sessionMood.value }.getOrNull()
         val chain = cord.kasane.music.automix.SmartMixQueue.chain(mixTrackOf(anchor, online = false), candidates.map { it.second }, settings, count, recent,
             targetMood = session?.vector?.takeIf { it.confidence > 0f },
@@ -132,10 +146,25 @@ class DesktopAutomix(
         return chain.mapNotNull { scored -> candidates.firstOrNull { it.second.id == scored.track.id }?.first?.let { it to scored } }
     }
 
+    private companion object {
+        const val RADIO_CACHE_TTL_MS = 10 * 60_000L
+        const val MIN_QUEUED_SYSTEM_CANDIDATES = 10
+    }
+
     /** Pair compatibility for the transition plan's "% Match" display — same scoring the
      *  picker uses, but for the concrete queue-adjacent pair. 0.5-neutral when unanalyzed. */
-    fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double =
-        AutomixEngine.score(mixTrackOf(outgoing, online = false), mixTrackOf(incoming, online = false), settings).score
+    fun scorePair(outgoing: Track, incoming: Track, settings: AutomixSettings): Double {
+        val session = runCatching { intelligence.sessionMood.value }.getOrNull()
+        val targetMood = session?.vector?.takeIf { it.confidence > 0f }
+        val targetManual = session?.mode == cord.kasane.music.profile.MoodMode.MANUAL
+        return AutomixEngine.score(
+            mixTrackOf(outgoing, online = false),
+            mixTrackOf(incoming, online = false),
+            settings,
+            targetMood = targetMood,
+            targetManual = targetManual,
+        ).score
+    }
 
     /**
      * Where the transition starts in each track. AUTOMIX/SMART_MIX read the analyses;

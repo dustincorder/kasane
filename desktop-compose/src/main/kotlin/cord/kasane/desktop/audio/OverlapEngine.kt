@@ -103,8 +103,15 @@ class OverlapEngine(
         }
     }
 
+    /**
+     * mpv's `volume` property is strictly cubic (amplitude = (vol/100)^3, measured in PCM on mpv 0.40).
+     * Taking the cube root of our linear transition gain keeps equal-power crossfades flat at -3 dB
+     * instead of punching a -9 dB hole or blowing past user volume on loud->quiet transitions.
+     */
     private fun applyVolume(inst: Instance) {
-        inst.engine.setVolume((userVolumePercent * inst.fadeFactor * inst.gainLinear).coerceIn(0.0, 130.0))
+        val linear = (inst.fadeFactor * inst.gainLinear).coerceAtLeast(0.0)
+        val mpvVol = (userVolumePercent * kotlin.math.cbrt(linear)).coerceIn(0.0, 100.0)
+        inst.engine.setVolume(mpvVol)
     }
 
     /** Observability for verification: the DSP commands actually sent, per transition. */
@@ -120,35 +127,46 @@ class OverlapEngine(
      */
     fun applyEchoOut(delayMs: Int, feedback: Double) {
         active.echoActive = true
-        active.engine.command("af", "add", "@kasane-echo:lavfi=[aecho=0.8:0.7:$delayMs:$feedback]")
+        active.engine.command("af", "add", "@kasane-echo:lavfi=[aecho=0.95:0.85:$delayMs:$feedback]")
         lastDspLog = "echo-out aecho=${delayMs}ms/${"%.2f".format(feedback)} on outgoing"
     }
 
-    fun applyTransitionEq(tool: cord.kasane.music.automix.AutomixTools.TransitionTool, vocalDucking: Boolean) {
-        val outFilters = buildList {
-            when (tool) {
-                cord.kasane.music.automix.AutomixTools.TransitionTool.BASS_SWAP -> {
-                    add("lowshelf=f=240:g=-12")
-                    add("lowpass=f=3200")
-                }
-                cord.kasane.music.automix.AutomixTools.TransitionTool.FILTER_SWEEP -> {
-                    add("highpass=f=320")
-                    add("lowshelf=f=240:g=-10")
-                }
-                cord.kasane.music.automix.AutomixTools.TransitionTool.VINYL_BRAKE -> {
-                    add("lowpass=f=1200")
-                }
-                else -> Unit
-            }
-            if (vocalDucking) add("equalizer=f=1800:t=q:w=0.85:g=-8")
-        }
-        if (outFilters.isNotEmpty()) {
-            active.engine.command("af", "add", "@kasane-mix-eq:lavfi=[${outFilters.joinToString(",")}]")
-        }
-        if (tool == cord.kasane.music.automix.AutomixTools.TransitionTool.BASS_SWAP ||
-            tool == cord.kasane.music.automix.AutomixTools.TransitionTool.FILTER_SWEEP) {
-            standby?.engine?.command("af", "add", "@kasane-mix-eq:lavfi=[lowshelf=f=240:g=-10]")
-        }
+    /**
+     * Smooth sample-accurate DJ filter sweeps executed inside mpv's audio thread via FFmpeg
+     * `asendcmd` at stream PTS timestamps (verified in PCM on mpv 0.40 / FFmpeg 7.1.6).
+     * Both decks enter at their musical starting state with zero brickwall reload clicks.
+     */
+    fun applyTransitionEq(
+        tool: cord.kasane.music.automix.AutomixTools.TransitionTool,
+        vocalDucking: Boolean,
+        fadeSec: Double = 4.0,
+        handoffFraction: Float = 0.5f,
+        outgoingStartPtsSec: Double = active.engine.status.value.positionSec,
+        incomingStartPtsSec: Double = standby?.engine?.status?.value?.positionSec ?: 0.0,
+        energyLift: Boolean = true,
+    ) {
+        active.engine.command("af", "remove", "@kasane-mix-eq")
+        standby?.engine?.command("af", "remove", "@kasane-mix-eq")
+        val outGraph = buildTransitionLavfi(
+            outgoing = true, tool = tool, vocalDucking = vocalDucking,
+            startPtsSec = outgoingStartPtsSec, fadeSec = fadeSec, handoffFraction = handoffFraction,
+            energyLift = energyLift,
+        )
+        val inGraph = buildTransitionLavfi(
+            outgoing = false, tool = tool, vocalDucking = vocalDucking,
+            startPtsSec = incomingStartPtsSec, fadeSec = fadeSec, handoffFraction = handoffFraction,
+            energyLift = energyLift,
+        )
+        if (outGraph != null) active.engine.command("af", "add", "@kasane-mix-eq:$outGraph")
+        if (inGraph != null) standby?.engine?.command("af", "add", "@kasane-mix-eq:$inGraph")
+        lastDspLog = "${tool.name.lowercase()} asendcmd lift=$energyLift out=${outGraph != null} in=${inGraph != null} fade=${"%.2f".format(java.util.Locale.US, fadeSec)}s"
+    }
+
+    /** Bidirectional tempo-sync on the OUTGOING deck (Sona `computeTempoSyncRatios`). */
+    fun applyOutgoingTempoSync(ratio: Double) {
+        active.speed = ratio
+        active.engine.setProperty("speed", ratio)
+        lastDspLog += " | out-sync speed=${"%.3f".format(java.util.Locale.US, ratio)}"
     }
 
     /**
@@ -165,11 +183,14 @@ class OverlapEngine(
         lastDspLog += " | tempo-sync speed=${"%.3f".format(ratio)} on incoming"
     }
 
-    /** Loudness normalization for the transition: ramped smoothly over the fade on the incoming deck. */
+    /** Loudness normalization for the transition: starts matched on incoming, clamps boost to +2 dB
+     *  so quiet incoming tracks never blast, and settles boosts back to unity before mix end. */
     fun applyIncomingGain(gainDb: Double) {
         standby?.let {
-            it.targetGainLinear = Math.pow(10.0, gainDb / 20.0).coerceIn(0.5, 2.0)
-            lastDspLog += " | loudness ${"%+.1f".format(gainDb)}dB on incoming"
+            val clampedDb = gainDb.coerceIn(-6.0, 2.0)
+            it.targetGainLinear = Math.pow(10.0, clampedDb / 20.0).coerceIn(0.5, 1.26)
+            it.gainLinear = it.targetGainLinear
+            lastDspLog += " | loudness ${"%+.1f".format(java.util.Locale.US, clampedDb)}dB on incoming"
         }
     }
 
@@ -219,6 +240,7 @@ class OverlapEngine(
         active.gainLinear = 1.0
         active.targetGainLinear = 1.0
         active.echoActive = false
+        active.speed = 1.0
         active.engine.setProperty("speed", 1.0)
         active.engine.command("af", "remove", "@kasane-echo")
         active.engine.command("af", "remove", "@kasane-mix-eq")
@@ -282,6 +304,9 @@ class OverlapEngine(
         fadeSec: Double,
         tool: cord.kasane.music.automix.AutomixTools.TransitionTool = cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE,
         handoffFraction: Float = 0.5f,
+        outroStartSec: Double = -1.0,
+        introStartSec: Double = 0.0,
+        beatPeriodSec: Double = 0.0,
     ) {
         val sb = standby ?: return
         rampJob?.cancel()
@@ -296,6 +321,8 @@ class OverlapEngine(
             var lastWallNs = System.nanoTime()
             var lastPos = inc.engine.status.value.positionSec
             var stepCount = 0
+            var lastBrakeSpeed = 1.0
+            var nudging = false
             while (isActive && elapsed < safeFade) {
                 while (paused || inc.engine.status.value.buffering || inc.engine.status.value.idle) {
                     delay(50)
@@ -313,9 +340,49 @@ class OverlapEngine(
                 val progress = (elapsed / safeFade).coerceIn(0.0, 1.0)
                 synchronized(this@OverlapEngine) {
                     if (!isActive || rampIncoming !== inc) return@launch
+                    // Closed-loop DJ jog-wheel phase nudge during the first 650ms of a beat-locked overlap.
+                    if (outroStartSec >= 0.0 && beatPeriodSec in 0.25..1.2 &&
+                        tool !in setOf(cord.kasane.music.automix.AutomixTools.TransitionTool.VINYL_BRAKE,
+                            cord.kasane.music.automix.AutomixTools.TransitionTool.BEAT_CUT)
+                    ) {
+                        if (elapsed in 0.08..0.65) {
+                            val outPos = out.engine.status.value.positionSec
+                            val incPos = inc.engine.status.value.positionSec
+                            if (outPos > outroStartSec && incPos > introStartSec) {
+                                val expectedInc = introStartSec + (outPos - outroStartSec) * (inc.speed / out.speed.coerceAtLeast(0.5))
+                                var err = incPos - expectedInc
+                                while (err > beatPeriodSec * 0.5) err -= beatPeriodSec
+                                while (err < -beatPeriodSec * 0.5) err += beatPeriodSec
+                                if (kotlin.math.abs(err) in 0.020..0.35) {
+                                    inc.engine.setProperty("speed", (inc.speed * (1.0 - err * 1.1)).coerceIn(0.90, 1.10))
+                                    nudging = true
+                                } else if (nudging) {
+                                    inc.engine.setProperty("speed", inc.speed)
+                                    nudging = false
+                                }
+                            }
+                        } else if (nudging) {
+                            inc.engine.setProperty("speed", inc.speed)
+                            nudging = false
+                        }
+                    }
+                    if (tool == cord.kasane.music.automix.AutomixTools.TransitionTool.VINYL_BRAKE && progress >= 0.55) {
+                        val brakeSpeed = (1.0 - ((progress - 0.55) / 0.45).coerceIn(0.0, 1.0) * 0.55).coerceIn(0.45, 1.0)
+                        if (kotlin.math.abs(brakeSpeed - lastBrakeSpeed) >= 0.03) {
+                            out.engine.setProperty("speed", brakeSpeed)
+                            lastBrakeSpeed = brakeSpeed
+                        }
+                    }
                     out.fadeFactor = cord.kasane.music.automix.AutomixTools.gainOut(tool, elapsed, safeFade, handoffFraction)
                     inc.fadeFactor = cord.kasane.music.automix.AutomixTools.gainIn(tool, elapsed, safeFade, handoffFraction)
-                    inc.gainLinear = 1.0 + (inc.targetGainLinear - 1.0) * progress
+                    inc.gainLinear = if (inc.targetGainLinear > 1.0) {
+                        // Gentle boost starts matched at t=0 and settles smoothly back to 1.0 BEFORE mix end.
+                        val rel = ((progress - 0.30) / 0.70).coerceIn(0.0, 1.0)
+                        inc.targetGainLinear + (1.0 - inc.targetGainLinear) * rel
+                    } else {
+                        // Attenuation holds through the overlap so a louder incoming track never jumps.
+                        inc.targetGainLinear
+                    }
                     applyVolume(out)
                     applyVolume(inc)
                     transitionProgress = progress.toFloat()
@@ -345,6 +412,10 @@ class OverlapEngine(
         active = incoming; standby = null
         active.fadeFactor = 1.0
         active.engine.command("af", "remove", "@kasane-mix-eq")
+        if (active.gainLinear >= 0.99) {
+            active.gainLinear = 1.0
+            active.targetGainLinear = 1.0
+        }
         paused = !play
         applyVolume(active)
         _status.value = active.engine.status.value.copy(volume = userVolumePercent)
@@ -355,15 +426,15 @@ class OverlapEngine(
             if (releaseDelay > 0L) delay(releaseDelay)
             runCatching { outgoing.engine.stop(); outgoing.engine.close() }
         }
-        if (kotlin.math.abs(active.gainLinear - 1.0) > 0.01) {
+        if (active.gainLinear < 0.99) {
             gainReleaseJob?.cancel()
             val startGain = active.gainLinear
             gainReleaseJob = scope.launch {
-                repeat(16) { step ->
+                repeat(20) { step ->
                     while (paused) delay(50)
-                    delay(180)
+                    delay(250)
                     if (active !== incoming) return@launch
-                    incoming.gainLinear = startGain + (1.0 - startGain) * (step + 1) / 16.0
+                    incoming.gainLinear = startGain + (1.0 - startGain) * (step + 1) / 20.0
                     applyVolume(incoming)
                 }
                 incoming.gainLinear = 1.0
@@ -417,6 +488,7 @@ class OverlapEngine(
         active.gainLinear = 1.0
         active.targetGainLinear = 1.0
         active.echoActive = false
+        active.speed = 1.0
         active.engine.setProperty("speed", 1.0)
         active.engine.command("af", "remove", "@kasane-echo")
         active.engine.command("af", "remove", "@kasane-mix-eq")
@@ -433,5 +505,153 @@ class OverlapEngine(
         active.engine.close()
         standby?.engine?.close()
         scope.cancel()
+    }
+
+    companion object {
+        private fun fmt(v: Double): String = "%.3f".format(java.util.Locale.US, v)
+
+        private fun linearSweep(
+            cmds: MutableList<String>,
+            startPts: Double,
+            fadeSec: Double,
+            t0: Double,
+            t1: Double,
+            steps: Int,
+            target: String,
+            param: String,
+            v0: Double,
+            v1: Double,
+        ) {
+            for (k in 0..steps) {
+                val frac = k.toDouble() / steps
+                val ts = (startPts + (t0 + (t1 - t0) * frac) * fadeSec).coerceAtLeast(0.0)
+                val v = v0 + (v1 - v0) * frac
+                cmds += "${fmt(ts)} [enter] $target $param ${fmt(v)}"
+            }
+        }
+
+        private fun expSweep(
+            cmds: MutableList<String>,
+            startPts: Double,
+            fadeSec: Double,
+            t0: Double,
+            t1: Double,
+            steps: Int,
+            target: String,
+            param: String,
+            f0: Double,
+            f1: Double,
+        ) {
+            for (k in 0..steps) {
+                val frac = k.toDouble() / steps
+                val ts = (startPts + (t0 + (t1 - t0) * frac) * fadeSec).coerceAtLeast(0.0)
+                val f = f0 * Math.pow(f1 / f0, frac)
+                cmds += "${fmt(ts)} [enter] $target $param ${fmt(f)}"
+            }
+        }
+
+        /**
+         * Builds a single FFmpeg `lavfi` filter graph driven by `asendcmd` at exact stream PTS
+         * timestamps, or null when the deck should stay completely unprocessed.
+         */
+        internal fun buildTransitionLavfi(
+            outgoing: Boolean,
+            tool: cord.kasane.music.automix.AutomixTools.TransitionTool,
+            vocalDucking: Boolean,
+            startPtsSec: Double,
+            fadeSec: Double,
+            handoffFraction: Float = 0.5f,
+            energyLift: Boolean = true,
+        ): String? {
+            val safeFade = fadeSec.coerceAtLeast(0.5)
+            val basePts = startPtsSec.coerceAtLeast(0.0)
+            val cmds = mutableListOf<String>()
+            val filters = mutableListOf<String>()
+            when (tool) {
+                cord.kasane.music.automix.AutomixTools.TransitionTool.BASS_SWAP -> {
+                    if (outgoing) {
+                        filters += "lowshelf@ls=f=200:g=0"
+                        filters += "lowpass@lp=f=18000"
+                        linearSweep(cmds, basePts, safeFade, 0.35, 0.60, 8, "lowshelf@ls", "g", 0.0, -14.0)
+                        expSweep(cmds, basePts, safeFade, 0.70, 0.98, 8, "lowpass@lp", "f", 18000.0, 6500.0)
+                        if (vocalDucking) {
+                            filters += "equalizer@eq=f=1800:t=q:w=1.0:g=0"
+                            linearSweep(cmds, basePts, safeFade, 0.15, 0.35, 4, "equalizer@eq", "g", 0.0, -4.5)
+                            cmds += "${fmt(basePts + 0.85 * safeFade)} [enter] equalizer@eq g -2.000"
+                        }
+                    } else {
+                        filters += "lowshelf@ls=f=200:g=-14"
+                        linearSweep(cmds, basePts, safeFade, 0.35, 0.60, 8, "lowshelf@ls", "g", -14.0, 0.0)
+                    }
+                }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.FILTER_SWEEP -> {
+                    if (energyLift) {
+                        if (outgoing) {
+                            filters += "lowshelf@ls=f=240:g=0"
+                            filters += "highpass@hp=f=20:width_type=q:w=1.45"
+                            expSweep(cmds, basePts, safeFade, 0.12, 0.88, 12, "highpass@hp", "f", 20.0, 950.0)
+                            linearSweep(cmds, basePts, safeFade, 0.10, 0.55, 8, "lowshelf@ls", "g", 0.0, -20.0)
+                            if (vocalDucking) {
+                                filters += "equalizer@eq=f=1800:t=q:w=1.0:g=0"
+                                linearSweep(cmds, basePts, safeFade, 0.15, 0.35, 4, "equalizer@eq", "g", 0.0, -4.5)
+                            }
+                        } else {
+                            filters += "lowshelf@ls=f=240:g=-20"
+                            filters += "highpass@hp=f=260"
+                            expSweep(cmds, basePts, safeFade, 0.36, 0.56, 8, "highpass@hp", "f", 260.0, 20.0)
+                            linearSweep(cmds, basePts, safeFade, 0.36, 0.56, 8, "lowshelf@ls", "g", -20.0, 0.0)
+                        }
+                    } else {
+                        // Energy cool: resonant LPF wash on outgoing, clean bass swap on incoming.
+                        if (outgoing) {
+                            filters += "lowshelf@ls=f=240:g=0"
+                            filters += "lowpass@lp=f=18000:width_type=q:w=1.45"
+                            expSweep(cmds, basePts, safeFade, 0.25, 0.95, 12, "lowpass@lp", "f", 18000.0, 380.0)
+                            linearSweep(cmds, basePts, safeFade, 0.18, 0.56, 8, "lowshelf@ls", "g", 0.0, -18.0)
+                            if (vocalDucking) {
+                                filters += "equalizer@eq=f=1800:t=q:w=1.0:g=0"
+                                linearSweep(cmds, basePts, safeFade, 0.15, 0.35, 4, "equalizer@eq", "g", 0.0, -4.5)
+                            }
+                        } else {
+                            filters += "lowshelf@ls=f=240:g=-18"
+                            linearSweep(cmds, basePts, safeFade, 0.36, 0.56, 8, "lowshelf@ls", "g", -18.0, 0.0)
+                        }
+                    }
+                }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.VINYL_BRAKE -> {
+                    if (outgoing) {
+                        filters += "lowshelf@ls=f=240:g=0"
+                        filters += "lowpass@lp=f=18000:width_type=q:w=1.2"
+                        expSweep(cmds, basePts, safeFade, 0.54, 0.98, 10, "lowpass@lp", "f", 18000.0, 320.0)
+                        linearSweep(cmds, basePts, safeFade, 0.54, 0.98, 10, "lowshelf@ls", "g", 0.0, -14.0)
+                    } else {
+                        filters += "lowshelf@ls=f=240:g=-10"
+                        linearSweep(cmds, basePts, safeFade, 0.30, 0.55, 6, "lowshelf@ls", "g", -10.0, 0.0)
+                    }
+                }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.VOCAL_HANDOFF -> {
+                    if (outgoing) {
+                        val h = handoffFraction.toDouble().coerceIn(0.20, 0.70)
+                        val end = (h + 0.30).coerceAtMost(0.98)
+                        filters += "lowshelf@ls=f=240:g=0"
+                        filters += "equalizer@eq=f=1800:t=q:w=1.0:g=0"
+                        linearSweep(cmds, basePts, safeFade, h, end, 6, "equalizer@eq", "g", 0.0, -5.0)
+                        linearSweep(cmds, basePts, safeFade, h, end, 6, "lowshelf@ls", "g", 0.0, -10.0)
+                    } else return null
+                }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.CROSSFADE -> {
+                    if (outgoing && vocalDucking) {
+                        filters += "equalizer@eq=f=1800:t=q:w=1.0:g=0"
+                        linearSweep(cmds, basePts, safeFade, 0.20, 0.40, 4, "equalizer@eq", "g", 0.0, -4.5)
+                        linearSweep(cmds, basePts, safeFade, 0.65, 0.90, 4, "equalizer@eq", "g", -4.5, 0.0)
+                    } else return null
+                }
+                else -> return null
+            }
+            if (filters.isEmpty()) return null
+            val chain = if (cmds.isNotEmpty()) "asendcmd=c='${cmds.joinToString("; ")}',${filters.joinToString(",")}"
+                else filters.joinToString(",")
+            return "lavfi=[$chain]"
+        }
     }
 }

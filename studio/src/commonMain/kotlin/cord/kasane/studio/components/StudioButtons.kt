@@ -45,8 +45,8 @@ fun StudioButton(
 ) {
     val c = Studio.colors
     val shape = RoundedCornerShape(StudioShapes.button(height))
-    val bg = when (kind) { StudioButtonKind.Paper -> c.paper; StudioButtonKind.Red -> c.fill; StudioButtonKind.Quiet -> c.control }
-    val fg = when (kind) { StudioButtonKind.Paper -> c.paperInk; StudioButtonKind.Red -> Color.White; StudioButtonKind.Quiet -> c.inkPrimary }
+    val bg = when (kind) { StudioButtonKind.Paper -> c.fill; StudioButtonKind.Red -> c.fill; StudioButtonKind.Quiet -> c.control }
+    val fg = when (kind) { StudioButtonKind.Paper -> Color.White; StudioButtonKind.Red -> Color.White; StudioButtonKind.Quiet -> c.inkPrimary }
     val hover = when (kind) { StudioButtonKind.Quiet -> c.track; else -> bg.copy(alpha = 0.88f) }
     Row(
         modifier.heightIn(min = height).studioInteractive(onClick, shape, Modifier, enabled, Role.Button, hoverFill = hover, restFill = bg)

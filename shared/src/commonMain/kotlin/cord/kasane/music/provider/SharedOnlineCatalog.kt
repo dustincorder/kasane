@@ -25,11 +25,11 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
     override suspend fun search(query: String, kind: CatalogKind?, continuation: String?): CatalogPage = withContext(Dispatchers.Default) {
         if (query.isBlank()) return@withContext CatalogPage("", "", null, emptyList())
         val body = buildJsonObject { put("query", query.trim()); kind?.let { put("params", it.filter) }; continuation?.let { put("continuation", it) } }
-        CatalogJsonParser.search(request("search", body), kind)
+        CatalogJsonParser.search(request("search", body, session()), kind)
     }
     override suspend fun browse(id: String, continuation: String?): CatalogPage = withContext(Dispatchers.Default) {
         require(id.isNotBlank())
-        CatalogJsonParser.page(request("browse", browseBody(id, continuation)))
+        CatalogJsonParser.page(request("browse", browseBody(id, continuation), session()))
     }
     override suspend fun home(account: AccountSession?): CatalogPage = withContext(Dispatchers.Default) {
         CatalogJsonParser.page(request("browse", buildJsonObject { put("browseId", "FEmusic_home") }, account))
@@ -67,15 +67,23 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
         fun url(key: String) = tracking?.optJsonObject(key)?.get("baseUrl")?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("https://") }
         url("videostatsPlaybackUrl") to url("videostatsWatchtimeUrl")
     }
-    suspend fun radioPage(videoId: String, continuation: String? = null): RadioPage = withContext(Dispatchers.Default) {
+    suspend fun radioPage(
+        videoId: String,
+        continuation: String? = null,
+        playlistId: String? = null,
+        params: String? = null,
+        useSeedEndpoint: Boolean = true,
+    ): RadioPage = withContext(Dispatchers.Default) {
         val body = buildJsonObject {
             if (continuation != null) put("continuation", continuation)
             else {
                 // The request YouTube Music's own client sends for a tapped item: that item's own radio endpoint when the
                 // catalog gave one (RDAMVM…, RDTMAK…), else the seed's automix playlist; radio params, audio only.
                 // Without them the response is a generic related mix.
-                val seed = RadioEndpoints.get(videoId)
-                put("videoId", videoId); put("playlistId", seed?.playlistId ?: "RDAMVM$videoId"); put("params", seed?.params ?: "wAEB")
+                val seed = if (playlistId == null && useSeedEndpoint) RadioEndpoints.get(videoId) else null
+                val targetPlaylist = playlistId?.takeIf { it.isNotBlank() } ?: seed?.playlistId ?: "RDAMVM$videoId"
+                val targetParams = params?.takeIf { it.isNotBlank() } ?: seed?.params ?: "wAEB"
+                put("videoId", videoId); put("playlistId", targetPlaylist); put("params", targetParams)
                 put("isAudioOnly", true); put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
             }
         }
@@ -123,7 +131,14 @@ class SharedOnlineCatalog(private val client: InnerTubeClient, private val sessi
         if (status.isNotBlank() && status != "STATUS_SUCCEEDED") throw CatalogFailure(CatalogFailureReason.RATING_REFUSED)
         if (status.isBlank()) {
             val expected = when (endpoint) { "like/like" -> CloudLikeState.LIKED; "like/dislike" -> CloudLikeState.DISLIKED; else -> CloudLikeState.NEUTRAL }
-            if (likeState(account, videoId) != expected) throw CatalogFailure(CatalogFailureReason.RATING_UNCONFIRMED)
+            if (CloudLikeJsonParser.hasRatingReceipt(response, expected)) return@withContext
+            val confirmed = likeState(account, videoId)
+            if (confirmed == expected) return@withContext
+            if (confirmed != CloudLikeState.UNKNOWN) {
+                kotlinx.coroutines.delay(450)
+                if (likeState(account, videoId) == expected) return@withContext
+            }
+            throw CatalogFailure(CatalogFailureReason.RATING_UNCONFIRMED)
         }
     }
     override suspend fun playlistDestinations(account: AccountSession, videoId: String): List<PlaylistDestination> = withContext(Dispatchers.Default) {

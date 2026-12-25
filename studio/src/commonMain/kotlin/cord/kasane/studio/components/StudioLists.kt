@@ -22,10 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -67,28 +74,104 @@ fun StudioSectionHeader(
     }
 }
 
-/** Horizontal mouse-wheel (or Shift+wheel) scrolling for a shelf; the wheel does nothing when the shelf cannot move that way. */
+/**
+ * Desktop scrolling for horizontal shelves:
+ * - Horizontal wheel / Shift+wheel scrolls immediately.
+ * - Plain vertical wheel scrolls horizontally only after hovering the shelf for 450 ms without page scrolling
+ *   (so fast vertical page scrolling over a shelf is never hijacked).
+ * - Left-mouse drag scrolls horizontally and cancels child click on release.
+ */
 @Composable
 fun Modifier.carouselScroll(state: androidx.compose.foundation.lazy.LazyListState): Modifier {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    return pointerInput(state) {
-        awaitPointerEventScope {
-            while (true) {
-                val e = awaitPointerEvent()
-                if (e.type != androidx.compose.ui.input.pointer.PointerEventType.Scroll) continue
-                val change = e.changes.firstOrNull() ?: continue
-                val delta = when {
-                    change.scrollDelta.x != 0f -> change.scrollDelta.x
-                    e.keyboardModifiers.isShiftPressed && change.scrollDelta.y != 0f -> change.scrollDelta.y
-                    else -> 0f
+    return this
+        .pointerInput(state) {
+            var enteredAt = Long.MAX_VALUE
+            var wheelArmed = false
+            var lastPageScrollAt = Long.MIN_VALUE
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent()
+                    val now = e.changes.firstOrNull()?.uptimeMillis ?: 0L
+                    when (e.type) {
+                        PointerEventType.Enter -> {
+                            enteredAt = now
+                            wheelArmed = false
+                        }
+                        PointerEventType.Exit -> {
+                            enteredAt = Long.MAX_VALUE
+                            wheelArmed = false
+                        }
+                        PointerEventType.Scroll -> {
+                            val change = e.changes.firstOrNull() ?: continue
+                            val directDelta = when {
+                                change.scrollDelta.x != 0f -> change.scrollDelta.x
+                                e.keyboardModifiers.isShiftPressed && change.scrollDelta.y != 0f -> change.scrollDelta.y
+                                else -> 0f
+                            }
+                            val delta = if (directDelta != 0f) {
+                                directDelta
+                            } else if (change.scrollDelta.y != 0f) {
+                                if (!wheelArmed) {
+                                    val dwellOk = enteredAt != Long.MAX_VALUE && now - enteredAt >= 450L
+                                    val quietOk = lastPageScrollAt == Long.MIN_VALUE || now - lastPageScrollAt >= 450L
+                                    if (dwellOk && quietOk) {
+                                        wheelArmed = true
+                                    } else {
+                                        lastPageScrollAt = now
+                                        continue
+                                    }
+                                }
+                                change.scrollDelta.y
+                            } else {
+                                0f
+                            }
+                            if (delta == 0f) continue
+                            if (!(if (delta > 0f) state.canScrollForward else state.canScrollBackward)) continue
+                            scope.launch { state.scroll { scrollBy(delta * 168f) } }
+                            change.consume()
+                        }
+                        else -> Unit
+                    }
                 }
-                if (delta == 0f) continue
-                if (!(if (delta > 0f) state.canScrollForward else state.canScrollBackward)) continue
-                scope.launch { state.scroll { scrollBy(delta * 168f) } }
-                change.consume()
             }
         }
-    }
+        .pointerInput(state) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (down.type != PointerType.Mouse || !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+                val startX = down.position.x
+                val startY = down.position.y
+                var lastX = startX
+                var dragging = false
+                val slop = viewConfiguration.touchSlop.coerceAtLeast(8f)
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) {
+                        if (dragging) ch.consume()
+                        break
+                    }
+                    val totalDx = ch.position.x - startX
+                    val totalDy = ch.position.y - startY
+                    if (!dragging) {
+                        if (abs(totalDy) > slop && abs(totalDy) > abs(totalDx)) break
+                        if (abs(totalDx) > slop && abs(totalDx) >= abs(totalDy)) {
+                            dragging = true
+                            ch.consume()
+                            val step = ch.position.x - lastX
+                            lastX = ch.position.x
+                            if (step != 0f) state.dispatchRawDelta(-step)
+                        }
+                    } else {
+                        ch.consume()
+                        val step = ch.position.x - lastX
+                        lastX = ch.position.x
+                        if (step != 0f) state.dispatchRawDelta(-step)
+                    }
+                }
+            }
+        }
 }
 
 /** Inset grouped list: one raised surface, rows separated by hairlines (Settings, Track details). */

@@ -189,6 +189,10 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
     fun setSaveListeningHistory(value: Boolean) { prefs.edit().putBoolean(SAVE_HISTORY, value).apply(); historyOn.value = value }
     fun setGuestSaveHistory(value: Boolean) { prefs.edit().putBoolean(GUEST_SAVE_HISTORY, value).apply(); guestHistoryOn.value = value }
     fun setEnrichMetadata(value: Boolean) { prefs.edit().putBoolean(ENRICH_METADATA, value).apply(); enrichMeta.value = value }
+    private val radioPreferAudioFlow = MutableStateFlow(prefs.getBoolean(RADIO_PREFER_AUDIO, false))
+    val radioPreferAudioTracks: StateFlow<Boolean> = radioPreferAudioFlow.asStateFlow()
+    fun setRadioPreferAudioTracks(value: Boolean) { prefs.edit().putBoolean(RADIO_PREFER_AUDIO, value).apply(); radioPreferAudioFlow.value = value }
+
     fun setAutoplay(value: Boolean) { prefs.edit().putBoolean(AUTOPLAY, value).apply(); autoplay.value = value }
 
     private val mixModeFlow = MutableStateFlow(prefs.getString(MIX_MODE, null)
@@ -275,6 +279,7 @@ class AppSettings(context: Context) : cord.kasane.music.auth.SessionModeStore {
         private const val GUEST_SAVE_HISTORY = "guestSaveListeningHistory"
         private const val ENRICH_METADATA = "enrichMetadata"
         private const val AUTOPLAY = "autoplay"
+        private const val RADIO_PREFER_AUDIO = "radioPreferAudioTracks"
         private const val MIX_MODE = "automixMode"
         private const val MIX_CROSSFADE_SEC = "automixCrossfadeSec"
         private const val MIX_AGGRESSION = "automixAggression"

@@ -13,6 +13,7 @@ class FileAnalysisCache(
     root: File,
     private val maxBytes: Long = 64L * 1024 * 1024,
     private val now: () -> Long = System::currentTimeMillis,
+    eagerLoad: Boolean = true,
 ) : AnalysisCache {
     @Serializable
     private data class Entry(val analysis: TrackAnalysis, val bytes: Long, val accessedAt: Long)
@@ -21,32 +22,62 @@ class FileAnalysisCache(
 
     private val file = File(root, "analysis/cache.json")
     private val json = Json { ignoreUnknownKeys = true }
-    private var index: MutableMap<String, Entry> = runCatching {
-        json.decodeFromString<Index>(file.readText()).entries.toMutableMap() }.getOrDefault(mutableMapOf())
+    private val loaded = java.util.concurrent.CountDownLatch(if (eagerLoad) 0 else 1)
+    private var index: MutableMap<String, Entry> = mutableMapOf()
 
-    @Synchronized
+    init {
+        if (eagerLoad) {
+            index = loadFromDisk()
+        } else {
+            Thread({
+                try {
+                    index = loadFromDisk()
+                } finally {
+                    loaded.countDown()
+                }
+            }, "kasane-analysis-cache-load").apply { isDaemon = true }.start()
+        }
+    }
+
+    private fun loadFromDisk(): MutableMap<String, Entry> = runCatching {
+        json.decodeFromString<Index>(file.readText()).entries.toMutableMap()
+    }.getOrDefault(mutableMapOf())
+
+    private fun awaitLoaded() {
+        if (loaded.count > 0L) loaded.await()
+    }
+
     override fun get(trackId: String): TrackAnalysis? {
-        val key = key(trackId)
-        val e = index[key] ?: return null
-        index[key] = e.copy(accessedAt = now())
-        return e.analysis
+        awaitLoaded()
+        return synchronized(this) {
+            val key = key(trackId)
+            val e = index[key] ?: return@synchronized null
+            index[key] = e.copy(accessedAt = now())
+            e.analysis
+        }
     }
 
-    @Synchronized
     override fun put(trackId: String, analysis: TrackAnalysis, bytes: Long) {
-        // Callers pass PCM estimates or nothing at all — neither reflects the on-disk cost of the
-        // entry itself. The eviction budget is about the serialized index, so charge the greater of
-        // the caller's figure and the real serialized weight of this entry (few KB, measured).
-        val entryBytes = maxOf(bytes, json.encodeToString(TrackAnalysis.serializer(), analysis).length.toLong() + 64)
-        index[key(trackId)] = Entry(analysis, entryBytes, now())
-        // stale versions of the same track never survive a fresh write
-        val stale = index.keys.filter { it.endsWith(":$trackId") && it != key(trackId) }
-        stale.forEach { index.remove(it) }
-        evict()
-        save()
+        awaitLoaded()
+        synchronized(this) {
+            // Callers pass PCM estimates or nothing at all — neither reflects the on-disk cost of the
+            // entry itself. The eviction budget is about the serialized index, so charge the greater of
+            // the caller's figure and the real serialized weight of this entry (few KB, measured).
+            val entryBytes = maxOf(bytes, json.encodeToString(TrackAnalysis.serializer(), analysis).length.toLong() + 64)
+            index[key(trackId)] = Entry(analysis, entryBytes, now())
+            // stale versions of the same track never survive a fresh write
+            val stale = index.keys.filter { it.endsWith(":$trackId") && it != key(trackId) }
+            stale.forEach { index.remove(it) }
+            evict()
+            save()
+        }
     }
 
-    override val sizeBytes: Long get() = index.values.sumOf { it.bytes }
+    override val sizeBytes: Long
+        get() {
+            awaitLoaded()
+            return synchronized(this) { index.values.sumOf { it.bytes } }
+        }
 
     private fun evict() {
         var total = sizeBytes

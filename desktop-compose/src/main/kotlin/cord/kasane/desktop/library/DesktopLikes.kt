@@ -48,7 +48,11 @@ class DesktopLikes(
         write = { id, liked -> session()?.let { write(it, id, liked) } },
         writeDislike = { id, disliked -> session()?.let { writeDislike(it, id, disliked) } },
         now = now,
-        dispatcher = dispatcher)
+        dispatcher = dispatcher,
+        onError = { id, e ->
+            val detail = if (e is cord.kasane.music.provider.CatalogFailure) "${e.reason}(http=${e.status})" else e.javaClass.simpleName
+            cord.kasane.music.diagnostics.DiagLog.w("CloudLikes", "rating update failed track=$id: $detail")
+        })
 
     private fun attach(instance: CloudLikes) = scope.launch {
         launch { instance.states.collect { mutableStates.value = it } }

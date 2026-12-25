@@ -38,6 +38,8 @@ class InnerTubeTransportTest {
             assertEquals("2", request.getHeader("X-Goog-AuthUser"))
             assertEquals("UCfixture", request.getHeader("X-Goog-PageId"))
             assertEquals("visitor", request.getHeader("X-Goog-Visitor-Id"))
+            assertEquals("https://music.youtube.com", request.getHeader("X-Origin"))
+            assertEquals("true", request.getHeader("X-Youtube-Bootstrap-Logged-In"))
             assertEquals("SAPISIDHASH 12345_${JvmCatalogCrypto.sha1Hex("12345 fixture-secret https://music.youtube.com")}", request.getHeader("Authorization"))
             val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
             assertFalse(body.containsKey("continuation"))
@@ -58,6 +60,24 @@ class InnerTubeTransportTest {
             val request = server.takeRequest()
             assertNull(request.getHeader("Cookie")); assertNull(request.getHeader("Authorization"))
             assertNull(request.getHeader("X-Goog-AuthUser"))
+            assertNull(request.getHeader("X-Youtube-Bootstrap-Logged-In"))
+        }
+    }
+    @Test fun signedRequestIncludesAllSapisidHashesWhenSecureCookiesPresent() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("{}"))
+            val multiCookie = account.withCookie("SAPISID=base; __Secure-1PAPISID=one; __Secure-3PAPISID=three")
+            client(server).request("like/like", buildJsonObject { put("target", buildJsonObject { put("videoId", "fixture0001") }) }, multiCookie)
+            val request = assertNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+            val auth = request.getHeader("Authorization").orEmpty()
+            val expected = listOf(
+                "SAPISIDHASH 12345_${JvmCatalogCrypto.sha1Hex("12345 base https://music.youtube.com")}",
+                "SAPISID1PHASH 12345_${JvmCatalogCrypto.sha1Hex("12345 one https://music.youtube.com")}",
+                "SAPISID3PHASH 12345_${JvmCatalogCrypto.sha1Hex("12345 three https://music.youtube.com")}",
+            ).joinToString(" ")
+            assertEquals("https://music.youtube.com", request.getHeader("X-Origin"))
+            assertEquals("true", request.getHeader("X-Youtube-Bootstrap-Logged-In"))
+            assertEquals(expected, auth)
         }
     }
     @Test fun redirectDoesNotForwardAccountCredentials() = runBlocking<Unit> {

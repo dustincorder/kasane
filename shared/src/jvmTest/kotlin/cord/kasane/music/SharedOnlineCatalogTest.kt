@@ -2,7 +2,8 @@ package cord.kasane.music
 
 import cord.kasane.music.auth.AccountSession
 import cord.kasane.music.provider.*
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockWebServer
@@ -69,6 +70,91 @@ class SharedOnlineCatalogTest {
             catalog(server).setDislikedFor(account, "fixture0001", true)
             assertEquals(1, server.requestCount)
             assertTrue(server.takeRequest().path.orEmpty().contains("like/dislike"))
+        }
+    }
+    @Test fun toastAndEntityReceiptsConfirmRatingWithoutCallingNext() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """{"actions":[{"addToToastAction":{"item":{"notificationTextRenderer":{"successResponseText":{"runs":[{"text":"Added to liked songs"}]}}}}}]}"""
+            ))
+            server.enqueue(MockResponse().setBody(
+                """{"frameworkUpdates":{"entityBatchUpdate":{"mutations":[{"payload":{"likeStatusEntity":{"key":"k1","likeStatus":"DISLIKE"}}}]}}}"""
+            ))
+            val api = catalog(server)
+            api.setLikedFor(account, "fixture0001", true)
+            api.setDislikedFor(account, "fixture0001", true)
+            assertEquals(2, server.requestCount)
+            assertTrue(server.takeRequest().path.orEmpty().contains("like/like"))
+            assertTrue(server.takeRequest().path.orEmpty().contains("like/dislike"))
+        }
+    }
+    @Test fun staleStateAfterBlankAcknowledgementRetriesReadOnceAndSucceeds() = runBlocking<Unit> {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("{}"))
+            server.enqueue(MockResponse().setBody("""{"likeButtonRenderer":{"target":{"videoId":"fixture0001"},"likeStatus":"INDIFFERENT"}}"""))
+            server.enqueue(MockResponse().setBody("""{"likeButtonRenderer":{"target":{"videoId":"fixture0001"},"likeStatus":"LIKE"}}"""))
+            catalog(server).setLikedFor(account, "fixture0001", true)
+            assertEquals(3, server.requestCount)
+            assertTrue(server.takeRequest().path.orEmpty().contains("like/like"))
+            assertTrue(server.takeRequest().path.orEmpty().contains("next"))
+            assertTrue(server.takeRequest().path.orEmpty().contains("next"))
+        }
+    }
+    @Test fun cloudLikesReportsErrorAndSurfacesSessionExpiredMessage() = runBlocking<Unit> {
+        var recorded: Pair<String, Throwable>? = null
+        val likes = CloudLikes(
+            read = { CloudLikeState.NEUTRAL },
+            write = { _, _ -> throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED, 401) },
+            dispatcher = Dispatchers.Default,
+            onError = { id, err -> recorded = id to err },
+        )
+        try {
+            val emitted = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5000) { likes.errors.first() } }
+            likes.toggle("fixture0001")
+            withTimeout(5000) { likes.pending.first { "fixture0001" !in it } }
+            assertEquals(CatalogFailureReason.SESSION_EXPIRED.safeMessage, emitted.await())
+            assertEquals("fixture0001", recorded?.first)
+            assertTrue(recorded?.second is CatalogFailure)
+        } finally {
+            likes.close()
+        }
+    }
+    @Test fun cloudLikesReplacesLikeAndDislikeMutuallyAndCallsOnDislikedOnlyWhenDisliking() = runBlocking<Unit> {
+        val dislikedEvents = mutableListOf<String>()
+        val likes = CloudLikes(
+            read = { CloudLikeState.NEUTRAL },
+            write = { _, _ -> },
+            writeDislike = { _, _ -> },
+            dispatcher = Dispatchers.Default,
+            onDisliked = { id -> dislikedEvents += id },
+        )
+        try {
+            likes.toggle("fixture0001")
+            withTimeout(5000) { likes.pending.first { "fixture0001" !in it } }
+            assertEquals(CloudLikeState.LIKED, likes.states.value["fixture0001"])
+            assertTrue(dislikedEvents.isEmpty())
+
+            likes.toggleDislike("fixture0001")
+            withTimeout(5000) { likes.pending.first { "fixture0001" !in it } }
+            assertEquals(CloudLikeState.DISLIKED, likes.states.value["fixture0001"])
+            assertEquals(listOf("fixture0001"), dislikedEvents)
+
+            // Removing dislike should NOT trigger onDisliked again.
+            likes.toggleDislike("fixture0001")
+            withTimeout(5000) { likes.pending.first { "fixture0001" !in it } }
+            assertEquals(CloudLikeState.NEUTRAL, likes.states.value["fixture0001"])
+            assertEquals(listOf("fixture0001"), dislikedEvents)
+
+            // Switching from DISLIKED directly to LIKED replaces dislike cleanly.
+            likes.toggleDislike("fixture0001")
+            withTimeout(5000) { likes.pending.first { "fixture0001" !in it } }
+            assertEquals(CloudLikeState.DISLIKED, likes.states.value["fixture0001"])
+            likes.toggle("fixture0001")
+            withTimeout(5000) { likes.pending.first { "fixture0001" !in it } }
+            assertEquals(CloudLikeState.LIKED, likes.states.value["fixture0001"])
+            assertEquals(listOf("fixture0001", "fixture0001"), dislikedEvents)
+        } finally {
+            likes.close()
         }
     }
     @Test fun homeContinuationSendsTokenWithAccountContextAndParsesNextShelves() = runBlocking<Unit> {

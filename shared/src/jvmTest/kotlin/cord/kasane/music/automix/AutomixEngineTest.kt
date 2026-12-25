@@ -360,4 +360,125 @@ class AutomixEngineTest {
         assertTrue(compressed < 0.05, "precondition: diversity compresses, got $compressed")
     }
 
+    @Test fun `outro to intro segment energy breaks ties between identical whole-track loudness`() {
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX, aggression = MixAggression.SMOOTH)
+        val cur = MixTrack("cur", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 120f, energyDb = -8f,
+            structure = listOf(
+                Segment(0f, 170f, Segment.HIGH, Segment.LBL_BODY),
+                Segment(170f, 200f, Segment.LOW, Segment.LBL_OUTRO),
+            )))
+        val lowIntro = MixTrack("low", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 120f, energyDb = -8f,
+            structure = listOf(
+                Segment(0f, 20f, Segment.LOW, Segment.LBL_INTRO),
+                Segment(20f, 200f, Segment.HIGH, Segment.LBL_BODY),
+            )))
+        val highIntro = MixTrack("high", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 120f, energyDb = -8f,
+            structure = listOf(
+                Segment(0f, 20f, Segment.HIGH, Segment.LBL_INTRO),
+                Segment(20f, 200f, Segment.HIGH, Segment.LBL_BODY),
+            )))
+        val sLow = AutomixEngine.score(cur, lowIntro, cfg)
+        val sHigh = AutomixEngine.score(cur, highIntro, cfg)
+        assertTrue(sLow.score > sHigh.score, "quiet intro (${sLow.score}) must beat loud intro (${sHigh.score}) after quiet outro")
+    }
+
+    @Test fun `intro beat glitch does not beat genuinely tempo-matched track`() {
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val cur = MixTrack("cur", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 86f, energyDb = -8f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 86f, 0f, 0.95f))))
+        val glitchy = MixTrack("glitch", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 130f, energyDb = -8f,
+            beatSections = listOf(
+                cord.kasane.music.analysis.BeatSection(0f, 6f, 86.7f, 0f, 0.95f),
+                cord.kasane.music.analysis.BeatSection(6f, 200f, 130f, 0f, 0.95f),
+            )))
+        val matched = MixTrack("match", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 172f, energyDb = -8f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 172f, 0f, 0.95f))))
+        val sGlitch = AutomixEngine.score(cur, glitchy, cfg)
+        val sMatch = AutomixEngine.score(cur, matched, cfg)
+        assertTrue(sMatch.score > sGlitch.score, "real tempo match (${sMatch.score}) must beat intro glitch (${sGlitch.score})")
+    }
+
+    @Test fun `clean outro to intro transition beats vocally clashing track under daily rotation`() {
+        val cfg = AutomixSettings(mode = MixMode.SMART_MIX)
+        val cur = MixTrack("cur", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 120f, energyDb = -10f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 120f, 0f, 0.9f)),
+            vocalSections = listOf(cord.kasane.music.analysis.VocalSection(170f, 200f, 0.9f))))
+        val cleanIntro = MixTrack("clean", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 120f, energyDb = -10f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 120f, 0f, 0.9f)),
+            vocalSections = listOf(cord.kasane.music.analysis.VocalSection(25f, 180f, 0.8f))))
+        val clashIntro = MixTrack("clash", analysis = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 120f, energyDb = -10f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 120f, 0f, 0.9f)),
+            vocalSections = listOf(cord.kasane.music.analysis.VocalSection(0f, 30f, 0.9f))))
+        val picks = (0L..5L).map { day ->
+            AutomixEngine.pickNext(cur, listOf(clashIntro, cleanIntro), cfg, dayEpoch = day)?.track?.id
+        }
+        assertTrue(picks.all { it == "clean" }, "clean outro->intro must win every day, got $picks")
+    }
+
+    @Test fun `smart mix autoFadeSec chooses 4 bars for spacious matched tracks and 2 bars for vocal or tight intros`() {
+        val grid128 = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 128f, 0f, 0.9f))
+        val spaciousOut = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 128f, energyDb = -10f,
+            beatSections = grid128,
+            structure = listOf(
+                Segment(0f, 185f, Segment.HIGH, Segment.LBL_BODY),
+                Segment(185f, 200f, Segment.LOW, Segment.LBL_OUTRO),
+            ),
+        )
+        val spaciousIn = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 128f, energyDb = -10f,
+            beatSections = grid128,
+            structure = listOf(
+                Segment(0f, 14f, Segment.LOW, Segment.LBL_INTRO),
+                Segment(14f, 200f, Segment.HIGH, Segment.LBL_BODY),
+            ),
+        )
+        assertEquals(7.5, AutomixEngine.autoFadeSec(spaciousOut, spaciousIn), 0.05)
+
+        val vocalOut = spaciousOut.copy(vocalSections = listOf(cord.kasane.music.analysis.VocalSection(180f, 195f, 0.8f)))
+        val vocalIn = spaciousIn.copy(vocalSections = listOf(cord.kasane.music.analysis.VocalSection(0f, 10f, 0.8f)))
+        assertEquals(3.75, AutomixEngine.autoFadeSec(vocalOut, vocalIn), 0.05)
+
+        val shortIntro = spaciousIn.copy(structure = listOf(
+            Segment(0f, 4f, Segment.LOW, Segment.LBL_INTRO),
+            Segment(4f, 200f, Segment.HIGH, Segment.LBL_BODY),
+        ))
+        assertEquals(3.75, AutomixEngine.autoFadeSec(spaciousOut, shortIntro), 0.05)
+
+        val chillAmbient = TrackAnalysis(version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, energyDb = -24f)
+        assertEquals(7.5, AutomixEngine.autoFadeSec(chillAmbient, chillAmbient), 0.05)
+
+        assertEquals(5.5, AutomixEngine.autoFadeSec(null, null), 0.05)
+    }
+
+    @Test fun `deepCueInSec skips quiet ambient intro onto beat when outgoing is energetic`() {
+        val outgoing = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 128f, energyDb = -8f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 128f, 0f, 0.9f)),
+            structure = listOf(
+                Segment(0f, 180f, Segment.HIGH, Segment.LBL_BODY),
+                Segment(180f, 200f, Segment.HIGH, Segment.LBL_OUTRO),
+            ),
+        )
+        val incoming = TrackAnalysis(
+            version = TrackAnalysis.ALGO_VERSION, durationSec = 200f, bpm = 128f, energyDb = -8f,
+            beatSections = listOf(cord.kasane.music.analysis.BeatSection(10f, 200f, 128f, 10f, 0.9f)),
+            structure = listOf(
+                Segment(0f, 10f, Segment.LOW, Segment.LBL_INTRO),
+                Segment(10f, 200f, Segment.HIGH, Segment.LBL_BODY),
+            ),
+        )
+        val pts = AutomixEngine.transitionPoints(outgoing, incoming, 6.0, 200.0)
+        assertEquals(10.0, pts.introStartSec, 0.5)
+    }
+
 }

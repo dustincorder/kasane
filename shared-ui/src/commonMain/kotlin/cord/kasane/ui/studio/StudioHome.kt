@@ -133,7 +133,8 @@ fun StudioHomeScreen(
                     }
                 }
                 if (chips.isNotEmpty()) item(key = "chips") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chipState = rememberLazyListState()
+                    LazyRow(Modifier.carouselScroll(chipState), state = chipState, contentPadding = PaddingValues(horizontal = pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(chips, key = { it.params }) { chip -> StudioChip(chip.title, selectedChip == chip.params, { onChip(if (selectedChip == chip.params) null else chip) }) }
                     }
                 }
@@ -262,14 +263,14 @@ private fun HomeTrackRow(track: Track, currentTrackId: String?, fraction: () -> 
 @Composable
 private fun GridSection(section: HomeSection.Grid, wide: Boolean, pad: Dp, currentTrackId: String?, fraction: () -> Float, actions: StudioHomeActions, stateOf: (Track) -> StudioState) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = ((maxWidth - pad * 2) / (if (wide) 180.dp else 112.dp)).toInt().coerceAtLeast(3)
+        val cols = ((maxWidth - pad * 2) / (if (wide) 156.dp else 112.dp)).toInt().coerceAtLeast(3)
         val tile = (maxWidth - pad * 2 - 12.dp * (cols - 1)) / cols
         val pageWidth = maxWidth - pad * 2
         val pages = section.items.chunked(cols * 2)
         val state = rememberLazyListState()
         Column {
-            if (section.title.isNotBlank()) StudioSectionHeader(section.title, pad = pad)
-            LazyRow(state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (section.title.isNotBlank()) StudioSectionHeader(section.title, pad = pad, carousel = state)
+            LazyRow(Modifier.carouselScroll(state), state = state, flingBehavior = rememberSnapFlingBehavior(state), contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(pages, key = { "${it.first().kind}:${it.first().id}" }) { page ->
                     Column(Modifier.width(pageWidth), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         page.chunked(cols).forEach { row ->

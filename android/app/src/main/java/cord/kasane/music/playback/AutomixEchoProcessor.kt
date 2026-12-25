@@ -157,7 +157,7 @@ class AutomixEchoProcessor : AudioProcessor {
     private var frameOut = FloatArray(8)
 
     /** Update outgoing deck DJ filters for [tool] at normalized progress [0..1]. */
-    fun updateOutgoing(progress: Float, tool: TransitionTool, vocalDucking: Boolean = false) {
+    fun updateOutgoing(progress: Float, tool: TransitionTool, vocalDucking: Boolean = false, energyLift: Boolean = true) {
         val t = progress.coerceIn(0f, 1f)
         targetLpfQ = if (tool == TransitionTool.FILTER_SWEEP) 1.45f else 0.7071f
         targetHpfQ = if (tool == TransitionTool.FILTER_SWEEP) 1.45f else 0.7071f
@@ -183,11 +183,21 @@ class AutomixEchoProcessor : AudioProcessor {
                 targetHpfMix = 0f
             }
             TransitionTool.FILTER_SWEEP -> {
-                targetBassCut = (t / 0.42f).coerceIn(0f, 0.94f)
-                targetHpfMix = if (t < 0.15f) 0f else ((t - 0.15f) / 0.65f * 0.85f).coerceIn(0f, 0.85f)
-                targetLpfCutoffHz = if (t < 0.65f) 20000f else {
-                    val f = ((t - 0.65f) / 0.35f).coerceIn(0f, 1f)
-                    (14000.0 * (800.0 / 14000.0).pow(f.toDouble())).toFloat()
+                if (energyLift) {
+                    targetBassCut = (t / 0.42f).coerceIn(0f, 0.94f)
+                    targetHpfMix = if (t < 0.15f) 0f else ((t - 0.15f) / 0.65f * 0.85f).coerceIn(0f, 0.85f)
+                    targetLpfCutoffHz = if (t < 0.65f) 20000f else {
+                        val f = ((t - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                        (14000.0 * (800.0 / 14000.0).pow(f.toDouble())).toFloat()
+                    }
+                } else {
+                    // Energy cool: resonant LPF wash (Sona FILTER_ECHO_WASH) without rising HPF.
+                    targetBassCut = (t / 0.50f).coerceIn(0f, 0.94f)
+                    targetHpfMix = 0f
+                    targetLpfCutoffHz = if (t < 0.25f) 20000f else {
+                        val f = ((t - 0.25f) / 0.70f).coerceIn(0f, 1f)
+                        (18000.0 * (380.0 / 18000.0).pow(f.toDouble())).toFloat().coerceIn(380f, 20000f)
+                    }
                 }
             }
             TransitionTool.VINYL_BRAKE -> {
@@ -442,7 +452,12 @@ class AutomixEchoProcessor : AudioProcessor {
             else limiterGain + (allowed - limiterGain) * limiterRel
 
             for (ch in 0 until chs) {
-                outBuf.putShort((frameOut[ch] * limiterGain * 32767f).toInt().coerceIn(-32768, 32767).toShort())
+                val raw = frameOut[ch] * limiterGain
+                val absR = abs(raw)
+                val limited = if (absR > 0.95f) {
+                    kotlin.math.sign(raw) * (0.95f + 0.05f * kotlin.math.tanh(((absR - 0.95f) / 0.05f).toDouble()).toFloat())
+                } else raw
+                outBuf.putShort((limited * 32767f).toInt().coerceIn(-32768, 32767).toShort())
             }
             processedFrames++
         }

@@ -48,7 +48,13 @@ class OnlineCatalog(
     suspend fun suggestions(query: String): List<String> = shared.suggestions(query)
     suspend fun loadTrackLinks(videoId: String) = native { shared.loadTrackLinks(videoId) }
     suspend fun radio(videoId: String): List<Track> = radioPage(videoId).tracks
-    suspend fun radioPage(videoId: String, continuation: String? = null) = native { shared.radioPage(videoId, continuation) }
+    suspend fun radioPage(
+        videoId: String,
+        continuation: String? = null,
+        playlistId: String? = null,
+        params: String? = null,
+        useSeedEndpoint: Boolean = true,
+    ) = native { shared.radioPage(videoId, continuation, playlistId, params, useSeedEndpoint) }
     suspend fun identity(account: AccountSession) = native { shared.identity(account) }
     suspend fun accountChannels(account: AccountSession): List<AccountChannel> = withContext(Dispatchers.Default) {
         val response = request("account/accounts_list", JSONObject()

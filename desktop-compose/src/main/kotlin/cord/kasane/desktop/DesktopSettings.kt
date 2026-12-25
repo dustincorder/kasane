@@ -46,6 +46,8 @@ data class Preferences(
     val equalizer: cord.kasane.music.audio.EqualizerSettings = cord.kasane.music.audio.EqualizerSettings(),
     val skipNonMusic: Boolean = true,
     val skipSilence: Boolean = true,
+    /** Experimental: hide UGC/OMV videos in radio queues and search for official song versions instead. */
+    val radioPreferAudioTracks: Boolean = false,
     val equalizerPresets: List<cord.kasane.music.audio.SavedEqualizerPreset> = emptyList(),
     val crossfadeSec: Double = 0.0,
     /** Automix mode: OFF / GAPLESS / CROSSFADE / AUTOMIX / SMART_MIX (shared MixMode names). */
@@ -78,6 +80,9 @@ data class Preferences(
     val sidebar: cord.kasane.studio.layout.SidebarPref = cord.kasane.studio.layout.SidebarPref.Expanded,
     /** Studio 2.0 Now Playing side panel preference: Shown or Hidden. */
     val nowPlayingPanel: cord.kasane.studio.layout.NowPlayingPref = cord.kasane.studio.layout.NowPlayingPref.Hidden,
+    /** Full-screen Now Playing: remember whether the user left Queue or Lyrics open (both off by default). */
+    val nowPlayingQueueOpen: Boolean = false,
+    val nowPlayingLyricsOpen: Boolean = false,
     /** List or grid for the Library collections. */
     val libraryLayout: cord.kasane.ui.library.LibraryLayout = cord.kasane.ui.library.LibraryLayout.List,
 ) {

@@ -35,7 +35,7 @@ class AndroidAnalysisController(
     private val scope: CoroutineScope,
     private val neural: cord.kasane.music.neural.NeuralControl? = null,
 ) {
-    private val cache = FileAnalysisCache(File(app.filesDir, "analysis-cache"), maxBytes = 32L * 1024 * 1024)
+    private val cache = FileAnalysisCache(File(app.filesDir, "analysis-cache"), maxBytes = 32L * 1024 * 1024, eagerLoad = false)
     @Volatile private var appInForeground = true
 
     private val powerManager get() = app.getSystemService(Context.POWER_SERVICE) as PowerManager

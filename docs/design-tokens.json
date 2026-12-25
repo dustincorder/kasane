@@ -41,21 +41,21 @@
     "accentNever": ["selected navigation, tabs, chips or segments", "section headings", "row backgrounds", "icon tiles", "banners", "links"]
   },
   "typography": {
-    "family": "Google Sans Flex",
+    "family": "Onest",
     "axes": { "wght": [1, 1000], "wdth": [25, 151], "opsz": [1, 144], "ROND": [0, 100] },
     "tvScale": 1.22,
     "roles": {
-      "hero":   { "size": 34, "line": 38, "wght": 800, "wdth": 116, "opsz": 144, "tracking": -0.02 },
-      "h1":     { "size": 26, "line": 30, "wght": 800, "wdth": 114, "opsz": 96,  "tracking": -0.015 },
-      "stage":  { "size": 27, "line": 32, "wght": 820, "wdth": 112, "opsz": 72,  "tracking": -0.01 },
-      "h2":     { "size": 20, "line": 24, "wght": 740, "wdth": 112, "opsz": 32,  "tracking": -0.01 },
-      "titleW": { "size": 16, "line": 21, "wght": 740, "wdth": 114, "opsz": 20 },
-      "title":  { "size": 16, "line": 21, "wght": 620, "wdth": 103, "opsz": 18 },
-      "body":   { "size": 14, "line": 19, "wght": 430, "wdth": 100, "opsz": 14 },
-      "small":  { "size": 13, "line": 17, "wght": 450, "wdth": 100, "opsz": 12, "tnum": true },
-      "label":  { "size": 13, "line": 16, "wght": 600, "wdth": 104, "opsz": 12, "tnum": true },
-      "tiny":   { "size": 11, "line": 14, "wght": 560, "wdth": 104, "opsz": 10, "tnum": true, "tracking": 0.01 },
-      "code":   { "size": 11, "line": 13, "wght": 700, "wdth": 72,  "opsz": 12, "tnum": true, "tracking": 0.05 }
+      "hero":   { "size": 34, "line": 38, "wght": 740, "wdth": 116, "opsz": 144, "tracking": -0.02 },
+      "h1":     { "size": 26, "line": 30, "wght": 700, "wdth": 114, "opsz": 96,  "tracking": -0.015 },
+      "stage":  { "size": 27, "line": 32, "wght": 760, "wdth": 112, "opsz": 72,  "tracking": -0.01 },
+      "h2":     { "size": 20, "line": 24, "wght": 680, "wdth": 112, "opsz": 32,  "tracking": -0.01 },
+      "titleW": { "size": 16, "line": 21, "wght": 550, "wdth": 114, "opsz": 20 },
+      "title":  { "size": 16, "line": 21, "wght": 500, "wdth": 103, "opsz": 18 },
+      "body":   { "size": 14, "line": 19, "wght": 400, "wdth": 100, "opsz": 14 },
+      "small":  { "size": 13, "line": 17, "wght": 400, "wdth": 100, "opsz": 12, "tnum": true },
+      "label":  { "size": 13, "line": 16, "wght": 500, "wdth": 104, "opsz": 12, "tnum": true },
+      "tiny":   { "size": 11, "line": 14, "wght": 450, "wdth": 104, "opsz": 10, "tnum": true, "tracking": 0.01 },
+      "code":   { "size": 11, "line": 13, "wght": 600, "wdth": 72,  "opsz": 12, "tnum": true, "tracking": 0.05 }
     },
     "rules": ["no monospace in UI text", "no uppercase tracked labels", "text wraps or ellipsizes, never shrinks", "no letter-spacing on non-Latin scripts"]
   },

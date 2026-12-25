@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.concurrent.TimeUnit
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -119,6 +120,15 @@ tasks.matching { it.name == "createDistributable" || it.name == "createReleaseDi
         javaBin.parentFile.mkdirs()
         File(packagingJdk, "bin/java").copyTo(javaBin, overwrite = true)
         javaBin.setExecutable(true)
+        // Generate a base CDS archive for the jlink runtime so core JDK/AWT classes map from
+        // shared memory on every launch (jlink strips the JDK's default classes.jsa).
+        runCatching {
+            val p = ProcessBuilder(javaBin.absolutePath, "-Xshare:dump")
+                .redirectErrorStream(true)
+                .start()
+            p.inputStream.bufferedReader().readText()
+            p.waitFor(60, TimeUnit.SECONDS)
+        }
         // Desktop entry points use this script instead of the crashing ELF launcher.
         val script = File(appDir, "bin/$kasanePackage-java")
         script.writeText(

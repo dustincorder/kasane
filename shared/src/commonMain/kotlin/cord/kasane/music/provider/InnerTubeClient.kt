@@ -113,7 +113,7 @@ class InnerTubeClient(
                 ?: throw CatalogFailure(CatalogFailureReason.INVALID_RESPONSE)
             query.putAll(mapOf("ctoken" to token, "continuation" to token, "type" to "next"))
         }
-        val headers = mutableMapOf("Origin" to origin, "Referer" to "$origin/",
+        val headers = mutableMapOf("Origin" to origin, "X-Origin" to origin, "Referer" to "$origin/",
             "X-Youtube-Client-Name" to ClientProfile.WEB_REMIX_CLIENT_ID, "X-Youtube-Client-Version" to clientVersion, "User-Agent" to profile.userAgent)
         activeVisitor?.let { headers["X-Goog-Visitor-Id"] = it }
         if (account != null) {
@@ -124,10 +124,19 @@ class InnerTubeClient(
             val secret = cookies["SAPISID"] ?: cookies["__Secure-3PAPISID"] ?: cookies["__Secure-1PAPISID"]
                 ?: throw CatalogFailure(CatalogFailureReason.SESSION_EXPIRED)
             val time = nowSeconds()
-            val hash = sha1Hex("$time $secret $origin")
-            check(hash.matches(Regex("[0-9a-f]{40}"))) { "Invalid platform digest." }
+            fun sapisidHash(scheme: String, value: String): String {
+                val hash = sha1Hex("$time $value $origin")
+                check(hash.matches(Regex("[0-9a-f]{40}"))) { "Invalid platform digest." }
+                return "$scheme ${time}_$hash"
+            }
+            val authParts = buildList {
+                add(sapisidHash("SAPISIDHASH", secret))
+                cookies["__Secure-1PAPISID"]?.takeIf { it.isNotBlank() }?.let { add(sapisidHash("SAPISID1PHASH", it)) }
+                cookies["__Secure-3PAPISID"]?.takeIf { it.isNotBlank() }?.let { add(sapisidHash("SAPISID3PHASH", it)) }
+            }
             headers["Cookie"] = account.cookie
-            headers["Authorization"] = "SAPISIDHASH ${time}_$hash"
+            headers["Authorization"] = authParts.joinToString(" ")
+            headers["X-Youtube-Bootstrap-Logged-In"] = "true"
             headers["X-Goog-AuthUser"] = account.authUser.toString()
             account.channelId?.let { headers["X-Goog-PageId"] = it }
         }

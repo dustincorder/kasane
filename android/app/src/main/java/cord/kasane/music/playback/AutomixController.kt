@@ -191,18 +191,19 @@ class AutomixController(
             }
         }
 
-        val inGain = planSnapshot?.incomingGain ?: 1f
+        val rawGain = planSnapshot?.incomingGain ?: 1f
+        val postGain = rawGain.coerceIn(0.5f, 1.0f)
         mainDsp.releaseTransition()
         standbyDsp?.releaseTransition()
-        mainDsp.gainTarget = inGain
+        mainDsp.gainTarget = postGain
         gainReleaseJob?.cancel()
-        if (kotlin.math.abs(inGain - 1f) > 0.01f) {
+        if (postGain < 0.99f) {
             gainReleaseJob = scope.launch {
                 delay(400)
-                val steps = 16
+                val steps = 20
                 for (i in 1..steps) {
-                    delay(180)
-                    mainDsp.gainTarget = inGain + (1f - inGain) * i / steps
+                    delay(250)
+                    mainDsp.gainTarget = postGain + (1f - postGain) * i / steps
                 }
                 mainDsp.gainTarget = 1f
             }
@@ -253,6 +254,7 @@ class AutomixController(
                 .drop(1)
                 .collect {
                     smartSignature = null
+                    smartAnalyzedKey = emptySet()
                     smartBackoffUntil = 0L
                     if (fadeStartedFor == null && standby != null) {
                         cancelOverlap("mood or automix settings changed")
@@ -290,7 +292,10 @@ class AutomixController(
         handoffStandby?.let { runCatching { it.stop(); it.release() } }
         handoffStandby = null
         handoffStartedFor = null
-        if (wasMixing) player.volume = userVolumeAtFade
+        if (wasMixing) {
+            player.volume = userVolumeAtFade
+            if (player.playbackParameters.speed != 1f) player.setPlaybackSpeed(1f)
+        }
         handoffJob = null
         standbyDsp?.gainTarget = 1f
         standbyDsp?.releaseTransition()
@@ -343,12 +348,30 @@ class AutomixController(
 
         if (mode == MixMode.AUTOMIX || mode == MixMode.SMART_MIX) {
             val i = player.currentMediaItemIndex
-            val ahead = (i + 1 until minOf(player.mediaItemCount, i + 4)).map { PlaybackService.mediaItemToTrack(player.getMediaItemAt(it)) }
+            val ahead = (i + 1 until minOf(player.mediaItemCount, i + 16))
+                .map { PlaybackService.mediaItemToTrack(player.getMediaItemAt(it)) }
+                .filter { app.analysisController.analysis(it.id) == null }
+                .take(3)
             val key = listOf(current.mediaId) + ahead.map { it.id }
             if (key != prefetchKey) { prefetchKey = key; automix.prefetchAnalysis(ahead) }
         }
         // Automix never reorders the queue; Smart Mix maintains only its own system-generated tail.
-        if (mode == MixMode.SMART_MIX && standby == null && !player.shuffleModeEnabled) maintainSmartTail(current)
+        if (mode == MixMode.SMART_MIX && standby == null && fadeStartedFor == null && !player.shuffleModeEnabled) {
+            val i = player.currentMediaItemIndex
+            val analyzedNow = buildSet {
+                if (app.analysisController.analysis(current.mediaId) != null) add(current.mediaId)
+                for (k in i + 1 until minOf(player.mediaItemCount, i + 16)) {
+                    val id = player.getMediaItemAt(k).mediaId
+                    if (app.analysisController.analysis(id) != null) add(id)
+                }
+            }
+            if (smartSignature != null && analyzedNow != smartAnalyzedKey &&
+                ((current.mediaId in analyzedNow && current.mediaId !in smartAnalyzedKey) || System.currentTimeMillis() - smartLastRankMs >= 1_500L)
+            ) {
+                smartSignature = null
+            }
+            maintainSmartTail(current)
+        }
         val timeline = player.currentTimeline
         val nextIndex = timeline.getNextWindowIndex(
             player.currentMediaItemIndex, player.repeatMode, player.shuffleModeEnabled)
@@ -369,7 +392,10 @@ class AutomixController(
         if (primedFor != null && primedFor != boundaryKey) cancelOverlap("upcoming pair changed")
         val incomingTrack = PlaybackService.mediaItemToTrack(incoming)
         val outgoingTrack = PlaybackService.mediaItemToTrack(current)
-        val fadeSec = settings().crossfadeSec
+        val fadeSec = if (mode == MixMode.SMART_MIX) {
+            val (outA, inA) = automix.honestAnalyses(outgoingTrack.id, incomingTrack.id, durationMs / 1000.0)
+            cord.kasane.music.automix.AutomixEngine.autoFadeSec(outA, inA, durationMs / 1000.0)
+        } else settings().crossfadeSec
 
         // Automix boundary regions, three independent sources:
         //  - own-DSP silence: UNCONDITIONAL in automix — a mix that lands in digital silence is
@@ -594,7 +620,18 @@ class AutomixController(
         fadeSecActive = schedule.fadeSec
         fadeStartRealtimeMs = System.currentTimeMillis()
         val plan = activePlan ?: cord.kasane.music.automix.AutomixTools.planExecution(null, null,
-            cord.kasane.music.automix.TransitionPoints(0.0, 0.0, schedule.fadeSec, false, "no plan"))
+            cord.kasane.music.automix.TransitionPoints(0.0, 0.0, schedule.fadeSec, false, "no plan"), previousTool = lastTransitionTool)
+        lastTransitionTool = plan.tool
+        if (plan.outgoingSpeed != 1f) player.setPlaybackSpeed(plan.outgoingSpeed)
+        val outStartPosMs = player.currentPosition
+        val inStartPosMs = sb.currentPosition
+        val beatPeriodMs = player.currentMediaItem?.let { item ->
+            app.analysisController.analysis(item.mediaId)?.let { a ->
+                (a.localBpm((outStartPosMs / 1000.0).toFloat()) ?: a.bpm)?.takeIf { it > 0f }?.let { bpm ->
+                    (60_000.0 / (bpm * plan.outgoingSpeed)).toLong()
+                }
+            }
+        } ?: 0L
         // ECHO_OUT engages the main deck's feedback echo: input feeds the line while the
         // direct voice ducks, then the input closes at fade end and the tail rings out in tempo.
         plan.echo?.let { ep ->
@@ -609,16 +646,41 @@ class AutomixController(
         rampJob = scope.launch {
             var elapsed = 0.0
             var previousPosition = sb.currentPosition
+            var nudging = false
             while (isActive) {
                 sb.playWhenReady = player.playWhenReady
                 val position = sb.currentPosition
                 if (player.playWhenReady && sb.isPlaying)
                     elapsed += (position - previousPosition).coerceAtLeast(0) / 1000.0 / plan.incomingSpeed
                 previousPosition = position
+                // Closed-loop DJ jog-wheel phase nudge during the first 650ms of a beat-locked overlap.
+                if (plan.tempoSynced && beatPeriodMs in 250L..1200L) {
+                    if (elapsed in 0.08..0.65 && player.isPlaying && sb.isPlaying) {
+                        val outElapsedMs = player.currentPosition - outStartPosMs
+                        val inElapsedMs = position - inStartPosMs
+                        if (outElapsedMs > 0L && inElapsedMs > 0L) {
+                            val expectedInMs = outElapsedMs * (plan.incomingSpeed / plan.outgoingSpeed.coerceAtLeast(0.5f))
+                            var errMs = inElapsedMs - expectedInMs
+                            while (errMs > beatPeriodMs * 0.5) errMs -= beatPeriodMs
+                            while (errMs < -beatPeriodMs * 0.5) errMs += beatPeriodMs
+                            if (kotlin.math.abs(errMs) in 20.0..350.0) {
+                                val nudge = (plan.incomingSpeed * (1.0 - (errMs / 1000.0) * 1.1)).toFloat().coerceIn(0.90f, 1.10f)
+                                sb.setPlaybackSpeed(nudge)
+                                nudging = true
+                            } else if (nudging) {
+                                sb.setPlaybackSpeed(plan.incomingSpeed)
+                                nudging = false
+                            }
+                        }
+                    } else if (nudging) {
+                        sb.setPlaybackSpeed(plan.incomingSpeed)
+                        nudging = false
+                    }
+                }
                 val t = (elapsed / schedule.fadeSec).coerceIn(0.0, 1.0)
                 val outF = cord.kasane.music.automix.AutomixTools.gainOut(plan.tool, elapsed, schedule.fadeSec, plan.handoffFraction)
                 val inF = cord.kasane.music.automix.AutomixTools.gainIn(plan.tool, elapsed, schedule.fadeSec, plan.handoffFraction)
-                mainDsp.updateOutgoing(t.toFloat(), plan.tool, plan.vocalDucking)
+                mainDsp.updateOutgoing(t.toFloat(), plan.tool, plan.vocalDucking, energyLift = plan.energyLift)
                 standbyDsp?.updateIncoming(t.toFloat(), plan.tool, plan.vocalDucking)
                 val old = player.currentMediaItem?.let(PlaybackService::mediaItemToTrack)
                 val next = if (incomingIndex in 0 until player.mediaItemCount) {
@@ -628,8 +690,15 @@ class AutomixController(
                 player.volume = (userVolumeAtFade * outF).toFloat()
                 sb.volume = (userVolumeAtFade * inF).toFloat()
                 lastInFraction = inF.toFloat()
-                // loudness scalar rides the fade: neutral at the start, full correction by the end
-                standbyDsp?.gainTarget = 1f + (plan.incomingGain - 1f) * t.toFloat()
+                // Incoming gain starts matched at t=0; gentle boosts settle back to 1.0 before the
+                // handoff so there is never a volume drop when the mix ends.
+                val effGain = plan.incomingGain.coerceIn(0.5f, 1.26f)
+                standbyDsp?.gainTarget = if (effGain > 1f) {
+                    val rel = ((t - 0.30) / 0.70).coerceIn(0.0, 1.0).toFloat()
+                    effGain + (1f - effGain) * rel
+                } else {
+                    effGain
+                }
                 if (t >= 1.0) {
                     lastRampLog = "ramp complete tool=${plan.tool} out=%.2f in=%.2f after %.1fs".format(outF, inF, elapsed)
                     android.util.Log.i("KasaneAutomix", lastRampLog)
@@ -660,7 +729,10 @@ class AutomixController(
     }
 
     private var smartSignature: String? = null
+    private var smartAnalyzedKey: Set<String> = emptySet()
+    private var smartLastRankMs: Long = 0L
     private var prefetchKey: List<String>? = null
+    private var lastTransitionTool: cord.kasane.music.automix.AutomixTools.TransitionTool? = null
     private var smartJob: kotlinx.coroutines.Job? = null
     @Volatile private var smartBackoffUntil = 0L
 
@@ -683,6 +755,11 @@ class AutomixController(
         val upcoming = (index + 1 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val slots = upcoming.map { SmartMixQueue.Slot(it.mediaId, isSystemItem(it)) }
         smartSignature = trigger
+        smartAnalyzedKey = buildSet {
+            if (app.analysisController.analysis(current.mediaId) != null) add(current.mediaId)
+            upcoming.take(15).forEach { m -> if (app.analysisController.analysis(m.mediaId) != null) add(m.mediaId) }
+        }
+        smartLastRankMs = System.currentTimeMillis()
         val currentTrack = PlaybackService.mediaItemToTrack(current)
         val upcomingIds = upcoming.map { it.mediaId }
         smartJob = scope.launch {
@@ -700,7 +777,8 @@ class AutomixController(
             val userIds = slots.filter { !it.system }.map { it.id }.toSet()
             val exclude = setOf(current.mediaId) + userIds
             val queuedSystem = upcoming.filter { isSystemItem(it) }.map(PlaybackService::mediaItemToTrack)
-            val picks = runCatching { automix.rankTail(currentTrack, cfg, recent, exclude, SmartMixQueue.LOOKAHEAD, queuedSystem) }.getOrDefault(emptyList())
+            val picks = runCatching { automix.rankTail(currentTrack, cfg, recent, exclude, SmartMixQueue.LOOKAHEAD, queuedSystem,
+                prefetchCandidates = userIds.size < SmartMixQueue.LOOKAHEAD) }.getOrDefault(emptyList())
             if (picks.isEmpty()) {
                 smartBackoffUntil = System.currentTimeMillis() + 30_000
                 smartSignature = null
@@ -711,12 +789,15 @@ class AutomixController(
                 val still = (i + 1 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
                 if (player.currentMediaItem?.mediaId != current.mediaId || still != upcomingIds) { smartSignature = null; return@withContext }
                 val desired = SmartMixQueue.merge(slots, picks.map { it.first.id }).map { it.id }
-                val pickById = picks.associate { it.first.id to it }
+                val pickById = picks.mapIndexed { idx, pair ->
+                    val prev = if (idx == 0) currentTrack else picks[idx - 1].first
+                    pair.first.id to Triple(prev, pair.first, pair.second)
+                }.toMap()
                 val head = desired.take(userIds.size + SmartMixQueue.LOOKAHEAD).toSet()
                 for (edit in SmartMixQueue.edits(upcomingIds, desired)) when (edit) {
                     is SmartMixQueue.Edit.Move -> player.moveMediaItem(i + 1 + edit.from, i + 1 + edit.to)
                     is SmartMixQueue.Edit.Remove -> player.removeMediaItem(i + 1 + edit.at)
-                    is SmartMixQueue.Edit.Insert -> pickById[edit.id]?.let { (track, scored) -> player.addMediaItem(i + 1 + edit.at, autoItem(currentTrack, track, scored)) }
+                    is SmartMixQueue.Edit.Insert -> pickById[edit.id]?.let { (prev, track, scored) -> player.addMediaItem(i + 1 + edit.at, autoItem(prev, track, scored)) }
                 }
                 android.util.Log.i("KasaneAutomix", "smart tail head=${picks.size} of ${desired.size} upcoming | ${automix.lastPickLog}")
             }
@@ -772,13 +853,15 @@ class AutomixController(
         // Explainability outward (spec: tool + % match available to the queue UI): the plan
             // is pair-specific and computable right now — the pick knows both sides. An unanalyzed
             // side honestly degrades to the plain crossfade, which is exactly what will execute.
-            val fadeSec = settings().crossfadeSec
+            val cfg = settings()
+            val (outA, inA) = automix.honestAnalyses(currentTrack.id, track.id, currentTrack.durationSeconds)
+            val fadeSec = if (cfg.mode == MixMode.SMART_MIX) {
+                cord.kasane.music.automix.AutomixEngine.autoFadeSec(outA, inA, currentTrack.durationSeconds)
+            } else cfg.crossfadeSec
             val pts = automix.pointsFor(currentTrack.id, track.id, fadeSec)
-            val (outA, inA) = automix.honestAnalyses(currentTrack.id, track.id)
             val plan = cord.kasane.music.automix.AutomixTools.planExecution(outA, inA, pts)
             // Never fight the user's radio machinery — the pick appends past everything and is
             // marked so the queue can honestly show it was chosen, not asked for.
-            val cfg = settings()
             val pickPct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(outA, inA, scored.score)
             AutomixLiveBadgeBus.byMediaId[track.id] = cord.kasane.music.automix.AutomixTools.buildQueueTransitionInfo(
                 outA = outA,

@@ -210,4 +210,52 @@ class StreamProxyTest {
             assertTrue(received.contentEquals(data))
         }
     }
+
+    @Test fun `active stream token is not evicted when many other tracks are registered`() = Rig().use { rig ->
+        val data = bytes(800)
+        AudioServer(data).use { cdn ->
+            val activeUrl = rig.proxy.register(videoId, rig.stream(cdn.url, 800))
+            rig.get(activeUrl, "bytes=0-99").use { r ->
+                assertEquals(206, r.code)
+                assertTrue(r.body!!.bytes().contentEquals(data.copyOfRange(0, 100)))
+            }
+            repeat(20) { i ->
+                rig.proxy.register("othertrack${i.toString().padStart(2, '0')}", rig.stream(cdn.url, 800))
+            }
+            rig.get(activeUrl, "bytes=100-199").use { r ->
+                assertEquals(206, r.code)
+                assertTrue(r.body!!.bytes().contentEquals(data.copyOfRange(100, 200)))
+            }
+        }
+    }
+
+    @Test fun `transient upstream disconnect retries once and finishes the stream`() = Rig().use { rig ->
+        val data = bytes(800)
+        val attempts = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { it.start() }
+        try {
+            server.createContext("/audio") { ex ->
+                if (attempts.incrementAndGet() == 1) {
+                    ex.close()
+                    return@createContext
+                }
+                val spec = ex.requestURI.rawQuery?.split('&')
+                    ?.firstOrNull { it.startsWith("range=") }?.removePrefix("range=")
+                val (from, to) = spec?.split('-')?.let { it[0].toLong() to it[1].toLong() } ?: (0L to data.size - 1L)
+                val slice = data.copyOfRange(from.toInt(), (to + 1).toInt().coerceAtMost(data.size))
+                ex.responseHeaders.add("Content-Range", "bytes $from-${from + slice.size - 1}/${data.size}")
+                ex.sendResponseHeaders(200, slice.size.toLong())
+                ex.responseBody.write(slice)
+                ex.close()
+            }
+            val url = rig.proxy.register(videoId, rig.stream("http://127.0.0.1:${server.address.port}/audio", data.size.toLong()))
+            rig.get(url).use { r ->
+                assertEquals(200, r.code)
+                assertTrue(r.body!!.bytes().contentEquals(data))
+            }
+            assertEquals(2, attempts.get())
+        } finally {
+            server.stop(0)
+        }
+    }
 }

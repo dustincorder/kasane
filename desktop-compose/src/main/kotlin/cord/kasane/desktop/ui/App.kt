@@ -1,8 +1,11 @@
 package cord.kasane.desktop.ui
 
 import kotlinx.coroutines.withContext
-
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
 
 import cord.kasane.ui.screens.TrackDetails
 
@@ -170,6 +173,11 @@ class Nav {
         tab = Tab.SEARCH
     }
 
+    fun updateSearchQuery(query: String) {
+        searchQuery = query
+        if (query.isNotBlank()) openSearch()
+    }
+
     fun openProfile() {
         if (tab != Tab.PROFILE) returnTab = tab
         nowPlaying = false
@@ -188,40 +196,75 @@ class Nav {
     }
 }
 
-fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
-    val app = remember { existingApp ?: DesktopApp() }
+private object PendingArtworkLoader : cord.kasane.ui.components.ArtworkLoader {
+    override fun peek(url: String): androidx.compose.ui.graphics.ImageBitmap? = null
+    override suspend fun load(url: String): androidx.compose.ui.graphics.ImageBitmap? = null
+}
+
+fun runUi(
+    existingApp: cord.kasane.desktop.DesktopApp? = null,
+    initialSettings: cord.kasane.desktop.DesktopSettings? = null,
+    appFuture: java.util.concurrent.CompletableFuture<cord.kasane.desktop.DesktopApp>? = null,
+    systemScaleFuture: java.util.concurrent.CompletableFuture<Double>? = null,
+) = application {
+    val bootSettings = remember {
+        existingApp?.settings ?: initialSettings ?: cord.kasane.desktop.DesktopSettings(java.io.File(cord.kasane.desktop.dataDir, "settings.json"))
+    }
+    val future = remember {
+        appFuture ?: if (existingApp == null) java.util.concurrent.CompletableFuture.supplyAsync { DesktopApp(preloadedSettings = bootSettings) } else null
+    }
+    var app by remember { mutableStateOf(existingApp ?: future?.getNow(null)) }
+    androidx.compose.runtime.LaunchedEffect(future) {
+        if (app == null && future != null) {
+            app = withContext(Dispatchers.IO) { future.get() }
+        }
+    }
     val nav = remember { Nav() }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (!app.settings.prefs.value.offlineOnly) app.updates.checkOnStart()
+    androidx.compose.runtime.LaunchedEffect(app) {
+        val ready = app ?: return@LaunchedEffect
+        if (!ready.settings.prefs.value.offlineOnly) ready.updates.checkOnStart()
     }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        app.mpris.onQuit = { app.close(); exitApplication() }
-        app.mpris.start()
+    androidx.compose.runtime.LaunchedEffect(app) {
+        val ready = app ?: return@LaunchedEffect
+        ready.mpris.onQuit = { ready.close(); exitApplication() }
+        ready.mpris.start()
     }
-    val systemScale = remember { SystemScale.detect() }
+    val systemScale = remember { systemScaleFuture?.join() ?: SystemScale.detect() }
     // KASANE_UI_SCALE is the last-resort override: it replaces the stored preference, so a window
     // that cannot open with the saved scale can be launched without editing the config file.
     val forcedScale = remember { envUiScale() }
     val tiling = remember { cord.kasane.desktop.TilingWm.isTilingSession(System::getenv) }
-    val initial = remember { initialWindowSize(systemScale * (forcedScale ?: app.settings.prefs.value.uiScale), tiling) }
+    val initial = remember { initialWindowSize(systemScale * (forcedScale ?: bootSettings.prefs.value.uiScale), tiling) }
     // Tiling WMs own the assigned rectangle; a maximized request can lock a column's width.
     val window = rememberWindowState(size = initial)
-    Window(onCloseRequest = { app.close(); exitApplication() }, state = window, title = cord.kasane.desktop.BuildInfo.appName,
-        icon = painterResource(cord.kasane.desktop.BuildInfo.windowIconResource), onKeyEvent = { e ->
+    Window(onCloseRequest = {
+        val ready = app
+        if (ready != null) ready.close() else future?.thenAccept { runCatching { it.close() } }
+        exitApplication()
+    }, state = window, title = cord.kasane.desktop.BuildInfo.appName,
+        icon = painterResource(cord.kasane.desktop.BuildInfo.windowIconResource),
+        onPreviewKeyEvent = { e ->
+            // Consume both KeyDown and KeyUp so Space never triggers a focused clickable (e.g. a lyric line).
+            if (e.key == Key.Spacebar && !nav.typing && !e.isCtrlPressed && !e.isAltPressed) {
+                if (e.type == KeyEventType.KeyDown) nav.controls?.toggle()
+                true
+            } else false
+        },
+        onKeyEvent = { e ->
             if (e.type != KeyEventType.KeyDown) return@Window false
+            val activeSettings = app?.settings ?: bootSettings
             when {
-                e.key == Key.Spacebar && !nav.typing && !e.isCtrlPressed && !e.isAltPressed -> { nav.controls?.toggle(); true }
                 e.isCtrlPressed && e.key == Key.DirectionRight -> { nav.controls?.next(); true }
                 e.isCtrlPressed && e.key == Key.DirectionLeft -> { nav.controls?.previous(); true }
                 e.isCtrlPressed && (e.key == Key.F || e.key == Key.K) -> {
                     nav.openSearch()
                     runCatching { nav.searchFocus.requestFocus() }; true
                 }
-                e.isCtrlPressed && (e.key == Key.Equals || e.key == Key.Plus) -> { app.settings.update { it.copy(uiScale = stepScale(it.uiScale, +1)) }; true }
-                e.isCtrlPressed && e.key == Key.Minus -> { app.settings.update { it.copy(uiScale = stepScale(it.uiScale, -1)) }; true }
-                e.isCtrlPressed && e.key == Key.Zero -> { app.settings.update { it.copy(uiScale = 1f) }; true }
-                e.isCtrlPressed && e.isShiftPressed && e.key == Key.B -> { app.settings.setLayout(app.settings.prefs.value.layout.toggleSidebarHidden()); true }
-                e.isCtrlPressed && e.key == Key.B -> { app.settings.setLayout(app.settings.prefs.value.layout.toggleSidebarWidth()); true }
+                e.isCtrlPressed && (e.key == Key.Equals || e.key == Key.Plus) -> { activeSettings.update { it.copy(uiScale = stepScale(it.uiScale, +1)) }; true }
+                e.isCtrlPressed && e.key == Key.Minus -> { activeSettings.update { it.copy(uiScale = stepScale(it.uiScale, -1)) }; true }
+                e.isCtrlPressed && e.key == Key.Zero -> { activeSettings.update { it.copy(uiScale = 1f) }; true }
+                e.isCtrlPressed && e.isShiftPressed && e.key == Key.B -> { activeSettings.setLayout(activeSettings.prefs.value.layout.toggleSidebarHidden()); true }
+                e.isCtrlPressed && e.key == Key.B -> { activeSettings.setLayout(activeSettings.prefs.value.layout.toggleSidebarWidth()); true }
                 e.isCtrlPressed && e.key == Key.J -> { nav.toggleNowPlayingPanel?.invoke(); true }
                 e.key == Key.I && !nav.typing && !e.isCtrlPressed && !e.isAltPressed && nav.playingTrack != null -> {
                     nav.detailsTrack = nav.playingTrack
@@ -232,7 +275,8 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                 else -> false
             }
         }) {
-        val prefs by app.settings.prefs.collectAsState()
+        val activeSettings = app?.settings ?: bootSettings
+        val prefs by activeSettings.prefs.collectAsState()
         // Under KWin/XWayland the AWT peer can miss WM-driven resizes entirely (the component's
         // size stays at the last value it set itself) — the Compose scene then paints only its
         // old extent and the grown area stays black. State changes DO arrive, so on maximize we
@@ -258,7 +302,7 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                 }
             }
         }
-        val artwork = remember { DesktopArtworkLoader(app.http) }
+        val artwork = remember(app) { app?.let { DesktopArtworkLoader(it.artworkHttp) } ?: PendingArtworkLoader }
         val channelSeed = cord.kasane.ui.theme.channelDefaultSeed(cord.kasane.desktop.BuildInfo.isNightly)
         val seed = if (prefs.accentSource == AccentSource.MANUAL) Color(prefs.accent) else channelSeed
         KasaneTheme(
@@ -282,8 +326,13 @@ fun runUi(existingApp: cord.kasane.desktop.DesktopApp? = null) = application {
                         java.awt.Dimension(minW.coerceAtMost(bounds.width), minH.coerceAtMost(bounds.height))
                     } else java.awt.Dimension(minW, minH)
                 }
-                androidx.compose.runtime.LaunchedEffect(Unit) { app.mpris.onRaise = { this@Window.window.toFront() } }
-                KasaneWindow(app, nav)
+                val ready = app
+                if (ready != null) {
+                    androidx.compose.runtime.LaunchedEffect(ready) { ready.mpris.onRaise = { this@Window.window.toFront() } }
+                    KasaneWindow(ready, nav)
+                } else {
+                    Box(Modifier.fillMaxSize().background(Studio.colors.ground))
+                }
             }
         }
     }
@@ -330,10 +379,11 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
     val sessionMood by app.intelligence.sessionMood.collectAsState()
     val playlistPicker = remember { cord.kasane.desktop.library.DesktopPlaylistPicker(app.scope, { app.account.session() }, app.catalog) }
     val localState: PlayerState by app.player.state.collectAsState()
-    val remote = app.connect?.remote
+    val connect by app.connectState.collectAsState()
+    val remote = connect?.remote
     val target by (remote?.target ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
-    val remoteStates by (app.connect?.manager?.remoteStates ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap()) }).collectAsState()
-    val devices by (app.connect?.manager?.devices ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+    val remoteStates by (connect?.manager?.remoteStates ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap()) }).collectAsState()
+    val devices by (connect?.manager?.devices ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
     // Re-project the remote position every half second while it plays.
     var tick by remember { mutableStateOf(0L) }
     androidx.compose.runtime.LaunchedEffect(target) { while (target != null) { kotlinx.coroutines.delay(500); tick++ } }
@@ -455,10 +505,29 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             }
             override fun isLikePending(id: String) = id in likePending
             override fun toggleLike(track: Track) = app.likes.toggle(track)
-            override fun toggleDislike(track: Track) = app.likes.toggleDislike(track)
+            override fun toggleDislike(track: Track) {
+                val disliking = app.likes.states.value[track.id] != CloudLikeState.DISLIKED
+                app.likes.toggleDislike(track)
+                if (disliking) {
+                    if (remote != null) {
+                        val idx = state.queue.indexOfFirst { it.id == track.id }
+                        if (idx >= 0) nav.controls?.remove(idx)
+                    } else {
+                        app.player.removeTrack(track.id)
+                    }
+                }
+            }
             override fun addToPlaylist(track: Track) = playlistPicker.open(track)
             override val openTrackDetails: (Track) -> Unit = { nav.detailsTrack = it }
-            override fun lyrics(track: Track) { nav.lyricsTrack = track; nav.queueOpen = false; nav.lyricsOpen = true }
+            override fun lyrics(track: Track) {
+                nav.lyricsTrack = track
+                if (nav.nowPlaying) {
+                    app.settings.update { it.copy(nowPlayingLyricsOpen = true) }
+                } else {
+                    nav.queueOpen = false
+                    nav.lyricsOpen = true
+                }
+            }
             override fun share(track: Track) {
                 val link = "https://music.youtube.com/watch?v=${track.id}"
                 runCatching {
@@ -501,6 +570,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             override fun playIndex(i: Int) = routed({ app.player.playIndex(i) }, "playQueueIndex", kotlinx.serialization.json.buildJsonObject { put("index", i); put("queueRev", remote?.queueRev() ?: 0) })
             override fun remove(i: Int) = routed({ app.player.removeAt(i) }, "removeQueueIndex", kotlinx.serialization.json.buildJsonObject { put("index", i); put("queueRev", remote?.queueRev() ?: 0) })
             override fun move(from: Int, to: Int) = routed({ app.player.move(from, to) }, "moveQueue", kotlinx.serialization.json.buildJsonObject { put("from", from); put("to", to); put("queueRev", remote?.queueRev() ?: 0) })
+            override fun selectRadioChip(chip: cord.kasane.music.provider.RadioChip) {
+                if (remote == null || remoteName == null) app.player.selectRadioChip(chip)
+            }
         }
     }
     val openSettings = { nav.nowPlaying = false; nav.stack = emptyList(); nav.tab = Tab.SETTINGS; nav.connectOpen = true }
@@ -509,9 +581,30 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
 
     val prefs by app.settings.prefs.collectAsState()
     val accountState by app.account.state.collectAsState()
-    // Reuse the last visible Library page without an extra account request on startup.
-    var sidebarPlaylists by remember(accountState, prefs.offlineOnly) {
-        mutableStateOf(listOf(YtmLikedSongs))
+    // Seed sidebar playlists from disk cache immediately, then refresh in the background when online.
+    var sidebarPlaylists by remember(accountState) {
+        mutableStateOf(
+            if (accountState is AccountState.SignedIn) loadCachedPlaylists(app.sidebarPlaylistsFile)
+            else listOf(YtmLikedSongs),
+        )
+    }
+    androidx.compose.runtime.LaunchedEffect(accountState, prefs.offlineOnly) {
+        if (accountState is AccountState.SignedIn && !prefs.offlineOnly) {
+            val refreshed = try {
+                val page = app.catalog.collection(cord.kasane.music.provider.AccountCollection.PLAYLISTS, null)
+                normalizeSidebarPlaylists(page.shelves.flatMap { it.items })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (refreshed != null && refreshed.isNotEmpty()) {
+                sidebarPlaylists = refreshed
+                withContext(Dispatchers.IO) { saveCachedPlaylists(app.sidebarPlaylistsFile, refreshed) }
+            }
+        } else if (accountState !is AccountState.SignedIn) {
+            sidebarPlaylists = listOf(YtmLikedSongs)
+        }
     }
     Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground), propagateMinConstraints = true) {
         // A stored session being validated must not flash the first-run flow — hold a splash.
@@ -575,9 +668,9 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                     search = {
                         StudioSearchField(
                             value = nav.searchQuery,
-                            onValueChange = { query -> nav.searchQuery = query; nav.openSearch() },
+                            onValueChange = nav::updateSearchQuery,
                             placeholder = if (prefs.offlineOnly) "Search saved music" else "Search songs, albums, artists",
-                            modifier = Modifier.widthIn(max = 400.dp),
+                            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
                             clearLabel = "Clear search",
                             onSearch = nav::openSearch,
                             height = 36.dp,
@@ -609,6 +702,13 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                                 StudioDestination(item.id, item.title, icon, icon),
                                                 selected = nav.stack.lastOrNull()?.let { it.kind == item.kind && it.id == item.id } == true,
                                                 compact = false,
+                                                leading = {
+                                                    if (item.id == cord.kasane.ui.components.LIKED_SONGS_PLAYLIST_ID && item.artwork.isNullOrBlank()) {
+                                                        cord.kasane.ui.components.LikedSongsArtwork(Modifier.size(28.dp), StudioShapes.round8)
+                                                    } else {
+                                                        Artwork(item.artwork, 28.dp, StudioShapes.round8)
+                                                    }
+                                                },
                                                 onClick = {
                                                     nav.nowPlaying = false
                                                     nav.connectOpen = false
@@ -625,6 +725,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     ProfileMenu(
                                         app = app,
                                         selected = nav.tab == Tab.PROFILE && nav.stack.isEmpty(),
+                                        compact = drawnSidebar == SidebarMode.Compact,
                                         onAccount = { nav.openProfile() },
                                         onHistory = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.History; nav.tab = Tab.LIBRARY },
                                         onDownloads = { nav.nowPlaying = false; nav.stack = emptyList(); nav.connectOpen = false; nav.libraryTab = cord.kasane.music.presentation.LibraryTab.Saved; nav.tab = Tab.LIBRARY },
@@ -693,7 +794,10 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                                     app = app,
                                     actions = actions,
                                     tab = nav.libraryTab,
-                                    onPlaylistsLoaded = { sidebarPlaylists = it },
+                                    onPlaylistsLoaded = { loaded ->
+                                        sidebarPlaylists = loaded
+                                        app.scope.launch(Dispatchers.IO) { saveCachedPlaylists(app.sidebarPlaylistsFile, loaded) }
+                                    },
                                     onOpenSearch = goToSearch,
                                     onOpenHome = goToHome,
                                 ) { nav.libraryTab = it }
@@ -843,6 +947,7 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
             )
             if (showNowPlaying || npAlpha > 0.01f) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val wideNowPlaying = maxWidth >= 1180.dp && maxHeight >= 640.dp
                     val slidePx = with(LocalDensity.current) { (maxHeight * 0.14f * npSlide).roundToPx() }
                     Box(
                         Modifier
@@ -857,24 +962,34 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         onClose = { nav.nowPlaying = false },
                         deviceButton = { DeviceButton(app, openSettings) },
                         deviceLabel = remoteName?.let { "Playing on $it" },
-                        queueOpen = nav.queueOpen,
+                        queueOpen = prefs.nowPlayingQueueOpen,
                         onToggleQueue = {
-                            nav.queueOpen = !nav.queueOpen
-                            if (nav.queueOpen) nav.lyricsOpen = false
+                            val next = !prefs.nowPlayingQueueOpen
+                            app.settings.update {
+                                it.copy(
+                                    nowPlayingQueueOpen = next,
+                                    nowPlayingLyricsOpen = if (next && !wideNowPlaying) false else it.nowPlayingLyricsOpen,
+                                )
+                            }
                         },
-                        lyricsOpen = nav.lyricsOpen,
+                        lyricsOpen = prefs.nowPlayingLyricsOpen,
                         onToggleLyrics = {
-                            nav.lyricsOpen = !nav.lyricsOpen
-                            nav.lyricsTrack = null
-                            if (nav.lyricsOpen) nav.queueOpen = false
+                            val next = !prefs.nowPlayingLyricsOpen
+                            if (!next) nav.lyricsTrack = null
+                            app.settings.update {
+                                it.copy(
+                                    nowPlayingLyricsOpen = next,
+                                    nowPlayingQueueOpen = if (next && !wideNowPlaying) false else it.nowPlayingQueueOpen,
+                                )
+                            }
                         },
                         lyricsContent = {
                             LyricsPanel(app, state, controls, track = nav.lyricsTrack) {
-                                nav.lyricsOpen = false
                                 nav.lyricsTrack = null
+                                app.settings.update { it.copy(nowPlayingLyricsOpen = false) }
                             }
                         },
-                        stageLyrics = { close -> LyricsPanel(app, state, controls, stage = true, onClose = close) },
+                        stageLyrics = { close -> LyricsPanel(app, state, controls, track = nav.lyricsTrack, stage = true, onClose = close) },
                         detailsContent = {
                             state.current?.let { track -> DesktopTrackFacts(app, track, app.offline.badge(track)) }
                         },
@@ -1070,5 +1185,34 @@ private fun DesktopTrackFacts(app: DesktopApp, track: Track, badge: cord.kasane.
     }
     TrackDetails(track, TrackFacts.of(track, fresh[track.id] ?: cachedAnalysis, offline, metadata)) {
         Artwork(track.thumbnailUri, 56.dp, StudioShapes.round8)
+    }
+}
+
+private val sidebarJson = Json { ignoreUnknownKeys = true }
+private val sidebarListSerializer = ListSerializer(CatalogItem.serializer())
+
+private fun normalizeSidebarPlaylists(items: List<CatalogItem>): List<CatalogItem> =
+    (sequenceOf(YtmLikedSongs) + items.asSequence())
+        .filter { it.kind == CatalogKind.PLAYLIST }
+        .distinctBy { it.id }
+        .take(8)
+        .toList()
+
+private fun loadCachedPlaylists(file: File): List<CatalogItem> =
+    runCatching {
+        if (!file.isFile) return@runCatching listOf(YtmLikedSongs)
+        normalizeSidebarPlaylists(sidebarJson.decodeFromString(sidebarListSerializer, file.readText()))
+    }.getOrDefault(listOf(YtmLikedSongs))
+
+private fun saveCachedPlaylists(file: File, items: List<CatalogItem>) {
+    runCatching {
+        val bounded = normalizeSidebarPlaylists(items)
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(sidebarJson.encodeToString(sidebarListSerializer, bounded))
+        if (!tmp.renameTo(file)) {
+            file.writeText(sidebarJson.encodeToString(sidebarListSerializer, bounded))
+            tmp.delete()
+        }
     }
 }

@@ -1,8 +1,15 @@
 package cord.kasane.studio.brand
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -30,10 +37,21 @@ fun StudioStateMark(state: StudioState, label: String, modifier: Modifier = Modi
     val desc = Modifier.semantics { contentDescription = label }
     when (state) {
         StudioState.None -> {}
-        StudioState.Playing -> Canvas(modifier.then(desc).size(size)) {
-            val w = this.size.width * 0.22f; val gap = this.size.width * 0.12f
-            listOf(0.55f, 1f, 0.75f).forEachIndexed { i, h ->
-                drawRoundRect(c.sung, Offset(i * (w + gap), this.size.height * (1 - h)), Size(w, this.size.height * h), CornerRadius(w / 2))
+        StudioState.Playing -> {
+            val heights = if (Studio.reduceMotion) {
+                listOf(0.55f, 1f, 0.75f)
+            } else {
+                val t = rememberInfiniteTransition(label = "eq")
+                val b0 by t.animateFloat(0.32f, 0.92f, infiniteRepeatable(tween(460, easing = LinearEasing), RepeatMode.Reverse), label = "b0")
+                val b1 by t.animateFloat(1f, 0.42f, infiniteRepeatable(tween(580, easing = LinearEasing), RepeatMode.Reverse), label = "b1")
+                val b2 by t.animateFloat(0.45f, 0.88f, infiniteRepeatable(tween(510, easing = LinearEasing), RepeatMode.Reverse), label = "b2")
+                listOf(b0, b1, b2)
+            }
+            Canvas(modifier.then(desc).size(size)) {
+                val w = this.size.width * 0.22f; val gap = this.size.width * 0.12f
+                heights.forEachIndexed { i, h ->
+                    drawRoundRect(c.sung, Offset(i * (w + gap), this.size.height * (1 - h)), Size(w, this.size.height * h), CornerRadius(w / 2))
+                }
             }
         }
         StudioState.Saved -> StudioIcon(KasaneIcons.CheckCircle, c.inkBody, size, modifier.then(desc))

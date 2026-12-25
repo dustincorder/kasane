@@ -12,10 +12,10 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cord.kasane.studio.resources.Res
-import cord.kasane.studio.resources.google_sans_flex
+import cord.kasane.studio.resources.onest_variable
 import org.jetbrains.compose.resources.Font
 
-/** Google Sans Flex axes of one role (docs/design-system.md §2). */
+/** Variable font axes of one role (docs/design-system.md §2). */
 data class StudioAxes(val wght: Int, val wdth: Float = 100f, val opsz: Float = 18f)
 
 /** Role definitions shared by the type builder and by tests: name, axes, size, line height, tracking, tabular figures. */
@@ -23,17 +23,17 @@ data class StudioRoleSpec(val name: String, val axes: StudioAxes, val size: Floa
 
 object StudioRoles {
     val all = listOf(
-        StudioRoleSpec("hero", StudioAxes(800, 116f, 144f), 34f, 38f, -0.02f),
-        StudioRoleSpec("h1", StudioAxes(800, 114f, 96f), 26f, 30f, -0.015f),
-        StudioRoleSpec("stage", StudioAxes(820, 112f, 72f), 27f, 32f, -0.01f),
-        StudioRoleSpec("h2", StudioAxes(740, 112f, 32f), 20f, 24f, -0.01f),
-        StudioRoleSpec("titleW", StudioAxes(740, 114f, 20f), 16f, 21f),
-        StudioRoleSpec("title", StudioAxes(620, 103f, 18f), 16f, 21f),
-        StudioRoleSpec("body", StudioAxes(430, 100f, 14f), 14f, 19f),
-        StudioRoleSpec("small", StudioAxes(450, 100f, 12f), 13f, 17f, 0f, true),
-        StudioRoleSpec("label", StudioAxes(600, 104f, 12f), 13f, 16f, 0f, true),
-        StudioRoleSpec("tiny", StudioAxes(560, 104f, 10f), 11f, 14f, 0.01f, true),
-        StudioRoleSpec("code", StudioAxes(700, 72f, 12f), 11f, 13f, 0.05f, true),
+        StudioRoleSpec("hero", StudioAxes(740, 116f, 144f), 34f, 38f, -0.02f),
+        StudioRoleSpec("h1", StudioAxes(700, 114f, 96f), 26f, 30f, -0.015f),
+        StudioRoleSpec("stage", StudioAxes(760, 112f, 72f), 27f, 32f, -0.01f),
+        StudioRoleSpec("h2", StudioAxes(680, 112f, 32f), 20f, 24f, -0.01f),
+        StudioRoleSpec("titleW", StudioAxes(550, 114f, 20f), 16f, 21f),
+        StudioRoleSpec("title", StudioAxes(500, 103f, 18f), 16f, 21f),
+        StudioRoleSpec("body", StudioAxes(400, 100f, 14f), 14f, 19f),
+        StudioRoleSpec("small", StudioAxes(400, 100f, 12f), 13f, 17f, 0f, true),
+        StudioRoleSpec("label", StudioAxes(500, 104f, 12f), 13f, 16f, 0f, true),
+        StudioRoleSpec("tiny", StudioAxes(450, 104f, 10f), 11f, 14f, 0.01f, true),
+        StudioRoleSpec("code", StudioAxes(600, 72f, 12f), 11f, 13f, 0.05f, true),
     )
 }
 
@@ -62,23 +62,27 @@ class StudioType(val scale: Float, private val styles: Map<String, TextStyle>) {
 
 @OptIn(ExperimentalTextApi::class)
 @Composable
-private fun flexFamily(axes: StudioAxes): FontFamily = FontFamily(
-    Font(
-        Res.font.google_sans_flex, FontWeight(axes.wght),
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(axes.wght), FontVariation.width(axes.wdth), FontVariation.Setting("opsz", axes.opsz),
+private fun onestFamily(axes: StudioAxes): FontFamily {
+    val w = axes.wght.coerceIn(100, 900)
+    return FontFamily(
+        Font(
+            Res.font.onest_variable, FontWeight(w),
+            variationSettings = FontVariation.Settings(FontVariation.weight(w)),
         ),
-    ),
-)
+    )
+}
 
-/** Builds the type roles with the bundled variable font. Scripts the font lacks fall back to the platform font. */
+/** Builds the type roles with the bundled Onest variable font. Scripts the font lacks fall back to the platform font. */
 @Composable
 fun rememberStudioType(scale: Float = 1f): StudioType {
-    val families = StudioRoles.all.map { flexFamily(it.axes) }
-    return remember(scale, families) {
-        StudioType(scale, StudioRoles.all.zip(families).associate { (r, f) ->
+    val weights = remember { StudioRoles.all.map { it.axes.wght.coerceIn(100, 900) }.distinct() }
+    val familiesByWeight = weights.associateWith { w -> onestFamily(StudioAxes(w)) }
+    return remember(scale, familiesByWeight) {
+        StudioType(scale, StudioRoles.all.associate { r ->
+            val w = r.axes.wght.coerceIn(100, 900)
             r.name to TextStyle(
-                fontFamily = f, fontWeight = FontWeight(r.axes.wght), fontSize = (r.size * scale).sp, lineHeight = (r.line * scale).sp,
+                fontFamily = familiesByWeight.getValue(w), fontWeight = FontWeight(w),
+                fontSize = (r.size * scale).sp, lineHeight = (r.line * scale).sp,
                 letterSpacing = r.tracking.em, fontFeatureSettings = if (r.tnum) "tnum" else null,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
             )

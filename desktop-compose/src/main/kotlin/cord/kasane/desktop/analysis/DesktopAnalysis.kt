@@ -41,7 +41,7 @@ class DesktopAnalysis(
     private val neural: cord.kasane.music.neural.NeuralControl? = null,
     private val decodeStream: (File, (FloatArray) -> Unit, () -> Boolean) -> Boolean = { f, sink, cancel -> streamDecodeFfmpeg(f, sink, cancel) },
 ) {
-    val cache: AnalysisCache = FileAnalysisCache(root, cacheBudgetBytes)
+    val cache: AnalysisCache = FileAnalysisCache(root, cacheBudgetBytes, eagerLoad = false)
 
     private val _analyses = MutableStateFlow<Map<String, TrackAnalysis>>(emptyMap())
     /** Freshly produced analyses by track id — consumers (recommendations/automix) subscribe. */

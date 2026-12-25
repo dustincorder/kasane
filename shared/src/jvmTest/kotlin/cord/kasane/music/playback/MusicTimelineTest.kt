@@ -47,4 +47,22 @@ class MusicTimelineTest {
         assertTrue(safe.outroStartSec + safe.fadeSec <= 232.0 + 0.01, "outro fade inside music: ${safe.outroStartSec}")
         assertTrue(safe.introStartSec >= 8.0 - 0.01, "intro past the skit: ${safe.introStartSec}")
     }
+
+    @Test fun `auto skip guard suppresses repeated triggers when post seek position undershoots`() {
+        val guard = AutoSkipGuard()
+        val intervals = listOf(SkipInterval(43.598, 44.03))
+        assertEquals(44.03, guard.target("HfpR4tAmI7E", 43.65, 213.0, intervals))
+        // Simulate Bluetooth A2DP latency reporting time-pos slightly below endSec after seek(44.03).
+        assertNull(guard.target("HfpR4tAmI7E", 43.78, 213.0, intervals))
+        assertNull(guard.target("HfpR4tAmI7E", 43.82, 213.0, intervals))
+        assertNull(guard.target("HfpR4tAmI7E", 43.90, 213.0, intervals))
+        // Scrubbing intentionally into the skipped interval must not re-arm it.
+        guard.onUserSeek(43.70)
+        assertNull(guard.target("HfpR4tAmI7E", 43.75, 213.0, intervals))
+        // Rewinding well before the interval re-arms it for one more pass.
+        guard.onUserSeek(10.0)
+        assertEquals(44.03, guard.target("HfpR4tAmI7E", 43.65, 213.0, intervals))
+        // Switching tracks resets the guard cleanly.
+        assertEquals(44.03, guard.target("other-track", 43.65, 213.0, intervals))
+    }
 }

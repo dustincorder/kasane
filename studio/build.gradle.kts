@@ -40,3 +40,7 @@ compose.resources {
     packageOfResClass = "cord.kasane.studio.resources"
     publicResClass = true
 }
+
+tasks.withType<Test>().configureEach {
+    System.getProperty("studio.updateGoldens")?.let { systemProperty("studio.updateGoldens", it) }
+}

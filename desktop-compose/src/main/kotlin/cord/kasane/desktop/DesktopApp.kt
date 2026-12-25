@@ -32,23 +32,32 @@ val dataDir: File = File(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank(
 class DesktopApp(
     audioOutput: String? = null,
     private val root: File = dataDir,
-    autoStartConnect: Boolean = true,
+    private val autoStartConnect: Boolean = true,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    preloadedSettings: DesktopSettings? = null,
 ) : AutoCloseable {
     val scope = scope
     /** Offline Only gate: every OkHttp request is refused while the setting is on (Android parity). */
-    val settings = DesktopSettings(File(root, "settings.json"))
+    val settings = preloadedSettings ?: DesktopSettings(File(root, "settings.json"))
     init {
         cord.kasane.music.network.installSocksAuthenticator { settings.prefs.value.proxy }
     }
-    private val singBoxDownloadHttp: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
-        }.build()
+    // Kick off slow independent I/O & subprocesses in parallel so they overlap with OkHttp/TLS init.
+    private val engineFuture = java.util.concurrent.CompletableFuture.supplyAsync { OverlapEngine(audioOutput) }
+    private val sessionStoreFuture = java.util.concurrent.CompletableFuture.supplyAsync {
+        runCatching {
+            cord.kasane.desktop.auth.SecretServiceStore(BuildInfo.secretSchema).takeIf {
+                val probe = it.probe()
+                cord.kasane.music.diagnostics.DiagLog.i("SessionStore", "Secret Service probe: $probe (schema ${BuildInfo.secretSchema})")
+                probe != cord.kasane.desktop.auth.SecretServiceStore.Availability.UNAVAILABLE
+            }
+        }.getOrNull()
+    }
+    private val libraryFuture = java.util.concurrent.CompletableFuture.supplyAsync { LocalLibrary(File(root, "library.json")) }
     lateinit var singBox: cord.kasane.music.network.SingBoxProcessRunner
         private set
+    val artworkCacheDir: File = File(root, "artwork-cache")
+    val sidebarPlaylistsFile: File = File(root, "sidebar-playlists.json")
     val http: OkHttpClient = with(
         cord.kasane.music.network.DynamicProxySelector(
             config = { settings.prefs.value.proxy },
@@ -62,6 +71,19 @@ class DesktopApp(
                 if (settings.prefs.value.offlineOnly) throw cord.kasane.desktop.offline.OfflineModeException() else chain.proceed(chain.request())
             }.build()
     }
+    private val singBoxDownloadHttp: OkHttpClient = http.newBuilder()
+        .proxySelector(java.net.ProxySelector.getDefault())
+        .proxyAuthenticator(okhttp3.Authenticator.NONE)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+    /** Dedicated artwork client: shares connection pool/proxy/offline gate, adds bounded 64 MiB disk cache and higher concurrency. */
+    val artworkHttp: OkHttpClient = http.newBuilder()
+        .cache(okhttp3.Cache(artworkCacheDir, 64L * 1024 * 1024))
+        .dispatcher(okhttp3.Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 16
+        })
+        .build()
     init {
         singBox = cord.kasane.music.network.SingBoxProcessRunner(
             rootDir = root,
@@ -78,13 +100,7 @@ class DesktopApp(
     private val innerTube = InnerTubeClient(OkHttpCatalogTransport(http),
         nowSeconds = { System.currentTimeMillis() / 1000 }, sha1Hex = JvmCatalogCrypto::sha1Hex, profile = clientProfile)
     /** Secret Service when reachable, else a memory-only session the UI marks as such. */
-    private val sessionStore = runCatching {
-        cord.kasane.desktop.auth.SecretServiceStore(BuildInfo.secretSchema).takeIf {
-            val probe = it.probe()
-            cord.kasane.music.diagnostics.DiagLog.i("SessionStore", "Secret Service probe: $probe (schema ${BuildInfo.secretSchema})")
-            probe != cord.kasane.desktop.auth.SecretServiceStore.Availability.UNAVAILABLE
-        }
-    }.getOrNull().also {
+    private val sessionStore = sessionStoreFuture.join().also {
         if (it == null) cord.kasane.music.diagnostics.DiagLog.w("SessionStore",
             "Secret Service unavailable — the session lives in memory only and will NOT survive a restart")
     }
@@ -95,17 +111,19 @@ class DesktopApp(
         modeStore = settings.sessionModeStore)
     val catalog: SharedOnlineCatalog = SharedOnlineCatalog(innerTube) { account.session() }
     val resolver = GuestPlayerResolver(http)
-    val library = LocalLibrary(File(root, "library.json"))
+    val library = libraryFuture.join()
     private val watchReporter = cord.kasane.music.playback.WatchReporter(http, { account.signedInHeaders() }, catalog::playbackTracking, clientProfile.userAgent,
         { cord.kasane.music.diagnostics.DiagLog.i("WatchReport", it) })
     val likes = cord.kasane.desktop.library.DesktopLikes(scope, { account.session() },
         read = catalog::likeState, write = catalog::setLikedFor, writeDislike = catalog::setDislikedFor)
     /** Dual-mpv overlap facade: externally a single AudioEngine, internally two instances —
      *  true crossfade overlap is impossible in one mpv (KI-71), so the pair ping-pongs. */
-    val engine = OverlapEngine(audioOutput)
-    val mpvVersion: String = runCatching {
-        ProcessBuilder("mpv", "--version").start().inputStream.bufferedReader().readLine()?.split(' ')?.getOrNull(1)
-    }.getOrNull() ?: "unknown version"
+    val engine = engineFuture.join()
+    val mpvVersion: String by lazy {
+        runCatching {
+            ProcessBuilder("mpv", "--version").start().inputStream.bufferedReader().readLine()?.split(' ')?.getOrNull(1)
+        }.getOrNull() ?: "unknown version"
+    }
     val proxy = StreamProxy(http, resolver)
     /** System WebKitGTK in a helper process, started on the first verified track and stopped when idle. */
     val verifier = cord.kasane.desktop.verify.VerifierProcess(scope,
@@ -124,7 +142,7 @@ class DesktopApp(
     /** Audio-analysis adapter (MI-1): ffmpeg streaming decode, single low-priority worker,
      *  versioned cache; saved/cached files only — online streams are analyzed from the
      *  write-through cache once complete, never re-downloaded (KNOWN_ISSUES limitation). */
-    val neural = cord.kasane.music.neural.NeuralLibrary(File(root, "neural"), http, scope) { settings.prefs.value.offlineOnly }
+    val neural = cord.kasane.music.neural.NeuralLibrary(File(root, "neural"), http, scope, initDelayMs = 2_000L, offline = { settings.prefs.value.offlineOnly })
     val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root, neural = neural)
     /** Intelligence integration (MI-2): listening events → persisted profile, mood tags from
      *  the analysis cache, session mood with manual override. Local file only. */
@@ -177,6 +195,7 @@ class DesktopApp(
         // nearly free. Covers pinned saves and replayable stream-cache entries alike; the
         // periodic pass picks up tracks whose cache completed after the previous scan.
         scope.launch {
+            kotlinx.coroutines.delay(2_500L)
             // Reactive, not polled: the records flow emits once the index loads and again whenever
             // a stream-cache entry completes — both are exactly when new analysis input appears.
             // Duplicate submissions are cheap: the orchestrator drops cached/queued tracks.
@@ -188,6 +207,7 @@ class DesktopApp(
         // Imported local music analyzes straight from disk — the managed file IS the decode
         // source, no stream follow, no network. Reactive: imports land mid-session.
         scope.launch {
+            kotlinx.coroutines.delay(2_500L)
             localLibrary.tracks.combine(neural.state.map { it.enabled }.distinctUntilChanged()) { list, _ -> list }.collect { list ->
                 list.forEach { t -> t.streamUri?.let { path ->
                     val f = java.io.File(path)
@@ -225,9 +245,17 @@ class DesktopApp(
             }
         })
     val historyRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val radioAudioResolver = cord.kasane.music.provider.RadioAudioResolver(
+        searchSongs = { query -> catalog.search(query, cord.kasane.music.model.CatalogKind.SONG).shelves.flatMap { it.items } },
+    )
     val player = DesktopPlayer(scope, engine, streams, cord.kasane.desktop.playback.RadioSource(catalog::radioPage), library,
         skippedIntervals = ::skippedIntervals,
         requestSegments = { id -> if (settings.prefs.value.skipNonMusic) musicSegments.request(id) },
+        explicitRadio = { videoId -> catalog.radioPage(videoId, useSeedEndpoint = false) },
+        radioTuner = { videoId, playlistId, params -> catalog.radioPage(videoId, playlistId = playlistId, params = params) },
+        preferAudioTracks = { settings.prefs.value.radioPreferAudioTracks },
+        resolveRadioAudio = radioAudioResolver::resolve,
+        resolveTrackAudio = radioAudioResolver::resolveTrack,
         onPlayed = { track ->
             if (settings.prefs.value.skipNonMusic) musicSegments.request(track.id)
             offline.played(track)
@@ -275,8 +303,44 @@ class DesktopApp(
     /** MPRIS2 endpoint (media keys, KDE applet); started by the UI process, inert elsewhere. */
     val mpris = cord.kasane.desktop.mpris.MprisServer(player, scope)
     /** Same Connect core as Android; null when it could not start (reported in Settings). */
-    val connect: cord.kasane.desktop.connect.DesktopConnect?
-    val connectError: String?
+    @Volatile private var closed = false
+    private val _connectState = kotlinx.coroutines.flow.MutableStateFlow<cord.kasane.desktop.connect.DesktopConnect?>(null)
+    val connectState: kotlinx.coroutines.flow.StateFlow<cord.kasane.desktop.connect.DesktopConnect?> = _connectState
+    private val _connectErrorState = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val connectErrorState: kotlinx.coroutines.flow.StateFlow<String?> = _connectErrorState
+    private val connectLock = Any()
+    private var connectFuture: java.util.concurrent.CompletableFuture<Result<cord.kasane.desktop.connect.DesktopConnect>>? = null
+
+    fun ensureConnectAsync(): java.util.concurrent.CompletableFuture<Result<cord.kasane.desktop.connect.DesktopConnect>> =
+        synchronized(connectLock) {
+            connectFuture ?: java.util.concurrent.CompletableFuture<Result<cord.kasane.desktop.connect.DesktopConnect>>().also { future ->
+                connectFuture = future
+                scope.launch(Dispatchers.IO) {
+                    val created = if (closed) {
+                        Result.failure(IllegalStateException("App closed"))
+                    } else {
+                        runCatching {
+                            cord.kasane.desktop.connect.DesktopConnect(
+                                player, scope, File(root, "connect"),
+                                "${BuildInfo.version}-compose", prefetch = resolver::prefetch,
+                            )
+                        }
+                    }
+                    if (!closed) {
+                        _connectState.value = created.getOrNull()
+                        _connectErrorState.value = created.exceptionOrNull()?.message
+                        if (autoStartConnect && settings.prefs.value.connectEnabled) {
+                            created.getOrNull()?.start()
+                        }
+                    }
+                    future.complete(created)
+                }
+            }
+        }
+
+    /** Synchronous accessor for CLI/tests/toggles; UI observes [connectState] without blocking. */
+    val connect: cord.kasane.desktop.connect.DesktopConnect? get() = ensureConnectAsync().join().getOrNull()
+    val connectError: String? get() = ensureConnectAsync().join().exceptionOrNull()?.message
 
     /** SIGTERM/session-kill never reaches [close] — the hook still takes mpv and the spawned
      *  helper processes (verifier, login window) down instead of leaving the sound playing. */
@@ -288,11 +352,10 @@ class DesktopApp(
     }, "kasane-shutdown")
 
     init {
-        val created = runCatching { cord.kasane.desktop.connect.DesktopConnect(player, scope, File(root, "connect"),
-            "${BuildInfo.version}-compose", prefetch = resolver::prefetch) }
-        connect = created.getOrNull()
-        connectError = created.exceptionOrNull()?.message
-        if (autoStartConnect && settings.prefs.value.connectEnabled) connect?.start()
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(500L)
+            if (!closed) ensureConnectAsync()
+        }
         proxy.streamSink = offline::onStreamBytes
         scope.launch {
             settings.prefs.collect {
@@ -310,6 +373,7 @@ class DesktopApp(
                     is cord.kasane.music.auth.AccountState.Expired -> {
                         library.setAccount(null)
                         likes.clear()
+                        runCatching { sidebarPlaylistsFile.delete() }
                     }
                     else -> Unit
                 }
@@ -331,19 +395,22 @@ class DesktopApp(
     }
 
     override fun close() {
+        closed = true
         runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
         // The engine goes first and every step is isolated: a failed earlier teardown must
         // never leave mpv playing after the window is gone.
         runCatching { engine.close() }
         runCatching { playbackPersistence.flush() }
         runCatching { intelligence.close() }
-        runCatching { connect?.stop() }
+        runCatching { synchronized(connectLock) { connectFuture }?.getNow(null)?.getOrNull()?.stop() }
         runCatching { mpris.close() }
         runCatching { verifier.close() }
         runCatching { likes.close() }
         runCatching { proxy.close() }
         runCatching { singBox.close() }
         runCatching { scope.cancel() }
+        runCatching { artworkHttp.cache?.close() }
+        runCatching { artworkHttp.dispatcher.executorService.shutdown() }
         runCatching { http.dispatcher.executorService.shutdown() }
         runCatching { singBoxDownloadHttp.dispatcher.executorService.shutdown() }
     }

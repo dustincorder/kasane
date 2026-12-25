@@ -134,6 +134,8 @@ fun StudioSlider(
     val c = Studio.colors
     val latest by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onChangeFinished)
+    val currentShowThumb by rememberUpdatedState(showThumb)
+    val currentTrackHeight by rememberUpdatedState(trackHeight)
     Canvas(
         modifier.fillMaxWidth().height(hit)
             .semantics {
@@ -143,17 +145,37 @@ fun StudioSlider(
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                detectTapGestures { p -> latest((p.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)); done() }
+                detectTapGestures { p ->
+                    val inset = if (currentShowThumb) (currentTrackHeight * 1.9f).toPx() else 0f
+                    val usable = (size.width - inset * 2f).coerceAtLeast(1f)
+                    latest(((p.x - inset) / usable).coerceIn(0f, 1f)); done()
+                }
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                detectDragGestures(onDragEnd = { done() }, onDragCancel = { done() }) { change, _ -> change.consume(); latest((change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)) }
+                fun fractionAt(x: Float): Float {
+                    val inset = if (currentShowThumb) (currentTrackHeight * 1.9f).toPx() else 0f
+                    val usable = (size.width - inset * 2f).coerceAtLeast(1f)
+                    return ((x - inset) / usable).coerceIn(0f, 1f)
+                }
+                detectDragGestures(
+                    onDragStart = { p -> latest(fractionAt(p.x)) },
+                    onDragEnd = { done() },
+                    onDragCancel = { done() },
+                ) { change, _ ->
+                    change.consume()
+                    latest(fractionAt(change.position.x))
+                }
             },
     ) {
         val y = size.height / 2; val h = trackHeight.toPx(); val f = fraction.coerceIn(0f, 1f)
-        drawRoundRect(trackColor, Offset(0f, y - h / 2), Size(size.width, h), CornerRadius(h / 2))
-        drawRoundRect(color, Offset(0f, y - h / 2), Size(size.width * f, h), CornerRadius(h / 2))
-        if (showThumb) drawCircle(c.inkPrimary, (trackHeight * 1.9f).toPx(), Offset(size.width * f, y))
+        val thumbR = (trackHeight * 1.9f).toPx()
+        val inset = if (showThumb) thumbR else 0f
+        val usable = (size.width - inset * 2f).coerceAtLeast(1f)
+        val cx = inset + usable * f
+        drawRoundRect(trackColor, Offset(inset, y - h / 2), Size(usable, h), CornerRadius(h / 2))
+        drawRoundRect(color, Offset(inset, y - h / 2), Size(usable * f, h), CornerRadius(h / 2))
+        if (showThumb) drawCircle(c.inkPrimary, thumbR, Offset(cx, y))
     }
 }
 

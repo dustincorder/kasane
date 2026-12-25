@@ -17,7 +17,12 @@ import cord.kasane.music.provider.YouTubeMusicProvider
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class KasaneApplication : Application() {
     val neural by lazy {
-        cord.kasane.music.neural.NeuralLibrary(java.io.File(noBackupFilesDir, "neural"), httpClient, applicationScope) {
+        cord.kasane.music.neural.NeuralLibrary(
+            java.io.File(noBackupFilesDir, "neural"),
+            httpClient,
+            applicationScope,
+            initDelayMs = 2_000L,
+        ) {
             settings.offlineOnly.value
         }
     }
@@ -48,6 +53,15 @@ class KasaneApplication : Application() {
     /** Leading-silence of the playing file detected by PlaybackService's SilenceTap — the lyrics
      *  timeline shifts by this much (music-video intros); 0 on a normal track. */
     val introSilenceMs = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** Active radio tuner chips (`All`, `Familiar`, `Discover`, ...) and chip-selection commands. */
+    val radioChips = kotlinx.coroutines.flow.MutableStateFlow<List<cord.kasane.music.provider.RadioChip>>(emptyList())
+    val radioChipRequests = kotlinx.coroutines.flow.MutableSharedFlow<cord.kasane.music.provider.RadioChip>(extraBufferCapacity = 4)
+    val radioAudioResolver by lazy {
+        cord.kasane.music.provider.RadioAudioResolver(
+            searchSongs = { query -> ytProvider.catalog.search(query, cord.kasane.music.model.CatalogKind.SONG).shelves.flatMap { it.items } },
+        )
+    }
 
     /** Scrobble pump fed by PlaybackService; the submitter follows the settings pick. */
     lateinit var scrobbler: cord.kasane.music.scrobble.Scrobbler

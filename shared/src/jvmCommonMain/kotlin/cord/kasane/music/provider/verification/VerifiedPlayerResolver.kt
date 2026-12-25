@@ -164,31 +164,51 @@ class VerifiedPlayerResolver(
     private suspend fun post(url: String, body: Any, headers: Map<String, String>, what: String, type: String = "application/json"): Any {
         val request = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
             .post(body.toString().toRequestBody(type.toMediaType())).build()
-        val text = try {
-            client.newCall(request).awaitResponse().use { response ->
-                if (!response.isSuccessful) throw VerificationException("$what returned HTTP ${response.code}")
-                response.body?.string() ?: throw VerificationException("empty $what response")
+        var lastError: java.io.IOException? = null
+        var text: String? = null
+        for (attempt in 0..1) {
+            try {
+                text = client.newCall(request).awaitResponse().use { response ->
+                    if (!response.isSuccessful) throw VerificationException("$what returned HTTP ${response.code}")
+                    response.body?.string() ?: throw VerificationException("empty $what response")
+                }
+                break
+            } catch (e: VerificationException) { throw e
+            } catch (e: java.io.IOException) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                lastError = e
+                if (attempt == 0 && e.message?.contains("Offline Only", ignoreCase = true) != true) {
+                    kotlinx.coroutines.delay(250)
+                    continue
+                }
+                throw VerificationException("could not reach YouTube ($what: ${e.javaClass.simpleName})")
             }
-        } catch (e: VerificationException) { throw e
-        } catch (e: java.io.IOException) {
-            kotlin.coroutines.coroutineContext.ensureActive()
-            throw VerificationException("could not reach YouTube ($what)")
         }
-        return org.json.JSONTokener(text).nextValue()
+        return org.json.JSONTokener(text ?: throw VerificationException("could not reach YouTube ($what: ${lastError?.javaClass?.simpleName ?: "IOException"})")).nextValue()
     }
 
-    private suspend fun get(url: String, limit: Long): String = try {
-        client.newCall(Request.Builder().url(url).build()).awaitResponse().use { response ->
-            if (!response.isSuccessful) throw VerificationException("YouTube player download returned HTTP ${response.code}")
-            val source = response.body?.source() ?: throw VerificationException("empty YouTube player")
-            source.request(limit + 1)
-            if (source.buffer.size > limit) throw VerificationException("YouTube player is too large")
-            source.readUtf8()
+    private suspend fun get(url: String, limit: Long): String {
+        val request = Request.Builder().url(url).build()
+        for (attempt in 0..1) {
+            try {
+                return client.newCall(request).awaitResponse().use { response ->
+                    if (!response.isSuccessful) throw VerificationException("YouTube player download returned HTTP ${response.code}")
+                    val source = response.body?.source() ?: throw VerificationException("empty YouTube player")
+                    source.request(limit + 1)
+                    if (source.buffer.size > limit) throw VerificationException("YouTube player is too large")
+                    source.readUtf8()
+                }
+            } catch (e: VerificationException) { throw e
+            } catch (e: java.io.IOException) {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                if (attempt == 0 && e.message?.contains("Offline Only", ignoreCase = true) != true) {
+                    kotlinx.coroutines.delay(250)
+                    continue
+                }
+                throw VerificationException("could not download the YouTube player (${e.javaClass.simpleName})")
+            }
         }
-    } catch (e: VerificationException) { throw e
-    } catch (e: java.io.IOException) {
-        kotlin.coroutines.coroutineContext.ensureActive()
-        throw VerificationException("could not download the YouTube player")
+        throw VerificationException("could not download the YouTube player (IOException)")
     }
 
     private val ACCOUNT_STATUSES = setOf("LOGIN_REQUIRED", "AGE_CHECK_REQUIRED", "AGE_VERIFICATION_REQUIRED")

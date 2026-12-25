@@ -12,6 +12,8 @@ class CloudLikes(
     private val writeDislike: (suspend (String, Boolean) -> Unit)? = null,
     private val now: () -> Long = System::currentTimeMillis,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val onError: (String, Throwable) -> Unit = { _, _ -> },
+    private val onDisliked: (String) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val mutableStates = MutableStateFlow<Map<String, CloudLikeState>>(emptyMap())
@@ -57,6 +59,7 @@ class CloudLikes(
         val operation = writeDislike ?: return
         val disliked = mutableStates.value[id] != CloudLikeState.DISLIKED
         mutate(id, if (disliked) CloudLikeState.DISLIKED else CloudLikeState.NEUTRAL) { operation(id, disliked) }
+        if (disliked) onDisliked(id)
     }
     private fun mutate(id: String, desired: CloudLikeState, operation: suspend () -> Unit) {
         if (id in mutablePending.value) return
@@ -67,9 +70,15 @@ class CloudLikes(
         jobs[id] = scope.launch {
             try { operation(); updated[id] = now() }
             catch (e: CancellationException) { throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                onError(id, e)
                 mutableStates.update { it + (id to previous) }
-                mutableErrors.tryEmit("Could not update your YouTube Music rating. Please retry.")
+                val message = if (e is CatalogFailure && e.reason == CatalogFailureReason.SESSION_EXPIRED) {
+                    CatalogFailureReason.SESSION_EXPIRED.safeMessage
+                } else {
+                    "Could not update your YouTube Music rating. Please retry."
+                }
+                mutableErrors.tryEmit(message)
             } finally { mutablePending.update { it - id } }
         }
     }

@@ -2,8 +2,10 @@ package cord.kasane.music
 
 import cord.kasane.music.model.CatalogKind
 import cord.kasane.music.model.searchFeaturedArtist
+import cord.kasane.music.model.searchTopResult
 import cord.kasane.music.provider.CatalogJsonParser
 import cord.kasane.music.provider.ThumbnailJsonParser
+import cord.kasane.music.provider.TrackLinksJsonParser
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
@@ -133,5 +135,148 @@ class CatalogJsonParserTest {
         assertEquals("https://images.invalid/large.jpg", ThumbnailJsonParser.bestUrl(images))
         assertNull(ThumbnailJsonParser.bestUrl(node("""{"url":"file:///fixture.jpg"}""")))
         assertNull(ThumbnailJsonParser.bestUrl(node("""{"url":"https://"}""")))
+    }
+
+    @Test fun unfilteredSearchSurfacesSongTopResultAndSeparatesUgcVideosFromSongs() {
+        val root = node("""
+            {
+              "contents": {
+                "tabbedSearchResultsRenderer": {
+                  "tabs": [{
+                    "tabRenderer": {
+                      "content": {
+                        "sectionListRenderer": {
+                          "contents": [
+                            {
+                              "musicCardShelfRenderer": {
+                                "title": {"runs": [{"text": "Louise", "navigationEndpoint": {"watchEndpoint": {"videoId": "qMwRRV_mFQE", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_ATV"}}}}}]},
+                                "subtitle": {"runs": [{"text": "Song"}, {"text": " • "}, {"text": "TV Girl", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCDSlLh6JoiawDyU6DVc2VFg"}}}, {"text": " • "}, {"text": "3:15"}]},
+                                "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://images.invalid/louise-official.jpg", "width": 120, "height": 120}]}}},
+                                "contents": [
+                                  {"messageRenderer": {"text": {"simpleText": "More from YouTube"}}},
+                                  {"musicResponsiveListItemRenderer": {
+                                    "playlistItemData": {"videoId": "lZL2QqrRUzE"},
+                                    "flexColumns": [
+                                      {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "louise / tv girl (slowed n reverbed)", "navigationEndpoint": {"watchEndpoint": {"videoId": "lZL2QqrRUzE"}}}]}}},
+                                      {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "ramona • 259K views • 3:32"}]}}}
+                                    ],
+                                    "thumbnail": {"thumbnails": [{"url": "https://images.invalid/ugc-huge.jpg", "width": 1000, "height": 1000}]},
+                                    "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {"playNavigationEndpoint": {"watchEndpoint": {"videoId": "lZL2QqrRUzE", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_UGC"}}}}}}}}
+                                  }}
+                                ]
+                              }
+                            },
+                            {"itemSectionRenderer": {"contents": [
+                              {"musicResponsiveListItemRenderer": {
+                                "playlistItemData": {"videoId": "4iPvkUfomU0"},
+                                "flexColumns": [
+                                  {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Louise - TV Girl (best part looped)", "navigationEndpoint": {"watchEndpoint": {"videoId": "4iPvkUfomU0"}}}]}}},
+                                  {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Video"}, {"text": " • "}, {"text": "Purin"}, {"text": " • "}, {"text": "13K views"}]}}}
+                                ],
+                                "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {"playNavigationEndpoint": {"watchEndpoint": {"videoId": "4iPvkUfomU0", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_UGC"}}}}}}}}
+                              }}
+                            ]}},
+                            {"itemSectionRenderer": {"contents": [
+                              {"musicResponsiveListItemRenderer": {
+                                "playlistItemData": {"videoId": "jJkJQeV61qI"},
+                                "flexColumns": [
+                                  {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Daughter of a Cop", "navigationEndpoint": {"watchEndpoint": {"videoId": "jJkJQeV61qI"}}}]}}},
+                                  {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Song"}, {"text": " • "}, {"text": "TV Girl", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCDSlLh6JoiawDyU6DVc2VFg"}}}]}}}
+                                ],
+                                "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {"playNavigationEndpoint": {"watchEndpoint": {"videoId": "jJkJQeV61qI", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_ATV"}}}}}}}}
+                              }}
+                            ]}}
+                          ]
+                        }
+                      }
+                    }
+                  }]
+                }
+              }
+            }
+        """.trimIndent())
+
+        val page = CatalogJsonParser.search(root, null)
+        val top = assertNotNull(page.searchTopResult)
+        assertEquals("qMwRRV_mFQE", top.id)
+        assertEquals(CatalogKind.SONG, top.kind)
+        assertEquals("Louise", top.title)
+        assertEquals("TV Girl", top.subtitle)
+        assertEquals(195.0, top.durationSeconds)
+        assertEquals("MUSIC_VIDEO_TYPE_ATV", top.videoType)
+        assertEquals("https://images.invalid/louise-official.jpg", top.artwork)
+        assertNull(page.searchFeaturedArtist)
+        assertEquals("qMwRRV_mFQE", page.tracks.first().id)
+
+        val allItems = page.shelves.flatMap { it.items }
+        val slowed = assertNotNull(allItems.firstOrNull { it.id == "lZL2QqrRUzE" })
+        assertEquals(CatalogKind.VIDEO, slowed.kind)
+        assertEquals("MUSIC_VIDEO_TYPE_UGC", slowed.videoType)
+        assertEquals("ramona", slowed.subtitle)
+        assertEquals(212.0, slowed.durationSeconds)
+
+        val looped = assertNotNull(allItems.firstOrNull { it.id == "4iPvkUfomU0" })
+        assertEquals(CatalogKind.VIDEO, looped.kind)
+        assertEquals("MUSIC_VIDEO_TYPE_UGC", looped.videoType)
+        assertEquals("Purin", looped.subtitle)
+
+        val atv = assertNotNull(allItems.firstOrNull { it.id == "jJkJQeV61qI" })
+        assertEquals(CatalogKind.SONG, atv.kind)
+        assertEquals("MUSIC_VIDEO_TYPE_ATV", atv.videoType)
+
+        assertEquals("UCDSlLh6JoiawDyU6DVc2VFg", TrackLinksJsonParser.parse(root)["qMwRRV_mFQE"]?.artist?.id)
+    }
+
+    @Test fun unfilteredSearchSurfacesAlbumAndVideoTopResults() {
+        val albumRoot = node("""
+            {
+              "contents": [
+                {"musicCardShelfRenderer": {
+                  "title": {"runs": [{"text": "French Exit", "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_Wyq3EKv1MQx", "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {"pageType": "MUSIC_PAGE_TYPE_ALBUM"}}}}}]},
+                  "subtitle": {"runs": [{"text": "Album"}, {"text": " • "}, {"text": "TV Girl"}, {"text": " • "}, {"text": "2014"}]},
+                  "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://images.invalid/french-exit.jpg", "width": 120, "height": 120}]}}}
+                }}
+              ]
+            }
+        """.trimIndent())
+        val albumTop = assertNotNull(CatalogJsonParser.search(albumRoot, null).searchTopResult)
+        assertEquals("MPREb_Wyq3EKv1MQx", albumTop.id)
+        assertEquals(CatalogKind.ALBUM, albumTop.kind)
+        assertEquals("French Exit", albumTop.title)
+
+        val videoRoot = node("""
+            {
+              "contents": [
+                {"musicCardShelfRenderer": {
+                  "title": {"runs": [{"text": "Around the World", "navigationEndpoint": {"watchEndpoint": {"videoId": "K0HSD_i2DvA", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_OMV"}}}}}]},
+                  "subtitle": {"runs": [{"text": "Video"}, {"text": " • "}, {"text": "Daft Punk"}, {"text": " • "}, {"text": "144M views"}, {"text": " • "}, {"text": "4:02"}]},
+                  "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://images.invalid/atw.jpg", "width": 120, "height": 120}]}}}
+                }}
+              ]
+            }
+        """.trimIndent())
+        val videoTop = assertNotNull(CatalogJsonParser.search(videoRoot, null).searchTopResult)
+        assertEquals("K0HSD_i2DvA", videoTop.id)
+        assertEquals(CatalogKind.VIDEO, videoTop.kind)
+        assertEquals("Daft Punk", videoTop.subtitle)
+        assertEquals(242.0, videoTop.durationSeconds)
+        assertEquals("MUSIC_VIDEO_TYPE_OMV", videoTop.videoType)
+    }
+
+    @Test fun nestedWatchEndpointVideoTypeIsExtractedFromOverlay() {
+        val row = node("""
+            {"musicResponsiveListItemRenderer": {
+              "playlistItemData": {"videoId": "abcdefghijk"},
+              "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Clip"}]}}}],
+              "overlay": {"musicItemThumbnailOverlayRenderer": {"content": {"musicPlayButtonRenderer": {
+                "playNavigationEndpoint": {"watchEndpoint": {
+                  "videoId": "abcdefghijk",
+                  "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_UGC"}}
+                }}
+              }}}}
+            }}
+        """.trimIndent())
+        val item = assertNotNull(CatalogJsonParser.item(row))
+        assertEquals("MUSIC_VIDEO_TYPE_UGC", item.videoType)
     }
 }

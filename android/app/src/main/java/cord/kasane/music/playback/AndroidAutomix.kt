@@ -65,6 +65,10 @@ class AndroidAutomix(
     private fun localCandidates(): List<Pair<Track, MixTrack>> =
         localLibrary.tracks.value.map { t -> t to mixTrackOf(t, online = false) }
 
+    private val radioCache = object : LinkedHashMap<String, Pair<Long, List<Track>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<Track>>>): Boolean = size > 8
+    }
+
     /**
      * One pool by connectivity: YouTube Music radio while online, the local library otherwise — never both. Connectivity
      * truth is the link AND the in-app Offline Only mode (with it on, a radio pick could not resolve through the gate).
@@ -74,7 +78,12 @@ class AndroidAutomix(
         val remote = settings.onlineCandidates &&
             cord.kasane.music.automix.SmartMixQueue.pool(networkUp) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE
         if (remote) {
-            val fromRadio = runCatching { ytProvider.catalog.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty()
+            val now = System.currentTimeMillis()
+            val cached = synchronized(radioCache) { radioCache[anchor.id]?.takeIf { now - it.first < RADIO_CACHE_TTL_MS }?.second }
+            val rawTracks = cached ?: runCatching { ytProvider.catalog.radioPage(anchor.id, null) }.getOrNull()?.tracks.orEmpty().also { fetched ->
+                if (fetched.isNotEmpty()) synchronized(radioCache) { radioCache[anchor.id] = now to fetched }
+            }
+            val fromRadio = rawTracks
                 .filter { it.id !in exclude && it.id != anchor.id }.take(25).map { t -> t to mixTrackOf(t, online = true) }
             if (fromRadio.isEmpty()) android.util.Log.i("KasaneAutomix", "smart mix: radio returned nothing — keeping the queued system entries, no local fallback while online")
             return fromRadio
@@ -97,11 +106,16 @@ class AndroidAutomix(
 
     /** A chain of up to [count] Smart Mix picks continuing from [anchor], best first. */
     suspend fun rankTail(anchor: Track, settings: AutomixSettings, recent: List<Triple<String, String, Long>>,
-        exclude: Set<String>, count: Int, queuedSystem: List<Track> = emptyList()): List<Pair<Track, ScoredCandidate>> {
+        exclude: Set<String>, count: Int, queuedSystem: List<Track> = emptyList(),
+        prefetchCandidates: Boolean = true): List<Pair<Track, ScoredCandidate>> {
         // The system entries already queued (the radio's own order) compete with fresh candidates of the same pool.
         val online = cord.kasane.music.automix.SmartMixQueue.pool(offline.networkUp() && !offline.offlineOnly) == cord.kasane.music.automix.SmartMixQueue.Pool.REMOTE && settings.onlineCandidates
-        val candidates = (queuedSystem.filter { it.id !in exclude && it.id != anchor.id }.map { it to mixTrackOf(it, online = online) } +
-            pool(anchor, settings, exclude)).distinctBy { it.second.id }
+        val queuedCandidates = queuedSystem.filter { it.id !in exclude && it.id != anchor.id }.map { it to mixTrackOf(it, online = online) }
+        val extraCandidates = if (queuedCandidates.size < MIN_QUEUED_SYSTEM_CANDIDATES) pool(anchor, settings, exclude) else emptyList()
+        val candidates = (queuedCandidates + extraCandidates).distinctBy { it.second.id }
+        if (prefetchCandidates && candidates.count { it.second.analysis != null } < 8) {
+            requestAnalysis(candidates.filter { it.second.analysis == null }.take(3).map { it.first })
+        }
         val session = profile.sessionMood.value
         val chain = cord.kasane.music.automix.SmartMixQueue.chain(mixTrackOf(anchor, online = false), candidates.map { it.second }, settings, count, recent,
             targetMood = session.vector.takeIf { it.confidence > 0f },
@@ -110,6 +124,11 @@ class AndroidAutomix(
         lastPickLog = "tail ${chain.map { it.track.id }} of ${candidates.size} cands (${if (candidates.firstOrNull()?.second?.online == true) "online" else "local"})"
         android.util.Log.i("KasaneAutomix", lastPickLog)
         return chain.mapNotNull { scored -> candidates.firstOrNull { it.second.id == scored.track.id }?.first?.let { it to scored } }
+    }
+
+    private companion object {
+        const val RADIO_CACHE_TTL_MS = 10 * 60_000L
+        const val MIN_QUEUED_SYSTEM_CANDIDATES = 10
     }
 
     /**

@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 
 class NeuralLibrary(
     root: File, client: OkHttpClient, private val scope: CoroutineScope,
+    private val initDelayMs: Long = 0L,
     private val offline: () -> Boolean,
 ) : NeuralControl {
     private val store = NeuralModelStore(client, root)
@@ -39,6 +40,7 @@ class NeuralLibrary(
 
     init {
         command(initializing = true) {
+            if (initDelayMs > 0L) delay(initDelayMs)
             cache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
                 val features = if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
                     file.name.startsWith("v3-") && file.extension == "json" && file.length() in 1..32768 &&
@@ -52,6 +54,7 @@ class NeuralLibrary(
             }
         }
         vadCommand(initializing = true) {
+            if (initDelayMs > 0L) delay(initDelayMs)
             if (vadStore.isInstalled() && !vadStore.verifyInstalled()) {
                 vadStore.setEnabled(false)
                 error("Invalid FireRedVAD weights")

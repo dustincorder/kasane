@@ -173,6 +173,8 @@ fun SettingsScreen(
                     AutomixSettingsRows(app)
                     val skipNonMusic by app.settings.skipNonMusic.collectAsState()
                     SettingsSwitchRow("Skip non-music sections", "Use SponsorBlock music-video markers; saved markers work offline", skipNonMusic, onChange = app.settings::setSkipNonMusic)
+                    val preferAudio by app.settings.radioPreferAudioTracks.collectAsState()
+                    SettingsSwitchRow("Prefer audio tracks (Experimental)", "Replace music videos and UGC uploads with official song versions on Home, in radio, and on play (hides unmatched videos)", preferAudio, onChange = app.settings::setRadioPreferAudioTracks)
                 }
             }
             SettingsTopic.Sound -> SettingsSubScreen("Sound", backToTopics) {

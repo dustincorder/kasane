@@ -87,7 +87,7 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
             if (Files.exists(socket)) runCatching {
                 return SocketChannel.open(StandardProtocolFamily.UNIX).apply { connect(UnixDomainSocketAddress.of(socket)) }
             }
-            Thread.sleep(50)
+            Thread.sleep(10)
         }
         process.destroy()
         if (!process.waitFor(1, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
@@ -168,7 +168,7 @@ class MpvEngine(private val audioOutput: String? = null) : AudioEngine {
     override fun command(vararg args: String) = command(*(args as Array<out Any>))
     override fun setProperty(name: String, value: Double) = command("set_property", name, value)
     override fun setPaused(paused: Boolean) = command("set_property", "pause", paused)
-    override fun seek(sec: Double) = command("seek", sec, "absolute")
+    override fun seek(sec: Double) = command("seek", sec, "absolute+exact")
     override fun setVolume(percent: Double) = command("set_property", "volume", percent.coerceIn(0.0, 100.0))
     override fun stop() = command("stop")
 

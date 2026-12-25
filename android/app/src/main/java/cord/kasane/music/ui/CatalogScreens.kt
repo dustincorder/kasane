@@ -131,6 +131,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
         suggestions = catalog.suggestions(query)
     }
     var featuredArtist by remember { mutableStateOf<CatalogItem?>(null) }
+    var topResult by remember { mutableStateOf<CatalogItem?>(null) }
     LaunchedEffect(query, category, revision, cachedCatalog, cacheScope) {
         generation++
         continuation = null; error = null; loading = false
@@ -139,6 +140,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
         val saved = cachedCatalog?.cached(cacheScope, cacheKey)
         items = saved?.page?.shelves?.flatMap { it.items }.orEmpty()
         featuredArtist = saved?.page?.searchFeaturedArtist
+        topResult = saved?.page?.searchTopResult
         continuation = saved?.page?.continuation
         val isStale = saved == null || System.currentTimeMillis() - saved.updatedAt >= CachedCatalogRepository.SEARCH_TTL_MS
         if (!isStale && revision == handledRevision) return@LaunchedEffect
@@ -148,6 +150,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
             val page = cachedCatalog?.search(cacheScope, query, category, force = revision != handledRevision) ?: catalog.search(query, category)
             items = page.shelves.flatMap { it.items }; continuation = page.continuation
             featuredArtist = page.searchFeaturedArtist
+            topResult = page.searchTopResult
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) { error = e.message ?: "Search unavailable. Try again."
         } finally { loading = false; handledRevision = revision }
@@ -232,6 +235,7 @@ fun CatalogSearchScreen(catalog: OnlineCatalog, onOpen: (CatalogItem) -> Unit,
                     albumShelf = { albums -> CatalogShelfRow(CatalogShelf("", albums), openResult) },
                     onArtistPlay = collectionActions?.play,
                     onArtistRadio = collectionActions?.startRadio,
+                    topResult = topResult,
                 ) else items(distinct, key = { "${it.kind}:${it.id}" }) { row(it) }
                 if (continuation != null && items.size < 2000) item {
                     StudioButton(if (loadingMore) "Loading…" else "More results", {

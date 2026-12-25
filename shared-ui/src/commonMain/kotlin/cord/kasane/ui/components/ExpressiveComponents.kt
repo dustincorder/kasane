@@ -14,7 +14,9 @@ import cord.kasane.studio.components.StudioIcon
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.brand.StudioSpinner
 
+import cord.kasane.studio.components.studioInteractive
 import cord.kasane.studio.theme.Studio
+import cord.kasane.studio.theme.StudioShapes
 import cord.kasane.studio.icons.KasaneIcons
 
 import androidx.compose.animation.core.animateDpAsState
@@ -42,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cord.kasane.ui.theme.KasaneMotion
@@ -163,32 +166,36 @@ fun KasaneConnectedCollectionActions(
 ) {
     val count = listOfNotNull(onPlay, onShuffle, onRadio).size
     if (count == 0) return
-    var cursor = 0
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPlay != null) {
-            val idx = cursor++
-            val src = remember { MutableInteractionSource() }
-            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             StudioButton("Play", onPlay, kind = StudioButtonKind.Paper, icon = KasaneIcons.Play, height = height, modifier = (if (expandPrimary) Modifier.weight(1f) else Modifier))
         }
         if (onShuffle != null) {
-            val idx = cursor++
-            val src = remember { MutableInteractionSource() }
-            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
-            StudioIconButton(KasaneIcons.Shuffle, "Shuffle play", onShuffle, modifier = Modifier
+            val c = Studio.colors
+            val shape = RoundedCornerShape(StudioShapes.button(height))
+            Box(
+                Modifier
                     .size(height)
-                    .border(1.dp, Studio.colors.line, shape)
-                    .expressivePress(src, 0.94f), glyph = 17.dp, tint = Studio.colors.inkSecondary)
+                    .studioInteractive(
+                        onClick = onShuffle,
+                        shape = shape,
+                        role = Role.Button,
+                        label = "Shuffle play",
+                        hoverFill = c.track,
+                        restFill = c.control,
+                    )
+                    .border(1.dp, c.line, shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                StudioIcon(KasaneIcons.Shuffle, c.inkPrimary, height * 0.44f)
+            }
         }
         if (onRadio != null && radioLabel != null && radioIcon != null) {
-            val idx = cursor
-            val src = remember { MutableInteractionSource() }
-            val shape = rememberConnectedSegmentShape(idx, count, src, outerRadius = 8.dp)
             StudioButton(radioLabel, onRadio, kind = StudioButtonKind.Quiet, icon = radioIcon, height = height, modifier = (if (onPlay == null && expandPrimary) Modifier.weight(1f) else Modifier))
         }
     }

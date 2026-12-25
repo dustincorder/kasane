@@ -2,6 +2,9 @@ package cord.kasane.studio.brand
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,13 +20,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,11 +89,26 @@ fun StudioTrackRow(
 ) {
     val c = Studio.colors
     val shape = RoundedCornerShape(12.dp)
+    val hoverSource = remember { MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
+    val overlayAlpha by animateFloatAsState(if (hovered) 1f else 0f, label = "trackPlayHover")
     Row(
-        Modifier.fillMaxWidth().height(height).studioInteractive(onClick, shape, modifier, role = Role.Button, hoverFill = c.control, onLongClick = onLongPress, onSecondaryClick = onSecondaryClick).padding(horizontal = pad - 8.dp.coerceAtMost(pad)).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().height(height).hoverable(hoverSource).studioInteractive(onClick, shape, modifier, role = Role.Button, hoverFill = c.control, onLongClick = onLongPress, onSecondaryClick = onSecondaryClick).padding(horizontal = pad - 8.dp.coerceAtMost(pad)).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StudioArt(cover, image = coverImage)
+        Box(contentAlignment = Alignment.Center) {
+            StudioArt(cover, image = coverImage)
+            if (overlayAlpha > 0.01f) {
+                Box(
+                    Modifier.size(cover).clip(RoundedCornerShape(if (cover.value < 40f) 8.dp else 10.dp))
+                        .graphicsLayer { alpha = overlayAlpha }
+                        .background(Color.Black.copy(alpha = 0.48f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    StudioIcon(if (state == StudioState.Playing) KasaneIcons.Pause else KasaneIcons.Play, Color.White, 22.dp)
+                }
+            }
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             when {
@@ -127,9 +148,31 @@ fun StudioShelfItem(
     coverImage: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
-    Column(Modifier.width(size).studioInteractive(onClick, RoundedCornerShape(12.dp), modifier, role = Role.Button, hoverFill = c.control.copy(alpha = 0.5f), onLongClick = onLongPress, onSecondaryClick = onSecondaryClick)) {
-        if (wide) StudioArt(size, Modifier.aspectRatio(16f / 9f), image = coverImage, height = size * 9f / 16f)
-        else StudioArt(size, shape = if (round) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(if (size.value < 40f) 8.dp else 10.dp), image = coverImage)
+    val hoverSource = remember { MutableInteractionSource() }
+    val hovered by hoverSource.collectIsHoveredAsState()
+    val overlayAlpha by animateFloatAsState(if (hovered) 1f else 0f, label = "shelfPlayHover")
+    val artShape = if (round) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(if (size.value < 40f) 8.dp else 10.dp)
+    Column(Modifier.width(size).hoverable(hoverSource).studioInteractive(onClick, RoundedCornerShape(12.dp), modifier, role = Role.Button, hoverFill = c.control.copy(alpha = 0.5f), onLongClick = onLongPress, onSecondaryClick = onSecondaryClick)) {
+        Box {
+            if (wide) StudioArt(size, Modifier.aspectRatio(16f / 9f), image = coverImage, height = size * 9f / 16f)
+            else StudioArt(size, shape = artShape, image = coverImage)
+            if (!round && overlayAlpha > 0.01f) {
+                Box(
+                    Modifier.matchParentSize().clip(artShape)
+                        .graphicsLayer { alpha = overlayAlpha }
+                        .background(Color.Black.copy(alpha = 0.28f))
+                        .padding(10.dp),
+                    contentAlignment = Alignment.BottomEnd,
+                ) {
+                    Box(
+                        Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.paper),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StudioIcon(if (state == StudioState.Playing) KasaneIcons.Pause else KasaneIcons.Play, c.paperInk, 20.dp)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(9.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state != StudioState.None) { StudioStateMark(state, stateLabel, progress = progress, size = 14.dp); Spacer(Modifier.width(6.dp)) }

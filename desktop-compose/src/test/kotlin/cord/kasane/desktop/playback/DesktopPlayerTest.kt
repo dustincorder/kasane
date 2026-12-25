@@ -249,6 +249,30 @@ class DesktopPlayerTest {
         r.done()
     }
 
+    @Test fun moveReordersUpcomingAndPromotesAutoAddedTrackToManual() = runTest {
+        val r = rig()
+        val list = tracks("t", 4)
+        r.player.restore(list, index = 0, positionSec = 10.0, shuffle = false, repeat = RepeatMode.OFF, volume = 1.0f, autoAddedIds = setOf("t3", "t4"))
+        r.player.move(3, 1)
+        assertEquals(listOf("t1", "t4", "t2", "t3"), r.player.state.value.queue.map { it.id })
+        assertEquals(0, r.player.state.value.index)
+        assertEquals(setOf("t3"), r.player.state.value.autoAddedIds)
+        r.done()
+    }
+
+    @Test fun removeTrackSkipsPlayingTrackAndRemovesDuplicates() = runTest {
+        val r = rig()
+        val t1 = Track("t1", "Track 1", "A", durationSeconds = 100.0)
+        val t2 = Track("t2", "Track 2", "A", durationSeconds = 100.0)
+        val t3 = Track("t3", "Track 3", "A", durationSeconds = 100.0)
+        r.player.playCollection(listOf(t1, t2, t1, t3), startIndex = 0)
+        r.player.removeTrack("t1")
+        assertEquals(listOf("t2", "t3"), r.player.state.value.queue.map { it.id })
+        assertEquals(0, r.player.state.value.index)
+        assertEquals("fake://t2", r.engine.loads.last().url)
+        r.done()
+    }
+
     @Test fun repeatOneReloadsTheSameTrack() = runTest {
         val r = rig()
         r.player.playCollection(tracks("t", 2))
@@ -534,5 +558,288 @@ class DesktopPlayerTest {
         assertEquals(90.0, r.engine.volumes.last(), 0.001)
         assertTrue(r.player.state.value.volume > 0.85f)
         r.done()
+    }
+
+    @Test fun smartMixReranksWhenAnalysesArriveWithoutRefetchingRadio() = runTest {
+        val root = createTempDirectory("kasane-smart-rerank").toFile()
+        val dispatcher = UnconfinedTestDispatcher()
+        val scope = TestScope(dispatcher + SupervisorJob())
+        val fakeEngine = FakeEngine()
+        val streams = FakeStreams()
+        val radioCalls = mutableListOf<Pair<String, String?>>()
+        val candidateTracks = listOf(
+            track("t_bad", artist = "Artist A"),
+            track("t_mid", artist = "Artist B"),
+            track("t_best", artist = "Artist C"),
+        )
+        val radio = RadioSource { id, cont ->
+            radioCalls += id to cont
+            RadioPage(candidateTracks, null)
+        }
+        val library = LocalLibrary(root.resolve("library.json"))
+        val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root.resolve("analysis"))
+        val settings = cord.kasane.desktop.DesktopSettings(root.resolve("settings.json"))
+        val offline = cord.kasane.desktop.offline.DesktopOffline(root.resolve("offline"), okhttp3.OkHttpClient(), scope, settings, { null })
+        val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root.resolve("intel"), scope, analysis.cache)
+        val automix = DesktopAutomix(analysis, offline, intelligence, radio)
+        val overlap = cord.kasane.desktop.audio.OverlapEngine(scope = scope) { fakeEngine }
+        val player = DesktopPlayer(scope, overlap, streams, radio, library, overlap = overlap, automix = automix)
+        player.mixSettings = cord.kasane.music.automix.AutomixSettings(
+            mode = cord.kasane.music.automix.MixMode.SMART_MIX,
+            onlineCandidates = true,
+        )
+        try {
+            player.playTrack(track("t_cur", artist = "Seed"))
+            scope.advanceUntilIdle()
+            val radioCallsBefore = radioCalls.size
+            assertTrue(radioCallsBefore >= 1, "initial radio fetch happened")
+            assertEquals(4, player.state.value.queue.size)
+
+            // Analyses arrive AFTER initial ranking: t_best matches 120 BPM / C major / -10 dB; t_bad clashes.
+            val curA = cord.kasane.music.analysis.TrackAnalysis(
+                version = cord.kasane.music.analysis.TrackAnalysis.ALGO_VERSION,
+                durationSec = 200f, bpm = 120f, keyTonic = 0, keyMinor = false, keyConfidence = 0.8f, energyDb = -10f,
+                beatSections = listOf(cord.kasane.music.analysis.BeatSection(0f, 200f, 120f, 0f, 0.9f)),
+            )
+            val bestA = curA.copy(keyTonic = 7) // perfect fifth
+            val badA = curA.copy(bpm = 90f, keyTonic = 6, keyMinor = true, energyDb = -28f)
+            analysis.cache.put("t_cur", curA, 512)
+            analysis.cache.put("t_best", bestA, 512)
+            analysis.cache.put("t_bad", badA, 512)
+            analysis.cache.put("t_mid", badA, 512)
+
+            // Trigger a status tick on the playing track — Smart Mix must re-rank with the new analyses
+            // without hitting radio again.
+            fakeEngine.seek(10.0)
+            scope.advanceUntilIdle()
+
+            assertEquals("t_best", player.state.value.queue.getOrNull(1)?.id, "best outro->intro match promoted to next slot")
+            assertEquals(radioCallsBefore, radioCalls.size, "re-rank must reuse bounded anchor radio cache")
+        } finally {
+            analysis.close()
+            overlap.close()
+            scope.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun smartMixDoesNotPrefetchFarRadioTracksWhenUserPlaylistIsAhead() = runTest {
+        val root = createTempDirectory("kasane-smart-prefetch-gate").toFile()
+        val dispatcher = UnconfinedTestDispatcher()
+        val scope = TestScope(dispatcher + SupervisorJob())
+        val fakeEngine = FakeEngine()
+        val streams = FakeStreams()
+        val requestedIds = mutableListOf<String>()
+        val radio = RadioSource { _, _ ->
+            RadioPage(listOf(track("r_far_1"), track("r_far_2"), track("r_far_3")), null)
+        }
+        val library = LocalLibrary(root.resolve("library.json"))
+        val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root.resolve("analysis"))
+        val settings = cord.kasane.desktop.DesktopSettings(root.resolve("settings.json"))
+        val offline = cord.kasane.desktop.offline.DesktopOffline(root.resolve("offline"), okhttp3.OkHttpClient(), scope, settings, { null })
+        val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root.resolve("intel"), scope, analysis.cache)
+        val automix = DesktopAutomix(analysis, offline, intelligence, radio, requestAnalysis = { list ->
+            requestedIds += list.map { it.id }
+        })
+        val overlap = cord.kasane.desktop.audio.OverlapEngine(scope = scope) { fakeEngine }
+        val player = DesktopPlayer(scope, overlap, streams, radio, library, overlap = overlap, automix = automix)
+        player.mixSettings = cord.kasane.music.automix.AutomixSettings(
+            mode = cord.kasane.music.automix.MixMode.SMART_MIX,
+            onlineCandidates = true,
+        )
+        try {
+            player.playCollection(tracks("u", 10))
+            scope.advanceUntilIdle()
+            assertTrue(requestedIds.none { it.startsWith("r_far_") }, "must not analyze far radio candidates while user tracks are ahead: $requestedIds")
+        } finally {
+            analysis.close()
+            overlap.close()
+            scope.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun selectRadioChipReplacesFutureRadioTailAndPreservesUserTracks() = runTest {
+        val dispatcher = UnconfinedTestDispatcher()
+        val scope = TestScope(dispatcher + SupervisorJob())
+        val engine = FakeEngine()
+        val streams = FakeStreams()
+        val allChip = cord.kasane.music.provider.RadioChip("All", "RDAMVMseed", "pAll", selected = true)
+        val familiarChip = cord.kasane.music.provider.RadioChip("Familiar", "RDATfam", "pFam", selected = false)
+        val library = LocalLibrary(createTempDirectory("kasane-chip").resolve("library.json").toFile())
+        val player = DesktopPlayer(
+            scope = scope,
+            engine = engine,
+            streams = streams,
+            radio = RadioSource { _, _ ->
+                RadioPage(listOf(track("seed"), track("r1"), track("r2")), "tok1", listOf(allChip, familiarChip))
+            },
+            library = library,
+            radioTuner = { _, pl, pr ->
+                assertEquals("RDATfam", pl)
+                assertEquals("pFam", pr)
+                RadioPage(listOf(track("seed"), track("f1"), track("f2")), "tok2", listOf(allChip.copy(selected = false), familiarChip.copy(selected = true)))
+            },
+        )
+        try {
+            player.playTrack(track("seed"))
+            scope.advanceUntilIdle()
+            assertEquals(listOf("seed", "r1", "r2"), player.state.value.queue.map { it.id })
+            player.playNext(track("user_pick"))
+            assertEquals(listOf("seed", "user_pick", "r1", "r2"), player.state.value.queue.map { it.id })
+
+            player.selectRadioChip(familiarChip)
+            scope.advanceUntilIdle()
+
+            assertEquals(listOf("seed", "user_pick", "f1", "f2"), player.state.value.queue.map { it.id })
+            assertEquals(false, player.state.value.radioChips.first().selected)
+            assertEquals(true, player.state.value.radioChips.last().selected)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun preferAudioTracksRunsResolverOnRadioPages() = runTest {
+        val dispatcher = UnconfinedTestDispatcher()
+        val scope = TestScope(dispatcher + SupervisorJob())
+        val engine = FakeEngine()
+        val streams = FakeStreams()
+        var resolverCalls = 0
+        val library = LocalLibrary(createTempDirectory("kasane-audio-filter").resolve("library.json").toFile())
+        val player = DesktopPlayer(
+            scope = scope,
+            engine = engine,
+            streams = streams,
+            radio = RadioSource { _, _ ->
+                RadioPage(listOf(track("seed"), track("ugc_vid")), null)
+            },
+            library = library,
+            preferAudioTracks = { true },
+            resolveRadioAudio = { list, seedId ->
+                resolverCalls++
+                assertEquals("seed", seedId)
+                list.map { if (it.id == "ugc_vid") track("atv_song") else it }
+            },
+        )
+        try {
+            player.playTrack(track("seed"))
+            scope.advanceUntilIdle()
+            assertEquals(1, resolverCalls)
+            assertEquals(listOf("seed", "atv_song"), player.state.value.queue.map { it.id })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun desktopAutomixRankTailSkipsFreshRadioWhenQueueHasEnoughSystemTracks() = runTest {
+        val root = createTempDirectory("kasane-drift-guard").toFile()
+        val scope = TestScope(UnconfinedTestDispatcher() + SupervisorJob())
+        var radioCalls = 0
+        val radio = RadioSource { _, _ ->
+            radioCalls++
+            RadioPage(tracks("fresh", 5), null)
+        }
+        val analysis = cord.kasane.desktop.analysis.DesktopAnalysis(root.resolve("analysis"))
+        val settings = cord.kasane.desktop.DesktopSettings(root.resolve("settings.json"))
+        val offline = cord.kasane.desktop.offline.DesktopOffline(root.resolve("offline"), okhttp3.OkHttpClient(), scope, settings, { null })
+        val intelligence = cord.kasane.desktop.intelligence.DesktopIntelligence(root.resolve("intel"), scope, analysis.cache)
+        val automix = DesktopAutomix(analysis, offline, intelligence, radio)
+        try {
+            val queued = tracks("sys", 12)
+            val picks = automix.rankTail(
+                anchor = track("current"),
+                settings = cord.kasane.music.automix.AutomixSettings(mode = cord.kasane.music.automix.MixMode.SMART_MIX, onlineCandidates = true),
+                recent = emptyList(),
+                exclude = emptySet(),
+                count = 5,
+                queuedSystem = queued,
+            )
+            assertEquals(0, radioCalls, "must reuse queued system tail without drifting into a new radio()")
+            assertEquals(5, picks.size)
+        } finally {
+            analysis.close()
+            scope.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun autoSkipDoesNotLoopWhenEngineSeekUndershootsIntoShortInterval() = runTest {
+        val root = createTempDirectory("kasane-autoskip-loop").toFile()
+        val scope = TestScope(UnconfinedTestDispatcher() + SupervisorJob())
+        var seekCount = 0
+        val statusFlow = MutableStateFlow(AudioEngine.Status())
+        val eventsFlow = MutableSharedFlow<AudioEngine.Event>(extraBufferCapacity = 16)
+        val engine = object : AudioEngine {
+            override val status: StateFlow<AudioEngine.Status> = statusFlow
+            override val events: SharedFlow<AudioEngine.Event> = eventsFlow.asSharedFlow()
+            override fun load(url: String, userAgent: String?, startSec: Double, play: Boolean) {
+                statusFlow.value = AudioEngine.Status(positionSec = startSec, durationSec = 213.0, paused = !play, idle = false, buffering = false)
+            }
+            override fun setPaused(paused: Boolean) { statusFlow.value = statusFlow.value.copy(paused = paused, idle = false) }
+            override fun seek(sec: Double) {
+                seekCount++
+                // Simulate Bluetooth A2DP latency undershooting below endSec (44.03) but within the 0.35s ack window.
+                statusFlow.value = statusFlow.value.copy(positionSec = 43.78)
+            }
+            override fun setVolume(percent: Double) { statusFlow.value = statusFlow.value.copy(volume = percent) }
+            override fun stop() { statusFlow.value = statusFlow.value.copy(idle = true, paused = true) }
+            override fun close() {}
+        }
+        val library = LocalLibrary(root.resolve("library.json"))
+        val player = DesktopPlayer(
+            scope = scope,
+            engine = engine,
+            streams = FakeStreams(),
+            radio = RadioSource { _, _ -> RadioPage(emptyList(), null) },
+            library = library,
+            skippedIntervals = { id, _ ->
+                if (id == "HfpR4tAmI7E") listOf(cord.kasane.music.playback.SkipInterval(43.598, 44.03)) else emptyList()
+            },
+        )
+        try {
+            player.playTrack(Track("HfpR4tAmI7E", "Love Me Not", "Ravyn Lenae", durationSeconds = 213.0))
+            scope.advanceUntilIdle()
+            statusFlow.value = statusFlow.value.copy(positionSec = 43.65)
+            scope.advanceUntilIdle()
+            assertEquals(1, seekCount, "auto-skip should fire once when entering [43.598, 44.03]")
+            // Further ticks inside the skipped interval after undershoot must never re-trigger seek.
+            statusFlow.value = statusFlow.value.copy(positionSec = 43.84)
+            scope.advanceUntilIdle()
+            statusFlow.value = statusFlow.value.copy(positionSec = 43.90)
+            scope.advanceUntilIdle()
+            assertEquals(1, seekCount, "auto-skip must not loop on undershot post-seek ticks")
+        } finally {
+            scope.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun playTrackAutoSwitchesVideoToOfficialAudioAndReseedsRadio() = runTest {
+        val root = createTempDirectory("kasane-swap-video").toFile()
+        val scope = TestScope(UnconfinedTestDispatcher() + SupervisorJob())
+        val engine = FakeEngine()
+        val streams = FakeStreams()
+        val radioSeeds = mutableListOf<String>()
+        val official = Track("atv-1", "Lovers Rock", "TV Girl", durationSeconds = 213.0, videoType = "MUSIC_VIDEO_TYPE_ATV")
+        val player = DesktopPlayer(
+            scope = scope,
+            engine = engine,
+            streams = streams,
+            radio = RadioSource { id, _ -> radioSeeds += id; RadioPage(emptyList(), null) },
+            library = LocalLibrary(root.resolve("library.json")),
+            preferAudioTracks = { true },
+            resolveTrackAudio = { if (it.id == "omv-1") official else it },
+        )
+        try {
+            val video = Track("omv-1", "TV Girl - Lovers Rock (Official Music Video)", "TV Girl", durationSeconds = 214.0, videoType = "MUSIC_VIDEO_TYPE_OMV")
+            player.playTrack(video)
+            scope.advanceUntilIdle()
+            assertEquals("atv-1", player.state.value.current?.id)
+            assertEquals(listOf("atv-1" to false), streams.resolves)
+            assertTrue(radioSeeds.lastOrNull() == "atv-1", "radio should re-seed on official song, got $radioSeeds")
+        } finally {
+            scope.cancel()
+            root.deleteRecursively()
+        }
     }
 }

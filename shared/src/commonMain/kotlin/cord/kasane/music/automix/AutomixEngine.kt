@@ -390,19 +390,27 @@ object AutomixEngine {
         val diversity = diversityFactor(candidate.id, candidate.artist, recent)
 
         // Tempo is compared WHERE THE MIX ACTUALLY HAPPENS, not as whole-track averages:
-        // the outgoing groove at its exit point against the incoming groove at its entry.
+        // the outgoing groove at its exit point against the incoming groove across its entry,
+        // blended with global tempo so a brief intro beat-tracker glitch cannot masquerade as a match.
+        val targetFade = if (settings.mode == MixMode.SMART_MIX) autoFadeSec(ca, na) else settings.crossfadeSec
         val points = if (ca != null && na != null)
-            transitionPoints(ca, na, settings.crossfadeSec) else null
-        val bpmA = if (ca != null) {
-            val pos = points?.outroStartSec?.toFloat() ?: ca.durationSec * 0.8f
-            ca.localBpm(pos) ?: ca.bpm
-        } else null
-        val bpmB = if (na != null) {
-            val pos = points?.introStartSec?.toFloat() ?: 0f
-            na.localBpm(pos) ?: na.bpm
-        } else null
-        val bpmScore = if (bpmA != null && bpmB != null)
-            bpmCompatibility(bpmA.toDouble(), bpmB.toDouble(), settings.aggression) else 0.5
+            transitionPoints(ca, na, targetFade) else null
+        val outPos = points?.outroStartSec?.toFloat() ?: ca?.let { it.durationSec * 0.8f } ?: 0f
+        val inStartPos = points?.introStartSec?.toFloat() ?: 0f
+        val inMidPos = ((points?.introStartSec ?: 0.0) + (points?.fadeSec ?: targetFade) * 0.5).toFloat()
+        val bpmA = if (ca != null) ca.localBpm(outPos) ?: ca.bpm else null
+        val bpmB = if (na != null) na.localBpm(inMidPos) ?: na.localBpm(inStartPos) ?: na.bpm else null
+        val bpmScore = if (bpmA != null && bpmB != null) {
+            val localBpmScore = bpmCompatibility(bpmA.toDouble(), bpmB.toDouble(), settings.aggression)
+            val globalA = ca?.bpm
+            val globalB = na?.bpm
+            if (globalA != null && globalB != null) {
+                val globalBpmScore = bpmCompatibility(globalA.toDouble(), globalB.toDouble(), settings.aggression)
+                0.65 * localBpmScore + 0.35 * globalBpmScore
+            } else {
+                localBpmScore
+            }
+        } else 0.5
         val keyScore = if (ca != null && na != null) {
             // Confidence-weighted: the chromagram key detector is honest about its uncertainty,
             // and the live corpus proves it must be heeded — median keyConfidence is ~0.2, and at
@@ -414,8 +422,11 @@ object AutomixEngine {
             val reliability = (minOf(ca.keyConfidence, na.keyConfidence) / 0.5f).toDouble().coerceIn(0.0, 1.0)
             0.5 + (rawKey - 0.5) * reliability
         } else 0.5
-        val energyScore = if (ca != null && na != null)
-            energyCompatibility(normalizeEnergy(ca.energyDb), normalizeEnergy(na.energyDb), settings.aggression) else 0.5
+        val energyScore = if (ca != null && na != null) {
+            val outE = ca.localEnergyNorm(outPos) ?: normalizeEnergy(ca.energyDb)
+            val inE = na.localEnergyNorm(inStartPos) ?: normalizeEnergy(na.energyDb)
+            energyCompatibility(outE, inE, settings.aggression)
+        } else 0.5
 
         val compatMood = if (current.mood != null && candidate.mood != null)
             (current.mood affinityTo candidate.mood).toDouble().coerceIn(0.0, 1.0) else 0.5
@@ -460,7 +471,7 @@ object AutomixEngine {
         if (quality != null) {
             // Musical join quality must affect selection, not merely decorate a similarity score.
             val evidence = quality.confidence.coerceIn(0.0, 1.0)
-            score *= 0.65 + 0.35 * (quality.score * evidence + 0.5 * (1.0 - evidence))
+            score *= 0.50 + 0.50 * (quality.score * evidence + 0.5 * (1.0 - evidence))
         }
 
         val explanation = buildString {
@@ -522,8 +533,8 @@ object AutomixEngine {
             return (u - 0.5) * 0.06
         }
         val base = scored.maxOf { it.score }
-        val jitterScale = base * 0.06
-        val windowScale = base * 0.09
+        val jitterScale = base * 0.025
+        val windowScale = base * 0.035
         val jittered = scored.map {
             it to (it.score + jitter(it.track.id) * (jitterScale / 0.06)).coerceIn(0.0, 1.0)
         }
@@ -539,6 +550,52 @@ object AutomixEngine {
     // ---------------------------------------------------------------
     // Transition geometry — stage (а) API
     // ---------------------------------------------------------------
+
+    /**
+     * Automatically selects transition duration (in seconds) for a Smart Mix pair based on
+     * tempo/bar length, beat-grid confidence, outro/intro bed length, vocal clash, and energy.
+     */
+    fun autoFadeSec(
+        outgoing: TrackAnalysis?,
+        incoming: TrackAnalysis?,
+        outgoingDurationHintSec: Double = 0.0,
+    ): Double {
+        val outDur = outgoing?.durationSec?.toDouble()?.takeIf { it > 1.0 } ?: outgoingDurationHintSec
+        val inDur = incoming?.durationSec?.toDouble()?.takeIf { it > 1.0 } ?: 0.0
+        val maxForDur = listOf(outDur, inDur).filter { it > 1.0 }.minOrNull()
+            ?.let { (it * 0.15).coerceIn(2.5, 10.5) } ?: 10.0
+        if (outgoing == null || incoming == null) return 5.5.coerceIn(2.5, maxForDur)
+        val outProbePos = (outDur * 0.85).toFloat()
+        val bpmA = outgoing.localBpm(outProbePos) ?: outgoing.bpm
+        val bpmB = incoming.localBpm(4f) ?: incoming.bpm
+        val gridA = outgoing.beatSectionAt(outProbePos)?.confidence ?: 0f
+        val gridB = incoming.beatSectionAt(4f)?.confidence ?: 0f
+        if (bpmA != null && bpmA > 0f && minOf(gridA, gridB) >= 0.55f) {
+            val twoBars = (60.0 / bpmA) * 8.0
+            val fourBars = (60.0 / bpmA) * 16.0
+            val gap = if (bpmB != null && bpmB > 0f) AutomixTools.foldedTempoGap(bpmA.toDouble(), bpmB.toDouble()) else 1.0
+            val outroSeg = outgoing.structure.firstOrNull {
+                it.label == Segment.LBL_OUTRO && (outDur <= 1.0 || it.startSec >= outDur * 0.65)
+            }
+            val introSeg = incoming.structure.firstOrNull {
+                it.label == Segment.LBL_INTRO && (inDur <= 1.0 || it.endSec <= inDur * 0.5)
+            }
+            val outroLen = outroSeg?.let { (it.endSec - it.startSec).toDouble() }
+            val introLen = introSeg?.let { (it.endSec - it.startSec).toDouble() }
+            val outProbe = outroSeg?.startSec ?: (outDur - twoBars - EOF_SAFETY_MARGIN_SEC).coerceAtLeast(0.0).toFloat()
+            val vocalHot = (outgoing.vocalRisk(outProbe, outProbe + 4f) ?: 0f) >= 0.30f &&
+                (incoming.vocalRisk(0f, 4f) ?: 0f) >= 0.30f
+            val spacious = (outroLen == null || outroLen >= fourBars * 0.70) &&
+                (introLen == null || introLen >= fourBars * 0.70)
+            return if (gap <= 0.07 && !vocalHot && spacious && fourBars <= maxForDur) {
+                fourBars.coerceIn(2.5, maxForDur)
+            } else {
+                twoBars.coerceIn(2.5, maxForDur)
+            }
+        }
+        val avgE = (outgoing.energyDb + incoming.energyDb) * 0.5f
+        return (if (avgE < -16f) 7.5 else 5.0).coerceIn(2.5, maxForDur)
+    }
 
     /**
      * Fade points for a pair of tracks from the analyzed structure (spec: individual per
@@ -584,32 +641,69 @@ object AutomixEngine {
                 incoming.structure.first().startSec.toDouble().coerceAtLeast(0.0)
             else -> 0.0
         }
-        // Vocal-aware exit adjustment (P0-4): a voice-over-voice overlap is the single most
-        // audible mixing failure — two lead vocals fighting never sounds like a blend. When
-        // both sides of the joint are vocally hot in the first overlap seconds, the exit
-        // point is re-searched within ±6s for the minimum voice×voice product, penalized by
-        // distance from the structural base point. Hints, never separation — the vocal
-        // detector is a heuristic, so this nudges, it never overrides structure entirely.
+        // Sona deepCueInSec: when outgoing is energetic and incoming opens with a quiet/silent
+        // intro before a confident beat grid or energetic body, skip straight onto that cue
+        // (capped at min(24s, 12% of incoming duration, incomingDur - fadeSec - 1s)).
+        var deepCueIntro = introStart
+        if (outgoing != null && incoming != null && incoming.durationSec > fadeSec + 2.0 && incoming.beatSections.isNotEmpty()) {
+            val outE = outgoing.localEnergyNorm(outroStart.toFloat()) ?: normalizeEnergy(outgoing.energyDb)
+            val maxEntry = minOf(24.0, incoming.durationSec * 0.12, (incoming.durationSec - fadeSec - 1.0).coerceAtLeast(0.0))
+            if (outE >= 0.55 && maxEntry >= 1.5) {
+                val firstBeatGrid = incoming.beatSections
+                    .filter { it.confidence >= 0.55f && it.startSec.toDouble() in 1.0..maxEntry }
+                    .minByOrNull { it.startSec }?.startSec?.toDouble()
+                val firstBody = incoming.structure
+                    .firstOrNull { (it.kind == Segment.MID || it.kind == Segment.HIGH) && it.startSec.toDouble() in 1.0..maxEntry }
+                    ?.startSec?.toDouble()
+                val candidate = listOfNotNull(firstBeatGrid, firstBody).minOrNull()
+                if (candidate != null) {
+                    val openingQuiet = incoming.structure.any {
+                        (it.kind == Segment.SILENCE || it.kind == Segment.LOW) && it.startSec < candidate && it.endSec > 0.5f
+                    }
+                    if (openingQuiet) deepCueIntro = candidate
+                }
+            }
+        }
+        // Vocal-aware exit adjustment (P0-4 + Sona MusicalCueSelector.choose): search beats,
+        // downbeats and 0.5s grid near the structural base point to avoid voice-on-voice clash.
         var outAdjusted = outroStart
         var vocalAdjusted = false
         if (outgoing != null && incoming != null && durationSec > 0.0) {
-            val inVoice = incoming.vocalRisk(introStart.toFloat(), (introStart + 3.0).toFloat())
-            if (inVoice != null && inVoice >= 0.20f) {
-                fun clash(outSec: Double): Double {
+            val inVoice = incoming.vocalRisk(deepCueIntro.toFloat(), (deepCueIntro + 3.0).toFloat())
+            val hasVocals = (inVoice != null && inVoice >= 0.20f) || outgoing.vocalSections.isNotEmpty()
+            if (hasVocals) {
+                val effInVoice = (inVoice ?: 0.25f).toDouble()
+                fun clashScore(outSec: Double): Double {
                     val ov = outgoing.vocalRisk(outSec.toFloat(), (outSec + 3.0).toFloat()) ?: return Double.MAX_VALUE
-                    return ov.toDouble() * inVoice
+                    val distPenalty = kotlin.math.abs(outSec - outroStart) / 5.0 * 0.15
+                    val beatBonus = outgoing.beatSectionAt(outSec.toFloat())?.let { sec ->
+                        val near = sec.snapCandidates((outSec - 0.15).toFloat(), 0.30f)
+                            .minByOrNull { kotlin.math.abs(it.first - outSec) }
+                        if (near != null && kotlin.math.abs(near.first - outSec) <= 0.12) {
+                            if (near.second <= 1) 0.14 else 0.10
+                        } else 0.0
+                    } ?: 0.0
+                    return ov.toDouble() * effInVoice + distPenalty - beatBonus
                 }
-                val lower = maxOf(outroStart - 6.0, durationSec * 0.45)
-                val upper = minOf(outroStart + 6.0, durationSec - fadeSec - 0.5)
+                val lower = maxOf(outroStart - 6.0, durationSec * 0.65)
+                val upper = minOf(outroStart + 6.0, durationSec - fadeSec - EOF_SAFETY_MARGIN_SEC)
                 if (upper > lower) {
-                    var best = outroStart; var bestScore = clash(outroStart)
+                    val baseScore = clashScore(outroStart)
+                    var best = outroStart; var bestScore = baseScore
+                    val probePoints = mutableListOf<Double>()
                     var probe = lower
-                    while (probe <= upper) {
-                        val c = clash(probe)
-                        if (c < bestScore - 0.01) { bestScore = c; best = probe }
-                        probe += 0.5
+                    while (probe <= upper) { probePoints += probe; probe += 0.5 }
+                    outgoing.beatSections.filter { it.confidence >= 0.55f }.forEach { sec ->
+                        sec.snapCandidates(lower.toFloat(), (upper - lower).toFloat()).forEach { (t, _) ->
+                            val td = t.toDouble()
+                            if (td in lower..upper) probePoints += td
+                        }
                     }
-                    if (best != outroStart && clash(best) < clash(outroStart) * 0.75) {
+                    for (pt in probePoints) {
+                        val c = clashScore(pt)
+                        if (c < bestScore - 0.01) { bestScore = c; best = pt }
+                    }
+                    if (best != outroStart && bestScore < baseScore - 0.05) {
                         outAdjusted = best; vocalAdjusted = true
                     }
                 }
@@ -633,9 +727,9 @@ object AutomixEngine {
         }
         var snapped = false
         var finalOut = outAdjusted
-        var finalIn = introStart
+        var finalIn = deepCueIntro
         if (outgoing != null) { val s = snap(outgoing, outAdjusted); if (s.second) { finalOut = s.first; snapped = true } }
-        if (incoming != null) { val s = snap(incoming, introStart); if (s.second) { finalIn = s.first; snapped = true } }
+        if (incoming != null) { val s = snap(incoming, deepCueIntro); if (s.second) { finalIn = s.first; snapped = true } }
 
         if (durationSec > fadeSec * 2) {
             val latestStart = durationSec - fadeSec - EOF_SAFETY_MARGIN_SEC
@@ -699,18 +793,23 @@ object AutomixEngine {
             conflict += (ov?.toDouble() ?: 0.3) * (iv?.toDouble() ?: 0.3) * minOf(gOut, gIn)
         }
         val vocalSafety = (1.0 - 2.0 * conflict / samples).coerceIn(0.0, 1.0)
-        val bpmA = from.localBpm(points.outroStartSec.toFloat()) ?: from.bpm
-        val bpmB = to.localBpm(points.introStartSec.toFloat()) ?: to.bpm
+        val bpmA = from.localBpm((points.outroStartSec + points.fadeSec * 0.35).toFloat())
+            ?: from.localBpm(points.outroStartSec.toFloat()) ?: from.bpm
+        val bpmB = to.localBpm((points.introStartSec + points.fadeSec * 0.5).toFloat())
+            ?: to.localBpm(points.introStartSec.toFloat()) ?: to.bpm
         val tempo = if (bpmA != null && bpmB != null && bpmA > 0 && bpmB > 0) {
             val a = bpmA.toDouble(); val b = bpmB.toDouble()
             val gap = minOf(kotlin.math.abs(a - b), kotlin.math.abs(a - b * 2), kotlin.math.abs(a - b * 0.5)) / a
             (1.0 - gap / 0.12).coerceIn(0.0, 1.0)
         } else 0.4
+        val outE = from.localEnergyNorm(points.outroStartSec.toFloat()) ?: normalizeEnergy(from.energyDb)
+        val inE = to.localEnergyNorm(points.introStartSec.toFloat()) ?: normalizeEnergy(to.energyDb)
+        val energyFlow = (1.0 - kotlin.math.abs(outE - inE)).coerceIn(0.0, 1.0)
         val harmony = keyCompatibility(from.keyTonic, from.keyMinor, to.keyTonic, to.keyMinor)
         val availOut = (from.durationSec - points.outroStartSec).coerceAtLeast(0.0)
         val availIn = (to.durationSec - points.introStartSec).coerceAtLeast(0.0)
         val coverage = (minOf(availOut, availIn) / points.fadeSec).coerceIn(0.0, 1.0)
-        val score = (tempo * 0.40 + vocalSafety * 0.40 + harmony * 0.20) * coverage
+        val score = (tempo * 0.35 + vocalSafety * 0.35 + energyFlow * 0.15 + harmony * 0.15) * coverage
         val gridConf = minOf(
             from.beatSectionAt(points.outroStartSec.toFloat())?.confidence ?: 0f,
             to.beatSectionAt(points.introStartSec.toFloat())?.confidence ?: 0f).toDouble()

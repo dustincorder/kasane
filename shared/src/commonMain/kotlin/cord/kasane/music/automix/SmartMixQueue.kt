@@ -48,8 +48,24 @@ object SmartMixQueue {
         var pool = candidates.filter { it.id != start.id }.distinctBy { it.id }
         val chainRecent = recent.toMutableList()
         if (start.artist.isNotBlank()) chainRecent += Triple(start.id, start.artist, 0L)
-        repeat(count) {
-            val next = AutomixEngine.pickNext(from, pool, settings, chainRecent, targetMood, targetManual, dayEpoch) ?: return picks
+        repeat(count) { step ->
+            val top = AutomixEngine.pickNext(from, pool, settings, chainRecent, targetMood, targetManual, dayEpoch) ?: return picks
+            // Sona 1-step lookahead tie-breaker: among analyzed near-ties within 0.06, prefer
+            // the candidate that also has the strongest continuation in the remaining pool.
+            val next = if (step + 1 < count && pool.size >= 4 && top.track.analysis != null) {
+                val scoredTop = pool.filter { it.analysis != null }
+                    .map { AutomixEngine.score(from, it, settings, chainRecent, targetMood, targetManual) }
+                    .filter { it.score >= top.score - 0.06 }
+                    .sortedByDescending { it.score }
+                    .take(4)
+                if (scoredTop.size > 1) {
+                    scoredTop.maxByOrNull { cand ->
+                        val rem = pool.filter { it.id != cand.track.id && it.analysis != null }.take(12)
+                        val bestNext = rem.maxOfOrNull { AutomixEngine.score(cand.track, it, settings).score } ?: 0.5
+                        cand.score + 0.10 * (bestNext - 0.5)
+                    } ?: top
+                } else top
+            } else top
             picks += next
             chainRecent += Triple(next.track.id, next.track.artist, 0L)
             from = next.track

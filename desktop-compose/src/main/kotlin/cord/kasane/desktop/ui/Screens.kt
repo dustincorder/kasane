@@ -8,6 +8,7 @@ import cord.kasane.studio.components.StudioChip
 import cord.kasane.ui.screens.studioSearchOverview
 
 import cord.kasane.music.model.searchFeaturedArtist
+import cord.kasane.music.model.searchTopResult
 
 import cord.kasane.studio.components.StudioDialogAction
 
@@ -198,7 +199,7 @@ fun HomeScreen(
     val signedIn = accountState is AccountState.SignedIn
     val prefs by app.settings.prefs.collectAsState()
     val offlineRecords by app.offline.records.collectAsState()
-    var chip by remember { mutableStateOf<String?>(null) }
+    var chip by rememberSaveable(signedIn) { mutableStateOf<String?>(null) }
     // Saved tracks repoint to locally stored artwork so covers load without a connection.
     val savedTracks = remember(offlineRecords) {
         offlineRecords.filter { it.pinned && it.state == "saved" }.mapNotNull { it.track }
@@ -227,7 +228,20 @@ fun HomeScreen(
         // Prefetch the second batch immediately so Home feels rich on arrival, then continue on scroll.
         LaunchedEffect(pager) { pager.prefetchIfShort() }
         val scope = rememberCoroutineScope()
-        val sections = remember(paging.shelves) { HomeComposer.build(paging.shelves) }
+        var audioReplacements by remember { mutableStateOf(app.radioAudioResolver.cachedReplacements()) }
+        LaunchedEffect(paging.shelves, prefs.radioPreferAudioTracks, prefs.offlineOnly) {
+            if (!prefs.radioPreferAudioTracks || prefs.offlineOnly) return@LaunchedEffect
+            app.radioAudioResolver.resolveHomeVideos(paging.shelves) { updated ->
+                audioReplacements = audioReplacements + updated
+            }
+        }
+        val sections = remember(paging.shelves, prefs.radioPreferAudioTracks, audioReplacements) {
+            HomeComposer.build(
+                paging.shelves,
+                hideVideos = prefs.radioPreferAudioTracks,
+                audioReplacements = audioReplacements,
+            )
+        }
         DesktopStudioHome(
             app, actions, sections, currentId, page.chips, chip, { chip = it?.params }, retry, onMore, onShowAllSaved, onOpenSearch,
             sessionMood, onOpenMood, onResetMood, hasMore = paging.next != null, loadingMore = paging.loadingMore,
@@ -262,6 +276,9 @@ private fun DesktopStudioHome(
     notice: cord.kasane.ui.studio.StudioHomeNotice? = null,
 ) {
     val player by app.player.state.collectAsState()
+    val accountState by app.account.state.collectAsState()
+    val firstName = (accountState as? cord.kasane.music.auth.AccountState.SignedIn)
+        ?.identity?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
     val studioActions = remember(actions, onMore, refresh, onOpenSearch, onShowAllSaved) {
         cord.kasane.ui.studio.StudioHomeActions(
             playTrack = { actions.play(it) },
@@ -288,16 +305,19 @@ private fun DesktopStudioHome(
                 else -> cord.kasane.studio.brand.StudioState.None
             }
         },
-        greeting = homeGreeting(), notice = notice,
+        greeting = homeGreeting(firstName), notice = notice,
         headerTrailing = { if (sessionMood != null && onOpenMood != null) SessionMoodChip(session = sessionMood, onClick = onOpenMood, onResetToAuto = onResetMood) },
         hasMore = hasMore, loadingMore = loadingMore, onLoadMore = onLoadMore,
     )
 }
 
-private fun homeGreeting(): String = when (java.time.LocalTime.now().hour) {
-    in 5..11 -> "Good morning"
-    in 12..17 -> "Good afternoon"
-    else -> "Good evening"
+internal fun homeGreeting(firstName: String? = null): String {
+    val base = when (java.time.LocalTime.now().hour) {
+        in 5..11 -> "Good morning"
+        in 12..17 -> "Good afternoon"
+        else -> "Good evening"
+    }
+    return if (!firstName.isNullOrBlank()) "$base, $firstName" else base
 }
 
 /** Cover-card shelf of plain tracks (recent plays, saved music). [asPlaylist] queues the whole
@@ -591,6 +611,7 @@ fun SearchScreen(
                         },
                         onArtistPlay = actions::playItem,
                         onArtistRadio = actions::startItemRadio,
+                        topResult = page.searchTopResult,
                     ) else items(items, key = { it.kind.name + it.id }) { row(it) }
                     if (continuation != null) item(key = "more") {
                         LoadMoreButton(loadingMore, ::loadMore)

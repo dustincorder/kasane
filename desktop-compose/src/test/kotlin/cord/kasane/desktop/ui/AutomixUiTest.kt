@@ -45,11 +45,11 @@ class AutomixUiTest {
         assertEquals("Crossfade · 6s", automixSummary(AutomixSettings(mode = MixMode.CROSSFADE, crossfadeSec = 6.0)))
         assertEquals("Automix · 8s", automixSummary(AutomixSettings(mode = MixMode.AUTOMIX, crossfadeSec = 8.0)))
         assertEquals(
-            "Smart Mix · 5s · Offline",
+            "Smart Mix · Auto · Offline",
             automixSummary(AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 5.0, onlineCandidates = false)),
         )
         assertEquals(
-            "Smart Mix · Night drive · 6s",
+            "Smart Mix · Night drive · Auto",
             automixSummary(AutomixSettings(mode = MixMode.SMART_MIX, crossfadeSec = 6.0, vibe = SmartMixVibe.NIGHT_DRIVE)),
         )
 

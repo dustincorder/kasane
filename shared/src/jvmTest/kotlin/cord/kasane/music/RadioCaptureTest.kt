@@ -196,4 +196,116 @@ class ItemRadioEndpointTest {
         CatalogJsonParser.item(Json.parseToJsonElement(row("ccccccccccc", "OLAK5uy_album")) as JsonObject)
         assertEquals("RDAMVMccccccccccc", sentBody("ccccccccccc")["playlistId"].toString().trim('"'))
     }
+
+    @Test fun editorialPlaylistsNeverHijackRadioEndpoints() {
+        cord.kasane.music.provider.RadioEndpoints.clear()
+        CatalogJsonParser.item(Json.parseToJsonElement(row("ddddddddddd", "RDCLAK5uy_editorial", "wAEB")) as JsonObject)
+        assertNull(cord.kasane.music.provider.RadioEndpoints.get("ddddddddddd"))
+        assertEquals("RDAMVMddddddddddd", sentBody("ddddddddddd")["playlistId"].toString().trim('"'))
+    }
+
+    @Test fun explicitRadioCanBypassCachedSeedEndpointAndTunerParamsWin() = kotlinx.coroutines.runBlocking {
+        cord.kasane.music.provider.RadioEndpoints.clear()
+        CatalogJsonParser.item(Json.parseToJsonElement(row("eeeeeeeeeee", "RDTMAKmixseed", "wAEB8gECGAE%3D")) as JsonObject)
+        var body = ""
+        val client = cord.kasane.music.provider.InnerTubeClient({ request ->
+            body = request.body
+            cord.kasane.music.provider.CatalogHttpResponse(200, "{}")
+        }, nowSeconds = { 0 }, sha1Hex = { "0".repeat(40) })
+        val catalog = cord.kasane.music.provider.SharedOnlineCatalog(client)
+
+        catalog.radioPage("eeeeeeeeeee", useSeedEndpoint = false)
+        val explicit = Json.parseToJsonElement(body) as JsonObject
+        assertEquals("RDAMVMeeeeeeeeeee", explicit["playlistId"].toString().trim('"'))
+        assertEquals("wAEB", explicit["params"].toString().trim('"'))
+
+        catalog.radioPage("eeeeeeeeeee", playlistId = "RDATfamiliar", params = "ggUFamiliar")
+        val tuned = Json.parseToJsonElement(body) as JsonObject
+        assertEquals("RDATfamiliar", tuned["playlistId"].toString().trim('"'))
+        assertEquals("ggUFamiliar", tuned["params"].toString().trim('"'))
+    }
+
+    @Test fun radioParserUnwrapsVideoWrappersFiltersPodcastsAndParsesChips() {
+        val raw = Json.parseToJsonElement("""{
+          "contents": {
+            "playlistPanelRenderer": {
+              "contents": [
+                {
+                  "playlistPanelVideoWrapperRenderer": {
+                    "primaryRenderer": {
+                      "playlistPanelVideoRenderer": {
+                        "videoId": "omvVideo111",
+                        "title": {"runs": [{"text": "Song (OMV)"}]},
+                        "shortBylineText": {"runs": [{"text": "Artist A"}]},
+                        "navigationEndpoint": {"watchEndpoint": {"watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_OMV"}}}}
+                      }
+                    },
+                    "counterpart": [{
+                      "counterpartRenderer": {
+                        "playlistPanelVideoRenderer": {
+                          "videoId": "atvAudio111",
+                          "title": {"runs": [{"text": "Song"}]},
+                          "shortBylineText": {"runs": [{"text": "Artist A"}]},
+                          "navigationEndpoint": {"watchEndpoint": {"watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_ATV"}}}}
+                        }
+                      }
+                    }]
+                  }
+                },
+                {
+                  "playlistPanelVideoRenderer": {
+                    "videoId": "podcast111",
+                    "title": {"runs": [{"text": "Some Episode"}]},
+                    "shortBylineText": {"runs": [{"text": "Podcaster"}]},
+                    "navigationEndpoint": {"watchEndpoint": {"watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}}
+                  }
+                }
+              ]
+            },
+            "chipCloudRenderer": {
+              "chips": [
+                {
+                  "chipCloudChipRenderer": {
+                    "text": {"runs": [{"text": "All"}]},
+                    "isSelected": true,
+                    "navigationEndpoint": {"queueUpdateCommand": {"fetchContentsCommand": {"watchEndpoint": {"playlistId": "RDAMVMseed111", "params": "ggUMall"}}}}
+                  }
+                },
+                {
+                  "chipCloudChipRenderer": {
+                    "text": {"runs": [{"text": "Familiar"}]},
+                    "isSelected": false,
+                    "navigationEndpoint": {"queueUpdateCommand": {"fetchContentsCommand": {"watchEndpoint": {"playlistId": "RDATfam111", "params": "ggUMfam"}}}}
+                  }
+                },
+                {
+                  "chipCloudChipRenderer": {
+                    "text": {"runs": [{"text": "Save"}]},
+                    "navigationEndpoint": {}
+                  }
+                }
+              ]
+            }
+          }
+        }""") as JsonObject
+        val page = CatalogJsonParser.radio(raw)
+        assertEquals(listOf("atvAudio111"), page.tracks.map { it.id })
+        assertEquals("MUSIC_VIDEO_TYPE_ATV", page.tracks.single().videoType)
+        assertEquals(listOf("All", "Familiar"), page.chips.map { it.label })
+        assertTrue(page.chips.first().selected)
+        assertFalse(page.chips.last().selected)
+    }
+
+    @Test fun searchAndBrowseSendAccountHeadersWhenSignedIn() = kotlinx.coroutines.runBlocking {
+        val seenCookies = mutableListOf<String?>()
+        val client = cord.kasane.music.provider.InnerTubeClient({ request ->
+            seenCookies += request.headers["Cookie"]
+            cord.kasane.music.provider.CatalogHttpResponse(200, "{}")
+        }, nowSeconds = { 0 }, sha1Hex = { "0".repeat(40) })
+        val session = cord.kasane.music.auth.AccountSession("SAPISID=mock-only")
+        val catalog = cord.kasane.music.provider.SharedOnlineCatalog(client) { session }
+        catalog.search("tv girl", null, null)
+        catalog.browse("MPREb_test", null)
+        assertEquals(listOf<String?>("SAPISID=mock-only", "SAPISID=mock-only"), seenCookies)
+    }
 }

@@ -59,7 +59,8 @@ import cord.kasane.music.connect.ConnectDeviceView
 /** Player-bar device button; highlighted while another device plays. Opens the Connect popover. */
 @Composable
 fun DeviceButton(app: DesktopApp, onAddDevice: () -> Unit) {
-    val connect = app.connect ?: return
+    val connectState by app.connectState.collectAsState()
+    val connect = connectState ?: return
     val remote = connect.remote
     val target by remote.target.collectAsState()
     val devices by connect.manager.devices.collectAsState()
@@ -158,10 +159,20 @@ private fun DeviceRow(name: String, subtitle: String?, platform: String?, busy: 
 /** Settings → Kasane Connect: the shared screen, wired to this computer's ConnectManager. */
 @Composable
 fun ConnectSettings(app: DesktopApp) {
-    val connect = app.connect
+    androidx.compose.runtime.LaunchedEffect(Unit) { app.ensureConnectAsync() }
+    val connectState by app.connectState.collectAsState()
+    val connectError by app.connectErrorState.collectAsState()
+    val connect = connectState
     val prefs by app.settings.prefs.collectAsState()
     if (connect == null) {
-        StudioText("Kasane Connect could not start: ${app.connectError}", color = Studio.colors.error, style = Studio.type.body)
+        if (connectError == null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                cord.kasane.studio.brand.StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
+                StudioText("Starting Kasane Connect…", color = Studio.colors.inkSecondary, style = Studio.type.body)
+            }
+        } else {
+            StudioText("Kasane Connect could not start: $connectError", color = Studio.colors.error, style = Studio.type.body)
+        }
         return
     }
     val devices by connect.manager.devices.collectAsState()
@@ -186,7 +197,8 @@ private fun kotlinx.coroutines.CoroutineScope.launchCatching(onError: (String?) 
 /** Pairing over any screen: the receiver confirms once, the initiator only shows the code. */
 @Composable
 fun PairingPrompts(app: DesktopApp) {
-    val connect = app.connect ?: return
+    val connectState by app.connectState.collectAsState()
+    val connect = connectState ?: return
     val prompts by connect.manager.prompts.collectAsState()
     val prompt = prompts.firstOrNull() ?: return
     cord.kasane.ui.components.PairingDialog(prompt,

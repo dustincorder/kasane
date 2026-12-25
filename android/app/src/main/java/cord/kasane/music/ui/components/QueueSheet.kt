@@ -28,9 +28,10 @@ fun QueueSheet(
     onRemove: (Int) -> Unit,
     onDismiss: () -> Unit,
     trackMood: ((String) -> MoodVector?)? = null,
+    onSelectRadioChip: ((cord.kasane.music.provider.RadioChip) -> Unit)? = null,
 ) {
     StudioSheet(onDismiss = onDismiss, containerColor = Studio.colors.ground) {
-        QueueContent(state, onPlayIndex, onMove, onRemove, trackMood = trackMood)
+        QueueContent(state, onPlayIndex, onMove, onRemove, trackMood = trackMood, onSelectRadioChip = onSelectRadioChip)
     }
 }
 
@@ -41,12 +42,13 @@ fun QueueContent(
     onMove: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
     trackMood: ((String) -> MoodVector?)? = null,
+    onSelectRadioChip: ((cord.kasane.music.provider.RadioChip) -> Unit)? = null,
 ) {
     cord.kasane.ui.screens.QueueContent(
         QueueUiState(state.queue, state.queueIndex, state.upcomingOrder, state.isPlaying, state.isLoading, state.shuffleEnabled,
-            autoAddedIndices = state.autoAddedIndices, transitionInfo = state.transitionInfo),
+            autoAddedIndices = state.autoAddedIndices, transitionInfo = state.transitionInfo, radioChips = state.radioChips),
         onPlayIndex, onMove, onRemove, Modifier.heightIn(max = 640.dp).navigationBarsPadding(),
-        trackMood = trackMood)
+        trackMood = trackMood, onSelectRadioChip = onSelectRadioChip)
 }
 
 @Preview(name = "412", showBackground = true, widthDp = 412, heightDp = 892)

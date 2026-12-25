@@ -27,6 +27,8 @@ class PlaybackService : MediaSessionService() {
     private lateinit var persistence: AndroidPlaybackPersistence
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var historyRecordedForWindow = false
+    private val autoSkip = cord.kasane.music.playback.AutoSkipGuard()
+    private var autoSkipSeeking = false
     @Volatile private var silenceEpoch = 0L
     private var radioJob: Job? = null
     private var radioSeed: String? = null
@@ -61,7 +63,9 @@ class PlaybackService : MediaSessionService() {
     private fun configureRadio(item: MediaItem?) {
         if (item == null || item.mediaMetadata.extras?.getBoolean("isLocal") == true) {
             radioJob?.cancel(); radioGeneration++; radioSeed = null; radioCollectionId = null
-            radioContinuation = null; requestedRadioPages.clear(); radioFailures.clear(); return
+            radioContinuation = null; requestedRadioPages.clear(); radioFailures.clear()
+            (application as KasaneApplication).radioChips.value = emptyList()
+            return
         }
         val extras = item.mediaMetadata.extras
         val mode = extras?.getString("radioMode")
@@ -91,6 +95,7 @@ class PlaybackService : MediaSessionService() {
             radioSeed = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
                 .lastOrNull { it.mediaMetadata.extras?.getString("collectionContext") == contextId }?.mediaId ?: item.mediaId
             radioContinuation = null; requestedRadioPages.clear(); radioFailures.clear()
+            (application as KasaneApplication).radioChips.value = emptyList()
         }
     }
     private fun fillRadio() {
@@ -115,18 +120,23 @@ class PlaybackService : MediaSessionService() {
         radioJob = scope.launch {
             try {
                 val app = application as KasaneApplication
-                val page = app.ytProvider.catalog.radioPage(seed, token)
+                val page = app.ytProvider.catalog.radioPage(seed, token, useSeedEndpoint = !radioForced)
                 if (generation != radioGeneration || radioSeed != seed) return@launch
                 val contexts = (0 until player.mediaItemCount).map { contextOf(player.getMediaItemAt(it)) }.toSet()
                 if (!QueuePolicy.acceptRadioPage(launchedContext, contexts)) return@launch
                 if (player.repeatMode != Player.REPEAT_MODE_OFF || (!radioForced && !app.settings.autoplayFlow.value)) {
                     requestedRadioPages.remove(key); return@launch
                 }
+                val resolvedTracks = if (app.settings.radioPreferAudioTracks.value) {
+                    app.radioAudioResolver.resolve(page.tracks, seed)
+                } else page.tracks
+                if (generation != radioGeneration || radioSeed != seed) return@launch
                 radioFailures.remove(key)
                 radioContinuation = page.continuation
+                if (token == null && page.chips.isNotEmpty()) app.radioChips.value = page.chips
                 val existing = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
                 val seedTrack = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }.firstOrNull { it.mediaId == seed }?.let(::mediaItemToTrack)
-                val next = QueuePolicy.radioAppend(existing, QueuePolicy.dropSeedAliases(page.tracks, seedTrack), QueuePolicy.LIMIT - player.mediaItemCount)
+                val next = QueuePolicy.radioAppend(existing, QueuePolicy.dropSeedAliases(resolvedTracks, seedTrack), QueuePolicy.LIMIT - player.mediaItemCount)
                 if (page.tracks.isEmpty() && token == null) cord.kasane.music.provider.PlaybackNotices.shared.post(seed, "YouTube Music returned no radio for this track. Nothing was added to the queue.")
                 player.addMediaItems(next.map { trackToMediaItem(it, radioMode = "radio", playContext = radioContext) })
                 android.util.Log.i("KasanePlayback", "videoId=$seed event=radio_page added=${next.size} continuation=${page.continuation != null}")
@@ -195,6 +205,9 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             app.settings.skipSilence.collect { player.skipSilenceEnabled = it }
         }
+        scope.launch {
+            app.radioChipRequests.collect { chip -> applyRadioChip(app, chip) }
+        }
         val analysisDownload = cord.kasane.music.analysis.AnalysisDownload(app.httpClient, java.io.File(cacheDir, "analysis-input"))
         // Queue-ahead analysis prioritization (KI-93): the playing window and the two upcoming
         // entries are decoded before any library-scan job, so transition planning and Smart Mix
@@ -241,9 +254,15 @@ class PlaybackService : MediaSessionService() {
                 }
                 val intervals = (if (app.settings.skipNonMusic.value) app.musicSegments.intervals(id, duration) else emptyList()) +
                     (if (app.settings.skipSilence.value) app.analysisController.analysis(id)?.silence.orEmpty() else emptyList())
-                val target = cord.kasane.music.playback.MusicTimeline.skipTarget(player.currentPosition / 1000.0, duration, intervals)
-                if (target != null && player.isPlaying && AutomixLiveBadgeBus.transition?.progress?.let { it > 0 } != true)
-                    player.seekTo((minOf(target, (duration - 0.01).coerceAtLeast(0.0)) * 1000).toLong())
+                val target = autoSkip.target(id, player.currentPosition / 1000.0, duration, intervals)
+                if (target != null && player.isPlaying && AutomixLiveBadgeBus.transition?.progress?.let { it > 0 } != true) {
+                    autoSkipSeeking = true
+                    try {
+                        player.seekTo((minOf(target, (duration - 0.01).coerceAtLeast(0.0)) * 1000).toLong())
+                    } finally {
+                        autoSkipSeeking = false
+                    }
+                }
             }
         }
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -293,10 +312,14 @@ class PlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) { recordHistory() }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
                 newPosition: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && !autoSkipSeeking) {
+                    autoSkip.onUserSeek(newPosition.positionMs / 1000.0)
+                }
                 preJumpPositionMs = oldPosition.positionMs
                 preJumpAtMs = System.currentTimeMillis()
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                autoSkip.reset(mediaItem?.mediaId)
                 val awayPosition = if (System.currentTimeMillis() - preJumpAtMs < 1000 && preJumpPositionMs >= 0)
                     preJumpPositionMs else player.duration.coerceAtLeast(0) // AUTO — ended at duration
                 recorder.transitionAway(awayPosition, reason, mediaItem?.mediaId,
@@ -398,6 +421,59 @@ class PlaybackService : MediaSessionService() {
                 if (::player.isInitialized && player.isPlaying) app.scrobbler.playbackProgress(
                     player.currentPosition / 1000.0,
                     player.duration.let { if (it > 0) it / 1000.0 else 0.0 })
+            }
+        }
+    }
+
+    private fun applyRadioChip(app: KasaneApplication, chip: cord.kasane.music.provider.RadioChip) {
+        val seed = radioSeed ?: return
+        val generation = ++radioGeneration
+        val launchedContext = radioContext ?: radioCollectionId
+        radioJob?.cancel()
+        requestedRadioPages.clear()
+        radioFailures.clear()
+        app.radioChips.value = app.radioChips.value.map { c ->
+            c.copy(selected = c.playlistId == chip.playlistId && c.params == chip.params)
+        }
+        radioJob = scope.launch {
+            try {
+                val page = app.ytProvider.catalog.radioPage(seed, null, playlistId = chip.playlistId, params = chip.params)
+                if (generation != radioGeneration || radioSeed != seed) return@launch
+                val contexts = (0 until player.mediaItemCount).map { contextOf(player.getMediaItemAt(it)) }.toSet()
+                if (!QueuePolicy.acceptRadioPage(launchedContext, contexts)) return@launch
+                val resolvedTracks = if (app.settings.radioPreferAudioTracks.value) {
+                    app.radioAudioResolver.resolve(page.tracks, seed)
+                } else page.tracks
+                if (generation != radioGeneration || radioSeed != seed) return@launch
+                radioContinuation = page.continuation
+                if (page.chips.isNotEmpty()) {
+                    val hasSelected = page.chips.any { it.selected }
+                    app.radioChips.value = if (hasSelected) page.chips else page.chips.map { c ->
+                        c.copy(selected = c.playlistId == chip.playlistId && c.params == chip.params)
+                    }
+                }
+                val future = mutableSetOf<Int>()
+                val timeline = player.currentTimeline
+                var idx = player.currentMediaItemIndex
+                while (!timeline.isEmpty && idx != C.INDEX_UNSET) {
+                    idx = timeline.getNextWindowIndex(idx, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+                    if (idx == C.INDEX_UNSET || !future.add(idx)) break
+                }
+                future.sortedDescending().forEach { i ->
+                    if (player.getMediaItemAt(i).mediaMetadata.extras?.getString("radioMode") == "radio") {
+                        player.removeMediaItem(i)
+                    }
+                }
+                val existing = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+                val seedTrack = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+                    .firstOrNull { it.mediaId == seed }?.let(::mediaItemToTrack)
+                val next = QueuePolicy.radioAppend(existing, QueuePolicy.dropSeedAliases(resolvedTracks, seedTrack), QueuePolicy.LIMIT - player.mediaItemCount)
+                player.addMediaItems(next.map { trackToMediaItem(it, radioMode = "radio", playContext = radioContext) })
+            } catch (e: CancellationException) { throw e
+            } catch (_: Exception) {
+                if (generation == radioGeneration) {
+                    cord.kasane.music.provider.PlaybackNotices.shared.post(seed, "Couldn't switch radio filter. Check your connection and try again.")
+                }
             }
         }
     }

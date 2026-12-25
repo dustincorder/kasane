@@ -441,30 +441,33 @@ fun MoodSelectorContent(
                 )
                 val total = selectedWeights.values.sum().coerceAtLeast(0.001f)
                 selectedWeights.entries.forEach { (mood, rawW) ->
-                    val pct = ((rawW / total) * 100f).roundToInt()
+                    val share = (rawW / total).coerceIn(0f, 1f)
+                    val pct = (share * 100f).roundToInt()
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        StudioIcon(mood.icon, colors.inkSecondary, modifier = Modifier.size(16.dp))
+                        StudioIcon(mood.icon, colors.sung, modifier = Modifier.size(16.dp))
                         StudioText(
                             mood.displayName,
                             style = Studio.type.small,
                             modifier = Modifier.width(96.dp),
                         )
                         KasaneSlider(
-                            value = rawW.coerceIn(0.15f, 1f),
-                            valueRange = 0.15f..1f,
+                            value = share,
+                            valueRange = 0f..1f,
                             compact = true,
-                            onValueChange = { updateWeight(mood, it) },
+                            onValueChange = { updateWeight(mood, it.coerceAtLeast(0.05f)) },
                             modifier = Modifier.weight(1f),
                         )
                         StudioText(
                             "$pct%",
                             style = Studio.type.tiny,
                             color = colors.inkSecondary,
-                            modifier = Modifier.width(36.dp),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.width(40.dp),
                         )
                     }
                 }
@@ -488,20 +491,20 @@ private fun MoodCategoryTile(
 ) {
     val colors = Studio.colors
     val bg = when {
-        selected -> colors.track
+        selected -> colors.fill.copy(alpha = 0.16f)
         inferredHighlight -> colors.control
         else -> colors.raised
     }
     val border = when {
-        selected -> colors.lineStrong
-        inferredHighlight -> colors.line
+        selected -> colors.sung
+        inferredHighlight -> colors.lineStrong
         else -> colors.line
     }
     val titleColor = colors.inkPrimary
-    val iconTint = if (selected) colors.inkPrimary else colors.inkSecondary
+    val iconTint = if (selected) colors.sung else colors.inkSecondary
 
     Box(Modifier
-            .border(1.dp, border, StudioShapes.round8)
+            .border(if (selected) 1.5.dp else 1.dp, border, StudioShapes.round8)
             .clip(StudioShapes.round8)
             .clickable(onClickLabel = "Select ${mood.displayName}", onClick = onClick).studioSurface(bg, StudioShapes.round8), propagateMinConstraints = true) {
         Row(

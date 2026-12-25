@@ -31,7 +31,9 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
         val refresh: (suspend () -> ResolvedAudioStream)?)
 
     private val server = ServerSocket(0, 16, InetAddress.getLoopbackAddress())
-    private val entries = ConcurrentHashMap<String, Entry>()
+    private val entries = object : LinkedHashMap<String, Entry>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>): Boolean = size > 64
+    }
     private val cutOff: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** True once if YouTube stopped serving [videoId] part-way; mpv then reports a normal end of file. */
@@ -58,8 +60,9 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
     /** Register [stream] and return the loopback URL mpv should open. */
     fun register(videoId: String, stream: ResolvedAudioStream, refresh: (suspend () -> ResolvedAudioStream)? = null): String {
         val token = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
-        if (entries.size > 8) entries.keys.take(entries.size - 8).forEach(entries::remove)
-        entries[token] = Entry(videoId, stream, stream.contentLength, refresh)
+        synchronized(entries) {
+            entries[token] = Entry(videoId, stream, stream.contentLength, refresh)
+        }
         return "http://127.0.0.1:${server.localPort}/a/$token"
     }
 
@@ -74,7 +77,7 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
             .toMap()
         val parts = requestLine.split(' ')
         val out = socket.getOutputStream()
-        val entry = parts.getOrNull(1)?.removePrefix("/a/")?.let(entries::get)
+        val entry = parts.getOrNull(1)?.removePrefix("/a/")?.let { token -> synchronized(entries) { entries[token] } }
         if (parts.size < 2 || entry == null || parts[0] !in setOf("GET", "HEAD")) return out.status(404, "Not Found")
         try {
             if (entry.total <= 0) entry.total = probeLength(entry)
@@ -102,44 +105,66 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
     private fun copyRange(entry: Entry, start: Long, endInclusive: Long, out: OutputStream) {
         val budget = CdnRecoveryBudget()
         var position = start
+        var transientRetries = 0
         val buffer = ByteArray(64 * 1024)
         while (position <= endInclusive) {
             val length = minOf(AudioRange.length(endInclusive - position + 1), endInclusive - position + 1)
             val stream = entry.stream
             val request = Request.Builder().url(AudioRange.url(stream.url, position, length))
                 .apply { stream.headers.forEach { (k, v) -> header(k, v) } }.build()
-            http.newCall(request).execute().use { response ->
-                if (response.code == 403 || response.code == 410) {
-                    try { budget.beforeRefresh() } catch (e: IOException) { throw CdnRefusedException() }
-                    entry.stream = runBlocking { entry.refresh?.invoke() ?: resolver.resolve(entry.videoId, forceRefresh = true, requiredItag = entry.stream.itag) }
-                    return@use
+            try {
+                http.newCall(request).execute().use { response ->
+                    if (response.code == 403 || response.code == 410) {
+                        try { budget.beforeRefresh() } catch (e: IOException) { throw CdnRefusedException() }
+                        entry.stream = runBlocking { entry.refresh?.invoke() ?: resolver.resolve(entry.videoId, forceRefresh = true, requiredItag = entry.stream.itag) }
+                        return@use
+                    }
+                    log("chunk $position+$length -> ${response.code} len=${response.header("Content-Length")}")
+                    // A URL range query can return 200. A 206 must identify its slice, and
+                    // any supplied range must match before bytes reach mpv or the listen cache.
+                    val expected = "bytes $position-${position + length - 1}/${entry.total}"
+                    val range = response.header("Content-Range")
+                    if (response.code != 200 && response.code != 206) throw InvalidChunkException("Audio server returned ${response.code}.")
+                    if ((response.code == 206 || range != null) && range != expected)
+                        throw InvalidChunkException("Unexpected audio byte range.")
+                    val body = response.body ?: throw InvalidChunkException("Empty audio response.")
+                    val source = body.source()
+                    val size = body.contentLength()
+                    // For chunked transfers, look ahead by at most one bounded slice plus a byte.
+                    val validLength = if (size >= 0) size == length else source.request(length) && !source.request(length + 1)
+                    if (!validLength)
+                        throw InvalidChunkException("Unexpected audio chunk length.")
+                    var remaining = length
+                    while (remaining > 0) {
+                        val n = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (n <= 0) throw InvalidChunkException("Incomplete audio chunk.")
+                        remaining -= n
+                        try {
+                            out.write(buffer, 0, n)
+                        } catch (e: IOException) {
+                            throw ClientClosedException(e)
+                        }
+                        streamSink?.let { sink -> runCatching { sink(entry.videoId, stream.itag,
+                            stream.mimeType, entry.total, position, buffer, 0, n) } }
+                        position += n
+                        transientRetries = 0
+                        budget.onBytesRead(n)
+                    }
                 }
-                log("chunk $position+$length -> ${response.code} len=${response.header("Content-Length")}")
-                // A URL range query can return 200. A 206 must identify its slice, and
-                // any supplied range must match before bytes reach mpv or the listen cache.
-                val expected = "bytes $position-${position + length - 1}/${entry.total}"
-                val range = response.header("Content-Range")
-                if (response.code != 200 && response.code != 206) throw IOException("Audio server returned ${response.code}.")
-                if ((response.code == 206 || range != null) && range != expected)
-                    throw IOException("Unexpected audio byte range.")
-                val body = response.body ?: throw IOException("Empty audio response.")
-                val source = body.source()
-                val size = body.contentLength()
-                // For chunked transfers, look ahead by at most one bounded slice plus a byte.
-                val validLength = if (size >= 0) size == length else source.request(length) && !source.request(length + 1)
-                if (!validLength)
-                    throw IOException("Unexpected audio chunk length.")
-                var remaining = length
-                while (remaining > 0) {
-                    val n = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                    if (n <= 0) throw IOException("Incomplete audio chunk.")
-                    remaining -= n
-                    out.write(buffer, 0, n)
-                    streamSink?.let { sink -> runCatching { sink(entry.videoId, stream.itag,
-                        stream.mimeType, entry.total, position, buffer, 0, n) } }
-                    position += n
-                    budget.onBytesRead(n)
+            } catch (e: CdnRefusedException) {
+                throw e
+            } catch (e: InvalidChunkException) {
+                throw e
+            } catch (e: ClientClosedException) {
+                throw e
+            } catch (e: IOException) {
+                if (transientRetries < 1 && e.message?.contains("Offline Only", ignoreCase = true) != true) {
+                    transientRetries++
+                    log("retrying chunk at $position after transient IO error: ${e.javaClass.simpleName}")
+                    Thread.sleep(200)
+                    continue
                 }
+                throw e
             }
         }
     }
@@ -173,3 +198,5 @@ class StreamProxy(private val http: OkHttpClient, private val resolver: GuestPla
 }
 
 private class CdnRefusedException : IOException("YouTube refused the rest of this stream.")
+private class InvalidChunkException(message: String) : IOException(message)
+private class ClientClosedException(cause: IOException) : IOException("Client closed stream.", cause)

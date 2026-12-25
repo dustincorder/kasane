@@ -22,8 +22,12 @@ object MusicTimeline {
         return out.takeUnless { it.sumOf { s -> s.endSec - s.startSec } >= duration - 0.5 }.orEmpty()
     }
 
+    /** Returns the normalized interval containing [position] (excluding the final 80 ms tail), or null. */
+    fun activeInterval(position: Double, duration: Double, intervals: List<SkipInterval>): SkipInterval? =
+        normalized(intervals, duration).firstOrNull { position >= it.startSec && position < it.endSec - 0.08 }
+
     fun skipTarget(position: Double, duration: Double, intervals: List<SkipInterval>): Double? =
-        normalized(intervals, duration).firstOrNull { position >= it.startSec && position < it.endSec - 0.08 }?.endSec
+        activeInterval(position, duration, intervals)?.endSec
 
     /** Boundary margin for video-content tracks: music videos routinely open with non-musical
      *  skits/logos and close with end cards — regions a mix must never land in. 8s covers the
@@ -85,5 +89,39 @@ class SilenceIntervals(private val sampleRate: Int) {
         val end = samples.toDouble() / sampleRate
         if (from != null && end - from >= 0.8) copy += SkipInterval(if (from <= 0.01) 0.0 else from + 0.1, end)
         return copy
+    }
+}
+
+/**
+ * Per-track guard ensuring an auto-skip interval triggers at most once per pass.
+ * Without this, audio output latency (e.g. Bluetooth A2DP 150–300 ms) or keyframe seek
+ * rounding can report a post-seek position slightly below `endSec`, re-entering the same
+ * short interval and causing a tight infinite seek loop.
+ */
+class AutoSkipGuard {
+    private var trackId: String? = null
+    private val skipped = mutableSetOf<SkipInterval>()
+
+    fun reset(trackId: String? = null) {
+        this.trackId = trackId
+        skipped.clear()
+    }
+
+    /** Manual user seek: re-arm intervals strictly ahead of the seek destination, while keeping
+     *  any interval the user intentionally scrubbed into suppressed so playback does not fight them. */
+    fun onUserSeek(positionSec: Double) {
+        skipped.removeAll { it.startSec > positionSec + 1.0 }
+    }
+
+    fun target(
+        trackId: String,
+        positionSec: Double,
+        durationSec: Double,
+        intervals: List<SkipInterval>,
+    ): Double? {
+        if (trackId != this.trackId) reset(trackId)
+        val interval = MusicTimeline.activeInterval(positionSec, durationSec, intervals) ?: return null
+        if (!skipped.add(interval)) return null
+        return interval.endSec
     }
 }

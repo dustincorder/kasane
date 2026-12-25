@@ -33,6 +33,7 @@ fun StudioSidebarItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shortcut: String? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val c = Studio.colors
     val shape = RoundedCornerShape(10.dp)
@@ -42,12 +43,12 @@ fun StudioSidebarItem(
     val body: @Composable () -> Unit = {
         if (compact) {
             Box(item.width(44.dp).semantics { contentDescription = destination.label }, contentAlignment = Alignment.Center) {
-                StudioIcon(if (selected) destination.selected else destination.idle, tint, 20.dp)
+                if (leading != null) leading() else StudioIcon(if (selected) destination.selected else destination.idle, tint, 20.dp)
             }
         } else {
-            Row(item.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                StudioIcon(if (selected) destination.selected else destination.idle, tint, 20.dp)
-                Spacer(Modifier.width(12.dp))
+            Row(item.fillMaxWidth().padding(horizontal = if (leading != null) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (leading != null) leading() else StudioIcon(if (selected) destination.selected else destination.idle, tint, 20.dp)
+                Spacer(Modifier.width(if (leading != null) 10.dp else 12.dp))
                 BasicText(destination.label, Modifier.weight(1f), style = Studio.type.title.copy(color = if (selected) c.inkPrimary else c.inkBody), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (shortcut != null) StudioKey(shortcut)
             }

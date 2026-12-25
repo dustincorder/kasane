@@ -66,3 +66,9 @@ const val SEARCH_FEATURED_ARTIST_SHELF = "Featured artist"
 
 val CatalogPage.searchFeaturedArtist: CatalogItem?
     get() = shelves.firstOrNull { it.title == SEARCH_FEATURED_ARTIST_SHELF }?.items?.firstOrNull()
+
+/** The catalog inserts this shelf only for a non-artist top result promoted by the search response. */
+const val SEARCH_TOP_RESULT_SHELF = "Top result"
+
+val CatalogPage.searchTopResult: CatalogItem?
+    get() = shelves.firstOrNull { it.title == SEARCH_TOP_RESULT_SHELF }?.items?.firstOrNull()

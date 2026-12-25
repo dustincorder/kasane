@@ -69,15 +69,20 @@ object SystemTheme {
      * whenever it actually changes. Returns a stop function. Systems without the portal simply never
      * fire — detection still applies at startup.
      */
-    fun watch(onChange: (Boolean?) -> Unit): () -> Unit {
+    fun watch(onChange: (Boolean?) -> Unit): () -> Unit = watchInternal(initialKnown = false, initial = null, onChange = onChange)
+
+    /** Same as [watch], reusing an already-detected [initial] value so the caller avoids a duplicate D-Bus call. */
+    fun watch(initial: Boolean?, onChange: (Boolean?) -> Unit): () -> Unit = watchInternal(initialKnown = true, initial = initial, onChange = onChange)
+
+    private fun watchInternal(initialKnown: Boolean, initial: Boolean?, onChange: (Boolean?) -> Unit): () -> Unit {
         val process = runCatching {
             ProcessBuilder(
                 "dbus-monitor", "--session",
                 "interface='org.freedesktop.portal.Settings',member='SettingChanged'",
             ).redirectErrorStream(true).start()
         }.getOrNull() ?: return {}
-        var current = detect()
         val thread = Thread {
+            var current = if (initialKnown) initial else detect()
             runCatching {
                 process.inputStream.bufferedReader().forEachLine { line ->
                     if (!line.contains("member=SettingChanged")) return@forEachLine

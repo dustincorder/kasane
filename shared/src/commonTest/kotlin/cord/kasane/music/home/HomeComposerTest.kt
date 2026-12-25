@@ -92,4 +92,48 @@ class HomeComposerTest {
         assertIs<HomeSection.OfflineMusic>(HomeComposer.build(emptyList(), listOf(track("s1")), offlineOnly = true).single())
         assertTrue(HomeComposer.build(listOf(shelf("Listen again", listOf(song("a")))), emptyList(), offlineOnly = true).isEmpty())
     }
+
+    @Test fun hideVideosDropsVideoShelvesAndFiltersGridAndMixedItems() {
+        val official = CatalogItem("a1", CatalogKind.SONG, "Official", "Artist", videoType = "MUSIC_VIDEO_TYPE_ATV")
+        val omv = CatalogItem("v1", CatalogKind.SONG, "Official MV", "Artist", videoType = "MUSIC_VIDEO_TYPE_OMV")
+        val ugc = CatalogItem("v2", CatalogKind.SONG, "Reupload", "User", videoType = "MUSIC_VIDEO_TYPE_UGC")
+        val clip = CatalogItem("v3", CatalogKind.VIDEO, "Clip", "Artist")
+        val album = CatalogItem("al1", CatalogKind.ALBUM, "Album", "Artist")
+        val remote = listOf(
+            CatalogShelf("Speed dial", listOf(official, omv, ugc), grid = true),
+            shelf("Music videos", listOf(clip)),
+            shelf("Listen again", listOf(official, clip, album)),
+        )
+        val sections = HomeComposer.build(remote, hideVideos = true)
+        assertEquals(listOf("Speed dial", "Listen again"), sections.map { it.title })
+        assertEquals(listOf("a1"), assertIs<HomeSection.Grid>(sections[0]).items.map { it.id })
+        assertEquals(listOf("a1", "al1"), assertIs<HomeSection.Mixed>(sections[1]).items.map { it.id })
+    }
+
+    @Test fun hideVideosFallsBackWhenEveryShelfIsVideoOnly() {
+        val clip = CatalogItem("v1", CatalogKind.VIDEO, "Clip", "Artist")
+        val sections = HomeComposer.build(listOf(shelf("Music videos", listOf(clip))), hideVideos = true)
+        assertEquals(1, sections.size)
+        assertIs<HomeSection.Videos>(sections.single())
+    }
+
+    @Test fun hideVideosReplacesMatchedVideosInPlaceAndDeduplicates() {
+        val official = CatalogItem("a1", CatalogKind.SONG, "Official", "Artist", videoType = "MUSIC_VIDEO_TYPE_ATV")
+        val omv = CatalogItem("v1", CatalogKind.SONG, "Official MV", "Artist", videoType = "MUSIC_VIDEO_TYPE_OMV")
+        val ugcDup = CatalogItem("v2", CatalogKind.SONG, "Duplicate Upload", "Artist", videoType = "MUSIC_VIDEO_TYPE_UGC")
+        val unmatched = CatalogItem("v3", CatalogKind.VIDEO, "No Match", "Unknown")
+        val replacements = mapOf(
+            "v1" to Track("atv-1", "Official Audio", "Artist", videoType = "MUSIC_VIDEO_TYPE_ATV"),
+            "v2" to Track("a1", "Official", "Artist", videoType = "MUSIC_VIDEO_TYPE_ATV"),
+        )
+        val remote = listOf(
+            CatalogShelf("Speed dial", listOf(omv, ugcDup, official, unmatched), grid = true),
+            shelf("Music videos", listOf(omv)),
+        )
+        val sections = HomeComposer.build(remote, hideVideos = true, audioReplacements = replacements)
+        assertEquals(listOf("Speed dial"), sections.map { it.title })
+        val gridItems = assertIs<HomeSection.Grid>(sections.single()).items
+        assertEquals(listOf("atv-1", "a1"), gridItems.map { it.id })
+        assertTrue(gridItems.all { it.kind == CatalogKind.SONG && it.videoType == "MUSIC_VIDEO_TYPE_ATV" })
+    }
 }

@@ -175,11 +175,13 @@ fun SettingsScreen(
         }
 
         SettingsTopic.Devices -> SettingsSubScreen(SettingsGroup.Devices, { group = null }, showBack = !wide) {
-            if (app.connect != null || app.connectError != null) {
+            val connect by app.connectState.collectAsState()
+            val connectError by app.connectErrorState.collectAsState()
+            if (connect != null || connectError != null) {
                 SettingsSection("Devices") {
                     StudioRow("Kasane Connect", modifier = Modifier.clip(StudioShapes.round8).clickable(onClick = onConnect), summary = when {
-                                    app.connect == null -> "Unavailable"
-                                    prefs.connectEnabled -> "On · ${app.connect.identity.deviceName}"
+                                    connect == null -> "Unavailable"
+                                    prefs.connectEnabled -> "On · ${connect?.identity?.deviceName}"
                                     else -> "Off"
                                 }, divider = false, leading = KasaneIcons.Devices) {
                             StudioIcon(KasaneIcons.ChevronRight, Studio.colors.inkSecondary)
@@ -247,6 +249,9 @@ fun SettingsScreen(
                 )
                 cord.kasane.ui.components.KasaneSettingsSwitch("Skip non-music sections", "Use SponsorBlock music-video markers; saved markers work offline", prefs.skipNonMusic) {
                     app.settings.update { p -> p.copy(skipNonMusic = it) }
+                }
+                cord.kasane.ui.components.KasaneSettingsSwitch("Prefer audio tracks (Experimental)", "Replace music videos and UGC uploads with official song versions on Home, in radio, and on play (hides unmatched videos)", prefs.radioPreferAudioTracks) {
+                    app.settings.update { p -> p.copy(radioPreferAudioTracks = it) }
                 }
             }
         }

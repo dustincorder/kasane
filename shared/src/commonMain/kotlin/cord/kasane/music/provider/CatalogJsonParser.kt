@@ -31,6 +31,52 @@ object CatalogJsonParser {
     private val NOT_AN_ARTIST = Regex("(?i)\\b(plays?|views?|listeners?|subscribers?|songs?|tracks?)\\b|^\\d+(:\\d+)+$")
     /** A trailing "• 12M views" audience figure inside a video byline. */
     private val VIEWS_TAIL = Regex("(?i)\\s*[•·]\\s*[\\d.,]+\\s*[KMBkmb]?\\s+views?\\s*$")
+    private val DURATION_PATTERN = Regex("""^\d+(?::\d{2}){1,2}$""")
+    private val DURATION_TAIL = Regex("""\s*[•·]\s*(\d+(?::\d{2}){1,2})\s*$""")
+    private val VIDEO_TYPES = setOf("MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC")
+
+    private fun parseDurationSeconds(value: String): Double {
+        val trimmed = value.trim()
+        if (!DURATION_PATTERN.matches(trimmed)) return 0.0
+        return trimmed.split(':').fold(0.0) { total, part -> total * 60 + part.toDouble() }
+    }
+    private fun stripDurationAndViews(raw: String): Pair<String, Double> {
+        val trimmed = raw.trim()
+        val match = DURATION_TAIL.find(trimmed)
+        val duration = match?.groupValues?.get(1)?.let(::parseDurationSeconds) ?: 0.0
+        val withoutDuration = if (match != null) trimmed.substring(0, match.range.first).trim() else trimmed
+        return withoutDuration.replace(VIEWS_TAIL, "").trim() to duration
+    }
+    private fun watchVideoType(endpoint: JsonObject?): String? =
+        endpoint?.optJsonObject("watchEndpointMusicSupportedConfigs")
+            ?.optJsonObject("watchEndpointMusicConfig")
+            ?.optString("musicVideoType")
+            ?.takeIf { it.isNotBlank() }
+    private fun extractVideoType(body: JsonObject, watch: JsonObject?): String? {
+        watchVideoType(watch)?.let { return it }
+        val playEndpoint = (body.optJsonObject("overlay") ?: body.optJsonObject("thumbnailOverlay"))
+            ?.optJsonObject("musicItemThumbnailOverlayRenderer")
+            ?.optJsonObject("content")
+            ?.optJsonObject("musicPlayButtonRenderer")
+            ?.optJsonObject("playNavigationEndpoint")
+        return watchVideoType(playEndpoint?.optJsonObject("watchEndpoint")) ?: watchVideoType(playEndpoint)
+    }
+    private fun isVideoByTypeOrLabel(videoType: String?, subtitleObj: JsonObject?): Boolean {
+        if (videoType in VIDEO_TYPES) return true
+        val first = bylineParts(subtitleObj).firstOrNull() ?: return false
+        return partText(first) == "Video" && !linksTo(first, "UC")
+    }
+    private fun resolvePlayableKind(
+        requested: CatalogKind?,
+        classifyVideos: Boolean,
+        videoType: String?,
+        subtitleObj: JsonObject?,
+    ): CatalogKind = when {
+        requested == CatalogKind.VIDEO -> CatalogKind.VIDEO
+        requested == CatalogKind.SONG -> CatalogKind.SONG
+        classifyVideos && isVideoByTypeOrLabel(videoType, subtitleObj) -> CatalogKind.VIDEO
+        else -> CatalogKind.SONG
+    }
 
     /** Splits a byline's runs at its "•"/"·" separators into groups: [artists], [album], [year/duration]... */
     internal fun bylineParts(source: JsonObject?): List<List<JsonObject>> {
@@ -90,7 +136,9 @@ object CatalogJsonParser {
         pageType.contains("PLAYLIST") || id.startsWith("VL") -> CatalogKind.PLAYLIST
         else -> null
     }
-    fun item(node: JsonObject, requested: CatalogKind? = null): CatalogItem? {
+    fun item(node: JsonObject, requested: CatalogKind? = null): CatalogItem? =
+        parseItem(node, requested, classifyVideos = false)
+    private fun parseItem(node: JsonObject, requested: CatalogKind?, classifyVideos: Boolean): CatalogItem? {
         val two = node.optJsonObject("musicTwoRowItemRenderer")
         val row = node.optJsonObject("musicResponsiveListItemRenderer")
         val body = two ?: row ?: return null
@@ -115,6 +163,7 @@ object CatalogJsonParser {
             val radio = listOfNotNull(watch, overlayWatch).firstOrNull { it.optString("playlistId").startsWith("RD") }
             RadioEndpoints.remember(video, radio?.optString("playlistId"), radio?.optString("params"))
         }
+        val videoType = extractVideoType(body, watch)
         val id: String
         val type: CatalogKind
         if (browse != null) {
@@ -124,26 +173,85 @@ object CatalogJsonParser {
             type = kind(id, pageType) ?: return null
         } else if (video != null) {
             id = video
-            type = if (requested == CatalogKind.VIDEO) CatalogKind.VIDEO else CatalogKind.SONG
+            type = resolvePlayableKind(requested, classifyVideos, videoType, subtitleObj)
         } else return null
         if (id.isBlank()) return null
         val fixed = body.optJsonArray("fixedColumns")?.optJsonObject(0)
             ?.optJsonObject("musicResponsiveListItemFixedColumnRenderer")?.optJsonObject("text")
-        val duration = text(fixed).split(':').mapNotNull { it.toLongOrNull() }
+        var duration = text(fixed).split(':').mapNotNull { it.toLongOrNull() }
             .fold(0L) { total, n -> total * 60 + n }.toDouble()
         val byline = if (row != null && type == CatalogKind.SONG) rowByline(columns) else null
         var subtitle = if (row != null && type == CatalogKind.SONG) byline?.artist.orEmpty() else stripTypeLabel(text(subtitleObj))
-        // Rows carry a trailing audience figure ("Channel • 12M views") — it is not a name, drop it.
-        subtitle = subtitle.replace(VIEWS_TAIL, "").trim()
-        // Video-vs-song as YouTube itself declares it: the overlay play button carries the watch
-        // endpoint's music config. OMV/UGC rows are video content (boundary margins apply in Automix);
-        // ATV art tracks and absent values are plain audio.
-        val videoType = body.optJsonObject("overlay")?.optJsonObject("musicItemThumbnailOverlayRenderer")
-            ?.optJsonObject("content")?.optJsonObject("musicPlayButtonRenderer")
-            ?.optJsonObject("playNavigationEndpoint")?.optJsonObject("watchEndpointMusicSupportedConfigs")
-            ?.optJsonObject("watchEndpointMusicConfig")?.optString("musicVideoType")?.takeIf { it.isNotBlank() }
+        if (duration == 0.0 && (type == CatalogKind.SONG || type == CatalogKind.VIDEO)) {
+            val (cleaned, parsedDuration) = stripDurationAndViews(subtitle)
+            subtitle = cleaned
+            duration = parsedDuration
+        } else {
+            // Rows carry a trailing audience figure ("Channel • 12M views") — it is not a name, drop it.
+            subtitle = subtitle.replace(VIEWS_TAIL, "").trim()
+        }
         return CatalogItem(id, type, title, subtitle, ThumbnailJsonParser.bestUrl(body), duration, album = byline?.album,
             videoType = videoType)
+    }
+    internal fun cardItem(card: JsonObject, requested: CatalogKind? = null, classifyVideos: Boolean = false): CatalogItem? {
+        val titleObj = card.optJsonObject("title") ?: return null
+        val title = text(titleObj)
+        if (title.isBlank()) return null
+        val endpoint = titleObj.optJsonArray("runs")?.optJsonObject(0)?.optJsonObject("navigationEndpoint")
+            ?: card.optJsonObject("navigationEndpoint")
+            ?: card.optJsonObject("onTap")
+            ?: return null
+        val browse = endpoint.optJsonObject("browseEndpoint")
+        val watch = endpoint.optJsonObject("watchEndpoint")
+        val video = watch?.optString("videoId")?.takeIf { it.isNotBlank() }
+        if (video != null) {
+            val overlayWatch = card.optJsonObject("thumbnailOverlay")?.optJsonObject("musicItemThumbnailOverlayRenderer")
+                ?.optJsonObject("content")?.optJsonObject("musicPlayButtonRenderer")?.optJsonObject("playNavigationEndpoint")
+                ?.optJsonObject("watchEndpoint")
+            val radio = listOfNotNull(watch, overlayWatch).firstOrNull { it.optString("playlistId").startsWith("RD") }
+            RadioEndpoints.remember(video, radio?.optString("playlistId"), radio?.optString("params"))
+        }
+        val subtitleObj = card.optJsonObject("subtitle")
+        val videoType = extractVideoType(card, watch)
+        val id: String
+        val type: CatalogKind
+        if (browse != null) {
+            id = browse.optString("browseId")
+            val pageType = browse.optJsonObject("browseEndpointContextSupportedConfigs")
+                ?.optJsonObject("browseEndpointContextMusicConfig")?.optString("pageType").orEmpty()
+            type = kind(id, pageType) ?: return null
+        } else if (video != null) {
+            id = video
+            type = resolvePlayableKind(requested, classifyVideos, videoType, subtitleObj)
+        } else return null
+        if (id.isBlank()) return null
+        val subtitle: String
+        val duration: Double
+        val album: String?
+        when (type) {
+            CatalogKind.SONG -> {
+                val parts = bylineParts(subtitleObj)
+                val byline = bylineFromParts(parts)
+                val tailDuration = parts.lastOrNull()?.let { parseDurationSeconds(partText(it)) } ?: 0.0
+                val (cleaned, parsedDuration) = stripDurationAndViews(stripTypeLabel(text(subtitleObj)))
+                subtitle = byline.artist?.ifBlank { null } ?: cleaned
+                duration = if (tailDuration > 0.0) tailDuration else parsedDuration
+                album = byline.album
+            }
+            CatalogKind.VIDEO -> {
+                val (cleaned, parsedDuration) = stripDurationAndViews(stripTypeLabel(text(subtitleObj)))
+                subtitle = cleaned
+                duration = parsedDuration
+                album = null
+            }
+            CatalogKind.ARTIST, CatalogKind.ALBUM, CatalogKind.PLAYLIST -> {
+                subtitle = stripTypeLabel(text(subtitleObj)).replace(VIEWS_TAIL, "").trim()
+                duration = 0.0
+                album = null
+            }
+        }
+        val artwork = ThumbnailJsonParser.bestUrl(card.optJsonObject("thumbnail"))
+        return CatalogItem(id, type, title, subtitle, artwork, duration, album = album, videoType = videoType)
     }
     /**
      * The newer view-model item (`lockupViewModel`), used by the cover grid at the top of Home ("Speed dial", 24 items):
@@ -181,13 +289,13 @@ object CatalogJsonParser {
             else -> null
         }
     }
-    private fun rows(value: JsonElement?, requested: CatalogKind? = null): List<CatalogItem> {
+    private fun rows(value: JsonElement?, requested: CatalogKind? = null, classifyVideos: Boolean = false): List<CatalogItem> {
         val result = mutableListOf<CatalogItem>()
         fun visit(node: JsonElement?) {
             when (node) {
                 is JsonObject -> {
                     if (node.has("musicResponsiveListItemRenderer") || node.has("musicTwoRowItemRenderer")) {
-                        item(node, requested)?.let(result::add)
+                        parseItem(node, requested, classifyVideos)?.let(result::add)
                     } else if (node.has("lockupViewModel")) {
                         lockupItem(node)?.let(result::add)
                     } else node.values.forEach { visit(it) }
@@ -204,24 +312,19 @@ object CatalogJsonParser {
             ?: objects(root, "continuationCommand").firstOrNull()?.optString("token")?.takeIf { it.isNotBlank() }
     fun search(root: JsonObject, requested: CatalogKind?): CatalogPage {
         if (requested != null) {
-            val matches = rows(root, requested).filter { it.kind == requested }
+            val top = objects(root, "musicCardShelfRenderer").firstOrNull()
+                ?.let { cardItem(it, requested, classifyVideos = false) }
+                ?.takeIf { it.kind == requested }
+            val matches = (listOfNotNull(top) + rows(root, requested, classifyVideos = false).filter { it.kind == requested })
+                .distinctBy { it.kind to it.id }
             return CatalogPage("", "", null, listOf(CatalogShelf(requested.label, matches)), continuation(root))
         }
-        val grouped = page(root)
-        val card = objects(root, "musicCardShelfRenderer").firstOrNull() ?: return grouped
-        val title = card.optJsonObject("title") ?: return grouped
-        val endpoint = title.optJsonArray("runs")?.optJsonObject(0)?.optJsonObject("navigationEndpoint")
-            ?: card.optJsonObject("navigationEndpoint")
+        val grouped = parsePage(root, "", classifyVideos = true)
+        val top = objects(root, "musicCardShelfRenderer").firstOrNull()
+            ?.let { cardItem(it, null, classifyVideos = true) }
             ?: return grouped
-        val artist = item(buildJsonObject {
-            put("musicTwoRowItemRenderer", buildJsonObject {
-                put("title", title)
-                put("navigationEndpoint", endpoint)
-                card.opt("subtitle")?.let { put("subtitle", it) }
-                card.opt("thumbnail")?.let { put("thumbnail", it) }
-            })
-        })?.takeIf { it.kind == CatalogKind.ARTIST } ?: return grouped
-        return grouped.copy(shelves = listOf(CatalogShelf(SEARCH_FEATURED_ARTIST_SHELF, listOf(artist))) + grouped.shelves)
+        val shelfTitle = if (top.kind == CatalogKind.ARTIST) SEARCH_FEATURED_ARTIST_SHELF else SEARCH_TOP_RESULT_SHELF
+        return grouped.copy(shelves = listOf(CatalogShelf(shelfTitle, listOf(top))) + grouped.shelves)
     }
     fun libraryPage(root: JsonObject): CatalogPage {
         val supported = listOf("sectionListRenderer", "gridRenderer", "gridContinuation", "musicShelfRenderer",
@@ -231,10 +334,55 @@ object CatalogJsonParser {
         if (!supported) throw CatalogFailure(CatalogFailureReason.INVALID_LIBRARY)
         return page(root)
     }
+    private fun radioItems(root: JsonObject): List<JsonObject> {
+        val items = mutableListOf<JsonObject>()
+        fun visit(node: JsonElement?) {
+            when (node) {
+                is JsonObject -> {
+                    val wrapper = node.optJsonObject("playlistPanelVideoWrapperRenderer")
+                    if (wrapper != null) {
+                        val primary = wrapper.optJsonObject("primaryRenderer")?.optJsonObject("playlistPanelVideoRenderer")
+                        val counterpartAtv = wrapper.optJsonArray("counterpart")?.asSequence()
+                            ?.mapNotNull { (it as? JsonObject)?.optJsonObject("counterpartRenderer")?.optJsonObject("playlistPanelVideoRenderer") }
+                            ?.firstOrNull { watchVideoType(it.optJsonObject("navigationEndpoint")?.optJsonObject("watchEndpoint")) == "MUSIC_VIDEO_TYPE_ATV" }
+                        val primaryType = primary?.let { watchVideoType(it.optJsonObject("navigationEndpoint")?.optJsonObject("watchEndpoint")) }
+                        val chosen = if (primaryType != "MUSIC_VIDEO_TYPE_ATV" && counterpartAtv != null) counterpartAtv else primary ?: counterpartAtv
+                        chosen?.let(items::add)
+                        return
+                    }
+                    val panelVideo = node.optJsonObject("playlistPanelVideoRenderer")
+                    if (panelVideo != null) {
+                        items.add(panelVideo)
+                        return
+                    }
+                    node.values.forEach(::visit)
+                }
+                is JsonArray -> node.forEach(::visit)
+                else -> Unit
+            }
+        }
+        visit(root)
+        return items
+    }
+    private fun radioChips(root: JsonObject): List<RadioChip> =
+        objects(root, "chipCloudChipRenderer").mapNotNull { chip ->
+            val label = text(chip.optJsonObject("text")).trim()
+            if (label.isBlank()) return@mapNotNull null
+            val nav = chip.optJsonObject("navigationEndpoint")
+            val watch = nav?.optJsonObject("queueUpdateCommand")
+                ?.optJsonObject("fetchContentsCommand")
+                ?.optJsonObject("watchEndpoint")
+                ?: nav?.optJsonObject("watchEndpoint")
+                ?: return@mapNotNull null
+            val playlistId = watch.optString("playlistId").takeIf { it.startsWith("RD") } ?: return@mapNotNull null
+            val params = watch.optString("params").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            RadioChip(label = label, playlistId = playlistId, params = params, selected = chip.optBoolean("isSelected"))
+        }.distinctBy { it.playlistId to it.params }
     fun radio(root: JsonObject): RadioPage {
-        val tracks = objects(root, "playlistPanelVideoRenderer").mapNotNull {
+        val tracks = radioItems(root).mapNotNull {
             val id = it.optString("videoId")
-            if (id.isBlank()) null else {
+            val videoType = watchVideoType(it.optJsonObject("navigationEndpoint")?.optJsonObject("watchEndpoint"))
+            if (id.isBlank() || videoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") null else {
                 // longBylineText is "Artist • Album • Year": split it instead of storing the whole line as the artist.
                 val by = bylineFromParts(bylineParts(it.optJsonObject("longBylineText")))
                 val length = text(it.optJsonObject("lengthText")).trim()
@@ -243,14 +391,17 @@ object CatalogJsonParser {
                 else it.optString("lengthSeconds").toDoubleOrNull() ?: 0.0
                 Track(id, text(it.optJsonObject("title")), by.artist ?: stripTypeLabel(text(it.optJsonObject("shortBylineText"))), by.album,
                     durationSeconds = seconds,
-                    thumbnailUri = ThumbnailJsonParser.bestUrl(it.optJsonObject("thumbnail")))
+                    thumbnailUri = ThumbnailJsonParser.bestUrl(it.optJsonObject("thumbnail")),
+                    videoType = videoType)
             }
         }.distinctBy { it.id }
         val token = objects(root, "nextRadioContinuationData").firstOrNull()
             ?.optString("continuation")?.takeIf { it.isNotBlank() } ?: continuation(root)
-        return RadioPage(tracks, token)
+        return RadioPage(tracks, token, radioChips(root))
     }
-    fun page(root: JsonObject, fallback: String = ""): CatalogPage {
+    fun page(root: JsonObject, fallback: String = ""): CatalogPage =
+        parsePage(root, fallback, classifyVideos = false)
+    private fun parsePage(root: JsonObject, fallback: String, classifyVideos: Boolean): CatalogPage {
         val header = sequenceOf("musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer",
             "musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer")
             .flatMap { objects(root, it).asSequence() }.firstOrNull()
@@ -260,7 +411,7 @@ object CatalogJsonParser {
                 is JsonObject -> {
                     val grid = node.optJsonObject("musicGridCarouselShelfViewModel")
                     if (grid != null) {
-                        val items = rows(grid.opt("contents"))
+                        val items = rows(grid.opt("contents"), classifyVideos = classifyVideos)
                         if (items.isNotEmpty()) shelves.add(CatalogShelf(
                             grid.optJsonObject("header")?.optJsonObject("sectionHeaderViewModel")?.optJsonObject("headline")?.optString("content").orEmpty(),
                             items, grid = true))
@@ -270,11 +421,14 @@ object CatalogJsonParser {
                         "musicPlaylistShelfContinuation", "musicShelfContinuation", "gridRenderer")
                         .firstNotNullOfOrNull { node.optJsonObject(it) }
                     if (shelf != null) {
-                        val items = rows(shelf.opt("contents") ?: shelf.opt("items"))
+                        val title = text(shelf.optJsonObject("title")).ifBlank {
+                            objects(shelf.opt("header"), "title").firstOrNull()?.let(::text).orEmpty()
+                        }
+                        val shelfRequested = if (classifyVideos && node.has("musicShelfRenderer") && title.equals("Videos", ignoreCase = true)) {
+                            CatalogKind.VIDEO
+                        } else null
+                        val items = rows(shelf.opt("contents") ?: shelf.opt("items"), shelfRequested, classifyVideos)
                         if (items.isNotEmpty()) {
-                            val title = text(shelf.optJsonObject("title")).ifBlank {
-                                objects(shelf.opt("header"), "title").firstOrNull()?.let(::text).orEmpty()
-                            }
                             val more = objects(shelf.opt("header"), "moreContentButton").firstOrNull()
                                 ?.let { objects(it, "browseEndpoint").firstOrNull()?.optString("browseId") }?.takeIf { it.isNotBlank() }
                             shelves.add(CatalogShelf(title, items, more))
@@ -287,7 +441,7 @@ object CatalogJsonParser {
         }
         visit(root)
         if (shelves.isEmpty()) {
-            val items = rows(root)
+            val items = rows(root, classifyVideos = classifyVideos)
             if (items.isNotEmpty()) shelves.add(CatalogShelf("", items))
         }
         // A playlist can have a separate continuation for recommendations. Only the

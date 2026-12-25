@@ -37,6 +37,8 @@ data class PlayerUiState(
     val introOffsetMs: Long = 0,
     /** Name of the Connect device that is playing instead of this one, when it is remote. */
     val remoteDeviceName: String? = null,
+    /** Radio tuner filter chips (`All`, `Familiar`, `Discover`, ...) for the active radio queue. */
+    val radioChips: List<cord.kasane.music.provider.RadioChip> = emptyList(),
 ) {
     val hasTrack: Boolean get() = track != null
     val isRemote: Boolean get() = remoteDeviceName != null

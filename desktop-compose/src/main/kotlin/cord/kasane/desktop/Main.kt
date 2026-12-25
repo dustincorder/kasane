@@ -44,8 +44,22 @@ fun main(args: Array<String>) {
     }
     // Crash capture before the Compose app exists: the handler writes a crash file under
     // <dataDir>/crashes whenever the diagnostics opt-in is on (seeded from settings.json).
-    cord.kasane.desktop.diagnostics.DesktopDiagnostics.installEarly(dataDir)
+    val initialSettings = DesktopSettings(java.io.File(dataDir, "settings.json"))
+    cord.kasane.desktop.diagnostics.DesktopDiagnostics.installEarly(dataDir, initialSettings)
+    // Boot DesktopApp and SystemScale on background threads while AWT/Skiko/Compose initialize.
+    val bootPool = java.util.concurrent.Executors.newFixedThreadPool(2) { r ->
+        Thread(r, "kasane-boot").apply { isDaemon = true }
+    }
+    val appFuture = java.util.concurrent.CompletableFuture.supplyAsync(
+        { DesktopApp(preloadedSettings = initialSettings) },
+        bootPool,
+    )
+    val scaleFuture = java.util.concurrent.CompletableFuture.supplyAsync(
+        { SystemScale.detect() },
+        bootPool,
+    )
+    appFuture.whenComplete { _, _ -> bootPool.shutdown() }
     System.err.println("wm-class: " + X11WmClass.apply(BuildInfo.installDirName))
-    runUi()
+    runUi(initialSettings = initialSettings, appFuture = appFuture, systemScaleFuture = scaleFuture)
     exitDesktop(0)
 }

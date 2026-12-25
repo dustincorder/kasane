@@ -28,11 +28,12 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     var dialogPack by remember { mutableStateOf<NeuralModelPack?>(null) }
     var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
 
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StudioText("Neural audio analysis", style = Studio.type.title)
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StudioText("Neural audio analysis", style = Studio.type.title, modifier = Modifier.padding(horizontal = 16.dp))
         StudioText(
             "Optional local ONNX models for mood, Smart Mix and vocal-aware Automix transitions. YouTube Music shelves stay unchanged.",
             style = Studio.type.body,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
 
         ModelPackCard(
@@ -44,7 +45,7 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
             onDelete = { deletingPack = NeuralModelPack.ESSENTIA_DISCOGS_EFFNET },
         )
 
-        StudioDivider()
+        StudioDivider(Modifier.padding(horizontal = 16.dp))
 
         ModelPackCard(
             name = "FireRedVAD AED (vocals)",
@@ -95,15 +96,15 @@ private fun ModelPackCard(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (state.installed) {
             KasaneSettingsSwitch(name, summary, state.enabled, !state.busy, onToggle)
-            StudioButton("Delete pack", onDelete, kind = StudioButtonKind.Quiet, enabled = !state.busy)
+            StudioButton("Delete pack", onDelete, modifier = Modifier.padding(horizontal = 16.dp), kind = StudioButtonKind.Quiet, enabled = !state.busy)
         } else {
-            StudioText("$name · $summary", style = Studio.type.label)
-            StudioButton("View pack", onView, kind = StudioButtonKind.Paper, enabled = !state.busy)
+            StudioText("$name · $summary", style = Studio.type.label, modifier = Modifier.padding(horizontal = 16.dp))
+            StudioButton("View pack", onView, modifier = Modifier.padding(horizontal = 16.dp), kind = StudioButtonKind.Paper, enabled = !state.busy)
         }
         if (state.busy) {
             val progress = state.progress
-            if (progress == null) KasaneWavyProgressIndicator() else KasaneWavyProgressIndicator(progress = { progress })
+            if (progress == null) KasaneWavyProgressIndicator(Modifier.padding(horizontal = 16.dp)) else KasaneWavyProgressIndicator(progress = { progress }, modifier = Modifier.padding(horizontal = 16.dp))
         }
-        state.error?.let { StudioText(it, color = Studio.colors.error, style = Studio.type.small) }
+        state.error?.let { StudioText(it, color = Studio.colors.error, style = Studio.type.small, modifier = Modifier.padding(horizontal = 16.dp)) }
     }
 }

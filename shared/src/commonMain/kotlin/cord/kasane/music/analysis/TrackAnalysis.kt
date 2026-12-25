@@ -165,6 +165,45 @@ data class TrackAnalysis(
         beatSections.filter { it.confidence >= 0.45f && it.bpm.isFinite() && it.bpm > 0f &&
             positionSec >= it.startSec - 2f && positionSec <= it.endSec + 2f }
             .maxByOrNull { it.confidence }
+
+    /**
+     * Local normalized energy (0..1) around [positionSec], blending the structural segment
+     * class (LOW/MID/HIGH/SILENCE) with whole-track loudness so outro→intro comparisons
+     * distinguish quiet endings/intros from loud walls even when overall RMS matches.
+     */
+    fun localEnergyNorm(positionSec: Float): Double? {
+        val globalNorm = if (energyDb > -65f) ((energyDb + 35.0) / 30.0).coerceIn(0.0, 1.0) else null
+        val covering = structure.firstOrNull { positionSec >= it.startSec && positionSec < it.endSec }
+            ?: structure.lastOrNull { positionSec in it.startSec..it.endSec }
+        val seg = if (covering != null && covering.kind != Segment.SILENCE) {
+            covering
+        } else {
+            structure.filter { it.kind != Segment.SILENCE }
+                .minByOrNull { s ->
+                    when {
+                        positionSec < s.startSec -> s.startSec - positionSec
+                        positionSec > s.endSec -> positionSec - s.endSec
+                        else -> 0f
+                    }
+                }?.takeIf { s ->
+                    val dist = if (positionSec < s.startSec) s.startSec - positionSec
+                        else if (positionSec > s.endSec) positionSec - s.endSec else 0f
+                    dist <= 6f
+                } ?: covering
+        }
+        val segNorm = when (seg?.kind) {
+            Segment.LOW -> 0.25
+            Segment.MID -> 0.58
+            Segment.HIGH -> 0.90
+            Segment.SILENCE -> 0.10
+            else -> null
+        }
+        return when {
+            segNorm != null && globalNorm != null -> (0.55 * segNorm + 0.45 * globalNorm).coerceIn(0.0, 1.0)
+            globalNorm != null -> globalNorm
+            else -> null
+        }
+    }
     val keyName: String get() = if (keyTonic < 0) "" else
         listOf("C","C#","D","D#","E","F","F#","G","G#","A","A#","B")[keyTonic] + if (keyMinor) " minor" else " major"
 

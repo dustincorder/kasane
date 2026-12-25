@@ -128,7 +128,21 @@ fun KasaneApp(app: KasaneApplication) {
         cord.kasane.music.provider.CloudLikes(
             read = { id -> app.ytProvider.catalog.likeState(captured, id) },
             write = { id, liked -> app.ytProvider.catalog.setLikedFor(captured, id, liked); invalidateLikes() },
-            writeDislike = { id, disliked -> app.ytProvider.catalog.setDislikedFor(captured, id, disliked); invalidateLikes() })
+            writeDislike = { id, disliked -> app.ytProvider.catalog.setDislikedFor(captured, id, disliked); invalidateLikes() },
+            onError = { id, e ->
+                val detail = if (e is cord.kasane.music.provider.CatalogFailure) "${e.reason}(http=${e.status})" else e.javaClass.simpleName
+                cord.kasane.music.diagnostics.DiagLog.w("CloudLikes", "rating update failed track=$id: $detail")
+            },
+            onDisliked = { id ->
+                val activeRemote = app.remote.value?.takeIf { remoteShows(it) }
+                val remoteState = activeRemote?.target?.value?.let { activeRemote.displayFrames.value[it] }
+                if (activeRemote != null && remoteState != null) {
+                    val idx = activeRemote.project(remoteState).queue.indexOfFirst { it.id == id }
+                    if (idx >= 0) activeRemote.removeQueueItem(idx)
+                } else {
+                    app.playbackManager.removeTrack(id)
+                }
+            })
     } }
     val playlists = remember(session) { session?.let { captured ->
         cord.kasane.music.provider.PlaylistPicker(captured, app.ytProvider.catalog,
@@ -482,9 +496,18 @@ private fun KasaneContent(app: KasaneApplication) {
         }
         val offlinePack = if (offlineOnly) app.neural.state.collectAsState().value else null
         val offlineProfile = if (offlineOnly) app.profileManager.profile.collectAsState().value else null
-        val homeSections = remember(homeShelves, chipShelves, selectedChip, offlineOnly, recentlySaved, localTracks) {
+        val preferAudio by app.settings.radioPreferAudioTracks.collectAsState()
+        val activeHomeShelves = if (selectedChip != null) chipShelves else homeShelves
+        var homeAudioReplacements by remember { mutableStateOf(app.radioAudioResolver.cachedReplacements()) }
+        LaunchedEffect(activeHomeShelves, preferAudio, offlineOnly) {
+            if (!preferAudio || offlineOnly) return@LaunchedEffect
+            app.radioAudioResolver.resolveHomeVideos(activeHomeShelves) { updated ->
+                homeAudioReplacements = homeAudioReplacements + updated
+            }
+        }
+        val homeSections = remember(activeHomeShelves, offlineOnly, recentlySaved, localTracks, preferAudio, homeAudioReplacements) {
             if (offlineOnly) HomeComposer.build(emptyList(), (recentlySaved + localTracks).distinctBy { it.id }, offlineOnly = true)
-            else HomeComposer.build(if (selectedChip != null) chipShelves else homeShelves)
+            else HomeComposer.build(activeHomeShelves, hideVideos = preferAudio, audioReplacements = homeAudioReplacements)
         }
         // A mood chip is a real YouTube Music request: the feed for that mood replaces Home until it is cleared.
         LaunchedEffect(selectedChip, accountState, offlineOnly) {
@@ -1046,7 +1069,8 @@ private fun KasaneContent(app: KasaneApplication) {
             onMove = { from, to -> if (remoteActive) remote!!.moveQueueItem(from, to) else app.playbackManager.moveQueueItem(from, to) },
             onRemove = { if (remoteActive) remote!!.removeQueueItem(it) else app.playbackManager.removeQueueItem(it) },
             onDismiss = { showQueue = false },
-            trackMood = app.profileManager::moodOf)
+            trackMood = app.profileManager::moodOf,
+            onSelectRadioChip = if (!remoteActive) app.playbackManager::selectRadioChip else null)
         }
         if (showMoodSheet) {
             StudioSheet(onDismiss = { showMoodSheet = false }, containerColor = Studio.colors.raised) {

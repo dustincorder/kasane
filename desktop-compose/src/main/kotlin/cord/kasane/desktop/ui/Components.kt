@@ -505,13 +505,15 @@ fun TrackRow(
     autoAdded: Boolean = false,
     transitionInfo: AutomixTools.QueueTransitionInfo? = null,
     onPlay: () -> Unit = { actions.play(track) },
+    rowModifier: Modifier = Modifier,
+    dragHandle: (@Composable () -> Unit)? = null,
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     val colors = Studio.colors
     TrackMenu(track, actions, menuExtras) {
         Row(
-            Modifier
+            rowModifier
                 .fillMaxWidth()
                 .clip(StudioShapes.round8)
                 .background(
@@ -595,7 +597,7 @@ fun TrackRow(
             val liked = state == CloudLikeState.LIKED
             val likesOn = actions.likesEnabled && !track.isLocal && track.sourceProvider == "youtube"
             if (likesOn && (hovered || liked)) {
-                StudioIconButton(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) "Unlike" else "Like", { actions.toggleLike(track) }, modifier = Modifier.size(34.dp), tint = if (liked) colors.inkPrimary else colors.inkSecondary, enabled = !actions.isLikePending(track.id))
+                StudioIconButton(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) "Unlike" else "Like", { actions.toggleLike(track) }, modifier = Modifier.size(34.dp), tint = if (liked) colors.sung else colors.inkSecondary, enabled = !actions.isLikePending(track.id))
             }
             if (track.durationSeconds > 0) {
                 StudioText(
@@ -605,6 +607,9 @@ fun TrackRow(
                     textAlign = TextAlign.End,
                     modifier = Modifier.widthIn(min = 42.dp).padding(horizontal = 4.dp),
                 )
+            }
+            if (dragHandle != null) {
+                dragHandle()
             }
             var menuOpen by remember { mutableStateOf(false) }
             LaunchedEffect(menuOpen) { if (menuOpen) actions.loadLinks(track) }

@@ -139,4 +139,113 @@ class NowPlayingStateTest {
 
         scene.close()
     }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun wideNowPlayingRespectsClosedDefaultsAndUserToggles() {
+        val loader = DesktopArtworkLoader(OkHttpClient())
+        var queueOpen by mutableStateOf(false)
+        var lyricsOpen by mutableStateOf(false)
+        var stageLyricsRenders = 0
+        var closeStageLyrics: (() -> Unit)? = null
+
+        val scene = ImageComposeScene(1362, 767, Density(1f)) {
+            KasaneTheme(ThemeMode.DARK, NightlyBlueSeed, loader, dynamicAccents = false, pureBlack = true) {
+                NowPlaying(
+                    state = playerState,
+                    controls = noopControls,
+                    actions = noopActions,
+                    onClose = {},
+                    deviceButton = {},
+                    queueOpen = queueOpen,
+                    onToggleQueue = { queueOpen = !queueOpen },
+                    lyricsOpen = lyricsOpen,
+                    onToggleLyrics = { lyricsOpen = !lyricsOpen },
+                    lyricsContent = { StudioText("Lyrics pane") },
+                    stageLyrics = { onClose ->
+                        stageLyricsRenders++
+                        closeStageLyrics = onClose
+                        StudioText("Stage lyrics")
+                    },
+                )
+            }
+        }
+
+        var t = 0L
+        fun step(frames: Int = 8) { repeat(frames) { scene.render(t); t += 32_000_000L } }
+
+        step()
+        assertTrue(stageLyricsRenders == 0, "Wide NowPlaying must NOT force stage lyrics open by default")
+        assertFalse(queueOpen, "Wide NowPlaying must NOT force queue open by default")
+
+        lyricsOpen = true
+        step()
+        assertTrue(stageLyricsRenders > 0, "Turning lyrics on must render stageLyrics")
+        closeStageLyrics?.invoke()
+        step()
+        assertFalse(lyricsOpen, "Closing stage lyrics must toggle lyricsOpen off")
+        assertFalse(queueOpen, "Closing stage lyrics must not open queue")
+
+        scene.close()
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun queueListSupportsClickToPlayAndImmediateClickAndDragReorder() {
+        val loader = DesktopArtworkLoader(OkHttpClient())
+        val queueTracks = listOf(
+            Track("q1", "Now", "Artist", durationSeconds = 120.0),
+            Track("q2", "Second", "Artist", durationSeconds = 120.0),
+            Track("q3", "Third", "Artist", durationSeconds = 120.0),
+            Track("q4", "Fourth", "Artist", durationSeconds = 120.0),
+        )
+        val played = mutableListOf<Int>()
+        val moved = mutableListOf<Pair<Int, Int>>()
+        val controls = object : PlayerControls {
+            override fun toggle() {}
+            override fun next() {}
+            override fun previous() {}
+            override fun seek(sec: Double) {}
+            override fun setVolume(v: Float) {}
+            override fun toggleShuffle() {}
+            override fun cycleRepeat() {}
+            override fun playIndex(i: Int) { played += i }
+            override fun remove(i: Int) {}
+            override fun move(from: Int, to: Int) { moved += from to to }
+        }
+        val state = PlayerState(queue = queueTracks, index = 0, isPlaying = true, durationSec = 120.0)
+        val scene = ImageComposeScene(380, 600, Density(1f)) {
+            KasaneTheme(ThemeMode.DARK, NightlyBlueSeed, loader, dynamicAccents = false, pureBlack = true) {
+                QueueList(state = state, controls = controls, actions = noopActions)
+            }
+        }
+        var t = 0L
+        fun step(frames: Int = 6, dt: Long = 16_000_000L) {
+            repeat(frames) { scene.render(t); t += dt }
+        }
+        step()
+        // Quick click on the first "Up next" row ("Second", index 1) should play without dragging.
+        val row1Y = 200f
+        val row2Y = 264f
+        scene.sendPointerEvent(PointerEventType.Press, position = Offset(120f, row1Y), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        step(1)
+        scene.sendPointerEvent(PointerEventType.Release, position = Offset(120f, row1Y), buttons = PointerButtons(), button = PointerButton.Primary)
+        step()
+        assertTrue(played.contains(1), "Quick click on Up next row must play index 1, played=$played")
+        assertTrue(moved.isEmpty(), "Quick click must not trigger reorder, moved=$moved")
+
+        // Immediate press + drag (no 500ms long-press wait!) from row 2 ("Third", index 2) up onto row 1 ("Second", index 1).
+        scene.sendPointerEvent(PointerEventType.Press, position = Offset(120f, row2Y), buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+        step(1)
+        val steps = 8
+        for (i in 1..steps) {
+            val y = row2Y + (row1Y - row2Y) * (i.toFloat() / steps)
+            scene.sendPointerEvent(PointerEventType.Move, position = Offset(120f, y), buttons = PointerButtons(isPrimaryPressed = true))
+            step(1)
+        }
+        scene.sendPointerEvent(PointerEventType.Release, position = Offset(120f, row1Y), buttons = PointerButtons(), button = PointerButton.Primary)
+        step(6)
+        assertTrue(moved.isNotEmpty(), "Immediate click-and-drag must reorder the queue without holding for long-press")
+        scene.close()
+    }
 }

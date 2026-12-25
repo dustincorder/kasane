@@ -52,8 +52,20 @@ val HomeSection.cardItems: List<CatalogItem>?
  * saved and local music. Local history and listening signals are not inputs.
  */
 object HomeComposer {
-    fun build(remote: List<CatalogShelf>, saved: List<Track> = emptyList(), offlineOnly: Boolean = false): List<HomeSection> =
-        if (offlineOnly) offline(saved) else remote.mapIndexedNotNull { index, shelf -> classify(index, shelf) }
+    fun build(
+        remote: List<CatalogShelf>,
+        saved: List<Track> = emptyList(),
+        offlineOnly: Boolean = false,
+        hideVideos: Boolean = false,
+        audioReplacements: Map<String, Track> = emptyMap(),
+    ): List<HomeSection> {
+        if (offlineOnly) return offline(saved)
+        val built = remote.mapIndexedNotNull { index, shelf -> classify(index, shelf, hideVideos, audioReplacements) }
+        // Never leave Home completely blank if every remote shelf happened to contain only videos.
+        return if (hideVideos && built.isEmpty() && remote.any { it.items.isNotEmpty() }) {
+            remote.mapIndexedNotNull { index, shelf -> classify(index, shelf, hideVideos = false, audioReplacements = emptyMap()) }
+        } else built
+    }
 
     private fun offline(saved: List<Track>): List<HomeSection> {
         val unique = saved.distinctBy { it.id }
@@ -61,8 +73,37 @@ object HomeComposer {
     }
 
     /** Presentation only. A shelf becomes rows only when every item is a playable track, so no item is ever dropped. */
-    private fun classify(index: Int, shelf: CatalogShelf): HomeSection? {
-        val items = shelf.items
+    private fun classify(
+        index: Int,
+        shelf: CatalogShelf,
+        hideVideos: Boolean,
+        audioReplacements: Map<String, Track>,
+    ): HomeSection? {
+        val items = if (hideVideos) {
+            if (!shelf.grid && shelf.items.isNotEmpty() &&
+                shelf.items.all(cord.kasane.music.provider.RadioAudioMatcher::isVideoItem)
+            ) {
+                return null
+            }
+            shelf.items.mapNotNull { item ->
+                if (!cord.kasane.music.provider.RadioAudioMatcher.isVideoItem(item)) {
+                    item
+                } else {
+                    audioReplacements[item.id]?.let { swapped ->
+                        CatalogItem(
+                            id = swapped.id,
+                            kind = CatalogKind.SONG,
+                            title = swapped.title,
+                            subtitle = swapped.artist,
+                            artwork = swapped.thumbnailUri ?: item.artwork,
+                            durationSeconds = swapped.durationSeconds,
+                            album = swapped.album,
+                            videoType = swapped.videoType,
+                        )
+                    }
+                }
+            }.distinctBy { it.id }
+        } else shelf.items
         if (items.isEmpty()) return null
         val key = "remote:$index"
         val more = shelf.moreBrowseId

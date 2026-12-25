@@ -6,6 +6,7 @@ import cord.kasane.studio.components.StudioDivider
 import cord.kasane.studio.components.StudioProgressBar
 import cord.kasane.studio.components.StudioButton
 import cord.kasane.studio.components.StudioButtonKind
+import cord.kasane.studio.components.StudioChip
 import cord.kasane.studio.components.StudioIconButton
 
 
@@ -43,6 +44,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.zIndex
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -67,6 +72,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,6 +105,7 @@ import kotlinx.coroutines.launch
 interface PlayerControls {
     fun toggle(); fun next(); fun previous(); fun seek(sec: Double); fun setVolume(v: Float)
     fun toggleShuffle(); fun cycleRepeat(); fun playIndex(i: Int); fun remove(i: Int); fun move(from: Int, to: Int)
+    fun selectRadioChip(chip: cord.kasane.music.provider.RadioChip) {}
 }
 
 @Composable
@@ -108,7 +115,7 @@ private fun SeekBar(
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var dragging by remember { mutableStateOf<Float?>(null) }
+    var dragging by remember(state.current?.id) { mutableStateOf<Float?>(null) }
     val duration = state.durationSec.coerceAtLeast(0.0)
     val textStyle = if (compact) Studio.type.tiny else Studio.type.label
     val timeWidth = if (compact) 40.dp else 44.dp
@@ -121,7 +128,7 @@ private fun SeekBar(
             formatTime(dragging?.toDouble() ?: state.positionSec),
             style = textStyle,
             color = Studio.colors.inkSecondary,
-            textAlign = TextAlign.End,
+            textAlign = if (compact) TextAlign.End else TextAlign.Start,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.width(timeWidth),
@@ -140,7 +147,7 @@ private fun SeekBar(
             formatTime(duration),
             style = textStyle,
             color = Studio.colors.inkSecondary,
-            textAlign = TextAlign.Start,
+            textAlign = if (compact) TextAlign.Start else TextAlign.End,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.width(timeWidth),
@@ -437,7 +444,7 @@ private fun LikeButton(track: Track, actions: Actions) {
     if (!actions.likesEnabled || track.isLocal || track.sourceProvider != "youtube") return
     val state = actions.likeState(track.id)
     val liked = state == CloudLikeState.LIKED
-    StudioIconButton(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) "Remove YouTube Music like" else "Like on YouTube Music", { actions.toggleLike(track) }, modifier = Modifier.size(36.dp), tint = if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary, enabled = !actions.isLikePending(track.id) && state != CloudLikeState.LOADING)
+    StudioIconButton(if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) "Remove YouTube Music like" else "Like on YouTube Music", { actions.toggleLike(track) }, modifier = Modifier.size(36.dp), tint = if (liked) Studio.colors.sung else Studio.colors.inkSecondary, enabled = !actions.isLikePending(track.id) && state != CloudLikeState.LOADING)
 }
 
 /**
@@ -460,10 +467,59 @@ fun QueueList(
         )
     }
     var showPlayed by remember { mutableStateOf(false) }
+    var upNext by remember(sections.upNext, state.queue.map { it.id }) { mutableStateOf(sections.upNext) }
+    var dragStartIndex by remember { mutableStateOf<Int?>(null) }
+    val listState = rememberLazyListState()
+    val playedItemCount = if (sections.played.isNotEmpty()) 1 + (if (showPlayed) sections.played.size else 0) else 0
+    val headerCount = playedItemCount + 3
+    val currentHeaderCount by rememberUpdatedState(headerCount)
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        val f = from.index - currentHeaderCount
+        val t = to.index - currentHeaderCount
+        if (f in upNext.indices && t in upNext.indices) {
+            upNext = upNext.toMutableList().apply { add(t, removeAt(f)) }
+        }
+    }
     Column(modifier.fillMaxWidth()) {
         cord.kasane.ui.screens.QueueHeading(state.queue.size, state.shuffle, headerTrailing)
+        if (state.radioChips.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                state.radioChips.forEach { chip ->
+                    StudioChip(
+                        text = chip.label,
+                        selected = chip.selected,
+                        onClick = { controls.selectRadioChip(chip) },
+                    )
+                }
+            }
+        }
         if (state.queue.isEmpty()) return@Column
-        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (sections.played.isNotEmpty()) {
+                item(key = "h-played") {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StudioText("Played · ${sections.played.size}", style = Studio.type.label, color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f))
+                        StudioIcon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, Studio.colors.inkSecondary, contentDescription = if (showPlayed) "Hide played" else "Show played")
+                    }
+                }
+                if (showPlayed) itemsIndexed(sections.played, key = { pos, qi -> "p:${state.queue[qi].id}#$pos" }) { _, queueIndex ->
+                    Box(Modifier.padding(horizontal = 6.dp)) {
+                        TrackRow(
+                            state.queue[queueIndex],
+                            actions,
+                            menuExtras = listOf(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle, group = 0) { controls.remove(queueIndex) }),
+                            onPlay = { controls.playIndex(queueIndex) },
+                        )
+                    }
+                }
+            }
             item(key = "h-now") {
                 StudioText(
                     "Now playing",
@@ -489,46 +545,67 @@ fun QueueList(
                 }
             }
             item(key = "h-up") {
-                cord.kasane.ui.screens.UpNextHeading(sections.upNext.size)
+                cord.kasane.ui.screens.UpNextHeading(upNext.size)
             }
-            itemsIndexed(sections.upNext, key = { pos, qi -> "q:${state.queue[qi].id}#$pos" }) { position, queueIndex ->
+            itemsIndexed(upNext, key = { _, qi -> "q:${state.queue[qi].id}#$qi" }) { position, queueIndex ->
                 val track = state.queue[queueIndex]
-                val queueOps = buildList {
-                    if (!state.shuffle) {
+                val itemKey = "q:${track.id}#$queueIndex"
+                val canDrag = upNext.size > 1
+                ReorderableItem(reorderState, key = itemKey) { dragging ->
+                    val onStartDrag: () -> Unit = { dragStartIndex = queueIndex }
+                    val onStopDrag: () -> Unit = {
+                        val start = dragStartIndex
+                        dragStartIndex = null
+                        val nowPos = upNext.indexOf(queueIndex)
+                        if (start != null && nowPos >= 0) {
+                            val target = sections.currentIndex + 1 + nowPos
+                            if (target != start) controls.move(start, target)
+                        }
+                    }
+                    val queueOps = buildList {
                         if (position > 0) add(MenuEntry("Move up", icon = KasaneIcons.ArrowUp, group = 0) { controls.move(queueIndex, queueIndex - 1) })
-                        if (position < sections.upNext.lastIndex) add(MenuEntry("Move down", icon = KasaneIcons.ArrowDown, group = 0) { controls.move(queueIndex, queueIndex + 1) })
+                        if (position < upNext.lastIndex) add(MenuEntry("Move down", icon = KasaneIcons.ArrowDown, group = 0) { controls.move(queueIndex, queueIndex + 1) })
+                        add(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle, group = 0) { controls.remove(queueIndex) })
                     }
-                    add(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle, group = 0) { controls.remove(queueIndex) })
-                }
-                Box(Modifier.padding(horizontal = 6.dp)) {
-                    TrackRow(
-                        track,
-                        actions,
-                        menuExtras = queueOps,
-                        showMoodTag = true,
-                        autoAdded = track.id in state.autoAddedIds,
-                        transitionInfo = state.queueTransitionInfo[track.id],
-                        onPlay = { controls.playIndex(queueIndex) },
-                    )
-                }
-            }
-            if (sections.played.isNotEmpty()) {
-                item(key = "h-played") {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StudioText("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
-                        StudioIcon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, Studio.colors.inkSecondary, contentDescription = if (showPlayed) "Hide played" else "Show played")
-                    }
-                }
-                if (showPlayed) itemsIndexed(sections.played, key = { pos, qi -> "p:${state.queue[qi].id}#$pos" }) { _, queueIndex ->
+                    val dragRowModifier = if (canDrag) {
+                        Modifier
+                            .zIndex(if (dragging) 1f else 0f)
+                            .then(
+                                if (dragging) Modifier
+                                    .background(Studio.colors.track, StudioShapes.round8)
+                                    .border(1.dp, Studio.colors.line, StudioShapes.round8)
+                                else Modifier
+                            )
+                            .draggableHandle(
+                                onDragStarted = { onStartDrag() },
+                                onDragStopped = { onStopDrag() },
+                            )
+                    } else Modifier
                     Box(Modifier.padding(horizontal = 6.dp)) {
                         TrackRow(
-                            state.queue[queueIndex],
+                            track,
                             actions,
-                            menuExtras = listOf(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle, group = 0) { controls.remove(queueIndex) }),
+                            menuExtras = queueOps,
+                            showMoodTag = true,
+                            autoAdded = track.id in state.autoAddedIds,
+                            transitionInfo = state.queueTransitionInfo[track.id],
                             onPlay = { controls.playIndex(queueIndex) },
+                            rowModifier = dragRowModifier,
+                            dragHandle = if (canDrag) ({
+                                StudioIcon(
+                                    KasaneIcons.DragHandle,
+                                    Studio.colors.inkSecondary,
+                                    contentDescription = "Reorder ${track.title}",
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .padding(4.dp)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .draggableHandle(
+                                            onDragStarted = { onStartDrag() },
+                                            onDragStopped = { onStopDrag() },
+                                        ),
+                                )
+                            }) else null,
                         )
                     }
                 }
@@ -587,14 +664,6 @@ fun NowPlaying(
     }
 
     var detailsOpen by remember { mutableStateOf(false) }
-    val activePane: Int? = when {
-        detailsOpen && detailsContent != null -> 2
-        lyricsOpen && lyricsContent != null -> 1
-        queueOpen -> 0
-        else -> null
-    }
-    var lastPane by remember { mutableStateOf(0) }
-    if (activePane != null) lastPane = activePane
 
     // Vertical drag-to-dismiss scoped to the top bar and hero stage (never the scrollable Queue/Lyrics side pane
     // and orthogonal to horizontal Seek/Volume sliders) so dragging down smoothly collapses NowPlaying.
@@ -624,15 +693,34 @@ fun NowPlaying(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val npWidth = maxWidth
             val wide = npWidth >= 1180.dp && maxHeight >= 640.dp && stageLyrics != null
-            var hideLyrics by remember { mutableStateOf(false) }
-            var hideQueue by remember { mutableStateOf(false) }
-            val centerLyrics = wide && !hideLyrics && activePane != 1
-            val defaultQueue = wide && !hideQueue && activePane == null
-            val showQueue = defaultQueue || activePane == 0
+            val centerLyrics = wide && lyricsOpen
+            val activePane: Int? = when {
+                detailsOpen && detailsContent != null -> 2
+                !wide && lyricsOpen && lyricsContent != null -> 1
+                queueOpen -> 0
+                else -> null
+            }
+            var lastPane by remember { mutableStateOf(0) }
+            if (activePane != null) lastPane = activePane
+            val showLyrics = centerLyrics || activePane == 1
+            val showQueue = activePane == 0
             val toggleQueue = {
-                if (wide) hideQueue = showQueue
-                detailsOpen = false
-                if (!defaultQueue && (!queueOpen || activePane != 2)) onToggleQueue()
+                if (detailsOpen) {
+                    detailsOpen = false
+                    if (!queueOpen) onToggleQueue()
+                } else {
+                    onToggleQueue()
+                }
+            }
+            val toggleLyrics = {
+                if (wide) {
+                    onToggleLyrics()
+                } else if (detailsOpen) {
+                    detailsOpen = false
+                    if (!lyricsOpen) onToggleLyrics()
+                } else {
+                    onToggleLyrics()
+                }
             }
             val compactTopBar = npWidth < 860.dp
             val overlayPane = npWidth < 840.dp
@@ -702,18 +790,11 @@ fun NowPlaying(
                             }
                             if (lyricsContent != null) {
                                 NowPlayingPaneToggle(
-                                    active = centerLyrics || activePane == 1,
+                                    active = showLyrics,
                                     icon = KasaneIcons.Lyrics,
                                     label = if (compactTopBar) null else "Lyrics",
-                                    contentDescription = if (centerLyrics || activePane == 1) "Hide lyrics" else "Show lyrics",
-                                    onClick = {
-                                        if (wide && !lyricsOpen) hideLyrics = !hideLyrics
-                                        else {
-                                            if (wide) hideLyrics = true
-                                            detailsOpen = false
-                                            if (!lyricsOpen || activePane != 2) onToggleLyrics()
-                                        }
-                                    },
+                                    contentDescription = if (showLyrics) "Hide lyrics" else "Show lyrics",
+                                    onClick = toggleLyrics,
                                 )
                             }
                             NowPlayingPaneToggle(
@@ -741,7 +822,7 @@ fun NowPlaying(
 
                 val paneContent: @Composable () -> Unit = {
                     AnimatedContent(
-                        targetState = if (defaultQueue) 0 else lastPane,
+                        targetState = lastPane,
                         transitionSpec = {
                             fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()) togetherWith fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault())
                         },
@@ -813,7 +894,7 @@ fun NowPlaying(
                                     (stageH - if (compactVert) 260.dp else 340.dp).coerceAtLeast(80.dp),
                                     (stageW - 24.dp).coerceAtLeast(80.dp),
                                 ).coerceAtMost(if (centerLyrics) 440.dp else 300.dp)
-                                val deckWidth = (stageW - 8.dp).coerceAtLeast(140.dp).coerceAtMost(440.dp)
+                                val deckWidth = if (showArt && artSize >= 260.dp) artSize else (stageW - 8.dp).coerceAtLeast(140.dp).coerceAtMost(440.dp)
 
                                 Column(
                                     modifier = Modifier
@@ -845,12 +926,12 @@ fun NowPlaying(
 
                         if (centerLyrics && stageLyrics != null) {
                             Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp)) {
-                                stageLyrics { hideLyrics = true }
+                                stageLyrics { onToggleLyrics() }
                             }
                         }
                         // Inline side-by-side Queue/Lyrics ONLY on ≥840 dp windows
                         AnimatedVisibility(
-                            visible = (activePane != null || defaultQueue) && !overlayPane,
+                            visible = activePane != null && !overlayPane,
                             enter = expandHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), expandFrom = Alignment.Start) + fadeIn(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                             exit = shrinkHorizontally(cord.kasane.ui.theme.KasaneMotion.spatialDefault(), shrinkTowards = Alignment.Start) + fadeOut(cord.kasane.ui.theme.KasaneMotion.effectsDefault()),
                         ) {

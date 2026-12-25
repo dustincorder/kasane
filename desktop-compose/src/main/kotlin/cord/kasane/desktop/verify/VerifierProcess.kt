@@ -48,7 +48,7 @@ class VerifierProcess(private val scope: CoroutineScope, private val idleMs: Lon
 
     private fun command(): List<String> {
         val javaBin = File(System.getProperty("java.home"), "bin/java")
-        return if (javaBin.canExecute()) listOf(javaBin.path, "-cp", System.getProperty("java.class.path"), "cord.kasane.desktop.MainKt", "--verifier")
+        return if (javaBin.canExecute()) listOf(javaBin.path, "-cp", resolveHelperClasspath(System.getProperty("java.class.path")), "cord.kasane.desktop.MainKt", "--verifier")
         // Packaged app: the runtime has no java launcher, the app launcher itself takes the flag.
         else listOf(ProcessHandle.current().info().command().orElseThrow { VerificationException("cannot locate the app launcher") }, "--verifier")
     }
@@ -57,18 +57,41 @@ class VerifierProcess(private val scope: CoroutineScope, private val idleMs: Lon
         helper?.takeIf { it.process.isAlive } ?: withContext(Dispatchers.IO) {
             readiness.value = cord.kasane.music.provider.verification.VerificationReadiness.STARTING
             val cmd = command()
+            val logPath = System.getenv("KASANE_VERIFIER_LOG")
             val process = ProcessBuilder(cmd).apply {
                 // The packaged launcher acts as a plain `java` launcher when it sees its own marker variables
                 // (inherited from this app), and would reject --verifier.
                 environment().keys.removeIf { it.contains("JPACKAGE", ignoreCase = true) }
-            }.redirectError(System.getenv("KASANE_VERIFIER_LOG")?.let { ProcessBuilder.Redirect.appendTo(File(it)) } ?: ProcessBuilder.Redirect.DISCARD).start()
+            }.redirectError(logPath?.let { ProcessBuilder.Redirect.appendTo(File(it)) } ?: ProcessBuilder.Redirect.PIPE).start()
+            val stderrBuf = StringBuilder()
+            if (logPath == null) {
+                thread(name = "verifier-stderr", isDaemon = true) {
+                    runCatching {
+                        process.errorStream.bufferedReader().useLines { lines ->
+                            for (errLine in lines) {
+                                synchronized(stderrBuf) {
+                                    if (stderrBuf.length < 512) {
+                                        if (stderrBuf.isNotEmpty()) stderrBuf.append(" | ")
+                                        val remaining = 512 - stderrBuf.length
+                                        stderrBuf.append(errLine.take(remaining))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             val reader = process.inputStream.bufferedReader()
             val line = runCatching { withTimeout(30_000) { reader.readLine() } }.getOrNull()
             val first = runCatching { JSONObject(line ?: "{}") }.getOrDefault(JSONObject())
             if (!first.optBoolean("ready")) {
                 process.stopTree()
                 readiness.value = cord.kasane.music.provider.verification.VerificationReadiness.UNAVAILABLE
-                throw VerificationException("system WebKitGTK unavailable: ${first.optString("error", "helper did not start (${cmd.first().substringAfterLast('/')}: ${line?.take(80) ?: "no output"})")}")
+                val detail = when {
+                    !line.isNullOrBlank() -> line.take(80)
+                    else -> synchronized(stderrBuf) { stderrBuf.toString().trim().take(120) }.ifBlank { "no output" }
+                }
+                throw VerificationException("system WebKitGTK unavailable: ${first.optString("error", "helper did not start (${cmd.first().substringAfterLast('/')}: $detail)")}")
             }
             // Replay the saved runtime state before the reader thread takes over the stream.
             val replay = synchronized(priming) { LinkedHashMap(priming) }
@@ -135,4 +158,19 @@ class VerifierProcess(private val scope: CoroutineScope, private val idleMs: Lon
         /** Calls whose result is runtime state the helper must keep, replayed after a restart. */
         val PRIMING_METHODS = setOf("attest", "integrity", "loadPlayer")
     }
+}
+
+/**
+ * When launched via a wildcard classpath entry for `lib/app`, the JVM expands it into exact hashed
+ * JAR paths. If an in-place redeploy replaces those JARs before the idle helper respawns, the old
+ * paths vanish and `--verifier` fails with ClassNotFoundException. Collapse back to the app wildcard.
+ */
+internal fun resolveHelperClasspath(rawClasspath: String): String {
+    val entries = rawClasspath.split(File.pathSeparator).filter { it.isNotBlank() }
+    if (entries.size < 2) return rawClasspath
+    if (entries.any { !it.endsWith(".jar", ignoreCase = true) }) return rawClasspath
+    val parents = entries.map { File(it).parentFile }.distinct()
+    val appDir = parents.singleOrNull() ?: return rawClasspath
+    if (appDir.name != "app" || !appDir.isDirectory) return rawClasspath
+    return "${appDir.path}${File.separator}*"
 }

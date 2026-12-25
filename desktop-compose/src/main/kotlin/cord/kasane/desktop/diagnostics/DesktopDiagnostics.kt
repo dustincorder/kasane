@@ -229,8 +229,8 @@ class DesktopDiagnostics(
          * crash during Compose application init lands a crash file. Reads `settings.json`
          * directly; `DesktopDiagnostics` keeps the gate in sync with the flow afterwards.
          */
-        fun installEarly(root: File) {
-            val prefs = runCatching { DesktopSettings(File(root, "settings.json")).prefs.value }.getOrNull()
+        fun installEarly(root: File, preloadedSettings: DesktopSettings? = null) {
+            val prefs = runCatching { (preloadedSettings ?: DesktopSettings(File(root, "settings.json"))).prefs.value }.getOrNull()
             enabled.set(prefs?.diagnosticsEnabled == true)
             val info = DiagnosticsInfo(
                 appName = BuildInfo.appName, version = BuildInfo.version, channel = BuildInfo.channel,

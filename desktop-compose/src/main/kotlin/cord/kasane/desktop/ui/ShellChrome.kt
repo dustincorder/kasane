@@ -43,7 +43,7 @@ import cord.kasane.studio.layout.SidebarMode
 import cord.kasane.studio.layout.SidebarPref
 import cord.kasane.studio.theme.Studio
 
-internal val ShellTopBarHeight = 40.dp
+internal val ShellTopBarHeight = 48.dp
 
 /**
  * The window toolbar: the sidebar toggle at the left, the Now Playing toggle at the right. Both are real buttons with labels,
@@ -93,7 +93,7 @@ internal fun ShellTopBar(
                     )
                 }
             }
-            Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 search?.invoke()
             }
             if (canTogglePanel) {
@@ -137,6 +137,7 @@ internal fun ShellSidebar(
                 destinations.forEach { d -> StudioSidebarItem(d, selected == d.key, compact, { onSelect(d.key) }) }
                 if (!compact) playlists()
             }
+            StudioDivider(Modifier.padding(vertical = 6.dp))
             StudioSidebarItem(footer, footerSelected, compact, onFooter)
         }
     }

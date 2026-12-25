@@ -175,6 +175,7 @@ object AutomixTools {
         val handoffFraction: Float = 0.5f,
         val effectiveFadeSec: Double = 0.0,
         val outgoingSpeed: Float = 1.0f,
+        val energyLift: Boolean = false,
     )
 
     /** Octave-folded relative tempo gap: |a−b| minimized over b, 2b, b/2. */
@@ -196,6 +197,23 @@ object AutomixTools {
         val needed = (bpmA / folded).coerceIn(0.94, 1.06)
         val residual = abs(folded * needed - bpmA) / bpmA
         return if (residual <= 0.01) needed.toFloat() to true else 1.0f to false
+    }
+
+    /**
+     * Bidirectional tempo sync (Sona `computeTempoSyncRatios`): splits the gap geometrically
+     * across both decks (`target = sqrt(bpmA * foldedB)`), each clamped to ±[maxShift],
+     * doubling the lockable range to ~±12% with half the stretch artifact.
+     */
+    fun tempoSyncPair(bpmA: Double, bpmB: Double, maxShift: Double = 0.06): Triple<Float, Float, Boolean> {
+        if (bpmA <= 0 || bpmB <= 0 || maxShift <= 0.0) return Triple(1.0f, 1.0f, false)
+        val folded = listOf(bpmB, bpmB * 2, bpmB / 2).minBy { abs(it - bpmA) }
+        val target = kotlin.math.sqrt(bpmA * folded)
+        val minR = 1.0 - maxShift
+        val maxR = 1.0 + maxShift
+        val outR = (target / bpmA).coerceIn(minR, maxR)
+        val inR = (target / folded).coerceIn(minR, maxR)
+        val residual = abs(bpmA * outR - folded * inR) / (bpmA * outR)
+        return if (residual <= 0.01) Triple(outR.toFloat(), inR.toFloat(), true) else Triple(1.0f, 1.0f, false)
     }
 
     /** Loudness normalization per transition toward outgoing track's integrated loudness, clamped ±6 dB. */
@@ -235,8 +253,8 @@ object AutomixTools {
         val gridConf = from?.beatSectionAt(points.outroStartSec.toFloat())?.confidence ?: 0f
         val incomingGridConf = to?.beatSectionAt(points.introStartSec.toFloat())?.confidence ?: 0f
 
-        val (speed, synced) = if (bpmA != null && bpmB != null && gridConf >= 0.65f && incomingGridConf >= 0.65f)
-            tempoSyncRatio(bpmA.toDouble(), bpmB.toDouble()) else 1.0f to false
+        val (outSpeed, inSpeed, synced) = if (bpmA != null && bpmB != null && gridConf >= 0.65f && incomingGridConf >= 0.65f)
+            tempoSyncPair(bpmA.toDouble(), bpmB.toDouble()) else Triple(1.0f, 1.0f, false)
         val inGain = if (from != null && to != null)
             loudnessIncomingGain(from.lufsI, to.lufsI) else 1.0f
 
@@ -247,6 +265,12 @@ object AutomixTools {
             from.keyTonic >= 0 && to.keyTonic >= 0 &&
             minOf(from.keyConfidence, to.keyConfidence) >= 0.55f &&
             AutomixEngine.keyCompatibility(from.keyTonic, from.keyMinor, to.keyTonic, to.keyMinor) <= 0.35
+
+        val beatCutEligible = points.structureBased &&
+            bpmA != null && bpmB != null && bpmA >= 115f && bpmB >= 115f &&
+            outEnergy >= 0.70 && inEnergy >= 0.70 &&
+            minOf(gridConf, incomingGridConf) >= 0.75f &&
+            (outVoice ?: 0f) < 0.35f && (inVoice ?: 0f) < 0.35f
 
         var tool: TransitionTool
         var why: String
@@ -285,11 +309,16 @@ object AutomixTools {
                 tool = TransitionTool.ECHO_OUT
                 why = "vocal conflict ${fmt2(conflict.toDouble())} — voice clears early"
             }
-            gap > 0.08 && (outVoice ?: 0f) < 0.35f && (inVoice ?: 0f) < 0.35f -> {
+            gap > (if (synced) 0.11 else 0.08) && beatCutEligible -> {
                 tool = TransitionTool.BEAT_CUT
                 why = "tempo gap ${fmt1(gap * 100)}% beyond sync range"
             }
-            gap > 0.08 || harshKeyClash -> {
+            gap > (if (synced) 0.11 else 0.08) && outEnergy < 0.56 && inEnergy < 0.56 &&
+                (outVoice ?: 0f) < 0.35f && (inVoice ?: 0f) < 0.35f -> {
+                tool = TransitionTool.CROSSFADE
+                why = "calm tempo shift (${fmt1(gap * 100)}%) — silky blend"
+            }
+            gap > (if (synced) 0.11 else 0.08) || harshKeyClash -> {
                 tool = TransitionTool.ECHO_OUT
                 why = if (harshKeyClash) "contrasting keys — echo bridge"
                 else "tempo gap ${fmt1(gap * 100)}% — echo out"
@@ -316,7 +345,7 @@ object AutomixTools {
                     tool = TransitionTool.FILTER_SWEEP
                     why = "varied matched blend — filter sweep"
                 }
-                TransitionTool.ECHO_OUT -> if (minOf(gridConf, incomingGridConf) >= 0.55f && (outVoice ?: 0f) < 0.35f && (inVoice ?: 0f) < 0.35f) {
+                TransitionTool.ECHO_OUT -> if (beatCutEligible) {
                     tool = TransitionTool.BEAT_CUT
                     why = "varied tempo bridge — beat cut"
                 }
@@ -324,19 +353,30 @@ object AutomixTools {
             }
         }
 
+        // Sona choosePlan quality guard: when a long blend scores poorly due to vocal overlap,
+        // swap cleanly to ECHO_OUT instead of muddying two active lead vocals.
+        if (from != null && to != null && tool in setOf(TransitionTool.BASS_SWAP, TransitionTool.FILTER_SWEEP) &&
+            (outVoice ?: 0f) >= 0.28f && (inVoice ?: 0f) >= 0.28f &&
+            AutomixEngine.transitionQuality(from, to, points).score < 0.42
+        ) {
+            tool = TransitionTool.ECHO_OUT
+            why = "vocal overlap — echo out for clarity"
+        }
+
         val beatSec = if (bpmA != null && bpmA > 0) 60.0 / bpmA else 0.5
         val baseFade = points.fadeSec.coerceIn(1.0, 12.0)
         val effFade = when (tool) {
             TransitionTool.BEAT_CUT -> (beatSec * 2.0).coerceIn(1.0, 2.0)
-            TransitionTool.ECHO_OUT -> (beatSec * 6.0).coerceIn(2.5, 4.5)
+            TransitionTool.ECHO_OUT -> (beatSec * 8.0).coerceIn(3.5, 5.5)
             TransitionTool.VINYL_BRAKE -> (beatSec * 6.0).coerceIn(3.5, 4.5)
             else -> if (bpmA != null && minOf(gridConf, incomingGridConf) >= 0.55f)
-                quantizeToEvenBars(baseFade, bpmA.toDouble() * 1.0, 4.0, 12.0) else baseFade
+                quantizeToEvenBars(baseFade, bpmA.toDouble() * 1.0, 2.5, 12.0) else baseFade
         }
 
-        val finalSpeed = if (tool in setOf(TransitionTool.ECHO_OUT, TransitionTool.BEAT_CUT, TransitionTool.VINYL_BRAKE))
-            1.0f else speed
-        val finalSynced = finalSpeed != 1.0f && synced
+        val noStretch = tool in setOf(TransitionTool.ECHO_OUT, TransitionTool.BEAT_CUT, TransitionTool.VINYL_BRAKE)
+        val finalOutSpeed = if (noStretch) 1.0f else outSpeed
+        val finalInSpeed = if (noStretch) 1.0f else inSpeed
+        val finalSynced = !noStretch && synced
 
         val overlapOutVoice = from?.vocalRisk(points.outroStartSec.toFloat(), (points.outroStartSec + effFade).toFloat())
         val overlapInVoice = to?.vocalRisk(points.introStartSec.toFloat(), (points.introStartSec + effFade).toFloat())
@@ -356,7 +396,7 @@ object AutomixTools {
         return ExecutionPlan(
             tool = tool,
             reason = why,
-            incomingSpeed = finalSpeed,
+            incomingSpeed = finalInSpeed,
             tempoSynced = finalSynced,
             incomingGain = inGain,
             tempoGapRel = gap,
@@ -365,6 +405,8 @@ object AutomixTools {
             vocalDucking = vocalDucking,
             handoffFraction = handoff,
             effectiveFadeSec = effFade,
+            outgoingSpeed = finalOutSpeed,
+            energyLift = energyDeltaDb >= 0f,
         )
     }
 
@@ -395,8 +437,9 @@ object AutomixTools {
                 else -> 1.0 - (elapsedSec - 0.03) / 0.22
             }
             TransitionTool.ECHO_OUT -> {
-                val duck = if (elapsedSec >= 1.2) 0.25
-                    else 1.0 - 0.75 * (1.0 - cos(elapsedSec / 1.2 * PI)) / 2.0
+                val duckDur = (safeFade * 0.30).coerceIn(1.5, 2.4)
+                val duck = if (elapsedSec >= duckDur) 0.35
+                    else 1.0 - 0.65 * (1.0 - cos(elapsedSec / duckDur * PI)) / 2.0
                 duck * cos(t * PI / 2.0)
             }
         }

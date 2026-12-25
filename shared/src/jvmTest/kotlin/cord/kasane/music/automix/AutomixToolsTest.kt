@@ -76,6 +76,19 @@ class AutomixToolsTest {
         assertTrue(p.reason.contains("tempo gap"))
     }
 
+    @Test fun `ost or moderate tempo instrumental gap uses smooth transition instead of beat cut`() {
+        val moderatePts = points().copy(structureBased = false)
+        val moderate = AutomixTools.planExecution(analysis(101f), analysis(119f), moderatePts)
+        assertEquals(AutomixTools.TransitionTool.ECHO_OUT, moderate.tool)
+        assertTrue("fade should stay smooth: ${moderate.effectiveFadeSec}", moderate.effectiveFadeSec >= 2.5)
+
+        val calmOut = analysis(101f).copy(energyDb = -22f)
+        val calmIn = analysis(119f).copy(energyDb = -22f)
+        val calm = AutomixTools.planExecution(calmOut, calmIn, points().copy(structureBased = true))
+        assertEquals(AutomixTools.TransitionTool.CROSSFADE, calm.tool)
+        assertTrue("fade should stay smooth: ${calm.effectiveFadeSec}", calm.effectiveFadeSec >= 2.5)
+    }
+
     @Test fun `octave-equivalent tempo gap does NOT trigger beat cut`() {
         // 120 vs 240 — grooves lock 1:2 without stretch; folded gap ≈ 0
         val p = AutomixTools.planExecution(analysis(120f), analysis(240f), points())
@@ -251,5 +264,31 @@ class AutomixToolsTest {
             previousTool = AutomixTools.TransitionTool.BASS_SWAP,
         )
         assertEquals(AutomixTools.TransitionTool.FILTER_SWEEP, varied.tool)
+    }
+
+    @Test fun `bidirectional tempoSyncPair splits stretch across both decks up to 12 percent gap`() {
+        val (outSpeed, inSpeed, synced) = AutomixTools.tempoSyncPair(120.0, 131.0)
+        assertTrue(synced)
+        assertTrue("outgoing speeds up: $outSpeed", outSpeed > 1.0f)
+        assertTrue("incoming slows down: $inSpeed", inSpeed < 1.0f)
+        assertEquals(120.0 * outSpeed, 131.0 * inSpeed, 0.5)
+    }
+
+    @Test fun `filter sweep sets energyLift true on rise and false on cool`() {
+        val lift = AutomixTools.planExecution(
+            analysis(124f).copy(energyDb = -18f),
+            analysis(124f).copy(energyDb = -12f),
+            points(),
+        )
+        assertEquals(AutomixTools.TransitionTool.FILTER_SWEEP, lift.tool)
+        assertTrue(lift.energyLift)
+
+        val cool = AutomixTools.planExecution(
+            analysis(124f).copy(energyDb = -10f),
+            analysis(124f).copy(energyDb = -16f),
+            points(),
+        )
+        assertEquals(AutomixTools.TransitionTool.FILTER_SWEEP, cool.tool)
+        assertFalse(cool.energyLift)
     }
 }

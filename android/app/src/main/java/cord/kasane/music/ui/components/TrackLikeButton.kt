@@ -58,7 +58,7 @@ fun TrackLikeButton(track: Track, localFavorite: Boolean, onLocalToggle: () -> U
     ) {
         if (cloud != null && state == CloudLikeState.LOADING) StudioSpinner(Studio.colors.sung, Modifier.size(20.dp))
         else StudioIcon(if (unknown) KasaneIcons.QuestionMark else if (cloud != null && state == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled
-            else if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) Studio.colors.inkPrimary else Studio.colors.inkSecondary)
+            else if (liked) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, if (liked) Studio.colors.sung else Studio.colors.inkSecondary)
     }
 }
 

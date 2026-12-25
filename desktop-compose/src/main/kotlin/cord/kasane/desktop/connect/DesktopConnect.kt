@@ -87,6 +87,7 @@ class DesktopConnect(player: DesktopPlayer, private val scope: CoroutineScope, d
     @Volatile var running = false
         private set
 
+    @Synchronized
     fun start() {
         if (running) return
         manager.start()
@@ -143,6 +144,7 @@ class DesktopConnect(player: DesktopPlayer, private val scope: CoroutineScope, d
         manager.onServiceDiscovered(id, name, info.getPropertyString("platform"), host, info.port)
     }
 
+    @Synchronized
     fun stop() {
         if (!running) return
         running = false

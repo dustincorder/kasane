@@ -1,7 +1,16 @@
 package cord.kasane.studio
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.test.click
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -12,6 +21,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -34,6 +44,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import cord.kasane.studio.brand.StudioArt
 import cord.kasane.studio.brand.StudioState
@@ -51,13 +62,17 @@ import cord.kasane.studio.components.StudioSegmented
 import cord.kasane.studio.components.StudioSlider
 import cord.kasane.studio.components.StudioSwitch
 import cord.kasane.studio.components.StudioTooltipBox
+import cord.kasane.studio.components.carouselScroll
+import cord.kasane.studio.components.studioSurface
 import cord.kasane.studio.icons.KasaneIcons
+import cord.kasane.studio.theme.Studio
 import cord.kasane.studio.theme.StudioInput
 import cord.kasane.studio.theme.StudioTheme
 import cord.kasane.studio.theme.StudioThemeMode
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class StudioComponentsTest {
     @get:Rule val rule = createComposeRule()
@@ -204,6 +219,100 @@ class StudioComponentsTest {
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("anchor").performMouseInput { moveTo(center) }
         rule.mainClock.advanceTimeBy(2000)
+        rule.onNodeWithText("Library").assertDoesNotExist()
+    }
+
+    @Test fun studioSurfaceBlocksClicksToSiblingsBehindIt() {
+        var behindClicks = 0
+        var sameNodeClicks = 0
+        themed {
+            Column {
+                Box(Modifier.size(200.dp)) {
+                    Box(Modifier.fillMaxSize().clickable { behindClicks++ })
+                    Box(Modifier.fillMaxSize().studioSurface(Studio.colors.ground).semantics { contentDescription = "Overlay" })
+                }
+                Box(
+                    Modifier.size(80.dp)
+                        .clickable { sameNodeClicks++ }
+                        .studioSurface(Studio.colors.raised)
+                        .semantics { contentDescription = "ClickableSurface" },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Overlay").performClick()
+        assertEquals(0, behindClicks)
+        rule.onNodeWithContentDescription("ClickableSurface").performClick()
+        assertEquals(1, sameNodeClicks)
+    }
+
+    @Test fun sliderDragFinishesWhenTrackHeightChangesMidDrag() {
+        var fraction by mutableFloatStateOf(0.5f)
+        var trackH by mutableStateOf(4.5.dp)
+        var finished = 0
+        themed {
+            StudioSlider(
+                fraction = fraction,
+                onChange = { fraction = it; trackH = 6.dp },
+                onChangeFinished = { finished++ },
+                trackHeight = trackH,
+                label = "Seek",
+                modifier = Modifier.width(200.dp),
+            )
+        }
+        rule.onNodeWithContentDescription("Seek").performTouchInput {
+            down(center)
+            moveBy(Offset(-60f, 0f))
+            up()
+        }
+        assertEquals(1, finished)
+        assertTrue(fraction < 0.4f, "expected dragged fraction < 0.4, got $fraction")
+    }
+
+    @Test fun carouselScrollDragsWithMouseWithoutClickingChild() {
+        var clicks = 0
+        lateinit var state: androidx.compose.foundation.lazy.LazyListState
+        themed(input = StudioInput.Pointer) {
+            state = rememberLazyListState()
+            LazyRow(
+                Modifier.width(200.dp).carouselScroll(state).semantics { contentDescription = "Shelf" },
+                state = state,
+            ) {
+                items(10) {
+                    Box(Modifier.size(80.dp).clickable { clicks++ })
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("Shelf").performMouseInput {
+            moveTo(Offset(160f, 40f))
+            press()
+            moveTo(Offset(140f, 40f))
+            moveTo(Offset(80f, 40f))
+            moveTo(Offset(20f, 40f))
+            release()
+        }
+        assertTrue(
+            state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0,
+            "expected carousel to scroll horizontally, index=${state.firstVisibleItemIndex} offset=${state.firstVisibleItemScrollOffset}",
+        )
+        assertEquals(0, clicks)
+        rule.onNodeWithContentDescription("Shelf").performMouseInput {
+            moveTo(Offset(40f, 40f))
+            click()
+        }
+        assertEquals(1, clicks)
+    }
+
+    @Test fun tooltipDoesNotStickAfterMouseClick() {
+        themed(input = StudioInput.Pointer) { StudioTooltipBox("Library") { StudioButton("Lib", {}) } }
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Lib").performMouseInput { moveTo(center) }
+        rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithText("Library").assertExists()
+        rule.onNodeWithText("Lib").performMouseInput { press(); release() }
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithText("Library").assertDoesNotExist()
+        rule.onNodeWithText("Lib").performMouseInput { exit() }
+        rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithText("Library").assertDoesNotExist()
     }
 }

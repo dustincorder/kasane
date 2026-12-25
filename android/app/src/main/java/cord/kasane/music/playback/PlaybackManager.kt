@@ -29,6 +29,8 @@ data class PlaybackUiState(
     val autoAddedIndices: Set<Int> = emptySet(),
     /** Per-queue-index transition explainability (BPM, % Match, TransitionTool, autoAdded). */
     val transitionInfo: Map<Int, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo> = emptyMap(),
+    /** Radio tuner filter chips (`All`, `Familiar`, `Discover`, ...) for the active radio queue. */
+    val radioChips: List<cord.kasane.music.provider.RadioChip> = emptyList(),
 )
 
 internal fun shouldPauseOnToggle(playWhenReady: Boolean, state: Int, hasError: Boolean): Boolean =
@@ -41,6 +43,7 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
     private val canRecordHistory: () -> Boolean = { true },
     private val historyOwner: () -> String = { "account" },
     private val artwork: () -> Map<String, String> = { emptyMap() }) : cord.kasane.music.connect.LocalPlayback {
+    private val appRef = context.applicationContext as? cord.kasane.music.KasaneApplication
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mutableState = MutableStateFlow(PlaybackUiState())
     override val uiState = mutableState.asStateFlow()
@@ -69,6 +72,17 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
         scope.launch {
             while (isActive) { controller?.let { publish(it, refreshStructure = false) }; delay(400) }
         }
+        appRef?.let { app ->
+            scope.launch {
+                app.radioChips.collect { chips ->
+                    mutableState.value = mutableState.value.copy(radioChips = chips)
+                }
+            }
+        }
+    }
+
+    fun selectRadioChip(chip: cord.kasane.music.provider.RadioChip) {
+        appRef?.radioChipRequests?.tryEmit(chip)
     }
     private var cachedQueue: List<Track> = emptyList()
     private var appliedArtwork: Map<String, String>? = null
@@ -147,7 +161,8 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
                     }
                 }
             },
-            canSkipNext = player.hasNextMediaItem(), canSkipPrevious = player.hasPreviousMediaItem() || player.currentPosition > 3000)
+            canSkipNext = player.hasNextMediaItem(), canSkipPrevious = player.hasPreviousMediaItem() || player.currentPosition > 3000,
+            radioChips = appRef?.radioChips?.value.orEmpty())
     }
     private fun upcoming(player: Player): List<Int> {
         val timeline = player.currentTimeline
@@ -184,7 +199,31 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
             player.seekToDefaultPosition(index)
         player.prepare(); player.play()
     }
+    private var pendingStartToken = 0L
+
+    private fun shouldResolveVideo(track: Track): Boolean {
+        val app = appRef ?: return false
+        return !track.isLocal &&
+            !app.settings.offlineOnly.value &&
+            app.settings.radioPreferAudioTracks.value &&
+            cord.kasane.music.provider.RadioAudioMatcher.isVideoTrack(track)
+    }
+
     fun startRadio(track: Track) {
+        val token = ++pendingStartToken
+        if (shouldResolveVideo(track) && controller?.currentMediaItem?.mediaId != track.id) {
+            scope.launch {
+                val resolved = withContext(Dispatchers.IO) {
+                    runCatching { appRef?.radioAudioResolver?.resolveTrack(track) }.getOrNull() ?: track
+                }
+                if (token == pendingStartToken) startRadioNow(resolved)
+            }
+            return
+        }
+        startRadioNow(track)
+    }
+
+    private fun startRadioNow(track: Track) {
         if (!track.isLocal && canRecordHistory()) scope.launch {
             runCatching {
                 trackDao.insertHistory(cord.kasane.music.model.HistoryEntity(kind = "mix", trackId = track.id,
@@ -216,7 +255,21 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
      * just that track, it is the anchor of a fresh radio, and nothing from the previous queue or ordering is kept.
      * Choosing the track that is already playing only resumes it; pause, resume and seek never rebuild the queue.
      */
-    private fun startContext(track: Track, radioMode: String) = command { player -> startContextNow(player, track, radioMode) }
+    private fun startContext(track: Track, radioMode: String) {
+        val token = ++pendingStartToken
+        if (!shouldResolveVideo(track)) {
+            command { player -> startContextNow(player, track, radioMode) }
+            return
+        }
+        scope.launch {
+            val resolved = withContext(Dispatchers.IO) {
+                runCatching { appRef?.radioAudioResolver?.resolveTrack(track) }.getOrNull() ?: track
+            }
+            if (token == pendingStartToken) {
+                command { player -> startContextNow(player, resolved, radioMode) }
+            }
+        }
+    }
     private fun startContextNow(player: Player, track: Track, radioMode: String) {
         if (!QueuePolicy.startsNewContext(player.currentMediaItem?.mediaId, track.id, radioMode == "forced")) { prepareAndPlay(player); return }
         val start = QueuePolicy.newContext(track)
@@ -226,6 +279,7 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
         prepareAndPlay(player)
     }
     fun playTracks(tracks: List<Track>, shuffle: Boolean = false) {
+        pendingStartToken++
         val start = QueuePolicy.collectionStart(tracks, shuffle) { size -> (0 until size).random() } ?: return
         val collectionContext = java.util.UUID.randomUUID().toString()
         command { player ->
@@ -236,6 +290,7 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
     }
     /** A list played from a chosen position (e.g. a tapped row in Saved music): keeps list order, shuffle off. */
     fun playTracksAt(tracks: List<Track>, index: Int) {
+        pendingStartToken++
         val prepared = QueuePolicy.prepare(tracks)
         if (prepared.isEmpty()) return
         val collectionContext = java.util.UUID.randomUUID().toString()
@@ -247,7 +302,10 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
         }
     }
     fun moveQueueItem(from: Int, to: Int) = command { player ->
-        QueuePolicy.validMove(player.mediaItemCount, from, to)?.let { (f, t) -> player.moveMediaItem(f, t) }
+        QueuePolicy.validMove(player.mediaItemCount, from, to)?.let { (f, t) ->
+            player.moveMediaItem(f, t)
+            promoteManual(player, t)
+        }
     }
     fun removeQueueItem(index: Int) = command { player ->
         if (index in 0 until player.mediaItemCount) {
@@ -255,6 +313,17 @@ class PlaybackManager(context: Context, private val trackDao: TrackDao,
             player.removeMediaItem(index)
             if (removedCurrent && player.mediaItemCount > 0 && player.playWhenReady) { player.prepare(); player.play() }
         }
+    }
+    /** Removes every queue occurrence of [trackId], skipping immediately if it is currently playing. */
+    fun removeTrack(trackId: String) = command { player ->
+        val indices = (0 until player.mediaItemCount).filter { player.getMediaItemAt(it).mediaId == trackId }
+        if (indices.isEmpty()) return@command
+        var removedCurrent = false
+        for (index in indices.asReversed()) {
+            if (index == player.currentMediaItemIndex) removedCurrent = true
+            player.removeMediaItem(index)
+        }
+        if (removedCurrent && player.mediaItemCount > 0 && player.playWhenReady) { player.prepare(); player.play() }
     }
     private fun promoteManual(player: Player, index: Int) {
         if (index == player.currentMediaItemIndex) return

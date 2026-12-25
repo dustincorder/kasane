@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -75,12 +78,41 @@ fun StudioTooltipBox(label: String, modifier: Modifier = Modifier, key: String? 
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     var focused by remember { mutableStateOf(false) }
+    var pointerFocused by remember { mutableStateOf(false) }
+    var clickedWhileHovered by remember { mutableStateOf(false) }
+    if (!focused && pointerFocused) pointerFocused = false
+    val keyboardFocused = focused && !pointerFocused
     var show by remember { mutableStateOf(false) }
     val enabledInput = Studio.metrics.input == cord.kasane.studio.theme.StudioInput.Pointer
-    LaunchedEffect(hovered, focused, enabledInput) {
-        if (enabledInput && (hovered || focused)) { if (focused && !hovered) show = true else { delay(delayMs); show = true } } else show = false
+    LaunchedEffect(hovered, keyboardFocused, clickedWhileHovered, enabledInput) {
+        val wantHover = hovered && !clickedWhileHovered
+        if (enabledInput && (wantHover || keyboardFocused)) {
+            if (keyboardFocused && !wantHover) show = true else { delay(delayMs); show = true }
+        } else {
+            show = false
+        }
     }
-    Box(modifier.hoverable(source).onFocusChanged { focused = it.hasFocus }) {
+    Box(
+        modifier
+            .hoverable(source)
+            .onFocusChanged { focused = it.hasFocus }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        when (e.type) {
+                            PointerEventType.Press -> {
+                                pointerFocused = true
+                                clickedWhileHovered = true
+                                show = false
+                            }
+                            PointerEventType.Exit -> clickedWhileHovered = false
+                            else -> Unit
+                        }
+                    }
+                }
+            },
+    ) {
         content()
         if (show) Popup(popupPositionProvider = if (below) BelowAnchor else SideOfAnchor) { StudioTooltipBubble(label, key) }
     }

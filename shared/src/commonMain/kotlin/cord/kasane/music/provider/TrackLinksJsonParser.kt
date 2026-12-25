@@ -14,6 +14,10 @@ object TrackLinksJsonParser {
             row.optString("videoId").takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }?.let {
                 Track(it, CatalogJsonParser.text(row.optJsonObject("title")), CatalogJsonParser.text(row.optJsonObject("longBylineText"))) to row
             }
+        } + CatalogJsonParser.objects(root, "musicCardShelfRenderer").mapNotNull { card ->
+            val track = CatalogJsonParser.cardItem(card)?.track()
+            val subtitle = card.optJsonObject("subtitle")
+            if (track != null && subtitle != null) track to subtitle else null
         }
         rows.forEach { (track, row) ->
             // Names come from the linked runs themselves; a link without a real name is never created.

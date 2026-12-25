@@ -186,7 +186,8 @@ fun rememberTrackMenuEntries(
         addAll(extra)
         ratings.like?.let { add(MenuEntry(it, enabled = track.id !in pending && states[track.id] != CloudLikeState.LOADING,
             icon = if (states[track.id] == CloudLikeState.LIKED) KasaneIcons.FavoriteFilled else KasaneIcons.Favorite, group = lib) { cloud?.toggle(track.id) }) }
-        ratings.dislike?.let { add(MenuEntry(it, enabled = track.id !in pending, icon = KasaneIcons.ThumbDown, group = lib) { cloud?.toggleDislike(track.id) }) }
+        ratings.dislike?.let { add(MenuEntry(it, enabled = track.id !in pending,
+            icon = if (states[track.id] == CloudLikeState.DISLIKED) KasaneIcons.ThumbDownFilled else KasaneIcons.ThumbDown, group = lib) { cloud?.toggleDislike(track.id) }) }
         if (youtube && playlists != null) add(MenuEntry("Add to playlist", icon = KasaneIcons.PlaylistAdd, group = lib) { playlists.open(track) })
         if (offlineActions != null && cord.kasane.music.offline.OfflinePolicy.canRequestSave(track)) add(when (offlineBadge) {
             OfflineBadge.SAVED -> MenuEntry("Remove from offline", icon = KasaneIcons.DownloadDone, group = lib) { offlineActions.remove(track.id) }

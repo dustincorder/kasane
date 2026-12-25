@@ -3,11 +3,16 @@ package cord.kasane.desktop.ui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
+import cord.kasane.music.model.CatalogItem
+import cord.kasane.music.model.CatalogKind
+import cord.kasane.studio.components.StudioSearchField
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
@@ -121,5 +126,96 @@ class ShellChromeTest {
         rule.onNodeWithText("Search").performClick()
         rule.onNodeWithText("Settings").performClick()
         assertEquals(listOf("SEARCH", "footer"), picked)
+    }
+
+    @Test fun clearingTopBarSearchKeepsCurrentTabStackAndOverlays() {
+        val nav = Nav().apply {
+            searchQuery = "louise"
+            tab = Tab.HOME
+            stack = listOf(CatalogItem("VLtest", CatalogKind.ALBUM, "French Exit"))
+            connectOpen = true
+            nowPlaying = true
+        }
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                ShellTopBar(
+                    sidebarPref = SidebarPref.Expanded, sidebarMode = SidebarMode.Expanded, showSidebarToggle = true,
+                    onToggleSidebar = {}, onSelectSidebar = {}, onResetLayout = {},
+                    panelVisible = false, canTogglePanel = false, onTogglePanel = {},
+                    search = {
+                        StudioSearchField(
+                            value = nav.searchQuery,
+                            onValueChange = nav::updateSearchQuery,
+                            placeholder = "Search songs, albums, artists",
+                            clearLabel = "Clear search",
+                            onSearch = nav::openSearch,
+                        )
+                    },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Clear search").performClick()
+        assertEquals("", nav.searchQuery)
+        assertEquals(Tab.HOME, nav.tab)
+        assertEquals(1, nav.stack.size)
+        assertEquals(true, nav.connectOpen)
+        assertEquals(true, nav.nowPlaying)
+    }
+
+    @Test fun typingNonBlankTopBarSearchOpensSearchAndClearsStack() {
+        val nav = Nav().apply {
+            tab = Tab.HOME
+            stack = listOf(CatalogItem("VLtest", CatalogKind.ALBUM, "French Exit"))
+        }
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                ShellTopBar(
+                    sidebarPref = SidebarPref.Expanded, sidebarMode = SidebarMode.Expanded, showSidebarToggle = true,
+                    onToggleSidebar = {}, onSelectSidebar = {}, onResetLayout = {},
+                    panelVisible = false, canTogglePanel = false, onTogglePanel = {},
+                    search = {
+                        StudioSearchField(
+                            value = nav.searchQuery,
+                            onValueChange = nav::updateSearchQuery,
+                            placeholder = "Search songs, albums, artists",
+                            clearLabel = "Clear search",
+                            onSearch = nav::openSearch,
+                        )
+                    },
+                )
+            }
+        }
+        rule.onNode(hasSetTextAction()).performTextInput("tv girl")
+        assertEquals("tv girl", nav.searchQuery)
+        assertEquals(Tab.SEARCH, nav.tab)
+        assertEquals(emptyList(), nav.stack)
+    }
+
+    @Test fun clearingTopBarSearchWhileOnSearchStaysOnSearch() {
+        val nav = Nav().apply {
+            searchQuery = "tv girl"
+            tab = Tab.SEARCH
+        }
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                ShellTopBar(
+                    sidebarPref = SidebarPref.Expanded, sidebarMode = SidebarMode.Expanded, showSidebarToggle = true,
+                    onToggleSidebar = {}, onSelectSidebar = {}, onResetLayout = {},
+                    panelVisible = false, canTogglePanel = false, onTogglePanel = {},
+                    search = {
+                        StudioSearchField(
+                            value = nav.searchQuery,
+                            onValueChange = nav::updateSearchQuery,
+                            placeholder = "Search songs, albums, artists",
+                            clearLabel = "Clear search",
+                            onSearch = nav::openSearch,
+                        )
+                    },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Clear search").performClick()
+        assertEquals("", nav.searchQuery)
+        assertEquals(Tab.SEARCH, nav.tab)
     }
 }

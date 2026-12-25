@@ -43,7 +43,7 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
     BoxWithConstraints(modifier.clip(shape).background(Studio.colors.track), contentAlignment = Alignment.Center) {
         val loader = LocalArtworkLoader.current
         val measured = maxOf(if (constraints.hasBoundedWidth) constraints.maxWidth else 0, if (constraints.hasBoundedHeight) constraints.maxHeight else 0)
-        val pixels = maxOf(measured, minPixels).takeIf { it > 0 } ?: 360
+        val pixels = maxOf(measured, minPixels, 240)
         val sized = uri?.takeIf { it.isNotBlank() }?.let { ArtworkSizing.sized(it, pixels) }
         val bitmap by produceState(sized?.let { loader?.peek(it) }, sized, loader) { value = sized?.let { loader?.load(it) } ?: value }
         val image = bitmap

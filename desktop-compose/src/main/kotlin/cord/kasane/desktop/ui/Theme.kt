@@ -36,7 +36,7 @@ fun KasaneTheme(
     val systemDark = isSystemInDarkTheme()
     val desktopDark = remember { androidx.compose.runtime.mutableStateOf(SystemTheme.detect()) }
     DisposableEffect(mode) {
-        val stop = if (mode == ThemeMode.SYSTEM) SystemTheme.watch { desktopDark.value = it } else ({})
+        val stop = if (mode == ThemeMode.SYSTEM) SystemTheme.watch(desktopDark.value) { desktopDark.value = it } else ({})
         onDispose { stop() }
     }
     val dark = when (mode) { ThemeMode.SYSTEM -> desktopDark.value ?: systemDark; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }

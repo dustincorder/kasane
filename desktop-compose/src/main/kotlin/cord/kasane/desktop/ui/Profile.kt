@@ -80,6 +80,7 @@ internal fun AccountAvatar(state: AccountState, size: Dp, selected: Boolean = fa
 fun ProfileMenu(
     app: DesktopApp,
     selected: Boolean = false,
+    compact: Boolean = true,
     forceOpen: Boolean = false,
     onAccount: () -> Unit,
     onHistory: () -> Unit,
@@ -90,20 +91,41 @@ fun ProfileMenu(
     val state by app.account.state.collectAsState()
     var open by remember { mutableStateOf(false) }
     val expanded = open || forceOpen
-    Box(Modifier.padding(top = 8.dp, bottom = 2.dp)) {
-        Box(
-            Modifier.size(44.dp).studioInteractive({ open = true }, StudioShapes.circle, label = "Account menu",
-                hoverFill = Studio.colors.control),
-            contentAlignment = Alignment.Center,
-        ) {
-            AccountAvatar(state, 32.dp, selected = selected)
+    val signedIn = state as? AccountState.SignedIn
+    val accountName = signedIn?.identity?.name
+        ?: if (app.account.session() != null) "Account" else "Guest"
+    val accountSubtitle = if (signedIn != null) "YouTube Music" else "Sign in to sync"
+    Box(Modifier.padding(top = 4.dp, bottom = 2.dp)) {
+        if (compact) {
+            Box(
+                Modifier.size(44.dp).studioInteractive({ open = true }, StudioShapes.circle, label = "Account menu",
+                    hoverFill = Studio.colors.control),
+                contentAlignment = Alignment.Center,
+            ) {
+                AccountAvatar(state, 32.dp, selected = selected)
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().studioInteractive({ open = true }, StudioShapes.round12, label = "Account menu",
+                    hoverFill = Studio.colors.control, restFill = if (selected) Studio.colors.control else androidx.compose.ui.graphics.Color.Transparent)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AccountAvatar(state, 32.dp, selected = selected)
+                Column(Modifier.weight(1f)) {
+                    StudioText(accountName, style = Studio.type.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    StudioText(accountSubtitle, style = Studio.type.tiny, color = Studio.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
+        val connect by app.connectState.collectAsState()
         if (expanded) StudioMenu(
             entries = buildList {
                 add(StudioMenuEntry("Account", onAccount, icon = KasaneIcons.AccountCircle))
                 add(StudioMenuEntry("History", onHistory, icon = KasaneIcons.History))
                 add(StudioMenuEntry("Downloads", onDownloads, icon = KasaneIcons.Download))
-                if (app.connect != null) add(StudioMenuEntry("Kasane Connect", onConnect, icon = KasaneIcons.Devices))
+                if (connect != null) add(StudioMenuEntry("Kasane Connect", onConnect, icon = KasaneIcons.Devices))
                 add(StudioMenuEntry("Settings", onSettings, icon = KasaneIcons.Settings))
             },
             onDismiss = { open = false },
@@ -218,15 +240,16 @@ fun ProfileScreen(
                 }
             }
 
+            val connect by app.connectState.collectAsState()
             val quickRows = buildList<Triple<String, String, Pair<ImageVector, () -> Unit>>> {
                 onOpenLikes?.let { add(Triple("Liked songs", "Your YouTube Music likes", KasaneIcons.Favorite to it)) }
                 onOpenHistory?.let { add(Triple("History", "Recently played songs and mixes", KasaneIcons.History to it)) }
                 onOpenDownloads?.let { add(Triple("Downloads", "Music saved for offline listening", KasaneIcons.Download to it)) }
-                if (app.connect != null && onOpenConnect != null) {
+                if (connect != null && onOpenConnect != null) {
                     add(
                         Triple(
                             "Kasane Connect",
-                            if (prefs.connectEnabled) "On · ${app.connect.identity.deviceName}" else "Off",
+                            if (prefs.connectEnabled) "On · ${connect?.identity?.deviceName}" else "Off",
                             KasaneIcons.Devices to onOpenConnect,
                         ),
                     )

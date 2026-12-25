@@ -37,6 +37,7 @@ fun LazyListScope.studioSearchOverview(
     albumShelf: @Composable (List<CatalogItem>) -> Unit,
     onArtistPlay: ((CatalogItem) -> Unit)? = null,
     onArtistRadio: ((CatalogItem) -> Unit)? = null,
+    topResult: CatalogItem? = null,
 ) {
     if (featured?.kind == CatalogKind.ARTIST) {
         item(key = "featured-artist") {
@@ -72,10 +73,24 @@ fun LazyListScope.studioSearchOverview(
                 }
             }
         }
+    } else if (topResult != null && topResult.kind != CatalogKind.ARTIST) {
+        item(key = "section:top-result") {
+            StudioText(
+                "Top result",
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                Studio.type.title,
+            )
+        }
+        item(key = "top-result:${topResult.kind.name}:${topResult.id}") {
+            result(topResult)
+        }
     }
     val groups = results.groupBy(CatalogItem::kind)
     for (kind in CatalogKind.entries) {
-        val group = groups[kind].orEmpty().filter { kind != CatalogKind.ARTIST || it != featured }
+        val group = groups[kind].orEmpty().filter {
+            !(featured != null && it.kind == featured.kind && it.id == featured.id) &&
+                !(topResult != null && it.kind == topResult.kind && it.id == topResult.id)
+        }
         if (group.isEmpty()) continue
         item(key = "section:${kind.name}") {
             Row(

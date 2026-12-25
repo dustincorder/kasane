@@ -2,6 +2,7 @@ package cord.kasane.ui.screens
 
 
 
+import cord.kasane.studio.components.StudioChip
 import cord.kasane.studio.components.StudioText
 import cord.kasane.studio.components.StudioIcon
 
@@ -12,6 +13,8 @@ import cord.kasane.studio.icons.KasaneIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -32,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +69,8 @@ data class QueueUiState(
     val autoAddedIndices: Set<Int> = emptySet(),
     /** Per-queue-index transition explainability (BPM, % Match, TransitionTool, autoAdded). */
     val transitionInfo: Map<Int, AutomixTools.QueueTransitionInfo> = emptyMap(),
+    /** Radio tuner filter chips (`All`, `Familiar`, `Discover`, ...) for the active radio queue. */
+    val radioChips: List<cord.kasane.music.provider.RadioChip> = emptyList(),
 )
 
 /**
@@ -82,6 +88,7 @@ fun QueueContent(
     modifier: Modifier = Modifier,
     trackMood: ((String) -> MoodVector?)? = null,
     headerTrailing: (@Composable () -> Unit)? = null,
+    onSelectRadioChip: ((cord.kasane.music.provider.RadioChip) -> Unit)? = null,
 ) {
     val sections = remember(state.queue.size, state.currentIndex, state.upcomingOrder) {
         QueuePolicy.sections(state.queue.size, state.currentIndex, state.upcomingOrder)
@@ -91,9 +98,11 @@ fun QueueContent(
     var dragStartIndex by remember { mutableStateOf<Int?>(null) }
     var showPlayed by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val headerCount = 3
+    val playedItemCount = if (sections.played.isNotEmpty()) 1 + (if (showPlayed) sections.played.size else 0) else 0
+    val headerCount = playedItemCount + 3
+    val currentHeaderCount by rememberUpdatedState(headerCount)
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        val f = from.index - headerCount; val t = to.index - headerCount
+        val f = from.index - currentHeaderCount; val t = to.index - currentHeaderCount
         if (f in upNext.indices && t in upNext.indices) upNext = upNext.toMutableList().apply { add(t, removeAt(f)) }
     }
     val haptics = LocalHapticFeedback.current
@@ -103,8 +112,35 @@ fun QueueContent(
     val compactBadges = maxWidth < 560.dp
     Column(Modifier.fillMaxWidth()) {
         cord.kasane.ui.screens.QueueHeading(state.queue.size, state.shuffle, headerTrailing)
+        if (state.radioChips.isNotEmpty() && onSelectRadioChip != null) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                state.radioChips.forEach { chip ->
+                    StudioChip(
+                        text = chip.label,
+                        selected = chip.selected,
+                        onClick = { onSelectRadioChip(chip) },
+                    )
+                }
+            }
+        }
         if (state.queue.isEmpty()) return@Column
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (sections.played.isNotEmpty()) {
+                item(key = "h-played") {
+                    Row(Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StudioText("Played · ${sections.played.size}", style = Studio.type.label, color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f))
+                        StudioIcon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, Studio.colors.inkSecondary, contentDescription = if (showPlayed) "Hide played" else "Show played")
+                    }
+                }
+                if (showPlayed) itemsIndexed(sections.played, key = { _, i -> key("p:", i) }) { _, queueIndex ->
+                    TrackListItem(state.queue[queueIndex], onClick = { onPlayIndex(queueIndex) },
+                        menu = listOf(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle) { onRemove(queueIndex) }))
+                }
+            }
             item(key = "h-now") { SectionLabel("Now playing") }
             item(key = "current") {
                 val current = state.queue.getOrNull(sections.currentIndex)
@@ -151,30 +187,35 @@ fun QueueContent(
                                     )
                                 }
                             },
-                            modifier = Modifier.background(if (dragging) Studio.colors.track else Studio.colors.ground),
+                            modifier = Modifier
+                                .background(if (dragging) Studio.colors.track else Studio.colors.ground)
+                                .then(
+                                    if (reorderable) Modifier.longPressDraggableHandle(
+                                        onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                        onDragStopped = {
+                                            val start = dragStartIndex; dragStartIndex = null
+                                            val now = upNext.indexOf(queueIndex)
+                                            if (start != null && now >= 0) {
+                                                val target = sections.currentIndex + 1 + now
+                                                if (target != start) onMove(start, target)
+                                            }
+                                        },
+                                    ) else Modifier
+                                ),
                             trailing = if (reorderable) ({
                                 StudioIcon(KasaneIcons.DragHandle, Studio.colors.inkSecondary, modifier = Modifier.size(40.dp).padding(10.dp).draggableHandle(
                                         onDragStarted = { dragStartIndex = queueIndex; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                         onDragStopped = {
                                             val start = dragStartIndex; dragStartIndex = null
                                             val now = upNext.indexOf(queueIndex)
-                                            if (start != null && now >= 0) onMove(start, sections.currentIndex + 1 + now)
+                                            if (start != null && now >= 0) {
+                                                val target = sections.currentIndex + 1 + now
+                                                if (target != start) onMove(start, target)
+                                            }
                                         }), contentDescription = "Reorder ${track.title}")
                             }) else null,
                         )
                     }
-                }
-            }
-            if (sections.played.isNotEmpty()) {
-                item(key = "h-played") {
-                    Row(Modifier.fillMaxWidth().clickable { showPlayed = !showPlayed }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StudioText("Played · ${sections.played.size}", style = Studio.type.label, modifier = Modifier.weight(1f))
-                        StudioIcon(if (showPlayed) KasaneIcons.ChevronUp else KasaneIcons.ChevronDown, Studio.colors.inkSecondary, contentDescription = if (showPlayed) "Hide played" else "Show played")
-                    }
-                }
-                if (showPlayed) itemsIndexed(sections.played, key = { _, i -> key("p:", i) }) { _, queueIndex ->
-                    TrackListItem(state.queue[queueIndex], onClick = { onPlayIndex(queueIndex) },
-                        menu = listOf(MenuEntry("Remove from queue", icon = KasaneIcons.RemoveCircle) { onRemove(queueIndex) }))
                 }
             }
         }
