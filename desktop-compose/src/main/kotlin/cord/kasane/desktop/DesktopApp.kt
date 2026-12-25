@@ -133,7 +133,8 @@ class DesktopApp(
             accountHeaders = { account.signedInHeaders() }, profile = clientProfile))
     /** Shared lyrics resolver over JSON-file storage; AMLL TTML → LRCLIB → YouTube Music. */
     val lyrics = cord.kasane.desktop.lyrics.DesktopLyrics(http, catalog, { account.session() },
-        cord.kasane.desktop.lyrics.FileLyricsStore(File(root, "lyrics.json")))
+        cord.kasane.desktop.lyrics.FileLyricsStore(File(root, "lyrics.json")),
+        onResolved = { track, res -> diagnostics.recordLyricsResolution(track, res) })
     /** Shared MusicBrainz/CAA resolver over JSON-file storage; gated by the enrich setting. */
     val metadata = cord.kasane.desktop.metadata.DesktopMetadata(http,
         cord.kasane.desktop.metadata.FileMetadataStore(File(root, "metadata.json")),
@@ -273,6 +274,7 @@ class DesktopApp(
         onCountedPlay = { track, stream, positionSec, durationSec ->
             // Counted plays report back to YouTube's watch endpoints so the signed-in history feed
             // picks them up — the same ping the web client sends, fire-and-forget.
+            diagnostics.recordTrackPlay(track)
             if (!track.isLocal) scope.launch(Dispatchers.IO) {
                 if (watchReporter.report(track.id, positionSec, durationSec, stream?.itag ?: 0))
                     historyRevision.value = System.nanoTime()

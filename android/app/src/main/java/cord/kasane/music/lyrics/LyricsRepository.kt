@@ -42,6 +42,7 @@ class LyricsRepository(
     client: OkHttpClient,
     catalog: OnlineCatalog,
     session: () -> AccountSession?,
+    private val onResolved: (Track, LyricsResolution) -> Unit = { _, _ -> },
 ) {
     private val http = LyricsHttpTransport { url, headers ->
         withContext(Dispatchers.IO) {
@@ -74,6 +75,7 @@ class LyricsRepository(
     suspend fun lyricsResolutionFor(track: Track, refresh: Boolean = false): LyricsResolution =
         withContext(Dispatchers.Default) { resolver.resolveState(track.query(), http, refresh) }
             .also { r ->
+                onResolved(track, r)
                 if (r is LyricsResolution.Found) {
                     val d = r.document
                     cord.kasane.music.diagnostics.DiagLog.i("lyrics",

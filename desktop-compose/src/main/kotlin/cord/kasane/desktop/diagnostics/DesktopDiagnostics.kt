@@ -74,6 +74,19 @@ class DesktopDiagnostics(
     private val sink = RotatingFileLogSink(logsDir)
     private val limiter = DiagnosticsUploadLimiter(File(root, "diagnostics-rate.txt"), nowMs)
     private val dsn = injectedDsn ?: dsnFallback()
+    val stanzaAnalytics = cord.kasane.music.diagnostics.StanzaAnalytics(
+        http = http,
+        scope = scope,
+        platform = "desktop",
+        appVersion = BuildInfo.version,
+        enabled = { settings.prefs.value.analyticsEnabled },
+        offlineOnly = { settings.prefs.value.offlineOnly },
+        ingestUrl = {
+            System.getenv("KASANE_STANZA_INGEST_URL")?.takeIf { it.isNotBlank() }
+                ?: BuildInfo.stanzaIngestUrl.takeIf { it.isNotBlank() }
+        },
+        nowMs = nowMs,
+    )
 
     private val _uiState = MutableStateFlow(DiagnosticsUiState())
     val uiState: StateFlow<DiagnosticsUiState> = _uiState.asStateFlow()
@@ -123,7 +136,17 @@ class DesktopDiagnostics(
 
     fun setDiagnosticsEnabled(on: Boolean) = settings.update { it.copy(diagnosticsEnabled = on) }
     fun setCrashReportsEnabled(on: Boolean) = settings.update { it.copy(crashReportsEnabled = on) }
-    fun setAnalyticsEnabled(on: Boolean) = settings.update { it.copy(analyticsEnabled = on) }
+    fun setAnalyticsEnabled(on: Boolean) {
+        if (!on) stanzaAnalytics.clear()
+        settings.update { it.copy(analyticsEnabled = on) }
+    }
+
+    fun recordTrackPlay(track: cord.kasane.music.model.Track) = stanzaAnalytics.recordPlay(track)
+
+    fun recordLyricsResolution(
+        track: cord.kasane.music.model.Track,
+        resolution: cord.kasane.music.lyrics.LyricsResolution,
+    ) = stanzaAnalytics.recordLyrics(track, resolution)
 
     /** Wipes every local diagnostic artifact: log files, crash records (pending and sent).
      *  Sends are synchronous, so there is no upload queue beyond files on disk. */

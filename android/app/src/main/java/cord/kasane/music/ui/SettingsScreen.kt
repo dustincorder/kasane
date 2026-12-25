@@ -428,7 +428,7 @@ private fun DiagnosticsSection(app: KasaneApplication) {
 
     SettingsSwitchRow(
         title = "Usage analytics",
-        summary = "Anonymous usage statistics — nothing is collected yet; the choice is saved for when it exists",
+        summary = "Send anonymous track metadata and lyrics availability (title, artist, duration, sync type — never local files or account data) to help build the Stanza lyrics database",
         checked = diag.analyticsEnabled,
     ) { app.diagnostics.setAnalyticsEnabled(it) }
 

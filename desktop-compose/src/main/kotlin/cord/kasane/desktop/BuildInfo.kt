@@ -34,6 +34,9 @@ object BuildInfo {
     /** Sentry ingestion DSN baked at build time via `-PkasaneSentryDsn`; empty = uploader off.
      *  `KASANE_SENTRY_DSN` env overrides at runtime. */
     val sentryDsn: String = props.getProperty("sentryDsn", "")
+    /** Optional opt-in anonymous Stanza lyrics-catalog ingest URL; empty = collector inert.
+     *  `KASANE_STANZA_INGEST_URL` env overrides at runtime. */
+    val stanzaIngestUrl: String = props.getProperty("stanzaIngestUrl", "")
 
     /** Suffix for the .desktop file: `cord.kasane.desktop.nightly.desktop` on nightly. */
     val nightlySuffix: String = if (isNightly) ".nightly" else ""

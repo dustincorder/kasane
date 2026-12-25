@@ -48,6 +48,8 @@ val kasanePackage = if (isNightly) "kasane-nightly" else "kasane-compose"
 // KASANE_SENTRY_DSN env. Empty bakes an empty DSN → the uploader stays disabled.
 val kasaneSentryDsn = (project.findProperty("kasaneSentryDsn") as? String)
     ?: System.getenv("KASANE_SENTRY_DSN") ?: ""
+val kasaneStanzaIngestUrl = (project.findProperty("kasaneStanzaIngestUrl") as? String)
+    ?: System.getenv("KASANE_STANZA_INGEST_URL") ?: ""
 val kasaneNightlyRun = (project.findProperty("kasaneNightlyRun") as? String)?.toIntOrNull() ?: 0
 val kasaneBuildTag = (project.findProperty("kasaneBuildTag") as? String) ?: ""
 
@@ -56,13 +58,14 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     inputs.property("version", kasaneVersion)
     inputs.property("package", kasanePackage)
     inputs.property("sentryDsn", kasaneSentryDsn)
+    inputs.property("stanzaIngestUrl", kasaneStanzaIngestUrl)
     inputs.property("nightlyBuildNumber", kasaneNightlyRun)
     inputs.property("buildTag", kasaneBuildTag)
     val outDir = layout.buildDirectory.dir("generated/buildInfo/resources")
     outputs.dir(outDir)
     doLast {
         File(outDir.get().asFile, "kasane-build.properties").writeText(
-            "channel=$kasaneChannel\nversion=$kasaneVersion\npackage=$kasanePackage\nsentryDsn=$kasaneSentryDsn\nnightlyBuildNumber=$kasaneNightlyRun\nbuildTag=$kasaneBuildTag\n"
+            "channel=$kasaneChannel\nversion=$kasaneVersion\npackage=$kasanePackage\nsentryDsn=$kasaneSentryDsn\nstanzaIngestUrl=$kasaneStanzaIngestUrl\nnightlyBuildNumber=$kasaneNightlyRun\nbuildTag=$kasaneBuildTag\n"
         )
     }
 }

@@ -489,6 +489,7 @@ class PlaybackService : MediaSessionService() {
         if (!cord.kasane.music.playback.PlayThreshold.counts(positionSec, durationSec)) return
         historyRecordedForWindow = true
         val track = mediaItemToTrack(item)
+        app.diagnostics.recordTrackPlay(track)
         scope.launch {
             try {
                 app.database.trackDao().insertTrack(track)

@@ -75,6 +75,19 @@ class AndroidDiagnostics(
     private val fileSink = RotatingFileLogSink(logsDir)
     private val limiter = DiagnosticsUploadLimiter(File(root, "diagnostics-rate.txt"), nowMs)
     private val dsn = injectedDsn ?: dsnFallback()
+    val stanzaAnalytics = StanzaAnalytics(
+        http = http,
+        scope = scope,
+        platform = "android",
+        appVersion = BuildConfig.VERSION_NAME,
+        enabled = { settings.analyticsEnabled.value },
+        offlineOnly = { settings.offlineOnly.value },
+        ingestUrl = {
+            System.getenv("KASANE_STANZA_INGEST_URL")?.takeIf { it.isNotBlank() }
+                ?: BuildConfig.STANZA_INGEST_URL.takeIf { it.isNotBlank() }
+        },
+        nowMs = nowMs,
+    )
 
     private val _uiState = MutableStateFlow(DiagnosticsUiState())
     val uiState: StateFlow<DiagnosticsUiState> = _uiState.asStateFlow()
@@ -125,7 +138,17 @@ class AndroidDiagnostics(
 
     fun setDiagnosticsEnabled(on: Boolean) = settings.setDiagnosticsEnabled(on)
     fun setCrashReportsEnabled(on: Boolean) = settings.setCrashReportsEnabled(on)
-    fun setAnalyticsEnabled(on: Boolean) = settings.setAnalyticsEnabled(on)
+    fun setAnalyticsEnabled(on: Boolean) {
+        if (!on) stanzaAnalytics.clear()
+        settings.setAnalyticsEnabled(on)
+    }
+
+    fun recordTrackPlay(track: cord.kasane.music.model.Track) = stanzaAnalytics.recordPlay(track)
+
+    fun recordLyricsResolution(
+        track: cord.kasane.music.model.Track,
+        resolution: cord.kasane.music.lyrics.LyricsResolution,
+    ) = stanzaAnalytics.recordLyrics(track, resolution)
 
     /** `diagnostics-<ts>.zip` under `cacheDir/diagnostics` (FileProvider-exposed). Every text entry is redacted on write. */
     fun exportBundle(): File {

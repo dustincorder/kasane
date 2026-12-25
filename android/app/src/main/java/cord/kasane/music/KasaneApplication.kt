@@ -190,7 +190,8 @@ class KasaneApplication : Application() {
         catalogCache = CatalogCache(RoomCatalogCacheStore(database.catalogCacheDao()))
         cachedCatalog = CachedCatalogRepository(catalogCache, ytProvider.catalog)
         lyrics = cord.kasane.music.lyrics.LyricsRepository(database, httpClient, ytProvider.catalog,
-            { accountRepository.session() })
+            { accountRepository.session() },
+            onResolved = { track, res -> diagnostics.recordLyricsResolution(track, res) })
         metadata = cord.kasane.music.metadata.MetadataRepository(database, httpClient,
             { settings.enrichMetadata.value })
         accountRepository = cord.kasane.music.auth.AccountRepository(

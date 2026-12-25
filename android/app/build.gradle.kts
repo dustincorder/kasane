@@ -45,6 +45,10 @@ android {
             ?: System.getenv("KASANE_SENTRY_DSN").orEmpty()
         buildConfigField("String", "SENTRY_DSN",
             "\"${sentryDsn.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        val stanzaIngestUrl = providers.gradleProperty("kasaneStanzaIngestUrl").orNull
+            ?: System.getenv("KASANE_STANZA_INGEST_URL").orEmpty()
+        buildConfigField("String", "STANZA_INGEST_URL",
+            "\"${stanzaIngestUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         val nightlyRun = providers.gradleProperty("kasaneNightlyRun").orNull?.toIntOrNull() ?: 0
         val buildTag = providers.gradleProperty("kasaneBuildTag").orNull.orEmpty()
         buildConfigField("int", "NIGHTLY_BUILD_NUMBER", "$nightlyRun")

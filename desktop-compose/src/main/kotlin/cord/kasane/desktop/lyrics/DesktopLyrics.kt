@@ -175,6 +175,7 @@ class DesktopLyrics(
     session: () -> AccountSession?,
     private val store: LyricsStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val onResolved: (Track, cord.kasane.music.lyrics.LyricsResolution) -> Unit = { _, _ -> },
 ) {
     private val http = LyricsHttpTransport { url, headers ->
         withContext(io) {
@@ -204,7 +205,7 @@ class DesktopLyrics(
 
     /** Same lookup, but keeps absent vs provider-failure apart for the UI state machine. */
     suspend fun lyricsStateFor(track: Track, refresh: Boolean = false): cord.kasane.music.lyrics.LyricsResolution =
-        resolver.resolveState(track.query(), http, refresh)
+        resolver.resolveState(track.query(), http, refresh).also { onResolved(track, it) }
 
     suspend fun candidatesFor(track: Track): List<Pair<LyricsCandidate, LyricsDocument?>> =
         candidatesFor(track, track.title, track.artist)
