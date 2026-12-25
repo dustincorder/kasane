@@ -49,7 +49,8 @@ val kasanePackage = if (isNightly) "kasane-nightly" else "kasane-compose"
 val kasaneSentryDsn = (project.findProperty("kasaneSentryDsn") as? String)
     ?: System.getenv("KASANE_SENTRY_DSN") ?: ""
 val kasaneStanzaIngestUrl = (project.findProperty("kasaneStanzaIngestUrl") as? String)
-    ?: System.getenv("KASANE_STANZA_INGEST_URL") ?: ""
+    ?: System.getenv("KASANE_STANZA_INGEST_URL")
+    ?: "https://stanza-api.biryuknikita842.workers.dev/v1/ingest/plays"
 val kasaneNightlyRun = (project.findProperty("kasaneNightlyRun") as? String)?.toIntOrNull() ?: 0
 val kasaneBuildTag = (project.findProperty("kasaneBuildTag") as? String) ?: ""
 
@@ -87,9 +88,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.AppImage)
             // dbus-java's SASL auth reads the UID via com.sun.security.auth.module.UnixSystem
-            // (module jdk.security.auth) — jlink strips it without an explicit include and
-            // the packaged MPRIS endpoint dies with NoClassDefFoundError.
-            modules("jdk.security.auth")
+            // (module jdk.security.auth), and StanzaPlaybackBridge uses com.sun.net.httpserver
+            // (module jdk.httpserver) — jlink strips both without explicit includes.
+            modules("jdk.security.auth", "jdk.httpserver")
             packageName = kasanePackage
             // Windows executable version fields are numeric. Keep the suffix in BuildInfo and ZIP names.
             packageVersion = if (System.getProperty("os.name").startsWith("Windows"))

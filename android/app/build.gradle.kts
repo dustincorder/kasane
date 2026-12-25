@@ -46,7 +46,8 @@ android {
         buildConfigField("String", "SENTRY_DSN",
             "\"${sentryDsn.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         val stanzaIngestUrl = providers.gradleProperty("kasaneStanzaIngestUrl").orNull
-            ?: System.getenv("KASANE_STANZA_INGEST_URL").orEmpty()
+            ?: System.getenv("KASANE_STANZA_INGEST_URL")
+            ?: "https://stanza-api.biryuknikita842.workers.dev/v1/ingest/plays"
         buildConfigField("String", "STANZA_INGEST_URL",
             "\"${stanzaIngestUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         val nightlyRun = providers.gradleProperty("kasaneNightlyRun").orNull?.toIntOrNull() ?: 0

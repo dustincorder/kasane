@@ -124,6 +124,8 @@ interface LyricsProvider {
         listOfNotNull(fetch(query, http))
 
     val supportedSyncKinds: Set<LyricsSyncKind> get() = setOf(LyricsSyncKind.LINE, LyricsSyncKind.PLAIN)
+    /** When true, AUTO resolution prefers other usable providers on equal sync precision (used while testing new sources). */
+    val preferOtherOnTie: Boolean get() = false
 }
 
 /** Persistence boundary: Android Room today, Compose Desktop JSON/file store via the same contract. */

@@ -58,7 +58,7 @@ class LyricsRepository(
     }
     private val store = RoomLyricsStore(database.lyricsDao())
     private val resolver = LyricsResolver(
-        providers = listOf(AmlTtmlProvider(), UnisonProvider(), LrcRedProvider(), LyricsPlusProvider(),
+        providers = listOf(StanzaProvider(), AmlTtmlProvider(), UnisonProvider(), LrcRedProvider(), LyricsPlusProvider(),
             LrcLibProvider(), NetEaseProvider(), YtmLyricsProvider(catalog, session)),
         store = store,
         onError = { msg, tr -> cord.kasane.music.diagnostics.DiagLog.w("lyrics", msg, tr) })

@@ -192,7 +192,7 @@ class DesktopLyrics(
         }
     }
     private val resolver = LyricsResolver(
-        providers = listOf(AmlTtmlProvider(), UnisonProvider(), LrcRedProvider(), LyricsPlusProvider(),
+        providers = listOf(cord.kasane.music.lyrics.StanzaProvider(), AmlTtmlProvider(), UnisonProvider(), LrcRedProvider(), LyricsPlusProvider(),
             LrcLibProvider(), NetEaseProvider(), DesktopYtmLyricsProvider(catalog, session)),
         store = store,
         onError = { m, t -> cord.kasane.music.diagnostics.DiagLog.w("lyrics", m, t) })

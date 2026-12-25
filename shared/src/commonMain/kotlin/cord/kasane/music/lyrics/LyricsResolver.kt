@@ -98,7 +98,7 @@ class LyricsResolver(
                 if (r.err) failed++
                 val doc = r.doc
                 if (r.candidate != null && doc != null && doc.usable) {
-                    if (best == null || isBetter(doc, r.idx, best!!.second, bestIdx)) {
+                    if (best == null || isBetter(doc, r.idx, providerOrder[r.idx].preferOtherOnTie, best!!.second, bestIdx, providerOrder[bestIdx].preferOtherOnTie)) {
                         best = r.candidate to doc
                         bestIdx = r.idx
                     }
@@ -109,7 +109,7 @@ class LyricsResolver(
                     !isLikelyStub(currentBest.second, query.durationMs)
                 ) {
                     val stillWaitingForBetter = providerOrder.indices.any { i ->
-                        !done[i] && canProviderBeat(providerOrder[i], i, currentBest.second, bestIdx)
+                        !done[i] && canProviderBeat(providerOrder[i], i, currentBest.second, bestIdx, providerOrder[bestIdx].preferOtherOnTie)
                     }
                     if (!stillWaitingForBetter) {
                         jobs.forEach { it.cancel() }
@@ -149,8 +149,10 @@ class LyricsResolver(
     private fun isBetter(
         candidateDoc: LyricsDocument,
         candidateIdx: Int,
+        candidateDefersOnTie: Boolean,
         bestDoc: LyricsDocument,
         bestIdx: Int,
+        bestDefersOnTie: Boolean,
     ): Boolean = when {
         isSubstantiallyFuller(candidateDoc, bestDoc) -> true
         isSubstantiallyFuller(bestDoc, candidateDoc) -> false
@@ -159,6 +161,7 @@ class LyricsResolver(
         candidateDoc.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal &&
             candidateDoc.hasExplicitWordEnds() != bestDoc.hasExplicitWordEnds() ->
             candidateDoc.hasExplicitWordEnds()
+        candidateDefersOnTie != bestDefersOnTie -> !candidateDefersOnTie
         else -> candidateIdx < bestIdx
     }
 
@@ -167,12 +170,14 @@ class LyricsResolver(
         idx: Int,
         bestDoc: LyricsDocument,
         bestIdx: Int,
+        bestDefersOnTie: Boolean,
     ): Boolean {
         val maxSync = provider.supportedSyncKinds.maxOfOrNull { it.ordinal } ?: LyricsSyncKind.PLAIN.ordinal
         val couldSupplyExplicitEnds = bestDoc.syncKind.ordinal >= LyricsSyncKind.WORD.ordinal &&
             !bestDoc.hasExplicitWordEnds() &&
             maxSync >= LyricsSyncKind.WORD.ordinal
-        return idx < bestIdx || maxSync > bestDoc.syncKind.ordinal || couldSupplyExplicitEnds
+        val beatsDeferral = bestDefersOnTie && !provider.preferOtherOnTie && maxSync >= bestDoc.syncKind.ordinal
+        return idx < bestIdx || maxSync > bestDoc.syncKind.ordinal || couldSupplyExplicitEnds || beatsDeferral
     }
 
     private class FetchOutcome(val idx: Int, val candidate: LyricsCandidate?,
@@ -267,6 +272,7 @@ class LyricsResolver(
     private fun parsePayload(format: String, payload: String, providerId: String, sourceRef: String?,
         title: String? = null, artist: String? = null, album: String? = null,
         attribution: String? = null, language: String? = null): LyricsDocument? = when (format.lowercase()) {
+        "stanza" -> StanzaParser.parse(payload, providerId = providerId, sourceRef = sourceRef, fallbackTitle = title, fallbackArtist = artist, fallbackAlbum = album, fallbackAttribution = attribution)
         "lrc", "elrc" -> LrcParser.parse(payload, providerId, sourceRef, title, artist, album)
         "ttml" -> TtmlParser.parse(payload, providerId, sourceRef, title, artist, album)
         "lyricsfile" -> LyricsFileParser.parse(payload, providerId, sourceRef, title, artist, album, language)
