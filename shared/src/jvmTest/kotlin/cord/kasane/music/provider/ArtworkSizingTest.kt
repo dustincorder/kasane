@@ -41,4 +41,29 @@ class ArtworkSizingTest {
         val url = "https://i.ytimg.com/vi/abc/hqdefault.jpg"
         assertEquals(url, ArtworkSizing.sized(url, 800))
     }
+
+    @Test fun resizesTokenizedGoogleUrlsWithUnderscoreAndCropFlags() {
+        val dc = "https://yt3.ggpht.com/abc=w120-h120-l90-rj-dcA_bC123"
+        assertEquals(
+            "https://yt3.ggpht.com/abc=w800-h800-l90-rj-dcA_bC123",
+            ArtworkSizing.sized(dc, 800),
+        )
+        val crop = "https://lh3.googleusercontent.com/abc=w120-h120-p-l90-rj-fcrop64=1,00005a57ffffa5a8"
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w800-h800-p-l90-rj-fcrop64=1,00005a57ffffa5a8",
+            ArtworkSizing.sized(crop, 800),
+        )
+    }
+
+    @Test fun candidatesUpgradeYtimgVideoThumbnailsWithFallback() {
+        val url = "https://i.ytimg.com/vi/Fp0UWqgRavY/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lzA1jPlUkuWCoKvj8KBmwt39aqiQ"
+        assertEquals(
+            listOf(
+                "https://i.ytimg.com/vi/Fp0UWqgRavY/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/Fp0UWqgRavY/hq720.jpg",
+                url,
+            ),
+            ArtworkSizing.candidates(url, 800),
+        )
+    }
 }

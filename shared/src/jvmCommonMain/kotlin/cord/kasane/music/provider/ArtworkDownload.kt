@@ -11,24 +11,26 @@ object ArtworkDownload {
     const val MAX_BYTES = 8 * 1024 * 1024
     fun save(http: OkHttpClient, url: String, dir: File, id: String, valid: (ByteArray) -> Boolean): File? {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
-        val bytes = http.newCall(Request.Builder().url(ArtworkSizing.sized(url, 1200)).build()).execute().use { r ->
-            if (!r.isSuccessful) return null
-            val body = r.body ?: return null
-            if (body.contentLength() > MAX_BYTES) return null
-            body.byteStream().use { it.readBounded(MAX_BYTES) }
+        for (candidate in ArtworkSizing.candidates(url, 1200)) {
+            val bytes = http.newCall(Request.Builder().url(candidate).build()).execute().use { r ->
+                if (!r.isSuccessful) null
+                else r.body?.takeIf { it.contentLength() <= MAX_BYTES }?.byteStream()?.use { it.readBounded(MAX_BYTES) }
+            } ?: continue
+            finish(bytes, dir, id, valid)?.let { return it }
         }
-        return finish(bytes, dir, id, valid)
+        return null
     }
 
     suspend fun saveCancellable(http: OkHttpClient, url: String, dir: File, id: String, valid: (ByteArray) -> Boolean): File? {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
-        val bytes = http.newCall(Request.Builder().url(ArtworkSizing.sized(url, 1200)).build()).awaitResponse().use { r ->
-            if (!r.isSuccessful) return null
-            val body = r.body ?: return null
-            if (body.contentLength() > MAX_BYTES) return null
-            body.byteStream().use { it.readBounded(MAX_BYTES) }
+        for (candidate in ArtworkSizing.candidates(url, 1200)) {
+            val bytes = http.newCall(Request.Builder().url(candidate).build()).awaitResponse().use { r ->
+                if (!r.isSuccessful) null
+                else r.body?.takeIf { it.contentLength() <= MAX_BYTES }?.byteStream()?.use { it.readBounded(MAX_BYTES) }
+            } ?: continue
+            finish(bytes, dir, id, valid)?.let { return it }
         }
-        return finish(bytes, dir, id, valid)
+        return null
     }
 
     private fun finish(bytes: ByteArray, dir: File, id: String, valid: (ByteArray) -> Boolean): File? {

@@ -51,6 +51,22 @@ class DesktopArtworkLoader(private val http: OkHttpClient) : ArtworkLoader {
         return job.await()
     }
 
+    override suspend fun loadAny(urls: List<String>): ImageBitmap? {
+        if (urls.isEmpty()) return null
+        peekAny(urls)?.let { return it }
+        for ((idx, url) in urls.withIndex()) {
+            val image = load(url) ?: continue
+            val isFallback = idx < urls.lastIndex
+            // Reject tiny YouTube 120×90 placeholder images for upgraded candidates.
+            if (isFallback && (image.width < 320 || image.height < 240)) continue
+            if (url != urls.first()) {
+                synchronized(cache) { cache[urls.first()] = image }
+            }
+            return image
+        }
+        return null
+    }
+
     private fun fetch(url: String): ImageBitmap? = runCatching {
         if (url.startsWith("file:")) SkiaImage.makeFromEncoded(java.io.File(java.net.URI(url)).readBytes()).toComposeImageBitmap()
         else http.newCall(Request.Builder().url(url).build()).execute().use { r ->

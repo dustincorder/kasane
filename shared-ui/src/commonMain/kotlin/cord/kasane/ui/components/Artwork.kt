@@ -30,6 +30,8 @@ interface ArtworkLoader {
     /** The cached bitmap for [url], if already decoded; lets recomposition skip the loading frame. */
     fun peek(url: String): ImageBitmap?
     suspend fun load(url: String): ImageBitmap?
+    fun peekAny(urls: List<String>): ImageBitmap? = urls.firstNotNullOfOrNull(::peek)
+    suspend fun loadAny(urls: List<String>): ImageBitmap? = urls.firstNotNullOfOrNull { load(it) }
 }
 
 val LocalArtworkLoader = staticCompositionLocalOf<ArtworkLoader?> { null }
@@ -45,8 +47,10 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
         val loader = LocalArtworkLoader.current
         val measured = maxOf(if (constraints.hasBoundedWidth) constraints.maxWidth else 0, if (constraints.hasBoundedHeight) constraints.maxHeight else 0)
         val pixels = maxOf((measured * 3) / 2, minPixels, 360)
-        val sized = uri?.takeIf { it.isNotBlank() }?.let { ArtworkSizing.sized(it, pixels) }
-        val bitmap by produceState(sized?.let { loader?.peek(it) }, sized, loader) { value = sized?.let { loader?.load(it) } ?: value }
+        val candidates = uri?.takeIf { it.isNotBlank() }?.let { ArtworkSizing.candidates(it, pixels) }.orEmpty()
+        val bitmap by produceState(candidates.takeIf { it.isNotEmpty() }?.let { loader?.peekAny(it) }, candidates, loader) {
+            value = if (candidates.isEmpty()) null else loader?.loadAny(candidates) ?: value
+        }
         val image = bitmap
         if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

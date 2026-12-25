@@ -9,7 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,9 +42,12 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
             ArtworkUnavailable()
         } else {
             val context = LocalContext.current
-            val request = remember(uri, pixels) {
+            val candidates = remember(uri, pixels) { ArtworkSizing.candidates(uri, pixels) }
+            var candidateIdx by remember(uri, pixels) { mutableIntStateOf(0) }
+            val activeUrl = candidates.getOrElse(candidateIdx) { uri }
+            val request = remember(activeUrl, pixels) {
                 val bucket = ArtworkSizing.bucketFor(pixels)
-                ImageRequest.Builder(context).data(ArtworkSizing.sized(uri, pixels)).size(Size(bucket, bucket)).crossfade(true).build()
+                ImageRequest.Builder(context).data(activeUrl).size(Size(bucket, bucket)).crossfade(true).build()
             }
             // Coil's application-wide ImageLoader shares memory/disk caches across all screens.
             SubcomposeAsyncImage(
@@ -51,6 +57,9 @@ fun TrackArtwork(uri: String?, modifier: Modifier = Modifier, shape: Shape = Rou
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
                 loading = { Box(Modifier.fillMaxSize()) },
+                onError = {
+                    if (candidateIdx < candidates.lastIndex) candidateIdx++
+                },
                 error = { ArtworkUnavailable() }
             )
         }

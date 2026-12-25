@@ -11,37 +11,68 @@ object ArtworkSizing {
     val BUCKETS = listOf(120, 240, 360, 544, 800, 1200)
     const val MAX_PX = 1200
 
-    private val SQUARE = Regex("=w(\\d+)-h(\\d+)((?:-[A-Za-z0-9]+)*)(\\?.*)?$")
-    private val SINGLE = Regex("=s(\\d+)((?:-[A-Za-z0-9]+)*)(\\?.*)?$")
-    private val LOW_QUALITY = Regex("-l([1-8]\\d)(?=-|$)")
+    private val SQUARE_PARAM = Regex("""(^|-)w(\d+)-h(\d+)(?=-|$)""")
+    private val SINGLE_PARAM = Regex("""(^|-)s(\d+)(?=-|$)""")
+    private val LOW_QUALITY = Regex("""(^|-)l([1-8]\d)(?=-|$)""")
+    private val YTIMG_VIDEO = Regex(
+        """^https://(?:i\d?\.ytimg\.com|img\.youtube\.com)/vi(?:_webp)?/([A-Za-z0-9_-]{11})/(?:default|mqdefault|hqdefault|sddefault|hq720|maxresdefault)\.(?:jpg|webp)(?:\?.*)?$""",
+        RegexOption.IGNORE_CASE,
+    )
 
-    private fun upgradeQuality(flags: String): String = flags.replace(LOW_QUALITY, "-l90")
+    private fun splitGoogleParams(url: String): Triple<String, String, String>? {
+        val host = url.substringAfter("://", "").substringBefore('/').substringBefore(':').lowercase()
+        if (!host.endsWith(".googleusercontent.com") && !host.endsWith(".ggpht.com")) return null
+        val qIdx = url.indexOf('?')
+        val basePath = if (qIdx >= 0) url.substring(0, qIdx) else url
+        val query = if (qIdx >= 0) url.substring(qIdx) else ""
+        val eqIdx = basePath.indexOf('=', basePath.lastIndexOf('/') + 1)
+        if (eqIdx < 0) return null
+        val prefix = basePath.substring(0, eqIdx + 1)
+        val params = basePath.substring(eqIdx + 1)
+        return Triple(prefix, params, query)
+    }
+
+    private fun upgradeQuality(flags: String): String =
+        LOW_QUALITY.replace(flags) { m -> "${m.groupValues[1]}l90" }
 
     fun isResizable(url: String): Boolean {
-        val host = url.substringAfter("://", "").substringBefore('/').substringBefore(':').lowercase()
-        return (host.endsWith(".googleusercontent.com") || host.endsWith(".ggpht.com")) &&
-            (SQUARE.containsMatchIn(url) || SINGLE.containsMatchIn(url))
+        val (_, params, _) = splitGoogleParams(url) ?: return false
+        return SQUARE_PARAM.containsMatchIn(params) || SINGLE_PARAM.containsMatchIn(params)
     }
 
     fun bucketFor(pixels: Int): Int = BUCKETS.firstOrNull { it >= pixels } ?: MAX_PX
 
     /** The URL to request when the image will be drawn about [pixels] wide. Never asks for less than the URL already has. */
     fun sized(url: String, pixels: Int): String {
-        if (!isResizable(url)) return url
+        val (prefix, params, query) = splitGoogleParams(url) ?: return url
         val target = bucketFor(pixels.coerceAtLeast(1))
-        SQUARE.find(url)?.let { m ->
-            val current = maxOf(m.groupValues[1].toInt(), m.groupValues[2].toInt())
+        val updated = SQUARE_PARAM.find(params)?.let { m ->
+            val current = maxOf(m.groupValues[2].toInt(), m.groupValues[3].toInt())
             val size = maxOf(target, current.coerceAtMost(MAX_PX))
-            val flags = upgradeQuality(m.groupValues[3])
-            val query = m.groupValues[4]
-            return url.replaceRange(m.range, "=w$size-h$size$flags$query")
+            params.replaceRange(m.range, "${m.groupValues[1]}w$size-h$size")
+        } ?: SINGLE_PARAM.find(params)?.let { m ->
+            val size = maxOf(target, m.groupValues[2].toInt().coerceAtMost(MAX_PX))
+            params.replaceRange(m.range, "${m.groupValues[1]}s$size")
+        } ?: return url
+        return prefix + upgradeQuality(updated) + query
+    }
+
+    /**
+     * Ordered artwork URL candidates for [pixels]:
+     * - Google-hosted URLs rewrite directly to the requested bucket.
+     * - `i.ytimg.com` / `img.youtube.com` video thumbnails try `maxresdefault.jpg` → `hq720.jpg` → original.
+     */
+    fun candidates(url: String, pixels: Int): List<String> {
+        if (isResizable(url)) return listOf(sized(url, pixels))
+        val match = YTIMG_VIDEO.matchEntire(url)
+        if (match != null && pixels >= 360) {
+            val id = match.groupValues[1]
+            return listOf(
+                "https://i.ytimg.com/vi/$id/maxresdefault.jpg",
+                "https://i.ytimg.com/vi/$id/hq720.jpg",
+                url,
+            ).distinct()
         }
-        SINGLE.find(url)?.let { m ->
-            val size = maxOf(target, m.groupValues[1].toInt().coerceAtMost(MAX_PX))
-            val flags = upgradeQuality(m.groupValues[2])
-            val query = m.groupValues[3]
-            return url.replaceRange(m.range, "=s$size$flags$query")
-        }
-        return url
+        return listOf(url)
     }
 }
