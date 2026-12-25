@@ -21,6 +21,7 @@ object TtmlParser {
                 var translation: String? = null
                 var romanization: String? = null
                 var backgroundText: String? = null
+                val backgroundWords = mutableListOf<LyricWord>()
                 val words = mutableListOf<LyricWord>()
                 val directText = StringBuilder()
                 for (part in p.parts) {
@@ -38,7 +39,15 @@ object TtmlParser {
                     when (roleOf(child)) {
                         "x-translation" -> translation = child.allText().trim()
                         "x-roman" -> romanization = child.allText().trim()
-                        "x-bg" -> backgroundText = child.allText().trim()
+                        "x-bg" -> {
+                            val (bgDirect, bgTimed) = extractTimedParts(child, isBg = true)
+                            if (bgTimed.isNotEmpty()) backgroundWords += bgTimed
+                            val joined = (bgDirect + bgTimed.joinToString("") { it.text }).trim()
+                                .ifEmpty { child.allText().trim() }
+                            if (joined.isNotEmpty()) {
+                                backgroundText = if (backgroundText.isNullOrEmpty()) joined else "$backgroundText $joined"
+                            }
+                        }
                         else -> {
                             val ws = parseTime(child.attrs["begin"]); val we = parseTime(child.attrs["end"])
                             if (ws != null) words += LyricWord(child.allText(), ws, we ?: ws)
@@ -46,23 +55,67 @@ object TtmlParser {
                         }
                     }
                 }
-                val lineText = (directText.toString() + words.joinToString("") { it.text }).trim()
-                    .ifEmpty { p.allText().trim() }
-                lines += LyricLine(begin, end, lineText, words, agent,
-                    translatedText = translation?.takeIf { it.isNotEmpty() },
-                    romanizedText = romanization?.takeIf { it.isNotEmpty() })
+                val mainText = (directText.toString() + words.joinToString("") { it.text }).trim()
+                val bgText = backgroundText?.takeIf { it.isNotEmpty() }
+                if (mainText.isEmpty() && bgText != null) {
+                    lines += LyricLine(
+                        begin, end, bgText, backgroundWords, agent,
+                        isBackground = true,
+                        translatedText = translation?.takeIf { it.isNotEmpty() },
+                        romanizedText = romanization?.takeIf { it.isNotEmpty() },
+                    )
+                } else {
+                    lines += LyricLine(
+                        begin, end, mainText.ifEmpty { p.allText().trim() }, words, agent,
+                        translatedText = translation?.takeIf { it.isNotEmpty() },
+                        romanizedText = romanization?.takeIf { it.isNotEmpty() },
+                        backgroundText = bgText,
+                        backgroundWords = backgroundWords,
+                    )
+                }
             }
         }
         if (lines.isEmpty()) return null
         lines.sortBy { it.startMs }
+        val normalized = LyricBackgroundVocals.normalize(LrcParser.boundLineEnds(lines))
         val kind = when {
-            timing.equals("Word", ignoreCase = true) || lines.any { it.words.isNotEmpty() } -> LyricsSyncKind.WORD
+            timing.equals("Word", ignoreCase = true) || normalized.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() } -> LyricsSyncKind.WORD
             timing.equals("None", ignoreCase = true) -> LyricsSyncKind.PLAIN
             else -> LyricsSyncKind.LINE
         }
-        return LyricsDocument(LrcParser.boundLineEnds(lines), kind, providerId, sourceRef,
+        return LyricsDocument(normalized, kind, providerId, sourceRef,
             attribution = null, title = title ?: metadata?.valueOf("songName", "title"),
             artist = artist ?: metadata?.valueOf("artists", "artist"), album = album)
+    }
+
+    private fun extractTimedParts(node: XmlNode, isBg: Boolean): Pair<String, List<LyricWord>> {
+        val timed = mutableListOf<LyricWord>()
+        val direct = StringBuilder()
+        for (part in node.parts) {
+            if (part is String) {
+                if (timed.isNotEmpty()) {
+                    val last = timed.last()
+                    timed[timed.lastIndex] = last.copy(text = last.text + part)
+                } else direct.append(part)
+                continue
+            }
+            val child = part as XmlNode
+            val ws = parseTime(child.attrs["begin"])
+            val we = parseTime(child.attrs["end"])
+            if (ws != null) {
+                timed += LyricWord(child.allText(), ws, we ?: ws, isBackground = isBg)
+            } else {
+                val (nestedDirect, nestedTimed) = extractTimedParts(child, isBg)
+                if (nestedTimed.isNotEmpty()) timed += nestedTimed
+                if (nestedDirect.isNotEmpty()) {
+                    if (timed.isNotEmpty()) {
+                        val last = timed.last()
+                        timed[timed.lastIndex] = last.copy(text = last.text + nestedDirect)
+                    } else direct.append(nestedDirect)
+                }
+            }
+        }
+        return direct.toString() to timed
     }
 
     internal fun parseTime(value: String?): Long? {

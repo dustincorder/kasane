@@ -86,4 +86,44 @@ class QueueLyricsTest {
         }
         kotlin.test.assertTrue(lit.isNotEmpty() && lit.average() > ink.average())
     }
+
+    @Test fun parenthesizedBackgroundVocalsRenderAsSubLine() {
+        val line = LyricLine(0, 4000, "Only the best (best, best)")
+        val doc = LyricsDocument(listOf(line), LyricsSyncKind.LINE, "local")
+        val position = mutableStateOf(1000L)
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                StudioLyricLine(doc, line, true, 1f, position, false, onSeek = null)
+            }
+        }
+        rule.onNodeWithText("Only the best").assertExists()
+        rule.onNodeWithText("best, best").assertExists()
+    }
+
+    @Test fun wordSyncedBackgroundVocalsRenderWhenActive() {
+        val line = LyricLine(
+            startMs = 0,
+            endMs = 4000,
+            text = "Only the best",
+            words = listOf(
+                LyricWord("Only ", 0, 500),
+                LyricWord("the ", 500, 1000),
+                LyricWord("best", 1000, 1800),
+            ),
+            backgroundText = "best, best",
+            backgroundWords = listOf(
+                LyricWord("best, ", 1800, 2400, isBackground = true),
+                LyricWord("best", 2400, 3200, isBackground = true),
+            ),
+        )
+        val doc = LyricsDocument(listOf(line), LyricsSyncKind.WORD, "local")
+        val position = mutableStateOf(2100L)
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                StudioLyricLine(doc, line, true, 1f, position, false, onSeek = null)
+            }
+        }
+        rule.onNodeWithText("Only the best").assertExists()
+        rule.onNodeWithText("best, best").assertExists()
+    }
 }

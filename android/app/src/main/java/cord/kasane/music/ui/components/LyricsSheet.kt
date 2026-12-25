@@ -288,7 +288,9 @@ private fun SourceRow(
                     modifier = Modifier.padding(top = 6.dp))
             } else {
                 StudioText(
-                    doc.lines.filter { it.text.isNotBlank() }.take(6).joinToString("\n") { it.text },
+                    doc.lines.filter { it.text.isNotBlank() }.take(6).joinToString("\n") {
+                        if (it.backgroundText.isNullOrBlank()) it.text else "${it.text} (${it.backgroundText})"
+                    },
                     style = Studio.type.small,
                     color = Studio.colors.inkSecondary,
                     modifier = Modifier.padding(top = 6.dp),
@@ -319,7 +321,7 @@ private fun SyncedLyricsList(
     onSeek: (Long) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val hasWordSync = remember(document) { document.lines.any { it.words.isNotEmpty() } }
+    val hasWordSync = remember(document) { document.lines.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() } }
     val smoothPosState = rememberSmoothLyricPositionMs(positionMs, enabled = isPlaying && hasWordSync)
     // BR-2 fix: the line-only path must read a snapshot State — plain `positionMs` captured in
     // a remember()ed derivedStateOf freezes the FIRST position forever (the remember keys never

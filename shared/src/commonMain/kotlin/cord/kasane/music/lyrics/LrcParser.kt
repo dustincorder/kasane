@@ -50,9 +50,9 @@ object LrcParser {
         }
         if (lines.isEmpty()) return null
         lines.sortBy { it.startMs }
-        val bounded = boundLineEnds(lines)
+        val bounded = LyricBackgroundVocals.normalize(boundLineEnds(lines))
         val kind = when {
-            anyWordTags || bounded.any { it.words.isNotEmpty() } -> LyricsSyncKind.WORD
+            anyWordTags || bounded.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() } -> LyricsSyncKind.WORD
             else -> LyricsSyncKind.LINE
         }
         return LyricsDocument(bounded, kind, providerId, sourceRef, null, metaTitle, metaArtist, metaAlbum,

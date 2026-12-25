@@ -83,8 +83,9 @@ object LyricsFileParser {
         if (linesIndent >= 0) flushLine()
         if (lines.isEmpty()) return null
         lines.sortBy { it.startMs }
-        return LyricsDocument(LrcParser.boundLineEnds(lines),
-            if (lines.any { it.words.isNotEmpty() }) LyricsSyncKind.WORD else LyricsSyncKind.LINE,
+        val normalized = LyricBackgroundVocals.normalize(LrcParser.boundLineEnds(lines))
+        return LyricsDocument(normalized,
+            if (normalized.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() }) LyricsSyncKind.WORD else LyricsSyncKind.LINE,
             providerId, sourceRef, title = metaTitle, artist = metaArtist, album = metaAlbum,
             language = metaLang)
     }

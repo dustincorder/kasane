@@ -427,6 +427,14 @@ fun SettingsScreen(
                                 if (cord.kasane.desktop.BuildInfo.isNightly) " · Nightly" else "", divider = false, leading = KasaneIcons.Info)
                 UpdateRow(app, updateState)
             }
+            SettingsSection("Credits") {
+                StudioRow(
+                    "Yarik (nx-d1frnt/sona)",
+                    summary = "Inspiration for background-vocal lyrics layout & Automix ideas · github.com/nx-d1frnt/sona",
+                    divider = false,
+                    leading = KasaneIcons.MusicNote,
+                )
+            }
         }
 
         null -> SettingsRootList(app, prefs, account, usage) { group = it }

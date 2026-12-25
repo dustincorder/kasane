@@ -83,8 +83,12 @@ object LyricsSync {
         if (ratio < SCALE_MIN_RATIO || ratio > SCALE_MAX_RATIO) return doc
         fun Long.scale() = (this * ratio).toLong()
         return doc.copy(timeScaled = true, lines = doc.lines.map { line ->
-            line.copy(startMs = line.startMs.scale(), endMs = line.endMs.scale(),
-                words = line.words.map { w -> w.copy(startMs = w.startMs.scale(), endMs = w.endMs.scale()) })
+            line.copy(
+                startMs = line.startMs.scale(),
+                endMs = line.endMs.scale(),
+                words = line.words.map { w -> w.copy(startMs = w.startMs.scale(), endMs = w.endMs.scale()) },
+                backgroundWords = line.backgroundWords.map { w -> w.copy(startMs = w.startMs.scale(), endMs = w.endMs.scale()) },
+            )
         })
     }
 }

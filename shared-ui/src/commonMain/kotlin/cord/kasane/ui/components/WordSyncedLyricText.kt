@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import cord.kasane.music.lyrics.LyricLine
+import cord.kasane.music.lyrics.LyricWord
 import cord.kasane.music.lyrics.wordsCarryInlineWhitespace
 import kotlin.math.abs
 
@@ -105,22 +106,21 @@ fun WordSyncedLyricText(
     offsetMs: Long,
     style: TextStyle,
     modifier: Modifier = Modifier,
-) {
-    val colors = Studio.colors
-    val sungColor = colors.inkPrimary
-    val activeColor = colors.sung
+    words: List<LyricWord> = line.words,
+    sungColor: Color = Studio.colors.inkPrimary,
+    activeColor: Color = Studio.colors.sung,
     // Opaque blend keeps offscreen glyph alpha at 1.0 so SrcIn overlays render at full contrast.
-    val upcomingColor = colors.inkSecondary
-
-    val prepared = remember(line.words) {
-        val inlineWs = wordsCarryInlineWhitespace(line.words)
+    upcomingColor: Color = Studio.colors.inkSecondary,
+) {
+    val prepared = remember(words) {
+        val inlineWs = wordsCarryInlineWhitespace(words)
         val sb = StringBuilder()
-        val charRanges = ArrayList<Pair<Int, Int>>(line.words.size)
-        line.words.forEachIndexed { idx, w ->
+        val charRanges = ArrayList<Pair<Int, Int>>(words.size)
+        words.forEachIndexed { idx, w ->
             val rawStart = sb.length
             sb.append(w.text)
             val rawEnd = sb.length
-            if (!inlineWs && idx < line.words.lastIndex) sb.append(' ')
+            if (!inlineWs && idx < words.lastIndex) sb.append(' ')
             var visStart = rawStart
             var visEnd = rawEnd
             while (visStart < visEnd && sb[visStart].isWhitespace()) visStart++
@@ -130,7 +130,7 @@ fun WordSyncedLyricText(
         sb.toString() to charRanges
     }
 
-    var spans by remember(line.words) { mutableStateOf<List<WordVisualSpan>>(emptyList()) }
+    var spans by remember(words) { mutableStateOf<List<WordVisualSpan>>(emptyList()) }
 
     StudioText(
         text = prepared.first,
@@ -139,9 +139,9 @@ fun WordSyncedLyricText(
         onTextLayout = { layout: TextLayoutResult ->
             val textLen = prepared.first.length
             val ranges = prepared.second
-            spans = line.words.mapIndexed { idx, word ->
+            spans = words.mapIndexed { idx, word ->
                 val wStart = word.startMs
-                val nextWordStart = line.words.getOrNull(idx + 1)?.startMs
+                val nextWordStart = words.getOrNull(idx + 1)?.startMs
                 val rawEnd = when {
                     word.endMs > wStart -> word.endMs
                     nextWordStart != null && nextWordStart > wStart -> minOf(nextWordStart, wStart + 380L)

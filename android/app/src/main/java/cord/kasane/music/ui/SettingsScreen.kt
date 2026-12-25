@@ -305,6 +305,14 @@ fun SettingsScreen(
             }
             SettingsTopic.About -> SettingsSubScreen("About", backToTopics) {
                 SettingsSection("Kasane") { UpdateSection(app.updates) }
+                SettingsSection("Credits") {
+                    StudioRow(
+                        "Yarik (nx-d1frnt/sona)",
+                        summary = "Inspiration for background-vocal lyrics layout & Automix ideas · github.com/nx-d1frnt/sona",
+                        divider = false,
+                        leading = KasaneIcons.MusicNote,
+                    )
+                }
             }
         }
     }

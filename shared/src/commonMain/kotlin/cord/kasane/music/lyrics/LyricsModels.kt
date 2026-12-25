@@ -24,8 +24,11 @@ data class LyricLine(
     val isBackground: Boolean = false,
     val translatedText: String? = null,
     val romanizedText: String? = null,
+    val backgroundText: String? = null,
+    val backgroundWords: List<LyricWord> = emptyList(),
 ) {
-    val isInstrumentalBreak: Boolean get() = text.isBlank() && words.isEmpty()
+    val isInstrumentalBreak: Boolean
+        get() = text.isBlank() && words.isEmpty() && backgroundText.isNullOrBlank() && backgroundWords.isEmpty()
 }
 
 /** A parsed lyrics document: the only shape UI and storage ever see. */
@@ -58,7 +61,9 @@ data class LyricsDocument(
     val usable: Boolean get() = lines.any { !it.isInstrumentalBreak }
     val hasTiming: Boolean get() = syncKind != LyricsSyncKind.PLAIN
     /** All line texts joined — used by content classification, never for rendering. */
-    val plainText: String get() = lines.joinToString("\n") { it.text }
+    val plainText: String get() = lines.joinToString("\n") { line ->
+        if (line.backgroundText.isNullOrBlank()) line.text else "${line.text} (${line.backgroundText})"
+    }
 }
 
 /** One result a provider can offer for a track — includes the raw payload for offline storage. */

@@ -190,6 +190,11 @@ Engineering-level issue tracking lives in `docs/KNOWN_ISSUES.md` (Russian).
 
 Most internal documentation is in Russian; the README and public docs are in English.
 
+## Acknowledgments
+
+- **Yarik ([nx-d1frnt/sona](https://github.com/nx-d1frnt/sona))** — inspiration for
+  background-vocal lyrics layout and Automix / Smart Mix audio transition ideas.
+
 ## License
 
 Kasane is free software, licensed under the [GNU General Public License v3.0 only](LICENSE)

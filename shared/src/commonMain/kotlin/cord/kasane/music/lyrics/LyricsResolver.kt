@@ -158,7 +158,10 @@ class LyricsResolver(
     /** Content identity: normalized text plus line timing — one record, many upstream mirrors. */
     private fun dedupKey(doc: LyricsDocument): String {
         val text = doc.lines.joinToString("\n") {
-            it.text.lowercase().replace(WHITESPACE, " ").trim() }
+            val main = it.text.lowercase().replace(WHITESPACE, " ").trim()
+            val bg = it.backgroundText?.lowercase()?.replace(WHITESPACE, " ")?.trim().orEmpty()
+            if (bg.isEmpty()) main else "$main|$bg"
+        }
         val timing = doc.lines.joinToString(",") { "${it.startMs}-${it.endMs}" }
         return "$timing|$text"
     }
@@ -194,8 +197,10 @@ class LyricsResolver(
         "lyricsplus" -> LyricsPlusParser.parse(payload, providerId, sourceRef, title, artist, album, attribution, language)
         "netease" -> NetEaseLyricsParser.parse(payload, providerId, sourceRef, title, artist, album, attribution, language)
         "plain" -> LyricsDocument(
-            payload.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
-                .map { LyricLine(0, 0, it) }.toList(),
+            LyricBackgroundVocals.normalize(
+                payload.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+                    .map { LyricLine(0, 0, it) }.toList(),
+            ),
             LyricsSyncKind.PLAIN, providerId, sourceRef, title = title, artist = artist, album = album)
         else -> null
     }?.let { doc ->

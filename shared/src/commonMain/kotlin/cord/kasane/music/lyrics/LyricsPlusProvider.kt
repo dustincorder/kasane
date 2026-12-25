@@ -3,6 +3,7 @@ package cord.kasane.music.lyrics
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -85,18 +86,22 @@ object LyricsPlusParser {
                 val s = (w as? JsonObject) ?: return@mapNotNull null
                 val ws = s["time"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: return@mapNotNull null
                 val wd = s["duration"]?.jsonPrimitive?.doubleOrNull?.toLong() ?: 0L
-                LyricWord(s["text"]?.jsonPrimitive?.content.orEmpty(), ws, ws + wd)
+                val isBg = s["isBackground"]?.jsonPrimitive?.booleanOrNull == true
+                LyricWord(s["text"]?.jsonPrimitive?.content.orEmpty(), ws, ws + wd, isBackground = isBg)
             }
             val text = line["text"]?.jsonPrimitive?.content?.trim()
                 ?: words.joinToString("") { it.text }.trim()
-            val agent = (line["element"] as? JsonObject)?.get("singer")?.jsonPrimitive?.content
-            lines += LyricLine(start, start + dur, text, words, agent = agent?.takeIf { it.isNotBlank() })
+            val elem = line["element"] as? JsonObject
+            val agent = elem?.get("singer")?.jsonPrimitive?.content
+            val isBgLine = elem?.get("isBackground")?.jsonPrimitive?.booleanOrNull == true
+            lines += LyricLine(start, start + dur, text, words, agent = agent?.takeIf { it.isNotBlank() }, isBackground = isBgLine)
         }
         if (lines.isEmpty()) return null
         lines.sortBy { it.startMs }
+        val normalized = LyricBackgroundVocals.normalize(LrcParser.boundLineEnds(lines))
         val kind = if (obj["type"]?.jsonPrimitive?.content.equals("Word", ignoreCase = true)
-            && lines.any { it.words.isNotEmpty() }) LyricsSyncKind.SYLLABLE else LyricsSyncKind.LINE
-        return LyricsDocument(LrcParser.boundLineEnds(lines), kind, providerId, sourceRef,
+            && normalized.any { it.words.isNotEmpty() || it.backgroundWords.isNotEmpty() }) LyricsSyncKind.SYLLABLE else LyricsSyncKind.LINE
+        return LyricsDocument(normalized, kind, providerId, sourceRef,
             attribution = attribution ?: sourceOf(raw)?.let { "LyricsPlus ($it)" },
             title = title, artist = artist, album = album, language = language)
     }
