@@ -978,6 +978,22 @@ class DesktopPlayer(
 
     fun pause() { if (_state.value.isPlaying) engine.setPaused(true) }
 
+    fun play() {
+        val s = _state.value
+        if (s.current == null) return
+        if (s.error != null || (!s.isPlaying && engine.status.value.idle)) loadCurrent(s.positionSec, play = true)
+        else if (!s.isPlaying) engine.setPaused(false)
+    }
+
+    @Volatile var playbackSpeed: Double = 1.0
+        private set
+
+    fun setPlaybackSpeed(speed: Double) {
+        val clamped = speed.coerceIn(0.5, 1.5)
+        playbackSpeed = clamped
+        engine.setProperty("speed", clamped)
+    }
+
     @Synchronized
     fun next() {
         cancelScheduledMix()

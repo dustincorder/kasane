@@ -252,6 +252,11 @@ class OverlapEngine(
     }
 
     @Synchronized
+    override fun setProperty(name: String, value: Double) {
+        active.engine.setProperty(name, value)
+    }
+
+    @Synchronized
     override fun setPaused(paused: Boolean) {
         this.paused = paused
         active.engine.setPaused(paused)

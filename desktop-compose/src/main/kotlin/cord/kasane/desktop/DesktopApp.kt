@@ -304,6 +304,14 @@ class DesktopApp(
     }
     /** MPRIS2 endpoint (media keys, KDE applet); started by the UI process, inert elsewhere. */
     val mpris = cord.kasane.desktop.mpris.MprisServer(player, scope)
+    /** Optional opt-in loopback bridge for the owner's local Stanza lyrics editor. */
+    private val stanzaBridge = cord.kasane.desktop.playback.StanzaPlaybackBridge.configuredPortFromEnv()?.let { port ->
+        runCatching {
+            cord.kasane.desktop.playback.StanzaPlaybackBridge.fromPlayer(player, port).also { it.start() }
+        }.onFailure {
+            cord.kasane.music.diagnostics.DiagLog.w("StanzaBridge", "could not start on 127.0.0.1:$port (${it.javaClass.simpleName})")
+        }.getOrNull()
+    }
     /** Same Connect core as Android; null when it could not start (reported in Settings). */
     @Volatile private var closed = false
     private val _connectState = kotlinx.coroutines.flow.MutableStateFlow<cord.kasane.desktop.connect.DesktopConnect?>(null)
@@ -406,6 +414,7 @@ class DesktopApp(
         runCatching { intelligence.close() }
         runCatching { synchronized(connectLock) { connectFuture }?.getNow(null)?.getOrNull()?.stop() }
         runCatching { mpris.close() }
+        runCatching { stanzaBridge?.close() }
         runCatching { verifier.close() }
         runCatching { likes.close() }
         runCatching { proxy.close() }
