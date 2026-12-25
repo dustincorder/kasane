@@ -36,6 +36,7 @@ fun StudioLyricLine(
     showTranslations: Boolean,
     onSeek: ((Long) -> Unit)?,
     stage: Boolean = false,
+    tightBottom: Boolean = false,
 ) {
     val displayLine = remember(line) { LyricBackgroundVocals.splitLine(line) }
     val colors = Studio.colors
@@ -47,9 +48,9 @@ fun StudioLyricLine(
     val opacity = animateFloatAsState(targetAlpha, KasaneMotion.effectsDefault(), label = "lyricEmphasis")
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val rowPadding = if (displayLine.isBackground) {
-        Modifier.padding(start = 14.dp, end = 10.dp, top = 2.dp, bottom = 6.dp)
+        Modifier.padding(start = 10.dp, end = 10.dp, top = 0.dp, bottom = if (tightBottom) 2.dp else 8.dp)
     } else {
-        Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+        Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (tightBottom) 2.dp else 8.dp)
     }
     Column(
         Modifier
@@ -68,29 +69,26 @@ fun StudioLyricLine(
             .then(rowPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        val mainType = when {
-            displayLine.isBackground -> if (stage) Studio.type.title else Studio.type.body
-            stage -> Studio.type.h1
-            else -> Studio.type.h2
+        val bgStyle = if (stage) Studio.type.h2 else Studio.type.titleW
+        val mainStyle = if (displayLine.isBackground) {
+            bgStyle
+        } else {
+            (if (stage) Studio.type.h1 else Studio.type.h2).copy(
+                fontWeight = if (document.hasTiming) FontWeight.Bold else FontWeight.SemiBold,
+            )
         }
-        val mainWeight = when {
-            displayLine.isBackground -> FontWeight.Normal
-            document.hasTiming -> FontWeight.Bold
-            else -> FontWeight.SemiBold
-        }
-        val mainStyle = mainType.copy(fontWeight = mainWeight)
         if (displayLine.words.isNotEmpty() && isActive) {
             WordSyncedLyricText(
                 line = displayLine,
                 positionMsState = positionMsState,
                 offsetMs = document.offsetMs,
                 style = mainStyle,
-                modifier = if (displayLine.isBackground) Modifier.graphicsLayer { alpha = 0.80f } else Modifier,
+                modifier = if (displayLine.isBackground) Modifier.graphicsLayer { alpha = 0.85f } else Modifier,
             )
         } else {
             val mainColor = when {
-                displayLine.isBackground && isActive && document.hasTiming -> colors.sung.copy(alpha = 0.82f)
-                displayLine.isBackground -> colors.inkSecondary
+                displayLine.isBackground && isActive && document.hasTiming -> colors.sung.copy(alpha = 0.85f)
+                displayLine.isBackground -> colors.inkPrimary.copy(alpha = 0.72f)
                 isActive && document.hasTiming -> colors.sung
                 else -> colors.inkPrimary
             }
@@ -102,7 +100,6 @@ fun StudioLyricLine(
         }
         val hasBackground = !displayLine.backgroundText.isNullOrBlank() || displayLine.backgroundWords.isNotEmpty()
         if (hasBackground) {
-            val bgStyle = (if (stage) Studio.type.title else Studio.type.body).copy(fontWeight = FontWeight.Normal)
             val bgText = displayLine.backgroundText?.takeIf { it.isNotBlank() }
                 ?: joinedWords(displayLine.backgroundWords)
             val bgWindow = remember(displayLine) { LyricsSync.backgroundTimingWindow(displayLine) }
@@ -114,7 +111,7 @@ fun StudioLyricLine(
                         positionMsState = positionMsState,
                         offsetMs = document.offsetMs,
                         style = bgStyle,
-                        modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = 0.80f },
+                        modifier = Modifier.padding(top = 1.dp).graphicsLayer { alpha = 0.85f },
                     )
                 }
                 isActive && document.hasTiming && bgWindow != null && bgText.isNotBlank() -> {
@@ -130,7 +127,7 @@ fun StudioLyricLine(
                         positionMsState = positionMsState,
                         offsetMs = document.offsetMs,
                         style = bgStyle,
-                        modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = 0.80f },
+                        modifier = Modifier.padding(top = 1.dp).graphicsLayer { alpha = 0.85f },
                     )
                 }
                 else -> {
@@ -138,11 +135,11 @@ fun StudioLyricLine(
                         text = bgText,
                         style = bgStyle,
                         color = if (isActive && document.hasTiming) {
-                            colors.sung.copy(alpha = 0.78f)
+                            colors.sung.copy(alpha = 0.85f)
                         } else {
-                            colors.inkSecondary.copy(alpha = 0.85f)
+                            colors.inkPrimary.copy(alpha = 0.72f)
                         },
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = 1.dp),
                     )
                 }
             }

@@ -67,7 +67,7 @@ sealed interface LyricsState {
 
 /**
  * Synced-lyrics sheet — the Android counterpart of the desktop LyricsPanel: scrolls to the
- * active line, highlights the active word, tap a line to seek, ±250 ms offset correction, a
+ * active line, highlights the active word, tap a line to seek, a
  * translation toggle, and a Sources view with a manual search and text previews.
  */
 @Composable
@@ -95,18 +95,12 @@ fun LyricsSheet(
     var showTranslations by remember(track.id) { mutableStateOf(false) }
 
     val effectiveIntroMs = if (track.needsVideoMargin) introOffsetMs else 0L
-    var userOffsetDeltaMs by remember(track.id) { mutableStateOf(0L) }
     val ready = (state as? LyricsState.Ready)?.let { r ->
-        val totalOffset = r.document.offsetMs + effectiveIntroMs + userOffsetDeltaMs
-        if (totalOffset == r.document.offsetMs) r
-        else r.copy(document = r.document.copy(offsetMs = totalOffset))
+        if (effectiveIntroMs == 0L) r
+        else r.copy(document = r.document.copy(offsetMs = r.document.offsetMs + effectiveIntroMs))
     }
     val hasTranslations = ready != null && ready.document.lines.any {
         it.translatedText != null || it.romanizedText != null
-    }
-    fun nudgeOffset(deltaMs: Long) {
-        userOffsetDeltaMs += deltaMs
-        scope.launch { lyrics.adjustOffset(track.id, deltaMs) }
     }
 
     fun reloadSources() {
@@ -188,25 +182,12 @@ fun LyricsSheet(
                 }
                 state is LyricsState.Ready -> {
                     val doc = ready?.document ?: state.document
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        SyncedLyricsList(
-                            doc, positionMs,
-                            isPlaying = isPlaying,
-                            showTranslations = doc.showTranslations || showTranslations,
-                            onSeek = onSeek,
-                        )
-                    }
-                    if (doc.hasTiming) {
-                        StudioDivider()
-                        LyricsSyncBar(
-                            offsetMs = state.document.offsetMs + userOffsetDeltaMs,
-                            onNudge = ::nudgeOffset,
-                            onReset = {
-                                val total = state.document.offsetMs + userOffsetDeltaMs
-                                if (total != 0L) nudgeOffset(-total)
-                            },
-                        )
-                    }
+                    SyncedLyricsList(
+                        doc, positionMs,
+                        isPlaying = isPlaying,
+                        showTranslations = doc.showTranslations || showTranslations,
+                        onSeek = onSeek,
+                    )
                 }
                 else -> {}
             }
@@ -402,40 +383,14 @@ private fun SyncedLyricsList(
                 i < active -> 0.55f
                 else -> 0.70f
             }
+            val tightBottom = document.lines.getOrNull(i + 1)?.isBackground == true
             when {
                 // A blank timed line is an instrumental break — one marker, not a row plus a marker.
                 line.isInstrumentalBreak -> if (document.hasTiming) InstrumentalBreakRow(targetAlpha)
                     else Spacer(Modifier.height(20.dp))
-                else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek)
+                else -> cord.kasane.ui.screens.StudioLyricLine(document, line, isActive, targetAlpha, smoothPosState, showTranslations, onSeek, tightBottom = tightBottom)
             }
         }
-    }
-}
-
-@Composable
-private fun LyricsSyncBar(
-    offsetMs: Long,
-    onNudge: (Long) -> Unit,
-    onReset: () -> Unit,
-) {
-    val label = if (offsetMs == 0L) "0.00s" else String.format(java.util.Locale.ROOT, "%+.2fs", offsetMs / 1000.0)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        StudioText("Sync", style = Studio.type.small, color = Studio.colors.inkSecondary, modifier = Modifier.weight(1f))
-        StudioButton("−0.25s", { onNudge(-250L) }, kind = StudioButtonKind.Quiet)
-        StudioText(
-            label,
-            style = Studio.type.small,
-            color = if (offsetMs != 0L) Studio.colors.sung else Studio.colors.inkSecondary,
-            modifier = Modifier
-                .clip(StudioShapes.round4)
-                .clickable(enabled = offsetMs != 0L, onClickLabel = "Reset sync offset", onClick = onReset)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-        )
-        StudioButton("+0.25s", { onNudge(250L) }, kind = StudioButtonKind.Quiet)
     }
 }
 

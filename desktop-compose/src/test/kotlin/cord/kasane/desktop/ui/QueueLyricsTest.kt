@@ -153,4 +153,29 @@ class QueueLyricsTest {
         rule.runOnIdle { position.value = 3200L }
         rule.onNodeWithText("best, best").assertExists()
     }
+
+    @Test fun standaloneBackgroundLineAlignsWithLeadLine() {
+        val lead = LyricLine(0, 3000, "We good, we fine, don't even try")
+        val bg = LyricLine(1500, 3500, "Don't you try", isBackground = true)
+        val doc = LyricsDocument(listOf(lead, bg), LyricsSyncKind.LINE, "local")
+        val position = mutableStateOf(2000L)
+        rule.setContent {
+            StudioTheme(StudioThemeMode.Dark, input = StudioInput.Pointer) {
+                Column(Modifier.width(420.dp)) {
+                    StudioLyricLine(doc, lead, true, 1f, position, false, onSeek = null, stage = true, tightBottom = true)
+                    StudioLyricLine(doc, bg, true, 1f, position, false, onSeek = null, stage = true, tightBottom = false)
+                }
+            }
+        }
+        val leadBounds = rule.onNodeWithText(lead.text).fetchSemanticsNode().boundsInRoot
+        val bgBounds = rule.onNodeWithText(bg.text).fetchSemanticsNode().boundsInRoot
+        kotlin.test.assertTrue(
+            kotlin.math.abs(leadBounds.left - bgBounds.left) < 1f,
+            "Expected matching left edges: lead=${leadBounds.left}, bg=${bgBounds.left}",
+        )
+        kotlin.test.assertTrue(
+            bgBounds.top >= leadBounds.bottom,
+            "Expected background line below lead line: leadBottom=${leadBounds.bottom}, bgTop=${bgBounds.top}",
+        )
+    }
 }
