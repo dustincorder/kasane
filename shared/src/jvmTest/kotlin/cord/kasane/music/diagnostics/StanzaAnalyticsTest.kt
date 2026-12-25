@@ -127,7 +127,7 @@ class StanzaAnalyticsTest {
                 batchSize = 10,
                 minFlushIntervalMs = 60_000L,
             )
-            val track = onlineTrack()
+            val track = onlineTrack().copy(streamUri = "https://rr1---sn.googlevideo.com/videoplayback?sig=secret")
             analytics.recordPlay(track)
             analytics.recordLyrics(track, LyricsResolution.Found(wordSyncedDoc()))
             assertTrue(analytics.flushNow())
@@ -143,7 +143,10 @@ class StanzaAnalyticsTest {
             assertEquals(1, events.size)
             val ev = events[0].jsonObject
             assertEquals("dQw4w9WgXcQ", ev["trackId"]!!.jsonPrimitive.content)
+            assertEquals("https://music.youtube.com/watch?v=dQw4w9WgXcQ", ev["trackUrl"]!!.jsonPrimitive.content)
             assertEquals("Bed Chem", ev["title"]!!.jsonPrimitive.content)
+            assertFalse(body.contains("googlevideo"))
+            assertFalse(body.contains("secret"))
             assertEquals("Sabrina Carpenter", ev["artist"]!!.jsonPrimitive.content)
             assertEquals("Short n' Sweet", ev["album"]!!.jsonPrimitive.content)
             assertEquals(171000, ev["durationMs"]!!.jsonPrimitive.int)
@@ -182,7 +185,7 @@ class StanzaAnalyticsTest {
                 batchSize = 10,
                 minFlushIntervalMs = 60_000L,
             )
-            val track = onlineTrack()
+            val track = onlineTrack().copy(streamUri = "https://rr1---sn.googlevideo.com/videoplayback?sig=secret")
             analytics.recordPlay(track)
             analytics.recordPlay(track)
             assertTrue(analytics.flushNow())

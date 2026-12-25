@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Serializable
 data class StanzaTrackSignal(
     val trackId: String,
+    val trackUrl: String,
     val title: String,
     val artist: String,
     val album: String? = null,
@@ -200,6 +201,7 @@ class StanzaAnalytics(
 
     private fun baseSignal(track: Track) = StanzaTrackSignal(
         trackId = track.id,
+        trackUrl = "https://music.youtube.com/watch?v=${track.id}",
         title = track.title.trim(),
         artist = track.artist.trim(),
         album = track.album?.trim()?.takeIf { it.isNotEmpty() },
