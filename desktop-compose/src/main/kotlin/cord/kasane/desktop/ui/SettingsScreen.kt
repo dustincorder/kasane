@@ -429,8 +429,8 @@ fun SettingsScreen(
             }
             SettingsSection("Credits") {
                 StudioRow(
-                    "Yarik (nx-d1frnt/sona)",
-                    summary = "Inspiration for background-vocal lyrics layout & Automix ideas · github.com/nx-d1frnt/sona",
+                    "nx_d1frnt (nx-d1frnt/Sona)",
+                    summary = "Inspiration for background-vocal lyrics layout & Automix ideas · github.com/nx-d1frnt/Sona",
                     divider = false,
                     leading = KasaneIcons.MusicNote,
                 )
@@ -608,7 +608,7 @@ internal fun DiagnosticsSection(app: DesktopApp) {
     ) { app.diagnostics.setCrashReportsEnabled(!diag.crashReportsEnabled) }
 
     SettingSwitch(
-        title = "Usage analytics",
+        title = "Anonymous track & lyrics stats (Stanza)",
         supporting = "Send anonymous track metadata and lyrics availability (title, artist, duration, sync type — never local files or account data) to help build the Stanza lyrics database",
         checked = diag.analyticsEnabled,
     ) { app.diagnostics.setAnalyticsEnabled(!diag.analyticsEnabled) }

@@ -192,7 +192,7 @@ Most internal documentation is in Russian; the README and public docs are in Eng
 
 ## Acknowledgments
 
-- **Yarik ([nx-d1frnt/sona](https://github.com/nx-d1frnt/sona))** — inspiration for
+- **nx_d1frnt ([nx-d1frnt/Sona](https://github.com/nx-d1frnt/Sona))** — inspiration for
   background-vocal lyrics layout and Automix / Smart Mix audio transition ideas.
 
 ## License
