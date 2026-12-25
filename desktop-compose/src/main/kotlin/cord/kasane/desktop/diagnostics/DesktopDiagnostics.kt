@@ -85,6 +85,7 @@ class DesktopDiagnostics(
             System.getenv("KASANE_STANZA_INGEST_URL")?.takeIf { it.isNotBlank() }
                 ?: BuildInfo.stanzaIngestUrl.takeIf { it.isNotBlank() }
         },
+        allowLocalHttp = !System.getenv("KASANE_STANZA_INGEST_URL").isNullOrBlank(),
         nowMs = nowMs,
     )
 
@@ -97,6 +98,7 @@ class DesktopDiagnostics(
             settings.prefs.collect { p ->
                 enabled.set(p.diagnosticsEnabled)
                 if (p.diagnosticsEnabled) DiagLog.install(sink) else DiagLog.uninstall(sink)
+                if (!p.analyticsEnabled) stanzaAnalytics.clear()
                 refresh(p.diagnosticsEnabled, p.crashReportsEnabled, p.analyticsEnabled)
             }
         }

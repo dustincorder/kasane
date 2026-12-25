@@ -86,6 +86,7 @@ class AndroidDiagnostics(
             System.getenv("KASANE_STANZA_INGEST_URL")?.takeIf { it.isNotBlank() }
                 ?: BuildConfig.STANZA_INGEST_URL.takeIf { it.isNotBlank() }
         },
+        allowLocalHttp = BuildConfig.DEBUG,
         nowMs = nowMs,
     )
 
@@ -101,7 +102,12 @@ class AndroidDiagnostics(
                 refresh()
             }
         }
-        scope.launch { settings.analyticsEnabled.collect { refresh() } }
+        scope.launch {
+            settings.analyticsEnabled.collect {
+                if (!it) stanzaAnalytics.clear()
+                refresh()
+            }
+        }
         scope.launch { settings.crashReportsEnabled.collect { refresh() } }
         installCrashHandler()
         installPlaybackSink()
