@@ -740,8 +740,8 @@ internal fun KasaneWindow(app: DesktopApp, nav: Nav) {
                         }
                         StudioVerticalDivider()
                     }
-                    Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
                         val goToSearch = nav::openSearch
                         val goToHome: () -> Unit = {
                             nav.nowPlaying = false
