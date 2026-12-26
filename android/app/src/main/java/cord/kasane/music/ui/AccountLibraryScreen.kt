@@ -102,7 +102,7 @@ fun AccountLibraryScreen(state: AccountState, provider: AccountLibraryProvider, 
                 )
             }
         } else {
-            if (loading) StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp), color = Studio.colors.sung)
+            if (loading && page == null) StudioProgressBar(null, Modifier.fillMaxWidth().padding(16.dp), color = Studio.colors.sung)
             error?.let { StudioText(it, color = Studio.colors.inkSecondary, modifier = Modifier.padding(20.dp)); StudioButton("Retry", { revision++ }, kind = StudioButtonKind.Quiet) }
             val serverEntries = page?.shelves?.flatMap { it.items }.orEmpty()
             // The system liked-songs playlist is pinned first, per SCREEN_SPEC §6 — same as desktop.

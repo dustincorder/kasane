@@ -42,7 +42,7 @@ fun BackgroundWorkChip(bus: BackgroundWorkBus) {
     val state by bus.state.collectAsState()
     if (state.idle) return
     var details by remember { mutableStateOf(false) }
-    StudioButton(formatBackgroundWorkSummary(state), { details = true }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.GraphicEq, modifier = Modifier.heightIn(min = 48.dp))
+    StudioButton(formatBackgroundWorkSummary(state), { details = true }, kind = StudioButtonKind.Quiet, icon = KasaneIcons.GraphicEq, modifier = Modifier.height(32.dp))
     if (details) BackgroundWorkSheet(state) { details = false }
 }
 

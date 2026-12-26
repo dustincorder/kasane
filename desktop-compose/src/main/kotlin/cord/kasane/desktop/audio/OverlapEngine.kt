@@ -634,6 +634,21 @@ class OverlapEngine(
                         linearSweep(cmds, basePts, safeFade, 0.30, 0.55, 6, "lowshelf@ls", "g", -10.0, 0.0)
                     }
                 }
+                cord.kasane.music.automix.AutomixTools.TransitionTool.ECHO_OUT -> {
+                    if (outgoing) {
+                        filters += "lowshelf@ls=f=240:g=0"
+                        filters += "lowpass@lp=f=18000:width_type=q:w=1.15"
+                        expSweep(cmds, basePts, safeFade, 0.12, 0.88, 12, "lowpass@lp", "f", 18000.0, 420.0)
+                        linearSweep(cmds, basePts, safeFade, 0.10, 0.65, 8, "lowshelf@ls", "g", 0.0, -18.0)
+                        if (vocalDucking) {
+                            filters += "equalizer@eq=f=1800:t=q:w=1.0:g=0"
+                            linearSweep(cmds, basePts, safeFade, 0.08, 0.35, 6, "equalizer@eq", "g", 0.0, -6.0)
+                        }
+                    } else {
+                        filters += "lowshelf@ls=f=220:g=-12"
+                        linearSweep(cmds, basePts, safeFade, 0.25, 0.60, 8, "lowshelf@ls", "g", -12.0, 0.0)
+                    }
+                }
                 cord.kasane.music.automix.AutomixTools.TransitionTool.VOCAL_HANDOFF -> {
                     if (outgoing) {
                         val h = handoffFraction.toDouble().coerceIn(0.20, 0.70)

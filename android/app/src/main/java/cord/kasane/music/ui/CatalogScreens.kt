@@ -324,9 +324,18 @@ private fun CreatorLine(credits: Credits, start: Boolean, onOpen: (CatalogItem) 
 private fun ExpandableDescription(description: String?) {
     if (description.isNullOrBlank()) return
     var open by remember { mutableStateOf(false) }
+    var expandable by remember(description) { mutableStateOf(false) }
     Column {
-        StudioText(description, style = Studio.type.small.copy(color = Studio.colors.inkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        StudioButton("Read more", { open = true }, modifier = Modifier.heightIn(min = 36.dp), kind = StudioButtonKind.Quiet)
+        StudioText(
+            description,
+            style = Studio.type.small.copy(color = Studio.colors.inkSecondary),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { expandable = it.hasVisualOverflow },
+        )
+        if (expandable) {
+            StudioButton("Read more", { open = true }, modifier = Modifier.heightIn(min = 36.dp), kind = StudioButtonKind.Quiet)
+        }
     }
     if (open) StudioDialog(
         title = "Description",
