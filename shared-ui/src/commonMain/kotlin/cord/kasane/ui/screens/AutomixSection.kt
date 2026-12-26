@@ -581,6 +581,11 @@ fun buildTransitionExplanation(info: AutomixTools.QueueTransitionInfo): Transiti
         } else if (info.vibeTitle != null) {
             add("Matches your ${info.vibeTitle} vibe.")
         }
+        val pred = info.predictedTransitionPercent
+        val conf = info.confidencePercent
+        if (pred != null && conf != null) {
+            add("Predicted transition: $pred% · Confidence: $conf%.")
+        }
     }
 
     val howLine = when (info.tool) {

@@ -67,6 +67,10 @@ object AutomixTools {
     fun formatKeyName(tonic: Int, minor: Boolean): String? =
         if (tonic in 0..11) "${PITCH_NAMES[tonic]} ${if (minor) "minor" else "major"}" else null
 
+    /** Heuristic prediction inspired by nx-d1frnt/Sona's TransitionQualityEvaluator.
+     *  Confidence reflects local analysis coverage (rhythm, vocals, key), not a listening rating. */
+    data class TransitionQuality(val scorePercent: Int, val confidencePercent: Int)
+
     /**
      * Queue-row transition explainability snapshot (P2-10 + #336): carried per queued item so both
      * Android and Compose Desktop render honest, jargon-free BPM, % Match, transition-tool badges,
@@ -87,10 +91,93 @@ object AutomixTools {
         val tempoSynced: Boolean = false,
         val analysisPending: Boolean = false,
         val noMixReason: String? = null,
+        val predictedTransitionPercent: Int? = null,
+        val confidencePercent: Int? = null,
     ) {
         val hasAnySignal: Boolean
             get() = autoAdded || analysisPending || tool != null || noMixReason != null ||
                 (matchPercent != null && matchPercent > 0) || (bpm != null && bpm > 0)
+    }
+
+    /** Evaluates predicted transition quality & analysis confidence across 12 samples of the overlap. */
+    fun evaluateTransitionQuality(
+        from: TrackAnalysis,
+        to: TrackAnalysis,
+        plan: ExecutionPlan,
+        outStartSec: Double? = null,
+        inStartSec: Double? = null,
+    ): TransitionQuality {
+        val effFade = plan.effectiveFadeSec.coerceAtLeast(0.0)
+        if (effFade <= 0.0 || from.durationSec <= 0f || to.durationSec <= 0f ||
+            !plan.outgoingSpeed.isFinite() || plan.outgoingSpeed <= 0f ||
+            !plan.incomingSpeed.isFinite() || plan.incomingSpeed <= 0f
+        ) return TransitionQuality(0, 0)
+
+        val mixOut = (outStartSec ?: (from.durationSec - effFade).coerceAtLeast(0.0)).coerceIn(0.0, from.durationSec.toDouble())
+        val cueIn = (inStartSec ?: 0.0).coerceIn(0.0, to.durationSec.toDouble())
+        val outBpm = (from.localBpm(mixOut.toFloat()) ?: from.bpm)?.times(plan.outgoingSpeed)
+        val inBpm = (to.localBpm(cueIn.toFloat()) ?: to.bpm)?.times(plan.incomingSpeed)
+        val validTempo = outBpm != null && inBpm != null && outBpm.isFinite() && inBpm.isFinite() && outBpm > 0f && inBpm > 0f
+        val gap = if (validTempo) {
+            minOf(abs(outBpm!! - inBpm!!), abs(outBpm - inBpm * 2f), abs(outBpm - inBpm * 0.5f)) / outBpm
+        } else 1f
+        val tempoTolerance = when (plan.tool) {
+            TransitionTool.BEAT_CUT, TransitionTool.ECHO_OUT, TransitionTool.VINYL_BRAKE -> 0.40f
+            else -> 0.12f
+        }
+        val tempo = if (validTempo) (1f - gap / tempoTolerance).coerceIn(0f, 1f) else 0.3f
+
+        var conflict = 0f
+        var knownVocals = 0
+        val samples = 12
+        for (i in 0 until samples) {
+            val progress = i.toFloat() / samples
+            val elapsed = effFade * progress
+            val window = (effFade / samples).coerceAtLeast(0.05)
+            val o0 = (mixOut + elapsed * plan.outgoingSpeed).toFloat()
+            val i0 = (cueIn + elapsed * plan.incomingSpeed).toFloat()
+            val outVoice = from.vocalRisk(o0, o0 + (window * plan.outgoingSpeed).toFloat())
+            val inVoice = to.vocalRisk(i0, i0 + (window * plan.incomingSpeed).toFloat())
+            if (outVoice != null && inVoice != null) knownVocals++
+            var gOut = gainOut(plan.tool, elapsed, effFade, plan.handoffFraction).toFloat()
+            val gIn = gainIn(plan.tool, elapsed, effFade, plan.handoffFraction).toFloat()
+            if (plan.tool == TransitionTool.ECHO_OUT) {
+                val dry = (1f - progress / 0.40f).coerceIn(0f, 1f)
+                val echo = when {
+                    progress < 0.20f -> progress / 0.20f * 0.60f
+                    progress < 0.55f -> 0.60f
+                    else -> 0.60f * ((1f - progress) / 0.45f).coerceIn(0f, 1f).let { it * it }
+                }
+                gOut *= (dry + echo).coerceAtMost(1f)
+            }
+            var sampleConflict = (outVoice ?: 0.5f) * (inVoice ?: 0.5f) * minOf(gOut, gIn)
+            if (plan.vocalDucking && plan.tool != TransitionTool.ECHO_OUT) sampleConflict *= 0.85f
+            conflict += sampleConflict
+        }
+        val vocalSafety = (1f - 2f * conflict / samples).coerceIn(0f, 1f)
+
+        val harmony = if (from.keyConfidence >= 0.25f && to.keyConfidence >= 0.25f) {
+            AutomixEngine.keyCompatibility(from.keyTonic, from.keyMinor, to.keyTonic, to.keyMinor).toFloat()
+        } else 0.5f
+        val isShortBridge = plan.tool in setOf(TransitionTool.BEAT_CUT, TransitionTool.ECHO_OUT, TransitionTool.VINYL_BRAKE)
+        val effectiveHarmony = if (isShortBridge && harmony < 0.45f) harmony + (1f - harmony) * 0.55f else harmony
+
+        val energyOk = from.energyDb > -65f && to.energyDb > -65f
+        val energy = if (energyOk) (1f - abs(to.energyDb - from.energyDb) / 14f).coerceIn(0f, 1f) else 0.5f
+
+        val availOut = (from.durationSec - mixOut) / plan.outgoingSpeed
+        val availIn = (to.durationSec - cueIn) / plan.incomingSpeed
+        val coverage = (minOf(availOut, availIn) / effFade).toFloat().coerceIn(0f, 1f)
+
+        val score = ((tempo * 0.35f + vocalSafety * 0.35f + energy * 0.15f + effectiveHarmony * 0.15f) * coverage)
+            .coerceIn(0f, 1f)
+        val outGridConf = from.beatSectionAt(mixOut.toFloat())?.confidence ?: 0f
+        val inGridConf = to.beatSectionAt(cueIn.toFloat())?.confidence ?: 0f
+        val rhythmConf = minOf(outGridConf, inGridConf).coerceIn(0f, 1f)
+        val keyConf = if (from.keyConfidence >= 0.25f && to.keyConfidence >= 0.25f) minOf(from.keyConfidence, to.keyConfidence).coerceIn(0f, 1f) else 0f
+        val confidence = (rhythmConf * 0.45f + (knownVocals.toFloat() / samples) * 0.40f + keyConf * 0.15f)
+            .coerceIn(0f, 1f)
+        return TransitionQuality((score * 100f).roundToInt().coerceIn(0, 100), (confidence * 100f).roundToInt().coerceIn(0, 100))
     }
 
     /** Assembles a complete, honest [QueueTransitionInfo] from the pair analyses and execution plan. */
@@ -103,6 +190,7 @@ object AutomixTools {
         mode: MixMode,
         vibe: SmartMixVibe = SmartMixVibe.AUTO,
         fadeSec: Double = 6.0,
+        points: TransitionPoints? = null,
     ): QueueTransitionInfo {
         val outBpm = outA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
         val inBpm = inA?.bpm?.takeIf { it > 0f }?.let { kotlin.math.round(it).toInt() }
@@ -138,6 +226,9 @@ object AutomixTools {
         val needsAnalysis = mode == MixMode.AUTOMIX || mode == MixMode.SMART_MIX
         val pending = needsAnalysis && (outA == null || inA == null)
         val effFade = plan?.effectiveFadeSec?.takeIf { it > 0.0 } ?: fadeSec
+        val quality = if (outA != null && inA != null && plan != null) {
+            evaluateTransitionQuality(outA, inA, plan, points?.outroStartSec, points?.introStartSec)
+        } else null
         return QueueTransitionInfo(
             tool = plan?.tool,
             matchPercent = matchPercent,
@@ -152,6 +243,8 @@ object AutomixTools {
             fadeSeconds = kotlin.math.round(effFade).toInt().coerceAtLeast(1),
             tempoSynced = plan?.tempoSynced == true,
             analysisPending = pending,
+            predictedTransitionPercent = quality?.scorePercent,
+            confidencePercent = quality?.confidencePercent,
         )
     }
 
