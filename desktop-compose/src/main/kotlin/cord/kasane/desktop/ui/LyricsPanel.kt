@@ -166,6 +166,57 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     StudioIconButton(KasaneIcons.Close, "Close lyrics", onClose, modifier = Modifier.size(36.dp), tint = Studio.colors.inkSecondary)
                 }
                 StudioDivider()
+                val mixProgress = if (synced) state.transitionProgress else null
+                if (mixProgress != null) {
+                    val nextTrack = state.transitionNext
+                    val clamped = mixProgress.coerceIn(0f, 1f)
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = clamped,
+                        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                        label = "lyricsMixProgress",
+                    )
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            StudioText(
+                                text = if (nextTrack != null) "Mixing into ${nextTrack.title}" else "Transitioning…",
+                                style = Studio.type.label,
+                                color = Studio.colors.sung,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (nextTrack != null) {
+                                StudioText(
+                                    text = nextTrack.artist,
+                                    style = Studio.type.small,
+                                    color = Studio.colors.inkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().height(2.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Studio.colors.track),
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth(animatedProgress).fillMaxHeight()
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(Studio.colors.sung),
+                            )
+                        }
+                    }
+                    StudioDivider()
+                }
                 if (sourcesOpen) {
                     SourcesView(
                         shown = shown,
@@ -182,42 +233,49 @@ fun LyricsPanel(app: DesktopApp, state: PlayerState, controls: PlayerControls, t
                     )
                     StudioDivider()
                 }
-                when (val s = panel) {
-                    PanelState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        StudioSpinner(Studio.colors.sung, Modifier.size(28.dp))
-                    }
-                    PanelState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        KasaneEmptyState(
-                            icon = KasaneIcons.MusicNote,
-                            title = "No lyrics for this song",
-                            subtitle = "Playback is not affected.",
-                            actionLabel = if (shown != null && !sourcesOpen) "Search other sources" else null,
-                            onAction = if (shown != null && !sourcesOpen) ({
-                                sourcesOpen = true
-                                searchTitle = shown.title; searchArtist = shown.artist
-                                if (!sourcesLoading) reloadSources()
-                            }) else null,
-                            compact = true,
-                        )
-                    }
-                    is PanelState.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        KasaneEmptyState(
-                            icon = KasaneIcons.MusicNote,
-                            title = if (app.offline.offlineOnly) "No lyrics saved for this song" else "Lyrics unavailable",
-                            subtitle = if (app.offline.offlineOnly) "Turn off Offline Only to search for lyrics." else "Check your connection and try again.",
-                            actionLabel = if (app.offline.offlineOnly) null else "Retry",
-                            onAction = { refreshTick++ },
-                            compact = true,
-                        )
-                    }
-                    is PanelState.Ready -> {
-                        val doc = ready?.document ?: s.document
-                        SyncedList(
-                            doc, positionMs, stage,
-                            isPlaying = synced && state.isPlaying && !state.isLoading,
-                            showTranslations = doc.showTranslations || showTranslations,
-                            onSeek = if (synced) ({ targetMs -> controls.seek(targetMs / 1000.0) }) else null,
-                        )
+                val lyricsAlpha by animateFloatAsState(
+                    targetValue = if (mixProgress != null) (1f - mixProgress.coerceIn(0f, 1f) * 0.5f) else 1f,
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    label = "lyricsMixAlpha",
+                )
+                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = lyricsAlpha }) {
+                    when (val s = panel) {
+                        PanelState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            StudioSpinner(Studio.colors.sung, Modifier.size(28.dp))
+                        }
+                        PanelState.Absent -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            KasaneEmptyState(
+                                icon = KasaneIcons.MusicNote,
+                                title = "No lyrics for this song",
+                                subtitle = "Playback is not affected.",
+                                actionLabel = if (shown != null && !sourcesOpen) "Search other sources" else null,
+                                onAction = if (shown != null && !sourcesOpen) ({
+                                    sourcesOpen = true
+                                    searchTitle = shown.title; searchArtist = shown.artist
+                                    if (!sourcesLoading) reloadSources()
+                                }) else null,
+                                compact = true,
+                            )
+                        }
+                        is PanelState.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            KasaneEmptyState(
+                                icon = KasaneIcons.MusicNote,
+                                title = if (app.offline.offlineOnly) "No lyrics saved for this song" else "Lyrics unavailable",
+                                subtitle = if (app.offline.offlineOnly) "Turn off Offline Only to search for lyrics." else "Check your connection and try again.",
+                                actionLabel = if (app.offline.offlineOnly) null else "Retry",
+                                onAction = { refreshTick++ },
+                                compact = true,
+                            )
+                        }
+                        is PanelState.Ready -> {
+                            val doc = ready?.document ?: s.document
+                            SyncedList(
+                                doc, positionMs, stage,
+                                isPlaying = synced && state.isPlaying && !state.isLoading,
+                                showTranslations = doc.showTranslations || showTranslations,
+                                onSeek = if (synced) ({ targetMs -> controls.seek(targetMs / 1000.0) }) else null,
+                            )
+                        }
                     }
                 }
     }

@@ -55,6 +55,10 @@ data class PlayerState(
     val transitionTool: String? = null,
     /** Pair compatibility percent for the transition badge ("% Match"), -1 when unknown. */
     val transitionMatchPct: Int = -1,
+    /** Active Automix overlap progress (0f..1f), null when not transitioning. */
+    val transitionProgress: Float? = null,
+    /** Incoming track during an active Automix overlap transition. */
+    val transitionNext: Track? = null,
     /** Per-track queue transition explainability (BPM, % Match, tool, autoAdded) for Queue UI. */
     val queueTransitionInfo: Map<String, cord.kasane.music.automix.AutomixTools.QueueTransitionInfo> = emptyMap(),
     /** Radio tuner filter chips (`All`, `Familiar`, `Discover`, ...) for the active radio context. */
@@ -392,7 +396,7 @@ class DesktopPlayer(
         } ?: 0.0
         ov.beginOverlap(remainingFade, plan.tool, plan.handoffFraction, outroStartSec = s.positionSec, introStartSec = incomingPts, beatPeriodSec = beatPeriodSec)
         val pct = cord.kasane.music.automix.AutomixTools.measuredMatchPercent(analysisOfPair(track.id), analysisOfPair(next.id), mix.scorePair(track, next, settings)) ?: -1
-        _state.update { it.copy(transitionTool = plan.tool.name, transitionMatchPct = pct) }
+        _state.update { it.copy(transitionTool = plan.tool.name, transitionMatchPct = pct, transitionProgress = 0f, transitionNext = next) }
         val outroS = points?.outroStartSec ?: s.positionSec
         lastMixEvent = "overlap ${track.id}->${next.id} tool=${plan.tool} fade=${"%.2f".format(remainingFade)}s outro=${"%.1f".format(outroS)}s structure=${points?.structureBased == true} match=$pct% why=[${plan.reason}] gap=${"%.3f".format(plan.tempoGapRel)} vocal=${"%.2f".format(plan.vocalConflict)}"
         cord.kasane.music.diagnostics.DiagLog.i("Automix", lastMixEvent)
@@ -577,6 +581,11 @@ class DesktopPlayer(
                         System.nanoTime() - seekRequestedAt < 2_000_000_000L) return@collect
                     seekTarget = null
                 }
+                val liveProgress = overlap?.transitionProgress
+                val liveNext = if (liveProgress != null) {
+                    val targetId = synchronized(mixLock) { mixOverlapStartedFor }
+                    _state.value.queue.firstOrNull { it.id == targetId }
+                } else null
                 _state.update { it.copy(
                     // An idle engine reports positionSec=0: keep the player's own — it may be
                     // a restored position waiting for the user to press play. While a new track
@@ -584,7 +593,9 @@ class DesktopPlayer(
                     positionSec = if (s.idle || it.isLoading) it.positionSec else s.positionSec,
                     durationSec = if (s.durationSec > 0) s.durationSec else it.durationSec,
                     isPlaying = !s.paused && !s.idle, isLoading = it.isLoading && s.idle || s.buffering,
-                    volume = (s.volume / 100.0).toFloat(), introOffsetMs = s.introSilenceMs)
+                    volume = (s.volume / 100.0).toFloat(), introOffsetMs = s.introSilenceMs,
+                    transitionProgress = liveProgress,
+                    transitionNext = liveNext)
                 }
                 if (crossfadeSec > 0 && mixSettings.mode == MixMode.OFF && !s.idle && s.durationSec > 0 && !s.paused) {
                     val remaining = s.durationSec - s.positionSec
@@ -900,6 +911,7 @@ class DesktopPlayer(
         // Cancellation racing a committed handoff must first adopt the audible deck.
         if (pending != null && committed == pending) completeMix(pending)
         resetMix()
+        _state.update { it.copy(transitionProgress = null, transitionNext = null) }
     }
 
     private fun cancelScheduledMix() {
@@ -920,7 +932,8 @@ class DesktopPlayer(
         countedPlay = null
         val status = engine.status.value
         _state.update { it.copy(index = nextIndex, positionSec = status.positionSec,
-            durationSec = status.durationSec, isLoading = status.buffering, error = null) }
+            durationSec = status.durationSec, isLoading = status.buffering, error = null,
+            transitionProgress = null, transitionNext = null) }
         _state.value.current?.let(::recordStarted)
     }
 
