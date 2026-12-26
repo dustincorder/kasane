@@ -157,13 +157,15 @@ class DesktopAutomix(
         val session = runCatching { intelligence.sessionMood.value }.getOrNull()
         val targetMood = session?.vector?.takeIf { it.confidence > 0f }
         val targetManual = session?.mode == cord.kasane.music.profile.MoodMode.MANUAL
-        return AutomixEngine.score(
+        val baseScore = AutomixEngine.score(
             mixTrackOf(outgoing, online = false),
             mixTrackOf(incoming, online = false),
             settings,
             targetMood = targetMood,
             targetManual = targetManual,
         ).score
+        val setoSim = intelligence.setoSimilarity(outgoing.id, incoming.id)
+        return if (setoSim != null) (baseScore * 0.72 + setoSim * 0.28).coerceIn(0.0, 1.0) else baseScore
     }
 
     /**

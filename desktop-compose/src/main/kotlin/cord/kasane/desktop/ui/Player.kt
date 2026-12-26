@@ -133,16 +133,45 @@ private fun SeekBar(
             softWrap = false,
             modifier = Modifier.width(timeWidth),
         )
-        KasaneSlider(
-            value = (dragging ?: state.positionSec.toFloat()).coerceIn(0f, duration.toFloat().coerceAtLeast(0.01f)),
-            onValueChange = { dragging = it },
-            onValueChangeFinished = { dragging?.let { controls.seek(it.toDouble()) }; dragging = null },
-            valueRange = 0f..duration.toFloat().coerceAtLeast(0.01f),
-            enabled = duration > 0,
-            compact = compact,
-            expressive = !compact,
-            modifier = Modifier.weight(1f),
-        )
+        val mixProgress = state.transitionProgress
+        if (mixProgress != null) {
+            val nextTitle = state.transitionNext?.title
+            val clamped = mixProgress.coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier.weight(1f)
+                    .height(if (compact) 22.dp else 28.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Studio.colors.track),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.fillMaxHeight()
+                        .fillMaxWidth(clamped)
+                        .align(Alignment.CenterStart)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Studio.colors.fill.copy(alpha = 0.55f)),
+                )
+                StudioText(
+                    text = if (nextTitle != null) "Mixing into $nextTitle…" else "Mixing…",
+                    style = if (compact) Studio.type.tiny else Studio.type.label,
+                    color = Studio.colors.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+        } else {
+            KasaneSlider(
+                value = (dragging ?: state.positionSec.toFloat()).coerceIn(0f, duration.toFloat().coerceAtLeast(0.01f)),
+                onValueChange = { dragging = it },
+                onValueChangeFinished = { dragging?.let { controls.seek(it.toDouble()) }; dragging = null },
+                valueRange = 0f..duration.toFloat().coerceAtLeast(0.01f),
+                enabled = duration > 0,
+                compact = compact,
+                expressive = !compact,
+                modifier = Modifier.weight(1f),
+            )
+        }
         StudioText(
             formatTime(duration),
             style = textStyle,

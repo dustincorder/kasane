@@ -44,6 +44,27 @@ class DesktopIntelligence(
         analysisCache::get) { neural?.features(it) }
     val neuralEnabled get() = neural?.state?.value?.enabled == true || neural?.setoState?.value?.enabled == true
 
+    /** Cosine similarity between two Seto-Audio 256-d embeddings, or null if either is unavailable. */
+    fun setoSimilarity(aId: String, bId: String): Double? {
+        val lib = neural ?: return null
+        if (!lib.setoState.value.enabled) return null
+        val a = lib.features(aId)?.embedding?.takeIf { it.size == cord.kasane.music.neural.SetoAudio.EMBEDDING_DIM } ?: return null
+        val b = lib.features(bId)?.embedding?.takeIf { it.size == cord.kasane.music.neural.SetoAudio.EMBEDDING_DIM } ?: return null
+        var dot = 0.0
+        var normA = 0.0
+        var normB = 0.0
+        for (i in a.indices) {
+            val av = a[i].toDouble()
+            val bv = b[i].toDouble()
+            dot += av * bv
+            normA += av * av
+            normB += bv * bv
+        }
+        val denom = kotlin.math.sqrt(normA * normB)
+        if (denom <= 1e-8) return null
+        return ((dot / denom).coerceIn(-1.0, 1.0) + 1.0) * 0.5
+    }
+
     private fun enhanced(id: String): MoodVector? {
         val features = neural?.features(id) ?: return null
         return analysisCache.get(id)?.let { TrackMoodClassifier.classify(it, features) }

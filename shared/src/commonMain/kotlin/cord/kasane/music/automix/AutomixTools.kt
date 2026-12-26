@@ -416,7 +416,7 @@ object AutomixTools {
                 why = if (harshKeyClash) "contrasting keys — echo bridge"
                 else "tempo gap ${fmt1(gap * 100)}% — echo out"
             }
-            abs(energyDeltaDb) >= 3.5f -> {
+            abs(energyDeltaDb) >= 5.5f -> {
                 tool = TransitionTool.FILTER_SWEEP
                 why = if (energyDeltaDb > 0f) "energy lift (+${fmt1(energyDeltaDb.toDouble())} dB) — riser sweep"
                 else "energy cool (${fmt1(energyDeltaDb.toDouble())} dB) — filter wash"
