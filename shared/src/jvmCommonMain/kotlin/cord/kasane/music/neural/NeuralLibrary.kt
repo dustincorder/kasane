@@ -21,9 +21,13 @@ class NeuralLibrary(
     private val vadStore = NeuralModelStore(client, root, NeuralModelPack.FIRERED_VAD)
     private val setoStore = NeuralModelStore(client, root, NeuralModelPack.SETO_AUDIO)
     private val cache = File(root, "results")
+    private val setoCache = File(root, "seto-results")
     private val results = ConcurrentHashMap<String, NeuralFeatures>()
+    private val setoResults = ConcurrentHashMap<String, NeuralFeatures>()
     private val keys get() = results.keys
+    private val setoKeys get() = setoResults.keys
     private val keyMemo = ConcurrentHashMap<String, String>()
+    private val setoKeyMemo = ConcurrentHashMap<String, String>()
     private val lock = Mutex()
     private val vadLock = Mutex()
     private val setoLock = Mutex()
@@ -37,10 +41,16 @@ class NeuralLibrary(
     override val vadState = MutableStateFlow(PackState())
     override val setoState = MutableStateFlow(PackState())
     private val version = store.pack.version + ":mono22050-structure-v3"
+    private val setoVersion = setoStore.pack.version + ":mono16k-logmel-v1"
     private fun key(id: String): String = keyMemo.getOrPut(id) {
         if (keyMemo.size > 8192) keyMemo.clear()
         "v3-" + MessageDigest.getInstance("SHA-256")
             .digest("$version:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+    }
+    private fun setoKey(id: String): String = setoKeyMemo.getOrPut(id) {
+        if (setoKeyMemo.size > 8192) setoKeyMemo.clear()
+        "seto-v1-" + MessageDigest.getInstance("SHA-256")
+            .digest("$setoVersion:$id".toByteArray()).joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
     }
 
     init {
@@ -67,6 +77,13 @@ class NeuralLibrary(
         }
         setoCommand(initializing = true) {
             if (initDelayMs > 0L) delay(initDelayMs)
+            setoCache.listFiles().orEmpty().sortedByDescending { it.lastModified() }.forEachIndexed { index, file ->
+                val features = if (index < 4096 && System.currentTimeMillis() - file.lastModified() < 90L * 86400000 &&
+                    file.name.startsWith("seto-v1-") && file.extension == "json" && file.length() in 1..32768 &&
+                    file.isFile
+                ) runCatching { Json.decodeFromString<NeuralFeatures>(file.readText()) }.getOrNull() else null
+                if (features?.embedding?.size == SetoAudio.EMBEDDING_DIM) setoResults[file.nameWithoutExtension] = features else file.delete()
+            }
             if (setoStore.isInstalled() && !setoStore.verifyInstalled()) {
                 setoStore.setEnabled(false)
                 error("Invalid Seto-Audio weights")
@@ -202,6 +219,7 @@ class NeuralLibrary(
                     it.copy(
                         installed = setoStore.isInstalled(),
                         enabled = setoStore.isEnabled(),
+                        count = setoKeys.size,
                         busy = false,
                         progress = null,
                     )
@@ -219,7 +237,9 @@ class NeuralLibrary(
     override fun deleteSeto() = setoCommand {
         setoStore.setEnabled(false)
         setoStore.delete()
-        check(!setoStore.isInstalled())
+        setoKeys.clear()
+        setoKeyMemo.clear()
+        check(setoCache.deleteRecursively() && !setoStore.isInstalled())
     }
 
     suspend fun analyzeSetoWindow(pcm16k: FloatArray): Pair<FloatArray, NeuralFeatures>? {
@@ -261,46 +281,101 @@ class NeuralLibrary(
         }
     }
 
-    override fun needs(id: String) = state.value.enabled && key(id) !in keys
+    private fun needsEffnet(id: String) = state.value.enabled && key(id) !in keys
 
-    fun features(id: String): NeuralFeatures? = if (state.value.enabled) results[key(id)] else null
+    private fun needsSeto(id: String) = setoState.value.enabled && setoKey(id) !in setoKeys
+
+    override fun needs(id: String) = needsEffnet(id) || needsSeto(id)
+
+    fun features(id: String): NeuralFeatures? {
+        if (setoState.value.enabled) setoResults[setoKey(id)]?.let { return it }
+        return if (state.value.enabled) results[key(id)] else null
+    }
 
     // Called on the platform's minimum-priority analysis worker, never the audio thread.
-    override suspend fun process(id: String, pcm: FloatArray) = lock.withLock {
-        if (!needs(id)) return@withLock
-        idleReleaseJob?.cancel()
-        val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
-        val analyzer = active ?: DiscogsEffNet(store, dispatcher).also { active = it }
-        try {
-            if (!needs(id)) return@withLock
-            val result = analyzer.analyzeExcerpts(resample(pcm))
-            if (!state.value.enabled) return@withLock
-            cache.mkdirs()
-            val name = key(id)
-            val tmp = File(cache, "$name.part")
+    override suspend fun process(id: String, pcm: FloatArray) {
+        val wantEffnet = needsEffnet(id)
+        val wantSeto = needsSeto(id)
+        if (!wantEffnet && !wantSeto) return
+        val pcm16k = resample(pcm)
+
+        if (wantSeto) {
+            setoLock.withLock {
+                if (!needsSeto(id)) return@withLock
+                setoIdleReleaseJob?.cancel()
+                val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
+                val analyzer = activeSeto ?: SetoAudio(setoStore, dispatcher).also { activeSeto = it }
+                try {
+                    if (!needsSeto(id)) return@withLock
+                    val (_, result) = analyzer.analyzeWindow(pcm16k)
+                    if (!setoState.value.enabled) return@withLock
+                    setoCache.mkdirs()
+                    val name = setoKey(id)
+                    val tmp = File(setoCache, "$name.part")
+                    try {
+                        tmp.writeText(Json.encodeToString(result))
+                        check(tmp.renameTo(File(setoCache, "$name.json")))
+                    } finally { tmp.delete() }
+                    setoResults[name] = result
+                    if (setoKeys.size > 4096) {
+                        val oldest = setoCache.listFiles()?.minByOrNull { it.lastModified() }
+                        if (oldest != null && oldest.delete()) setoKeys.remove(oldest.nameWithoutExtension)
+                    }
+                    setoState.update { it.copy(count = setoKeys.size, error = null) }
+                    setoIdleReleaseJob = scope.launch(Dispatchers.IO) {
+                        delay(20_000)
+                        setoLock.withLock { activeSeto?.releaseSessions() }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    analyzer.releaseSessions()
+                    if (setoState.value.enabled) setoState.update { it.copy(error = "Seto-Audio analysis failed. Check local files.") }
+                } catch (e: LinkageError) {
+                    analyzer.close()
+                    activeSeto = null
+                    setoState.update { it.copy(enabled = false, error = "Runtime unavailable on this device.") }
+                }
+            }
+        }
+
+        if (!wantEffnet) return
+        lock.withLock {
+            if (!needsEffnet(id)) return@withLock
+            idleReleaseJob?.cancel()
+            val dispatcher = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
+            val analyzer = active ?: DiscogsEffNet(store, dispatcher).also { active = it }
             try {
-                tmp.writeText(Json.encodeToString(result))
-                check(tmp.renameTo(File(cache, "$name.json")))
-            } finally { tmp.delete() }
-            results[name] = result
-            if (keys.size > 4096) {
-                val oldest = cache.listFiles()?.minByOrNull { it.lastModified() }
-                if (oldest != null && oldest.delete()) keys.remove(oldest.nameWithoutExtension)
+                if (!needsEffnet(id)) return@withLock
+                val result = analyzer.analyzeExcerpts(pcm16k)
+                if (!state.value.enabled) return@withLock
+                cache.mkdirs()
+                val name = key(id)
+                val tmp = File(cache, "$name.part")
+                try {
+                    tmp.writeText(Json.encodeToString(result))
+                    check(tmp.renameTo(File(cache, "$name.json")))
+                } finally { tmp.delete() }
+                results[name] = result
+                if (keys.size > 4096) {
+                    val oldest = cache.listFiles()?.minByOrNull { it.lastModified() }
+                    if (oldest != null && oldest.delete()) keys.remove(oldest.nameWithoutExtension)
+                }
+                state.update { it.copy(count = keys.size, error = null) }
+                idleReleaseJob = scope.launch(Dispatchers.IO) {
+                    delay(20_000)
+                    active?.releaseSessions()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                analyzer.releaseSessions()
+                if (state.value.enabled) state.update { it.copy(error = "Local analysis failed. Verify the pack or check storage.") }
+            } catch (e: LinkageError) {
+                analyzer.close()
+                active = null
+                state.update { it.copy(enabled = false, error = "Runtime unavailable on this device.") }
             }
-            state.update { it.copy(count = keys.size, error = null) }
-            idleReleaseJob = scope.launch(Dispatchers.IO) {
-                delay(20_000)
-                active?.releaseSessions()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            analyzer.releaseSessions()
-            if (state.value.enabled) state.update { it.copy(error = "Local analysis failed. Verify the pack or check storage.") }
-        } catch (e: LinkageError) {
-            analyzer.close()
-            active = null
-            state.update { it.copy(enabled = false, error = "Runtime unavailable on this device.") }
         }
     }
 

@@ -42,7 +42,7 @@ class DesktopIntelligence(
 ) {
     fun taste() = cord.kasane.music.recommend.MusicTaste(profile.value, sessionMood.value, now(),
         analysisCache::get) { neural?.features(it) }
-    val neuralEnabled get() = neural?.state?.value?.enabled == true
+    val neuralEnabled get() = neural?.state?.value?.enabled == true || neural?.setoState?.value?.enabled == true
 
     private fun enhanced(id: String): MoodVector? {
         val features = neural?.features(id) ?: return null

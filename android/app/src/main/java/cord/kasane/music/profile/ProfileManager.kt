@@ -26,7 +26,7 @@ class ProfileManager(
 ) {
     fun taste() = cord.kasane.music.recommend.MusicTaste(profile.value, sessionMood.value,
         System.currentTimeMillis(), analysisLookup, neural::features)
-    val neuralEnabled get() = neural.state.value.enabled
+    val neuralEnabled get() = neural.state.value.enabled || neural.setoState.value.enabled
 
     private val profileStore = ProfileStore(File(app.filesDir, "listener-profile.json"))
     private val moodStore = MoodStore(File(app.filesDir, "mood-tags.json"))

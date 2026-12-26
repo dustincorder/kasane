@@ -200,7 +200,9 @@ class DesktopApp(
             // Reactive, not polled: the records flow emits once the index loads and again whenever
             // a stream-cache entry completes — both are exactly when new analysis input appears.
             // Duplicate submissions are cheap: the orchestrator drops cached/queued tracks.
-            offline.records.combine(neural.state.map { it.enabled }.distinctUntilChanged()) { rows, _ -> rows }.collect { rows ->
+            offline.records.combine(
+                neural.state.combine(neural.setoState) { a, b -> a.enabled || b.enabled }.distinctUntilChanged()
+            ) { rows, _ -> rows }.collect { rows ->
                 rows.filter { (it.pinned && it.state == "saved") || (!it.pinned && it.state == "cached") }
                     .forEach { row -> offline.localFile(row.videoId)?.let { analysis.submit(row.videoId, it, displayTitle = row.track?.title, displayArtist = row.track?.artist) } }
             }
@@ -209,7 +211,9 @@ class DesktopApp(
         // source, no stream follow, no network. Reactive: imports land mid-session.
         scope.launch {
             kotlinx.coroutines.delay(2_500L)
-            localLibrary.tracks.combine(neural.state.map { it.enabled }.distinctUntilChanged()) { list, _ -> list }.collect { list ->
+            localLibrary.tracks.combine(
+                neural.state.combine(neural.setoState) { a, b -> a.enabled || b.enabled }.distinctUntilChanged()
+            ) { list, _ -> list }.collect { list ->
                 list.forEach { t -> t.streamUri?.let { path ->
                     val f = java.io.File(path)
                     if (f.exists()) analysis.submit(t.id, f, displayTitle = t.title, displayArtist = t.artist)

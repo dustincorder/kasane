@@ -25,6 +25,7 @@ import cord.kasane.music.neural.PackState
 fun NeuralSettings(control: NeuralControl, offline: Boolean) {
     val effnetState by control.state.collectAsState()
     val vadState by control.vadState.collectAsState()
+    val setoState by control.setoState.collectAsState()
     var dialogPack by remember { mutableStateOf<NeuralModelPack?>(null) }
     var deletingPack by remember { mutableStateOf<NeuralModelPack?>(null) }
 
@@ -55,22 +56,44 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
             onView = { dialogPack = NeuralModelPack.FIRERED_VAD },
             onDelete = { deletingPack = NeuralModelPack.FIRERED_VAD },
         )
+
+        if (setoState.installed) {
+            StudioDivider(Modifier.padding(horizontal = 16.dp))
+
+            ModelPackCard(
+                name = "Seto-Audio (Mood + Smart Mix)",
+                summary = "${setoState.count} tracks analyzed · local research pack",
+                state = setoState,
+                onToggle = control::enableSeto,
+                onView = {},
+                onDelete = { deletingPack = NeuralModelPack.SETO_AUDIO },
+            )
+        }
     }
 
     val activePack = deletingPack ?: dialogPack
     if (activePack != null) {
         val isDelete = deletingPack != null
         val isVad = activePack.id == NeuralModelPack.FIRERED_VAD.id
-        val activeState = if (isVad) vadState else effnetState
+        val isSeto = activePack.id == NeuralModelPack.SETO_AUDIO.id
+        val activeState = when {
+            isVad -> vadState
+            isSeto -> setoState
+            else -> effnetState
+        }
         StudioDialog(title = if (isDelete) "Delete ${activePack.title}?" else activePack.title, onDismiss = { dialogPack = null; deletingPack = null }, confirm = StudioDialogAction(if (isDelete) "Delete" else "Download", {
                         if (isDelete) {
-                            if (isVad) control.deleteVad() else control.delete()
+                            when {
+                                isVad -> control.deleteVad()
+                                isSeto -> control.deleteSeto()
+                                else -> control.delete()
+                            }
                         } else {
                             if (isVad) control.downloadVad() else control.download()
                         }
                         dialogPack = null
                         deletingPack = null
-                    }, StudioButtonKind.Quiet, !activeState.busy && (isDelete || !offline)), dismiss = StudioDialogAction("Cancel", { dialogPack = null; deletingPack = null }, StudioButtonKind.Quiet)) {
+                    }, StudioButtonKind.Quiet, !activeState.busy && (isDelete || (!offline && !isSeto))), dismiss = StudioDialogAction("Cancel", { dialogPack = null; deletingPack = null }, StudioButtonKind.Quiet)) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isDelete) {
                         StudioText("Removes the downloaded weights. Music and standard audio analysis are kept.")
