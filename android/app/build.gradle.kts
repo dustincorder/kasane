@@ -36,7 +36,7 @@ android {
         applicationId = "cord.kasane.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
+        versionCode = 8
         versionName = "0.2.2-alpha"
         // Crash-upload DSN baked into the build only when explicitly provided:
         // `-PkasaneSentryDsn=…` or `KASANE_SENTRY_DSN` env. Absent → "" → uploader off.
