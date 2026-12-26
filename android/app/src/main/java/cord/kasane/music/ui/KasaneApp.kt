@@ -1098,7 +1098,7 @@ private fun KasaneContent(app: KasaneApplication) {
             cord.kasane.music.ui.components.ConnectSheet(devicesRemote,
                 localName = devicesRemote.manager.localDeviceName,
                 localTrack = playbackState.currentTrack?.let { t -> listOf(t.title, t.artist).filter(String::isNotBlank).joinToString(" — ") },
-                onAddDevice = { openOverlay(Route.Settings()); openOverlay(Route.Connect) },
+                onAddDevice = { playerSheet.collapse(); openOverlay(Route.Settings()); openOverlay(Route.Connect) },
                 onDismiss = { showDevices = false })
         }
         remotePrompts.firstOrNull()?.let { prompt ->
