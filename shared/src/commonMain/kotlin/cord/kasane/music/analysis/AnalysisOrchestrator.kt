@@ -159,7 +159,7 @@ class AnalysisOrchestrator(
                 runCatching {
                     job.decodeExcerpts.invoke(job.trackId, cached.durationSec) {
                         job.trackId in cancelled || job.trackId in preempted ||
-                            (neural?.state?.value?.enabled != true && neural?.vadState?.value?.enabled != true)
+                            (neural?.state?.value?.enabled != true && neural?.vadState?.value?.enabled != true && neural?.setoState?.value?.enabled != true)
                     }
                 }.getOrNull()
             } else null
@@ -202,7 +202,7 @@ class AnalysisOrchestrator(
                         vocalWin?.feed(block)
                     },
                         { job.trackId in cancelled || job.trackId in preempted ||
-                            (reuse && neural?.state?.value?.enabled != true && !needVad) })) failed = true
+                            (reuse && neural?.state?.value?.enabled != true && !needVad && neural?.setoState?.value?.enabled != true) })) failed = true
             } catch (_: Throwable) { failed = true }
             runningTrackId = null
             runningJob = null
