@@ -19,18 +19,23 @@ class NeuralLibrary(
 ) : NeuralControl {
     private val store = NeuralModelStore(client, root)
     private val vadStore = NeuralModelStore(client, root, NeuralModelPack.FIRERED_VAD)
+    private val setoStore = NeuralModelStore(client, root, NeuralModelPack.SETO_AUDIO)
     private val cache = File(root, "results")
     private val results = ConcurrentHashMap<String, NeuralFeatures>()
     private val keys get() = results.keys
     private val keyMemo = ConcurrentHashMap<String, String>()
     private val lock = Mutex()
     private val vadLock = Mutex()
+    private val setoLock = Mutex()
     @Volatile private var active: DiscogsEffNet? = null
     @Volatile private var activeVad: FireRedVad? = null
+    @Volatile private var activeSeto: SetoAudio? = null
     private var idleReleaseJob: Job? = null
     private var vadIdleReleaseJob: Job? = null
+    private var setoIdleReleaseJob: Job? = null
     override val state = MutableStateFlow(PackState())
     override val vadState = MutableStateFlow(PackState())
+    override val setoState = MutableStateFlow(PackState())
     private val version = store.pack.version + ":mono22050-structure-v3"
     private fun key(id: String): String = keyMemo.getOrPut(id) {
         if (keyMemo.size > 8192) keyMemo.clear()
@@ -58,6 +63,13 @@ class NeuralLibrary(
             if (vadStore.isInstalled() && !vadStore.verifyInstalled()) {
                 vadStore.setEnabled(false)
                 error("Invalid FireRedVAD weights")
+            }
+        }
+        setoCommand(initializing = true) {
+            if (initDelayMs > 0L) delay(initDelayMs)
+            if (setoStore.isInstalled() && !setoStore.verifyInstalled()) {
+                setoStore.setEnabled(false)
+                error("Invalid Seto-Audio weights")
             }
         }
     }
@@ -165,6 +177,85 @@ class NeuralLibrary(
             vadIdleReleaseJob = scope.launch(Dispatchers.IO) {
                 delay(20_000)
                 vadLock.withLock { activeVad?.releaseSession() }
+            }
+            result
+        }
+    }
+
+    private fun setoCommand(initializing: Boolean = false, action: suspend () -> Unit) {
+        setoState.update {
+            if (it.busy && !initializing) return
+            it.copy(busy = true, enabled = false, error = null)
+        }
+        setoIdleReleaseJob?.cancel()
+        activeSeto?.close()
+        activeSeto = null
+        scope.launch(Dispatchers.IO) {
+            try {
+                setoLock.withLock { action() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setoState.update { it.copy(error = "Could not load Seto-Audio. Check local files and integrity.") }
+            } finally {
+                setoState.update {
+                    it.copy(
+                        installed = setoStore.isInstalled(),
+                        enabled = setoStore.isEnabled(),
+                        busy = false,
+                        progress = null,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun enableSeto(value: Boolean) = setoCommand {
+        if (value) check(setoStore.verifyInstalled())
+        setoStore.setEnabled(value)
+        check(setoStore.isEnabled() == value)
+    }
+
+    override fun deleteSeto() = setoCommand {
+        setoStore.setEnabled(false)
+        setoStore.delete()
+        check(!setoStore.isInstalled())
+    }
+
+    suspend fun analyzeSetoWindow(pcm16k: FloatArray): Pair<FloatArray, NeuralFeatures>? {
+        if (!setoState.value.enabled || pcm16k.size < SetoAudio.N_FFT) return null
+        return setoLock.withLock {
+            if (!setoStore.isEnabled()) return@withLock null
+            setoIdleReleaseJob?.cancel()
+            val instance = activeSeto ?: SetoAudio(setoStore).also { activeSeto = it }
+            val result = runCatching { instance.analyzeWindow(pcm16k) }.getOrNull()
+            setoIdleReleaseJob = scope.launch(Dispatchers.IO) {
+                delay(20_000)
+                setoLock.withLock { activeSeto?.releaseSessions() }
+            }
+            result
+        }
+    }
+
+    override suspend fun scoreMix(
+        embOutroA: FloatArray,
+        embIntroB: FloatArray,
+        deltaBpmRatio: Float,
+        keyCompatibility: Float,
+        deltaEnergy: Float,
+        vocalRiskA: Float,
+        vocalRiskB: Float,
+    ): SetoMixScore? {
+        if (!setoState.value.enabled) return null
+        return setoLock.withLock {
+            if (!setoStore.isEnabled()) return@withLock null
+            setoIdleReleaseJob?.cancel()
+            val instance = activeSeto ?: SetoAudio(setoStore).also { activeSeto = it }
+            val features = floatArrayOf(deltaBpmRatio, keyCompatibility, deltaEnergy, vocalRiskA, vocalRiskB)
+            val result = runCatching { instance.scoreTransition(embOutroA, embIntroB, features) }.getOrNull()
+            setoIdleReleaseJob = scope.launch(Dispatchers.IO) {
+                delay(20_000)
+                setoLock.withLock { activeSeto?.releaseSessions() }
             }
             result
         }

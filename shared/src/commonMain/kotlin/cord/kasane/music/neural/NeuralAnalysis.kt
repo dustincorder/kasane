@@ -52,6 +52,76 @@ data class NeuralModelPack(
                 ),
             ),
         )
+
+        /**
+         * Local-only private research candidate (Seto-Audio INT8): shared 16 kHz encoder (10 Mood heads + 256-d embedding)
+         * and Smart Mix transition scorer. Weights are never bundled or downloaded from a public URL.
+         */
+        val SETO_AUDIO = NeuralModelPack(
+            id = "seto-audio",
+            title = "Seto-Audio (Mood + Smart Mix)",
+            version = "seto-audio-1-int8",
+            license = "LicenseRef-Seto-MTG-Research",
+            licenseUrl = "https://github.com/MTG/mtg-jamendo-dataset#license",
+            licenseNote = "Private non-commercial research candidate (MTG-Jamendo metadata CC BY-NC-SA 4.0, recording licenses vary). Local side-loaded pack only; not distributed with Kasane.",
+            files = listOf(
+                NeuralModelFile(
+                    name = "seto_audio_encoder.onnx",
+                    url = "",
+                    sizeBytes = 4_910_535L,
+                    sha256 = "fe498e9b73c980d2fad31ba47c1408d1535f01606bfc09552744de90679d91b0",
+                ),
+                NeuralModelFile(
+                    name = "seto_mix_scorer.onnx",
+                    url = "",
+                    sizeBytes = 58_555L,
+                    sha256 = "e884339106e8f41429030295f67c6a7bfab61354224b1825ac3c01c682287d8c",
+                ),
+                NeuralModelFile(
+                    name = "model_spec.json",
+                    url = "",
+                    sizeBytes = 543L,
+                    sha256 = "7c34da72cfce8f6c0e9391499b624a43d278f7d5963a73607f40209c64557446",
+                ),
+            ),
+        )
+    }
+}
+
+enum class SetoMixStyle {
+    CUT,
+    SHORT_BLEND,
+    LONG_BLEND,
+    BASS_SWAP,
+}
+
+data class SetoMixScore(
+    val transitionScore: Float,
+    val recommendedCrossfadeSec: Float,
+    val mixStyleLogits: FloatArray,
+) {
+    val bestStyle: SetoMixStyle
+        get() {
+            var bestIdx = 0
+            for (i in 1 until mixStyleLogits.size.coerceAtMost(SetoMixStyle.entries.size)) {
+                if (mixStyleLogits[i] > mixStyleLogits[bestIdx]) bestIdx = i
+            }
+            return SetoMixStyle.entries[bestIdx]
+        }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SetoMixScore) return false
+        return transitionScore == other.transitionScore &&
+            recommendedCrossfadeSec == other.recommendedCrossfadeSec &&
+            mixStyleLogits.contentEquals(other.mixStyleLogits)
+    }
+
+    override fun hashCode(): Int {
+        var result = transitionScore.hashCode()
+        result = 31 * result + recommendedCrossfadeSec.hashCode()
+        result = 31 * result + mixStyleLogits.contentHashCode()
+        return result
     }
 }
 
@@ -73,15 +143,28 @@ interface NeuralControl {
     val state: kotlinx.coroutines.flow.StateFlow<PackState>
     val vadState: kotlinx.coroutines.flow.StateFlow<PackState>
         get() = kotlinx.coroutines.flow.MutableStateFlow(PackState(busy = false))
+    val setoState: kotlinx.coroutines.flow.StateFlow<PackState>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(PackState(busy = false))
     fun download()
     fun enable(value: Boolean)
     fun delete()
     fun downloadVad() {}
     fun enableVad(value: Boolean) {}
     fun deleteVad() {}
+    fun enableSeto(value: Boolean) {}
+    fun deleteSeto() {}
     fun needs(id: String): Boolean
     suspend fun process(id: String, pcm: FloatArray)
     suspend fun detectVocals(pcm16k: FloatArray, offsetSec: Float = 0f): List<cord.kasane.music.analysis.VocalSection>? = null
+    suspend fun scoreMix(
+        embOutroA: FloatArray,
+        embIntroB: FloatArray,
+        deltaBpmRatio: Float,
+        keyCompatibility: Float,
+        deltaEnergy: Float,
+        vocalRiskA: Float = 0f,
+        vocalRiskB: Float = 0f,
+    ): SetoMixScore? = null
 }
 
 /**
