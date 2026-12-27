@@ -137,28 +137,45 @@ private fun SeekBar(
         if (mixProgress != null) {
             val nextTitle = state.transitionNext?.title
             val clamped = mixProgress.coerceIn(0f, 1f)
-            Box(
-                modifier = Modifier.weight(1f)
-                    .height(if (compact) 22.dp else 28.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Studio.colors.track),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    StudioText(
+                        text = if (nextTitle != null) "Mixing into $nextTitle" else "Mixing…",
+                        style = if (compact) Studio.type.tiny else Studio.type.small,
+                        color = Studio.colors.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!compact) {
+                        StudioText(
+                            text = "${(clamped * 100f).toInt()}%",
+                            style = Studio.type.tiny,
+                            color = Studio.colors.sung,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
                 Box(
-                    Modifier.fillMaxHeight()
-                        .fillMaxWidth(clamped)
-                        .align(Alignment.CenterStart)
+                    modifier = Modifier.fillMaxWidth()
+                        .height(if (compact) 3.dp else 4.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Studio.colors.fill.copy(alpha = 0.55f)),
-                )
-                StudioText(
-                    text = if (nextTitle != null) "Mixing into $nextTitle…" else "Mixing…",
-                    style = if (compact) Studio.type.tiny else Studio.type.label,
-                    color = Studio.colors.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
+                        .background(Studio.colors.track),
+                ) {
+                    Box(
+                        Modifier.fillMaxHeight()
+                            .fillMaxWidth(clamped)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Studio.colors.sung),
+                    )
+                }
             }
         } else {
             KasaneSlider(

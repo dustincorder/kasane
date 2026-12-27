@@ -643,11 +643,11 @@ object AutomixEngine {
         }
         // Sona deepCueInSec: when outgoing is energetic and incoming opens with a quiet/silent
         // intro before a confident beat grid or energetic body, skip straight onto that cue
-        // (capped at min(24s, 12% of incoming duration, incomingDur - fadeSec - 1s)).
+        // (capped at min(36s, 18% of incoming duration, incomingDur - fadeSec - 1s)).
         var deepCueIntro = introStart
         if (outgoing != null && incoming != null && incoming.durationSec > fadeSec + 2.0 && incoming.beatSections.isNotEmpty()) {
             val outE = outgoing.localEnergyNorm(outroStart.toFloat()) ?: normalizeEnergy(outgoing.energyDb)
-            val maxEntry = minOf(24.0, incoming.durationSec * 0.12, (incoming.durationSec - fadeSec - 1.0).coerceAtLeast(0.0))
+            val maxEntry = minOf(36.0, incoming.durationSec * 0.18, (incoming.durationSec - fadeSec - 1.0).coerceAtLeast(0.0))
             if (outE >= 0.55 && maxEntry >= 1.5) {
                 val firstBeatGrid = incoming.beatSections
                     .filter { it.confidence >= 0.55f && it.startSec.toDouble() in 1.0..maxEntry }
