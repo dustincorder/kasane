@@ -57,18 +57,16 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
             onDelete = { deletingPack = NeuralModelPack.FIRERED_VAD },
         )
 
-        if (setoState.installed) {
-            StudioDivider(Modifier.padding(horizontal = 16.dp))
+        StudioDivider(Modifier.padding(horizontal = 16.dp))
 
-            ModelPackCard(
-                name = "Seto-Audio (Mood + Smart Mix)",
-                summary = "${setoState.count} tracks analyzed · local research pack",
-                state = setoState,
-                onToggle = control::enableSeto,
-                onView = {},
-                onDelete = { deletingPack = NeuralModelPack.SETO_AUDIO },
-            )
-        }
+        ModelPackCard(
+            name = "Seto-Audio (Mood + Smart Mix)",
+            summary = if (setoState.installed) "${setoState.count} tracks analyzed" else "4.74 MB · ${NeuralModelPack.SETO_AUDIO.license}",
+            state = setoState,
+            onToggle = control::enableSeto,
+            onView = { dialogPack = NeuralModelPack.SETO_AUDIO },
+            onDelete = { deletingPack = NeuralModelPack.SETO_AUDIO },
+        )
     }
 
     val activePack = deletingPack ?: dialogPack
@@ -89,11 +87,15 @@ fun NeuralSettings(control: NeuralControl, offline: Boolean) {
                                 else -> control.delete()
                             }
                         } else {
-                            if (isVad) control.downloadVad() else control.download()
+                            when {
+                                isVad -> control.downloadVad()
+                                isSeto -> control.downloadSeto()
+                                else -> control.download()
+                            }
                         }
                         dialogPack = null
                         deletingPack = null
-                    }, StudioButtonKind.Quiet, !activeState.busy && (isDelete || (!offline && !isSeto))), dismiss = StudioDialogAction("Cancel", { dialogPack = null; deletingPack = null }, StudioButtonKind.Quiet)) {
+                    }, StudioButtonKind.Quiet, !activeState.busy && (isDelete || !offline)), dismiss = StudioDialogAction("Cancel", { dialogPack = null; deletingPack = null }, StudioButtonKind.Quiet)) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isDelete) {
                         StudioText("Removes the downloaded weights. Music and standard audio analysis are kept.")

@@ -54,8 +54,8 @@ data class NeuralModelPack(
         )
 
         /**
-         * Local-only private research candidate (Seto-Audio INT8): shared 16 kHz encoder (10 Mood heads + 256-d embedding)
-         * and Smart Mix transition scorer. Weights are never bundled or downloaded from a public URL.
+         * Optional downloadable research candidate (Seto-Audio INT8): shared 16 kHz encoder (10 Mood heads + 256-d embedding)
+         * and Smart Mix transition scorer. Weights are never bundled inside Kasane builds.
          */
         val SETO_AUDIO = NeuralModelPack(
             id = "seto-audio",
@@ -63,23 +63,23 @@ data class NeuralModelPack(
             version = "seto-audio-1-int8",
             license = "LicenseRef-Seto-MTG-Research",
             licenseUrl = "https://github.com/MTG/mtg-jamendo-dataset#license",
-            licenseNote = "Private non-commercial research candidate (MTG-Jamendo metadata CC BY-NC-SA 4.0, recording licenses vary). Local side-loaded pack only; not distributed with Kasane.",
+            licenseNote = "Private non-commercial research candidate (MTG-Jamendo metadata CC BY-NC-SA 4.0, recording licenses vary). Downloaded from the seto-audio release; not bundled with Kasane.",
             files = listOf(
                 NeuralModelFile(
                     name = "seto_audio_encoder.onnx",
-                    url = "",
+                    url = "https://github.com/dustincorder/seto-audio/releases/download/v0.1.0-mtg-v1/seto_audio_encoder.onnx",
                     sizeBytes = 4_910_535L,
                     sha256 = "fe498e9b73c980d2fad31ba47c1408d1535f01606bfc09552744de90679d91b0",
                 ),
                 NeuralModelFile(
                     name = "seto_mix_scorer.onnx",
-                    url = "",
+                    url = "https://github.com/dustincorder/seto-audio/releases/download/v0.1.0-mtg-v1/seto_mix_scorer.onnx",
                     sizeBytes = 58_555L,
                     sha256 = "e884339106e8f41429030295f67c6a7bfab61354224b1825ac3c01c682287d8c",
                 ),
                 NeuralModelFile(
                     name = "model_spec.json",
-                    url = "",
+                    url = "https://github.com/dustincorder/seto-audio/releases/download/v0.1.0-mtg-v1/model_spec.json",
                     sizeBytes = 543L,
                     sha256 = "7c34da72cfce8f6c0e9391499b624a43d278f7d5963a73607f40209c64557446",
                 ),
@@ -151,6 +151,7 @@ interface NeuralControl {
     fun downloadVad() {}
     fun enableVad(value: Boolean) {}
     fun deleteVad() {}
+    fun downloadSeto() {}
     fun enableSeto(value: Boolean) {}
     fun deleteSeto() {}
     fun needs(id: String): Boolean

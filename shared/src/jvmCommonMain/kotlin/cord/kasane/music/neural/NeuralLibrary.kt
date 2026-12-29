@@ -228,6 +228,14 @@ class NeuralLibrary(
         }
     }
 
+    override fun downloadSeto() = setoCommand {
+        check(!offline())
+        setoStore.download { done, total ->
+            check(!offline())
+            setoState.update { it.copy(progress = done.toFloat() / total) }
+        }
+    }
+
     override fun enableSeto(value: Boolean) = setoCommand {
         if (value) check(setoStore.verifyInstalled())
         setoStore.setEnabled(value)
